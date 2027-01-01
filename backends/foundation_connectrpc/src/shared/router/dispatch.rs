@@ -81,6 +81,12 @@ impl ConnectRpcHandler {
         &self.router
     }
 
+    /// The embedded Model Context Protocol (MCP) scope on the underlying router.
+    #[must_use]
+    pub fn mcp_scope(&self) -> &foundation_mcp::McpServiceScope {
+        self.router.mcp_scope()
+    }
+
     /// Dispatch one request and collect the whole response in memory.
     ///
     /// Every failure is rendered as a protocol-appropriate error response. A
@@ -181,6 +187,7 @@ pub trait DeadlineTimer: Send + Sync {
 pub struct CallHooks<'a> {
     cancel: CancelSignal,
     timer: Option<&'a dyn DeadlineTimer>,
+    capabilities: Option<TransportCapabilities>,
 }
 
 impl<'a> CallHooks<'a> {
@@ -191,6 +198,7 @@ impl<'a> CallHooks<'a> {
         Self {
             cancel,
             timer: None,
+            capabilities: None,
         }
     }
 
@@ -198,6 +206,14 @@ impl<'a> CallHooks<'a> {
     #[must_use]
     pub fn with_timer(mut self, timer: &'a dyn DeadlineTimer) -> Self {
         self.timer = Some(timer);
+        self
+    }
+
+    /// Override the transport capabilities used for protocol/stream matching
+    /// (e.g. WebSocket full-duplex over an HTTP/1.1 upgrade).
+    #[must_use]
+    pub fn with_capabilities(mut self, capabilities: TransportCapabilities) -> Self {
+        self.capabilities = Some(capabilities);
         self
     }
 }
@@ -492,7 +508,9 @@ async fn dispatch_request(
     }
 
     // 5. Capability check → 505 (bidi over HTTP/1.1, gRPC over HTTP/1.1, …).
-    let caps = capabilities_for(&request.proto);
+    let caps = hooks
+        .capabilities
+        .unwrap_or_else(|| capabilities_for(&request.proto));
     let reqs = requirements(protocol.kind(), entry.spec.stream_type);
     if check_compatible(&reqs, &caps).is_err() {
         return sink.whole(http_version_not_supported(&request)).await;

@@ -1,6 +1,10 @@
 //! Run the shared `Popover` acceptance scenarios on Android in both render modes.
 
-use std::future::{ready, Future};
+use std::{
+    future::{ready, Future},
+    thread,
+    time::Duration,
+};
 
 use foundation_core::valtron::{block_on_future_scoped, valtron_test};
 use foundation_ui_native::inspect::visual::{AndroidUiNode, VisualRenderMode};
@@ -29,6 +33,18 @@ impl AndroidPopover {
 
     fn is_in_viewport(node: &AndroidUiNode) -> bool {
         node.is_visible() && node.bounds.top >= 0 && node.bounds.bottom < 2240
+    }
+
+    fn scroll_to_top(&self) {
+        for _ in 0..ANDROID_SCROLL_STEPS {
+            if let Ok(Some(node)) = self.driver.node("panel-title") {
+                if Self::is_in_viewport(&node) {
+                    return;
+                }
+            }
+            let _ = self.driver.scroll_up();
+            let _ = self.driver.wait_for_settled();
+        }
     }
 
     fn ensure_visible(&self, id: &str) -> AndroidUiNode {
@@ -70,7 +86,7 @@ impl AndroidPopover {
             }
         }
         assert!(
-            node.bounds.top >= 0 && node.bounds.bottom < 2240,
+            Self::is_in_viewport(&node),
             "Android element {id} remained outside viewport bounds: {:?}",
             node.bounds
         );
@@ -117,9 +133,33 @@ impl LivePopoverPanel for AndroidPopover {
                 }
             }
             Input::DismissEscape => {
-                self.driver.press_back().unwrap_or_else(|error| {
-                    panic!("Press Android Back to dismiss popover: {error}")
-                });
+                // On Android with an active text field inside a Dialog, initial Back presses
+                // dismiss the soft keyboard (IME) and input focus before the Dialog receives Back.
+                for attempt in 0..4 {
+                    if attempt > 0 {
+                        thread::sleep(Duration::from_millis(350));
+                    }
+                    self.driver.press_back().unwrap_or_else(|error| {
+                        panic!(
+                            "Press Android Back (attempt {}) to dismiss popover: {error}",
+                            attempt + 1
+                        )
+                    });
+                    let _ = self.driver.wait_for_settled();
+                    let still_open = self
+                        .driver
+                        .node("popover-form")
+                        .unwrap_or_else(|error| {
+                            panic!(
+                                "Check popover-form after Android Back attempt {}: {error}",
+                                attempt + 1
+                            )
+                        })
+                        .is_some();
+                    if !still_open {
+                        break;
+                    }
+                }
             }
             Input::WaitAsyncLoaded => {
                 self.driver
@@ -129,13 +169,16 @@ impl LivePopoverPanel for AndroidPopover {
                     });
             }
             Input::ToggleTheme => {
+                self.scroll_to_top();
                 self.ensure_visible("mobile-theme-toggle");
                 self.driver
                     .tap("mobile-theme-toggle")
                     .unwrap_or_else(|error| panic!("Tap Android mobile-theme-toggle: {error}"));
             }
         }
-        let _ = self.driver.wait_for_settled();
+        if !matches!(input, Input::Tap("popover-submenu")) {
+            let _ = self.driver.wait_for_settled();
+        }
         ready(())
     }
 
@@ -143,6 +186,7 @@ impl LivePopoverPanel for AndroidPopover {
     fn verify(&mut self, check: Check) -> impl Future<Output = ()> {
         match check {
             Check::Title(expected) => {
+                self.scroll_to_top();
                 self.ensure_visible("panel-title");
                 self.driver
                     .wait_for_text("panel-title", expected)
@@ -151,6 +195,7 @@ impl LivePopoverPanel for AndroidPopover {
                     });
             }
             Check::Description(expected) => {
+                self.scroll_to_top();
                 self.ensure_visible("panel-description");
                 self.driver
                     .wait_for_text("panel-description", expected)
@@ -159,7 +204,13 @@ impl LivePopoverPanel for AndroidPopover {
                     });
             }
             Check::ElementVisible(id) => {
-                let node = self.ensure_visible(id);
+                let node = if id == "popover-loading" {
+                    self.driver
+                        .wait_for_id(id)
+                        .unwrap_or_else(|error| panic!("Expected Android {id} visible: {error}"))
+                } else {
+                    self.ensure_visible(id)
+                };
                 assert!(
                     node.is_visible(),
                     "Expected Android element {id} to be visible"
@@ -206,6 +257,7 @@ impl LivePopoverPanel for AndroidPopover {
                     });
             }
             Check::IsDark(expected) => {
+                self.scroll_to_top();
                 self.ensure_visible("mobile-theme-toggle");
                 self.driver
                     .wait_for(&format!("Android theme dark == {expected}"), |hierarchy| {

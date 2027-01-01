@@ -9,7 +9,7 @@ use super::{
     live_protocol::{Check, Input, LiveSliderPanel},
     live_spec::{run_scenario, Scenario},
 };
-use crate::support::android::AndroidExplorerDriver;
+use crate::support::android::{AndroidExplorerConfig, AndroidExplorerDriver};
 
 const ANDROID_SCROLL_STEPS: usize = 6;
 const OPTION_IDS: [&str; 1] = ["slider-disabled"];
@@ -20,7 +20,9 @@ struct AndroidSlider {
 
 impl AndroidSlider {
     fn open(mode: VisualRenderMode) -> Self {
-        let mut driver = AndroidExplorerDriver::launch(mode)
+        let mut config = AndroidExplorerConfig::from_env();
+        config.ui.max_scroll_steps = 20;
+        let mut driver = AndroidExplorerDriver::launch_with_config(mode, config)
             .unwrap_or_else(|error| panic!("Launch Android explorer ({}): {error}", mode.slug()));
         driver
             .open_component("Slider")
@@ -28,8 +30,9 @@ impl AndroidSlider {
         Self { driver }
     }
 
-    fn is_in_viewport(node: &AndroidUiNode) -> bool {
-        node.is_visible() && node.bounds.top >= 0 && node.bounds.bottom < 2240
+    fn is_in_viewport(id: &str, node: &AndroidUiNode) -> bool {
+        let min_top = if id == "mobile-theme-toggle" { 0 } else { 220 };
+        node.is_visible() && node.bounds.top >= min_top && node.bounds.bottom < 2240
     }
 
     fn target_id(id: &str) -> &str {
@@ -42,15 +45,15 @@ impl AndroidSlider {
     fn ensure_visible(&self, id: &str) -> AndroidUiNode {
         let lookup = Self::target_id(id);
         if let Ok(Some(node)) = self.driver.node(lookup) {
-            if Self::is_in_viewport(&node) {
+            if Self::is_in_viewport(lookup, &node) {
                 return node;
             }
-            if node.is_visible() && node.bounds.top < 0 {
+            if node.is_visible() && node.bounds.top < 220 {
                 for _ in 0..ANDROID_SCROLL_STEPS {
                     let _ = self.driver.scroll_up();
                     let _ = self.driver.wait_for_settled();
                     if let Ok(Some(updated)) = self.driver.node(lookup) {
-                        if Self::is_in_viewport(&updated) {
+                        if Self::is_in_viewport(lookup, &updated) {
                             return updated;
                         }
                     }
@@ -62,10 +65,10 @@ impl AndroidSlider {
             .scroll_to(lookup)
             .unwrap_or_else(|error| panic!("Scroll to Android {lookup}: {error}"));
         for _ in 0..3 {
-            if Self::is_in_viewport(&node) {
+            if Self::is_in_viewport(lookup, &node) {
                 return node;
             }
-            let dy = if node.bounds.top < 0 {
+            let dy = if node.bounds.top < 220 {
                 -((340 - node.bounds.top).clamp(160, 800))
             } else {
                 (node.bounds.top - 340).clamp(160, 800)
@@ -86,6 +89,18 @@ impl AndroidSlider {
         node
     }
 
+    fn read_price_range(&self) -> Option<(i32, i32)> {
+        let text = self
+            .driver
+            .ui()
+            .read_text(None, "slider-price-value")
+            .ok()
+            .flatten()?;
+        let stripped = text.trim().trim_start_matches('$');
+        let (low, high) = stripped.split_once("..")?;
+        Some((low.trim().parse().ok()?, high.trim().parse().ok()?))
+    }
+
     #[allow(
         clippy::cast_possible_truncation,
         clippy::cast_precision_loss,
@@ -102,13 +117,66 @@ impl AndroidSlider {
             let _ = self.driver.ui().swipe(x, start_y, x, target_y, 260);
         } else {
             let y = node.bounds.center().1;
-            let start_x = match id {
-                "slider-price-lower" => node.bounds.left + node.bounds.width() / 8,
-                "slider-price-upper" => node.bounds.left + node.bounds.width() / 2,
-                _ => node.bounds.center().0,
+            let inset = if id == "slider-level" && clamped > 0.0 && clamped < 1.0 {
+                32.0_f32
+            } else {
+                26.0_f32
             };
-            let target_x = (node.bounds.left as f32 + clamped * node.bounds.width() as f32) as i32;
-            let _ = self.driver.ui().swipe(start_x, y, target_x, y, 260);
+            let track_left = node.bounds.left as f32 + inset;
+            let track_right = (node.bounds.right as f32 - inset).max(track_left + 1.0);
+            let span = track_right - track_left;
+            let target_x = (track_left + clamped * span).round() as i32;
+            match id {
+                "slider-price-lower" | "slider-price-upper" => {
+                    let is_lower = id == "slider-price-lower";
+                    let target_val = (clamped * 100.0).round() as i32;
+                    let px_per_unit = span / 100.0;
+                    let mut prev_val: Option<i32> = None;
+                    let mut bias_px = 0.0_f32;
+                    let mut stepped_away = false;
+                    for attempt in 0..8 {
+                        let (low, high) = self.read_price_range().unwrap_or((12, 45));
+                        let current_val = if is_lower { low } else { high };
+                        let diff = target_val - current_val;
+                        if diff == 0 || (attempt > 0 && prev_val == Some(current_val)) {
+                            break;
+                        }
+                        prev_val = Some(current_val);
+                        if attempt > 0 && !stepped_away {
+                            let step = if diff.abs() == 1 {
+                                if diff > 0 {
+                                    4.0
+                                } else {
+                                    -4.0
+                                }
+                            } else {
+                                (diff as f32) * px_per_unit * 0.5
+                            };
+                            bias_px = (bias_px + step).clamp(-36.0, 36.0);
+                        }
+                        let start_x =
+                            (track_left + (current_val as f32 / 100.0) * span).round() as i32;
+                        let drag_end = if attempt > 0 && diff.abs() < 4 && !stepped_away {
+                            // Step away past Android touchSlop so the next drag lands cleanly.
+                            stepped_away = true;
+                            let away = if diff > 0 { -44.0 } else { 44.0 };
+                            (start_x as f32 + away).round().clamp(
+                                (node.bounds.left + 2) as f32,
+                                (node.bounds.right - 2) as f32,
+                            ) as i32
+                        } else {
+                            stepped_away = false;
+                            let aim_x = (target_x as f32 + bias_px).round() as i32;
+                            aim_x.clamp(node.bounds.left + 2, node.bounds.right - 2)
+                        };
+                        let _ = self.driver.ui().swipe(start_x, y, drag_end, y, 420);
+                        let _ = self.driver.wait_for_settled();
+                    }
+                }
+                _ => {
+                    let _ = self.driver.ui().tap_point(target_x, y);
+                }
+            }
         }
         let _ = self.driver.wait_for_settled();
     }

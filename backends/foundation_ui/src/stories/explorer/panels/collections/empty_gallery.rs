@@ -148,7 +148,7 @@ fn handle<const SERVER: bool, T>(
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
         let site = Site::for_panel(document, "Empty")?;
-        if matches!(event.event_name.as_str(), "change" | "submit") {
+        if matches!(event.event_name.as_str(), "input" | "change" | "submit") {
             let target = if site.owns(document, "empty-search", event) {
                 Some(true)
             } else if site.owns(document, "empty-page-search", event) {

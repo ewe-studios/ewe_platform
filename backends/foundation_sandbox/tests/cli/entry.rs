@@ -458,7 +458,7 @@ fn personal_cloudflare_create_requires_an_owner_email_in_both_modes() {
     assert!(String::from_utf8_lossy(&access.stderr).contains("provisioning needs --email"));
 }
 
-/// [Recover a failed container read](../../docs/guides/how-to-provision-a-personal-cloudflare-worker.md#recover-a-failed-container-read).
+/// [Recover a failed container read](../../docs/guides/cloudflare/how-to-provision-a-personal-cloudflare-worker.md#recover-a-failed-container-read).
 #[cfg(feature = "deploy-cloudflare-cli")]
 #[test]
 fn personal_cloudflare_recovery_requires_access_and_an_application_name() {
@@ -957,7 +957,7 @@ fn hosts_add_rejects_mixed_registration_modes() {
     }
 }
 
-/// See the [local server log guide](../../docs/guides/how-to-run-local-sandboxes.md).
+/// See the [local server log guide](../../docs/guides/local/how-to-run-local-sandboxes.md).
 #[test]
 fn serve_opens_private_logs_for_startup_failures_and_appends_on_restart() {
     let home = tempfile::Builder::new()
@@ -1429,6 +1429,84 @@ fn deploy_preset_accepts_the_default_project_and_refuses_a_disk_override() {
     assert_eq!(error.kind(), clap::error::ErrorKind::ArgumentConflict);
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
+#[test]
+fn deploy_parses_worker_secrets_and_cloudflare_access_flags() {
+    use clap::Parser as _;
+    use foundation_sandbox::cli::sandbox::SandboxCli;
+
+    for args in [
+        vec![
+            "ewe_sandbox",
+            "deploy",
+            "--host",
+            "cf-personal",
+            "--name",
+            "ai-worker",
+            "--secret",
+            "OPENAI_API_KEY",
+            "--secret",
+            "GEMINI_API_KEY",
+            "--with-cf-access",
+            "--allow-email",
+            "owner@example.com",
+            "--allow-email",
+            "guest@example.com",
+            ".",
+        ],
+        vec![
+            "ewe_sandbox",
+            "deploy",
+            "--host",
+            "cf-personal",
+            "--name",
+            "ai-worker",
+            "--with-cf-access",
+            ".",
+        ],
+    ] {
+        SandboxCli::try_parse_from(&args).unwrap_or_else(|err| panic!("{args:?}: {err}"));
+    }
+
+    for args in [
+        // --allow-email requires --with-cf-access
+        vec![
+            "ewe_sandbox",
+            "deploy",
+            "--name",
+            "ai-worker",
+            "--allow-email",
+            "owner@example.com",
+            ".",
+        ],
+        // --secret conflicts with --rootfs
+        vec![
+            "ewe_sandbox",
+            "deploy",
+            "--name",
+            "guest",
+            "--secret",
+            "OPENAI_API_KEY",
+            "--rootfs",
+            "disk.ext4",
+            "--kernel",
+            "vmlinux",
+        ],
+        // --with-cf-access conflicts with --preset
+        vec![
+            "ewe_sandbox",
+            "deploy",
+            "--name",
+            "assistant",
+            "--preset",
+            "agent_rpc",
+            "--with-cf-access",
+        ],
+    ] {
+        assert!(SandboxCli::try_parse_from(&args).is_err(), "{args:?}");
+    }
+}
+
 #[cfg(all(windows, feature = "operator-cli"))]
 struct WindowsLocalOperator {
     directory: std::path::PathBuf,
@@ -1728,7 +1806,7 @@ fn cloudflare_refresh_refuses_legacy_and_missing_refresh_credentials() {
     std::fs::remove_dir_all(fixture).unwrap();
 }
 
-// See ../../docs/guides/how-to-install-staged-release-artifacts.md#check-local-readiness-with-the-preview-operator
+// See ../../docs/guides/release/how-to-install-staged-release-artifacts.md#check-local-readiness-with-the-preview-operator
 #[test]
 fn doctor_keeps_optional_drivers_separate_from_default_readiness() {
     use foundation_sandbox::native::doctor::ready;

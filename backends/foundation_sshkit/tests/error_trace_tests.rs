@@ -1,5 +1,7 @@
 //! Feature 67: the public fallible API returns an errstacks trace.
 
+#![cfg(feature = "ssh2")]
+
 use foundation_sshkit::powershell::ps_exec;
 use foundation_sshkit::SshKitError;
 

@@ -84,8 +84,8 @@ Publish operator examples with the release that supports them.
 
 The two operator workflows have one guide each:
 
-- [Register an existing named host slave](../../../../../backends/foundation_sandbox/docs/guides/how-to-register-a-named-host-slave.md).
-- [Create a named host slave on the control-plane host](../../../../../backends/foundation_sandbox/docs/guides/how-to-create-a-named-host-slave.md).
+- [Register an existing named host slave](../../../../../backends/foundation_sandbox/docs/guides/hosts/how-to-register-a-named-host-slave.md).
+- [Create a named host slave on the control-plane host](../../../../../backends/foundation_sandbox/docs/guides/local/how-to-create-a-named-host-slave.md).
 
 The sandbox guide index links both guides.
 The guides state the prerequisites, the machine for each step, the shortest commands, the

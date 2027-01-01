@@ -1,8 +1,265 @@
-//! Headless, themeable layout primitives for `Settings` pages.
+//! Headless, themeable layout primitives and reusable state for `Settings` pages.
 
-use alloc::{borrow::Cow, format, vec, vec::Vec};
+use alloc::{
+    borrow::Cow,
+    format,
+    string::{String, ToString},
+    vec,
+    vec::Vec,
+};
 
 use foundation_ui_traits::{Html, HtmlText};
+
+/// Return true when `normalized_query` is empty or matches any lowercase keyword.
+#[must_use]
+pub fn matches_settings_query(keywords: &[&str], normalized_query: &str) -> bool {
+    normalized_query.is_empty() || keywords.iter().any(|text| text.contains(normalized_query))
+}
+
+/// Visual container variant for a [`SettingsGroup`].
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum SettingsGroupVariant {
+    /// Plain container with no extra border or fill.
+    Normal,
+    /// Outlined container around group rows.
+    #[default]
+    Outline,
+    /// Filled surface container around group rows.
+    Fill,
+}
+
+impl SettingsGroupVariant {
+    /// Return the utility class name for this group variant.
+    #[must_use]
+    pub const fn class(self) -> &'static str {
+        match self {
+            Self::Normal => "settings-group-normal",
+            Self::Outline => "settings-group-outline",
+            Self::Fill => "settings-group-fill",
+        }
+    }
+}
+
+/// Density size for a [`SettingsGroup`].
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum SettingsGroupSize {
+    /// Default medium padding.
+    #[default]
+    Medium,
+    /// Compact padding.
+    Small,
+    /// Extra-compact padding.
+    XSmall,
+}
+
+impl SettingsGroupSize {
+    /// Return the utility class name for this group size.
+    #[must_use]
+    pub const fn class(self) -> &'static str {
+        match self {
+            Self::Medium => "settings-group-size-medium",
+            Self::Small => "settings-group-size-small",
+            Self::XSmall => "settings-group-size-xsmall",
+        }
+    }
+}
+
+/// Reusable state for a setting value that tracks dirtiness and supports reset to default.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ResettableSetting<T> {
+    value: T,
+    default: T,
+}
+
+impl<T: Clone + PartialEq> ResettableSetting<T> {
+    /// Create a resettable setting initialized to its default value.
+    #[must_use]
+    pub fn new(default: T) -> Self {
+        Self {
+            value: default.clone(),
+            default,
+        }
+    }
+
+    /// Return the current value.
+    #[must_use]
+    pub const fn value(&self) -> &T {
+        &self.value
+    }
+
+    /// Return the default value.
+    #[must_use]
+    pub const fn default_value(&self) -> &T {
+        &self.default
+    }
+
+    /// Replace the current value.
+    pub fn set(&mut self, value: T) {
+        self.value = value;
+    }
+
+    /// Return true when the current value differs from its default.
+    #[must_use]
+    pub fn is_modified(&self) -> bool {
+        self.value != self.default
+    }
+
+    /// Return true when reset is enabled and the current value differs from its default.
+    #[must_use]
+    pub fn can_reset(&self, resettable_enabled: bool) -> bool {
+        resettable_enabled && self.is_modified()
+    }
+
+    /// Restore the default value and return true when a change occurred.
+    pub fn reset(&mut self) -> bool {
+        if self.value == self.default {
+            return false;
+        }
+        self.value = self.default.clone();
+        true
+    }
+}
+
+/// Reusable navigation, expansion, search query, and reveal state for a [`SettingsPage`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SettingsNavigationState<P> {
+    page: P,
+    active_group: Option<&'static str>,
+    query: String,
+    expanded_pages: Vec<P>,
+    focus_target: Option<&'static str>,
+}
+
+impl<P: Copy + Eq> SettingsNavigationState<P> {
+    /// Create navigation state starting on `initial_page`.
+    #[must_use]
+    pub fn new(initial_page: P) -> Self {
+        Self {
+            page: initial_page,
+            active_group: None,
+            query: String::new(),
+            expanded_pages: Vec::new(),
+            focus_target: None,
+        }
+    }
+
+    /// Mark `page` expanded during construction.
+    #[must_use]
+    pub fn with_expanded(mut self, page: P) -> Self {
+        self.set_expanded(page, true);
+        self
+    }
+
+    /// Return the selected page.
+    #[must_use]
+    pub const fn page(&self) -> P {
+        self.page
+    }
+
+    /// Return the selected subgroup identifier, if any.
+    #[must_use]
+    pub const fn active_group(&self) -> Option<&'static str> {
+        self.active_group
+    }
+
+    /// Return the active subgroup when no search query is active.
+    #[must_use]
+    pub fn effective_group(&self) -> Option<&'static str> {
+        if self.normalized_query().is_empty() {
+            self.active_group
+        } else {
+            None
+        }
+    }
+
+    /// Return the raw search query text.
+    #[must_use]
+    pub fn query(&self) -> &str {
+        &self.query
+    }
+
+    /// Return the trimmed, lowercase search query for matching.
+    #[must_use]
+    pub fn normalized_query(&self) -> String {
+        self.query.trim().to_ascii_lowercase()
+    }
+
+    /// Update the search query and clear any active subgroup filter.
+    pub fn set_query(&mut self, query: impl AsRef<str>) {
+        self.query = query.as_ref().to_string();
+        self.active_group = None;
+    }
+
+    /// Clear the search query.
+    pub fn clear_query(&mut self) {
+        self.query.clear();
+    }
+
+    /// Return true when `page` is expanded in the navigation sidebar.
+    #[must_use]
+    pub fn is_expanded(&self, page: P) -> bool {
+        self.expanded_pages.contains(&page)
+    }
+
+    /// Set whether `page` is expanded in the navigation sidebar.
+    pub fn set_expanded(&mut self, page: P, expanded: bool) {
+        if expanded {
+            if !self.expanded_pages.contains(&page) {
+                self.expanded_pages.push(page);
+            }
+        } else {
+            self.expanded_pages.retain(|item| *item != page);
+        }
+    }
+
+    /// Select `page`. When `expandable` is true, selecting the active top-level page toggles expansion.
+    pub fn select_page(&mut self, page: P, expandable: bool) {
+        if expandable {
+            let toggle = self.page == page && self.active_group.is_none();
+            let expanded = !toggle || !self.is_expanded(page);
+            self.set_expanded(page, expanded);
+        }
+        self.page = page;
+        self.active_group = None;
+    }
+
+    /// Select `group` within `page` and expand `page`.
+    pub fn select_group(&mut self, page: P, group: &'static str) {
+        self.page = page;
+        self.set_expanded(page, true);
+        self.active_group = Some(group);
+    }
+
+    /// Resolve which page to display for the active search query.
+    #[must_use]
+    pub fn displayed_page(&self, pages: &[P], page_has_matches: impl Fn(P, &str) -> bool) -> P {
+        let needle = self.normalized_query();
+        if needle.is_empty() || page_has_matches(self.page, &needle) {
+            return self.page;
+        }
+        pages
+            .iter()
+            .copied()
+            .find(|&candidate| page_has_matches(candidate, &needle))
+            .unwrap_or(self.page)
+    }
+
+    /// Return the toolbar or control focus target, if any.
+    #[must_use]
+    pub const fn focus_target(&self) -> Option<&'static str> {
+        self.focus_target
+    }
+
+    /// Set the focus target identifier.
+    pub const fn set_focus_target(&mut self, target: Option<&'static str>) {
+        self.focus_target = target;
+    }
+
+    /// Clear the focus target identifier.
+    pub const fn clear_focus_target(&mut self) {
+        self.focus_target = None;
+    }
+}
 
 fn text_node(id: HtmlText, classes: Option<&Cow<'static, str>>, content: HtmlText) -> Html {
     let mut attributes = vec![("id".into(), id)];
@@ -370,6 +627,8 @@ pub struct SettingsGroup {
     title_classes: Option<Cow<'static, str>>,
     description_classes: Option<Cow<'static, str>>,
     box_classes: Option<Cow<'static, str>>,
+    variant: Option<SettingsGroupVariant>,
+    size: Option<SettingsGroupSize>,
     spacing: Cow<'static, str>,
     items_spacing: Cow<'static, str>,
 }
@@ -387,6 +646,8 @@ impl SettingsGroup {
             title_classes: None,
             description_classes: None,
             box_classes: None,
+            variant: None,
+            size: None,
             spacing: Cow::Borrowed("8"),
             items_spacing: Cow::Borrowed("12"),
         }
@@ -434,6 +695,20 @@ impl SettingsGroup {
         self
     }
 
+    /// Apply a typed visual container variant class to the items box container.
+    #[must_use]
+    pub const fn with_variant(mut self, variant: SettingsGroupVariant) -> Self {
+        self.variant = Some(variant);
+        self
+    }
+
+    /// Apply a typed density size class to the items box container.
+    #[must_use]
+    pub const fn with_size(mut self, size: SettingsGroupSize) -> Self {
+        self.size = Some(size);
+        self
+    }
+
     /// Set the spacing between the heading, items box, and optional footer.
     #[must_use]
     pub fn with_spacing(mut self, spacing: impl Into<Cow<'static, str>>) -> Self {
@@ -464,12 +739,24 @@ impl SettingsGroup {
                 description.clone(),
             ));
         }
+        let composed_box_classes: Option<Cow<'static, str>> = {
+            let parts: Vec<&str> = [
+                self.variant.map(SettingsGroupVariant::class),
+                self.size.map(SettingsGroupSize::class),
+                self.box_classes.as_deref(),
+            ]
+            .into_iter()
+            .flatten()
+            .filter(|value| !value.is_empty())
+            .collect();
+            (!parts.is_empty()).then(|| Cow::Owned(parts.join(" ")))
+        };
         children.push(stack_node(
             Some(format!("{}-box", self.id).into()),
             None,
             None,
             Some(&self.items_spacing),
-            self.box_classes.as_ref(),
+            composed_box_classes.as_ref(),
             items,
         ));
         if let Some(footer) = &self.footer {
@@ -501,6 +788,8 @@ pub struct SettingsItem {
     copy_classes: Option<Cow<'static, str>>,
     title_classes: Option<Cow<'static, str>>,
     description_classes: Option<Cow<'static, str>>,
+    highlighted: bool,
+    dimmed: bool,
     divider: Option<Html>,
 }
 
@@ -521,6 +810,8 @@ impl SettingsItem {
             copy_classes: None,
             title_classes: None,
             description_classes: None,
+            highlighted: false,
+            dimmed: false,
             divider: None,
         }
     }
@@ -602,6 +893,20 @@ impl SettingsItem {
         self
     }
 
+    /// Highlight this setting row as a revealed search or navigation target.
+    #[must_use]
+    pub const fn with_highlighted(mut self, highlighted: bool) -> Self {
+        self.highlighted = highlighted;
+        self
+    }
+
+    /// Dim this setting row when sibling controls are locked or disabled.
+    #[must_use]
+    pub const fn with_dimmed(mut self, dimmed: bool) -> Self {
+        self.dimmed = dimmed;
+        self
+    }
+
     /// Append an optional divider node after the setting item row.
     #[must_use]
     pub fn with_divider(mut self, divider: Html) -> Self {
@@ -629,6 +934,19 @@ impl SettingsItem {
             )
         });
 
+        let composed_utility_classes: Option<Cow<'static, str>> = {
+            let parts: Vec<&str> = [
+                self.utility_classes.as_deref(),
+                self.highlighted.then_some("kit-combo-highlight"),
+                self.dimmed.then_some("kit-carousel-dim"),
+            ]
+            .into_iter()
+            .flatten()
+            .filter(|value| !value.is_empty())
+            .collect();
+            (!parts.is_empty()).then(|| Cow::Owned(parts.join(" ")))
+        };
+
         match self.layout {
             SettingsItemLayout::Horizontal => {
                 let mut copy_children = Vec::with_capacity(2);
@@ -651,7 +969,7 @@ impl SettingsItem {
                     Some("horizontal"),
                     Some("center"),
                     Some(spacing),
-                    self.utility_classes.as_ref(),
+                    composed_utility_classes.as_ref(),
                     vec![copy, control],
                 );
                 match &self.divider {
@@ -678,7 +996,7 @@ impl SettingsItem {
                     None,
                     None,
                     Some(spacing),
-                    self.utility_classes.as_ref(),
+                    composed_utility_classes.as_ref(),
                     children,
                 )
             }

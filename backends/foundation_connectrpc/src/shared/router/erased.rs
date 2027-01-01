@@ -34,7 +34,9 @@ use crate::shared::interceptor::{
     StreamCall, StreamingHandlerFunc, UnaryCall, UnaryFunc, UnaryReply,
 };
 use crate::shared::message::{Request, Response};
-use crate::shared::transport::{BoxFuture, HandlerConn, MessageSink, MessageSource};
+use crate::shared::transport::{
+    BoxFuture, FrameMiddleware, HandlerConn, MessageSink, MessageSource, TypedMiddleware,
+};
 
 /// A boxed stream of decoded requests handed to a client-/bidi-streaming handler.
 /// Boxed so the registration signature can name the input type (our internal
@@ -162,6 +164,9 @@ impl StreamHandlerImpl {
 pub(crate) fn unary_handler<Req, Res, F, Fut>(
     codecs: Arc<ProcedureCodecs<Req, Res>>,
     handler: F,
+    frame_mw: Vec<Arc<dyn FrameMiddleware>>,
+    typed_req_mw: Vec<Arc<dyn TypedMiddleware<Req>>>,
+    typed_res_mw: Vec<Arc<dyn TypedMiddleware<Res>>>,
 ) -> UnaryFunc
 where
     Req: Send + 'static,
@@ -170,17 +175,36 @@ where
     Fut: Future<Output = ConnectResult<Response<Res>>> + Send + 'static,
 {
     let handler = Arc::new(handler);
+    let frame_mw = Arc::new(frame_mw);
+    let typed_req_mw = Arc::new(typed_req_mw);
+    let typed_res_mw = Arc::new(typed_res_mw);
     Arc::new(move |ctx: RpcCtx, call: UnaryCall| {
         let codecs = codecs.clone();
         let handler = handler.clone();
+        let frame_mw = frame_mw.clone();
+        let typed_req_mw = typed_req_mw.clone();
+        let typed_res_mw = typed_res_mw.clone();
         Box::pin(async move {
             let request_codec = codecs.for_request(&call.codec_name)?;
             let response_codec = codecs.for_response(&call.codec_name)?;
-            let msg = request_codec.unmarshal(call.frame)?;
+            let mut in_frame = call.frame;
+            for mw in frame_mw.iter() {
+                in_frame = mw.on_receive(in_frame, &call.headers)?;
+            }
+            let mut msg = request_codec.unmarshal(in_frame)?;
+            for mw in typed_req_mw.iter() {
+                mw.on_receive(&mut msg)?;
+            }
             let request =
                 Request::with_parts(msg, ctx.spec().clone(), ctx.peer().clone(), call.headers);
             let (out, headers, trailers) = handler(ctx.clone(), request).await?.into_parts();
-            let frame = response_codec.marshal(&out)?;
+            for mw in typed_res_mw.iter() {
+                mw.on_send(&out)?;
+            }
+            let mut frame = response_codec.marshal(&out)?;
+            for mw in frame_mw.iter() {
+                frame = mw.on_send(frame, &headers)?;
+            }
             Ok(UnaryReply {
                 headers,
                 trailers,
@@ -195,6 +219,9 @@ where
 pub(crate) fn server_stream_handler<Req, Res, S, F, Fut>(
     codecs: Arc<ProcedureCodecs<Req, Res>>,
     handler: F,
+    frame_mw: Vec<Arc<dyn FrameMiddleware>>,
+    typed_req_mw: Vec<Arc<dyn TypedMiddleware<Req>>>,
+    typed_res_mw: Vec<Arc<dyn TypedMiddleware<Res>>>,
 ) -> StreamingHandlerFunc
 where
     Req: Send + 'static,
@@ -204,9 +231,15 @@ where
     Fut: Future<Output = ConnectResult<S>> + Send + 'static,
 {
     let handler = Arc::new(handler);
+    let frame_mw = Arc::new(frame_mw);
+    let typed_req_mw = Arc::new(typed_req_mw);
+    let typed_res_mw = Arc::new(typed_res_mw);
     Arc::new(move |ctx: RpcCtx, call: StreamCall| {
         let codecs = codecs.clone();
         let handler = handler.clone();
+        let frame_mw = frame_mw.clone();
+        let typed_req_mw = typed_req_mw.clone();
+        let typed_res_mw = typed_res_mw.clone();
         Box::pin(async move {
             let request_codec = codecs.for_request(&call.codec_name)?;
             let response_codec = codecs.for_response(&call.codec_name)?;
@@ -214,13 +247,26 @@ where
             let (receiver, sender) = call.conn.split();
 
             let mut source = MessageSource::new(receiver, request_codec, headers.clone());
+            for mw in frame_mw.iter() {
+                source = source.with_frame_middleware(Arc::clone(mw));
+            }
+            for mw in typed_req_mw.iter() {
+                source = source.with_typed_middleware(Arc::clone(mw));
+            }
             let req = source.receive().await?.ok_or_else(|| {
                 ConnectError::invalid_argument("server-stream requires exactly one request message")
             })?;
-            let request = Request::with_parts(req, ctx.spec().clone(), ctx.peer().clone(), headers);
+            let request =
+                Request::with_parts(req, ctx.spec().clone(), ctx.peer().clone(), headers.clone());
 
             let stream = handler(ctx.clone(), request).await?;
-            let mut sink = MessageSink::new(sender, response_codec);
+            let mut sink = MessageSink::new(sender, response_codec).with_headers(headers);
+            for mw in frame_mw.iter() {
+                sink = sink.with_frame_middleware(Arc::clone(mw));
+            }
+            for mw in typed_res_mw.iter() {
+                sink = sink.with_typed_middleware(Arc::clone(mw));
+            }
             let mut stream = Box::pin(stream);
             while let Some(item) = stream.next().await {
                 match item {
@@ -238,6 +284,9 @@ where
 pub(crate) fn client_stream_handler<Req, Res, F, Fut>(
     codecs: Arc<ProcedureCodecs<Req, Res>>,
     handler: F,
+    frame_mw: Vec<Arc<dyn FrameMiddleware>>,
+    typed_req_mw: Vec<Arc<dyn TypedMiddleware<Req>>>,
+    typed_res_mw: Vec<Arc<dyn TypedMiddleware<Res>>>,
 ) -> StreamingHandlerFunc
 where
     Req: Send + 'static,
@@ -246,21 +295,39 @@ where
     Fut: Future<Output = ConnectResult<Response<Res>>> + Send + 'static,
 {
     let handler = Arc::new(handler);
+    let frame_mw = Arc::new(frame_mw);
+    let typed_req_mw = Arc::new(typed_req_mw);
+    let typed_res_mw = Arc::new(typed_res_mw);
     Arc::new(move |ctx: RpcCtx, call: StreamCall| {
         let codecs = codecs.clone();
         let handler = handler.clone();
+        let frame_mw = frame_mw.clone();
+        let typed_req_mw = typed_req_mw.clone();
+        let typed_res_mw = typed_res_mw.clone();
         Box::pin(async move {
             let request_codec = codecs.for_request(&call.codec_name)?;
             let response_codec = codecs.for_response(&call.codec_name)?;
             let headers = call.conn.request_headers().clone();
             let (receiver, sender) = call.conn.split();
 
-            let source = MessageSource::new(receiver, request_codec, headers);
+            let mut source = MessageSource::new(receiver, request_codec, headers);
+            for mw in frame_mw.iter() {
+                source = source.with_frame_middleware(Arc::clone(mw));
+            }
+            for mw in typed_req_mw.iter() {
+                source = source.with_typed_middleware(Arc::clone(mw));
+            }
             let req_stream = source_into_stream(source);
             let (out, resp_headers, trailers) =
                 handler(ctx.clone(), req_stream).await?.into_parts();
 
             let mut sink = MessageSink::new(sender, response_codec);
+            for mw in frame_mw.iter() {
+                sink = sink.with_frame_middleware(Arc::clone(mw));
+            }
+            for mw in typed_res_mw.iter() {
+                sink = sink.with_typed_middleware(Arc::clone(mw));
+            }
             sink.set_headers(resp_headers).await?;
             sink.send(out).await?;
             sink.close(trailers).await
@@ -273,6 +340,9 @@ where
 pub(crate) fn bidi_stream_handler<Req, Res, S, F, Fut>(
     codecs: Arc<ProcedureCodecs<Req, Res>>,
     handler: F,
+    frame_mw: Vec<Arc<dyn FrameMiddleware>>,
+    typed_req_mw: Vec<Arc<dyn TypedMiddleware<Req>>>,
+    typed_res_mw: Vec<Arc<dyn TypedMiddleware<Res>>>,
 ) -> StreamingHandlerFunc
 where
     Req: Send + 'static,
@@ -282,20 +352,38 @@ where
     Fut: Future<Output = ConnectResult<S>> + Send + 'static,
 {
     let handler = Arc::new(handler);
+    let frame_mw = Arc::new(frame_mw);
+    let typed_req_mw = Arc::new(typed_req_mw);
+    let typed_res_mw = Arc::new(typed_res_mw);
     Arc::new(move |ctx: RpcCtx, call: StreamCall| {
         let codecs = codecs.clone();
         let handler = handler.clone();
+        let frame_mw = frame_mw.clone();
+        let typed_req_mw = typed_req_mw.clone();
+        let typed_res_mw = typed_res_mw.clone();
         Box::pin(async move {
             let request_codec = codecs.for_request(&call.codec_name)?;
             let response_codec = codecs.for_response(&call.codec_name)?;
             let headers = call.conn.request_headers().clone();
             let (receiver, sender) = call.conn.split();
 
-            let source = MessageSource::new(receiver, request_codec, headers);
+            let mut source = MessageSource::new(receiver, request_codec, headers.clone());
+            for mw in frame_mw.iter() {
+                source = source.with_frame_middleware(Arc::clone(mw));
+            }
+            for mw in typed_req_mw.iter() {
+                source = source.with_typed_middleware(Arc::clone(mw));
+            }
             let req_stream = source_into_stream(source);
             let out_stream = handler(ctx.clone(), req_stream).await?;
 
-            let mut sink = MessageSink::new(sender, response_codec);
+            let mut sink = MessageSink::new(sender, response_codec).with_headers(headers);
+            for mw in frame_mw.iter() {
+                sink = sink.with_frame_middleware(Arc::clone(mw));
+            }
+            for mw in typed_res_mw.iter() {
+                sink = sink.with_typed_middleware(Arc::clone(mw));
+            }
             let mut out_stream = Box::pin(out_stream);
             while let Some(item) = out_stream.next().await {
                 match item {

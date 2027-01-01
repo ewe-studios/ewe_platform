@@ -88,6 +88,7 @@ impl TableRow {
             return None;
         }
         let mut row = table_row();
+        row.attributes.push(("width".into(), "100%".into()));
         row.attributes.push(("spacing".into(), "0".into()));
         row.attributes.push(("align".into(), "center".into()));
         row.attributes.push(("id".into(), self.name.into()));
@@ -129,7 +130,12 @@ impl<const COLUMNS: usize> Table<COLUMNS> {
             groups
                 .iter()
                 .map(|group| {
-                    TableCell::new(group.name.clone(), group.label.clone()).with_span(group.span)
+                    let mut cell = TableCell::new(group.name.clone(), group.label.clone())
+                        .with_span(group.span);
+                    if let Some(style) = &group.style {
+                        cell = cell.with_cell_style(style.clone());
+                    }
+                    cell
                 })
                 .collect::<Vec<_>>()
         } else {
@@ -137,7 +143,11 @@ impl<const COLUMNS: usize> Table<COLUMNS> {
                 .iter()
                 .enumerate()
                 .map(|(index, label)| {
-                    TableCell::new(format!("{header_name}-{index}"), label.clone())
+                    let mut cell = TableCell::new(format!("{header_name}-{index}"), label.clone());
+                    if let Some(styles) = &self.header_styles {
+                        cell = cell.with_cell_style(styles[index].clone());
+                    }
+                    cell
                 })
                 .collect()
         };
@@ -148,6 +158,7 @@ impl<const COLUMNS: usize> Table<COLUMNS> {
             "static-table grouped-table"
         };
         grid.attributes.push(("class".into(), classes.into()));
+        grid.attributes.push(("width".into(), "100%".into()));
         grid.attributes.push(("spacing".into(), "0".into()));
         grid.children.push(
             TableRow::new(header_name.to_owned(), headings)

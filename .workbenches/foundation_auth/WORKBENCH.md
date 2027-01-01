@@ -10,18 +10,19 @@ stack: [rust]
 ## Purpose
 
 See [GOAL.md](GOAL.md).
-This workbench holds the moved `98-foundation-auth-platform` specification.
-It guides external authentication and secrets research for `foundation_auth` and a future `foundation_secrets` crate.
+This workbench owns both `foundation_auth` and `foundation_secrets`, plus authentication email delivery in `foundation_email`.
+Both crates share secret vault pointers, `SecretBag` loading, Cloudflare Workers boundaries, and `ewe_sandbox` deployment workflows.
+It holds the moved `98-foundation-auth-platform` specification and guides both crates through Release 01 closure.
 
 ## Order
 
 | Step | Unit | Kind | Depends on | Checks |
 | --- | --- | --- | --- | --- |
-| 01 | [External authentication and secrets research](tasks/02-external-auth-and-secrets-research/task.md) | task | None | `research-approval` (active now; pauses story work) |
-| 02 | [Map the feature matrix](tasks/01-map-the-feature-matrix/task.md) | task | None | `01-feature-map` |
-| 03 | [Become the sole platform owner](stories/00-platform-ownership/STORY.md) | story | 01, 02 | `10-stack-rust`, `02-docs`, `03-scenario-parity` (paused) |
-| 04 | [Give people access to their tenant](stories/02-company-access/STORY.md) | story | 03 | `10-stack-rust`, `02-docs`, `03-scenario-parity` (paused) |
-| 05 | [Sign in to a tenant app](stories/03-company-application-sign-in/STORY.md) | story | 04 | `10-stack-rust`, `02-docs`, `03-scenario-parity` (paused) |
+| 01 | [External authentication and secrets research](tasks/02-external-auth-and-secrets-research/task.md) | task | None | `research-approval` (completed) |
+| 02 | [Map the feature matrix](tasks/01-map-the-feature-matrix/task.md) | task | None | `01-feature-map` (completed) |
+| 03 | [Become the sole platform owner](stories/00-platform-ownership/STORY.md) | story | 01, 02 | `10-stack-rust`, `02-docs`, `03-scenario-parity` |
+| 04 | [Give people access to their tenant](stories/02-company-access/STORY.md) | story | 03 | `10-stack-rust`, `02-docs`, `03-scenario-parity` |
+| 05 | [Sign in to a tenant app](stories/03-company-application-sign-in/STORY.md) | story | 04 | `10-stack-rust`, `02-docs`, `03-scenario-parity` |
 
 Update this table when the order changes. The coordinator runs the first unit whose prerequisites are complete.
 
@@ -56,7 +57,7 @@ Resolve paths from the `.agents/ewe-skills/skills/` directory.
 
 ## Rust runtime
 
-`Unconfirmed` (recommend Valtron during technical discussion).
+`Valtron` (confirmed by project rules and verified across all 61 asynchronous `#[scenario]` tests in `multitenancy_specs` using `#[valtron::test]`).
 
 ## Gates
 
@@ -72,8 +73,10 @@ Resolve paths from the `.agents/ewe-skills/skills/` directory.
 
 ## Current focus
 
-Story work (`00-platform-ownership`, `02-company-access`, `03-company-application-sign-in`) pauses after Gherkin features and service trait skeletons.
-Active task: `02-external-auth-and-secrets-research`.
+Pull Request (PR) `#3064` merges Waves 1 through 4 into `master`.
+PR `#3090` carries Waves 5 through 9 (`foundation_secrets`, isolated vaults, Worker, Command-Line Interface (CLI), Welcome SuperAdmin gate, `Binding::SendEmail`, and social adapters) into `master`.
+Next waves unify `foundation_auth` and `foundation_secrets` in the three-Worker hybrid runtime, `SecretBag`, `ewe_sandbox` manifest auto-discovery, and Release 01 story closure.
+See [progress.md](progress.md) for the complete handover plan, locked decisions, open questions, and ordered remaining waves.
 
 ## Notes
 

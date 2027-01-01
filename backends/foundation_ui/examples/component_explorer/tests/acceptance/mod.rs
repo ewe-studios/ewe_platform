@@ -43,6 +43,9 @@ mod checkbox;
 #[path = "controls/clipboard/live.rs"]
 mod clipboard;
 #[cfg(feature = "server")]
+#[path = "controls/collapsible/live.rs"]
+mod collapsible;
+#[cfg(feature = "server")]
 mod collection;
 #[cfg(feature = "server")]
 #[path = "controls/color_picker/mod.rs"]
@@ -54,14 +57,23 @@ mod color_picker_sheet;
 #[path = "controls/combobox/mod.rs"]
 mod combobox;
 #[cfg(feature = "server")]
+#[path = "controls/datatable/live.rs"]
+mod datatable;
+#[cfg(feature = "server")]
 #[path = "controls/date_picker/live.rs"]
 mod date_picker;
+#[cfg(feature = "server")]
+#[path = "controls/description_list/live.rs"]
+mod description_list;
 #[cfg(feature = "server")]
 #[path = "controls/dialog/live.rs"]
 mod dialog;
 #[cfg(feature = "server")]
 #[path = "controls/diff/live.rs"]
 mod diff;
+#[cfg(feature = "server")]
+#[path = "controls/dock/live.rs"]
+mod dock;
 #[cfg(feature = "server")]
 #[path = "controls/dropdown_button/live.rs"]
 mod dropdown_button;
@@ -72,13 +84,43 @@ mod editor;
 #[path = "controls/editor_diff/live.rs"]
 mod editor_diff;
 #[cfg(feature = "server")]
+#[path = "controls/empty/live.rs"]
+mod empty;
+#[cfg(feature = "server")]
 mod focus_fixture;
 #[cfg(feature = "server")]
 #[path = "controls/form/live.rs"]
 mod form;
 #[cfg(feature = "server")]
+#[path = "controls/grid_layout/live.rs"]
+mod grid_layout;
+#[cfg(feature = "server")]
+#[path = "controls/group_box/live.rs"]
+mod group_box;
+#[cfg(feature = "server")]
+#[path = "controls/hover_card/live.rs"]
+mod hover_card;
+#[cfg(feature = "server")]
+#[path = "controls/icon/live.rs"]
+mod icon;
+#[cfg(feature = "server")]
+#[path = "controls/image/live.rs"]
+mod image;
+#[cfg(feature = "server")]
 #[path = "controls/input/live.rs"]
 mod input;
+#[cfg(feature = "server")]
+#[path = "controls/input_group/live.rs"]
+mod input_group;
+#[cfg(feature = "server")]
+#[path = "controls/kbd/live.rs"]
+mod kbd;
+#[cfg(feature = "server")]
+#[path = "controls/label/live.rs"]
+mod label;
+#[cfg(feature = "server")]
+#[path = "controls/link/live.rs"]
+mod link;
 #[cfg(feature = "server")]
 #[path = "controls/menu/live.rs"]
 mod menu;
@@ -86,7 +128,16 @@ mod menu;
 #[path = "controls/notification/live.rs"]
 mod notification;
 #[cfg(feature = "server")]
+#[path = "controls/number_input/live.rs"]
+mod number_input;
+#[cfg(feature = "server")]
 mod order;
+#[cfg(feature = "server")]
+#[path = "controls/otp_input/live.rs"]
+mod otp_input;
+#[cfg(feature = "server")]
+#[path = "controls/pagination/live.rs"]
+mod pagination;
 #[cfg(feature = "server")]
 #[path = "controls/picker/live.rs"]
 mod picker;
@@ -94,11 +145,20 @@ mod picker;
 #[path = "controls/popover/live.rs"]
 mod popover;
 #[cfg(feature = "server")]
+#[path = "controls/progress/live.rs"]
+mod progress;
+#[cfg(feature = "server")]
 #[path = "controls/radio/live.rs"]
 mod radio;
 #[cfg(feature = "server")]
+#[path = "controls/rating/live.rs"]
+mod rating;
+#[cfg(feature = "server")]
 #[path = "controls/select/live.rs"]
 mod select;
+#[cfg(feature = "server")]
+#[path = "controls/separator/live.rs"]
+mod separator;
 #[cfg(feature = "server")]
 mod settings;
 #[cfg(feature = "server")]
@@ -110,8 +170,23 @@ mod shell;
 #[cfg(feature = "android-acceptance")]
 mod shell_scroll_android;
 #[cfg(feature = "server")]
+#[path = "controls/shimmer/live.rs"]
+mod shimmer;
+#[cfg(feature = "server")]
+#[path = "controls/sidebar/live.rs"]
+mod sidebar;
+#[cfg(feature = "server")]
+#[path = "controls/skeleton/live.rs"]
+mod skeleton;
+#[cfg(feature = "server")]
 #[path = "controls/slider/live.rs"]
 mod slider;
+#[cfg(feature = "server")]
+#[path = "controls/spinner/live.rs"]
+mod spinner;
+#[cfg(feature = "server")]
+#[path = "controls/stepper/live.rs"]
+mod stepper;
 #[cfg(feature = "server")]
 mod stories;
 #[cfg(feature = "server")]
@@ -125,6 +200,18 @@ mod table;
 #[cfg(feature = "server")]
 #[path = "controls/tabs/live.rs"]
 mod tabs;
+#[cfg(feature = "server")]
+#[path = "controls/tag/live.rs"]
+mod tag;
+#[cfg(feature = "server")]
+#[path = "controls/textarea/live.rs"]
+mod textarea;
+#[cfg(feature = "server")]
+#[path = "controls/time_field/live.rs"]
+mod time_field;
+#[cfg(feature = "server")]
+#[path = "controls/toggle/live.rs"]
+mod toggle;
 #[cfg(feature = "server")]
 #[path = "controls/tooltip/live.rs"]
 mod tooltip;

@@ -3,7 +3,7 @@
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 
-use flate2::{read::GzDecoder, write::GzEncoder, Compression};
+use flate2::{read::GzDecoder, write::GzEncoder, Compression, GzBuilder};
 use foundation_nativeapis::shared::vfs::{
     OpenMode, VfsDirectory, VfsFile, VfsFileSystem, VfsFileType,
 };
@@ -423,6 +423,9 @@ pub(super) fn package<F: VfsFileSystem, T: VfsFileSystem>(
             return Ok(result);
         }
     }
+    if let DeployInput::Systemd { source, .. } = input {
+        return package_systemd(fs, stage, source, target, writer, limits);
+    }
     let mut tar = tar::Builder::new(GzEncoder::new(writer, Compression::default()));
     let result = match input {
         DeployInput::Preset { project, .. } => {
@@ -483,12 +486,73 @@ pub(super) fn package<F: VfsFileSystem, T: VfsFileSystem>(
             )?;
             statement
         }
+        DeployInput::Systemd { .. } => {
+            return Err(invalid("systemd archive should have been packaged already"));
+        }
     };
     tar.into_inner()?.finish()?.flush()?;
     Ok((
         result,
         digest(regular(stage, target)?, limits.max_unpack_bytes)?,
     ))
+}
+
+fn package_systemd<F: VfsFileSystem, T: VfsFileSystem>(
+    fs: &F,
+    stage: &T,
+    source: &Path,
+    target: &str,
+    writer: Cursor<T::File>,
+    limits: &SandboxLimits,
+) -> io::Result<(WorkloadManifest, WorkloadMember)> {
+    let path = source_path(source)?;
+    if fs.stat(&path).map_err(io::Error::other)?.file_type == VfsFileType::Regular {
+        return forward_systemd_archive(fs, stage, &path, target, writer, limits);
+    }
+    let encoder = GzBuilder::new()
+        .mtime(0)
+        .write(writer, Compression::default());
+    let mut tar = tar::Builder::new(encoder);
+    let mut budget = Budget {
+        bytes: limits.max_unpack_bytes,
+        entries: limits.max_unpack_entries,
+        path_bytes: limits.max_unpack_path_bytes,
+    };
+    walk(&mut tar, fs, &path, &path, &mut budget, false)?;
+    tar.into_inner()?.finish()?.flush()?;
+    let descriptor = digest(regular(stage, target)?, limits.max_unpack_bytes)?;
+    let empty_manifest = WorkloadManifest {
+        sandboxfile_sha256: String::new(),
+        startup: Vec::new(),
+        service_port: None,
+        guest: None,
+        worker: None,
+    };
+    Ok((empty_manifest, descriptor))
+}
+
+fn forward_systemd_archive<F: VfsFileSystem, T: VfsFileSystem>(
+    fs: &F,
+    stage: &T,
+    path: &str,
+    target: &str,
+    mut writer: Cursor<T::File>,
+    limits: &SandboxLimits,
+) -> io::Result<(WorkloadManifest, WorkloadMember)> {
+    let mut reader =
+        Cursor::new(regular(fs, path)?).take(limits.max_unpack_bytes.saturating_add(1));
+    io::copy(&mut reader, &mut writer)?;
+    writer.flush()?;
+    drop(writer);
+    let descriptor = digest(regular(stage, target)?, limits.max_unpack_bytes)?;
+    let empty_manifest = WorkloadManifest {
+        sandboxfile_sha256: String::new(),
+        startup: Vec::new(),
+        service_port: None,
+        guest: None,
+        worker: None,
+    };
+    Ok((empty_manifest, descriptor))
 }
 
 fn forward_archive<F: VfsFileSystem, T: VfsFileSystem>(

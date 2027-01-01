@@ -758,7 +758,7 @@ impl Drop for WorkloadTestDirectory {
 
 #[cfg(feature = "workload-delivery")]
 mod receipt_replay {
-    // See ../../docs/guides/how-to-deploy-a-remote-workload.md#check-an-activation-after-the-client-stops-waiting.
+    // See ../../docs/guides/hosts/how-to-deploy-a-remote-workload.md#check-an-activation-after-the-client-stops-waiting.
     use super::*;
     use foundation_sandbox::native::{
         host::native_host_file_system, serve::start_bound, workload_receive::NativeWorkloads,

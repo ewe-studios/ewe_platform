@@ -9,9 +9,9 @@ use super::{
     live_protocol::{Check, Input, LiveShellPanel},
     live_spec::{run_scenario, Scenario},
 };
-use crate::support::android::AndroidExplorerDriver;
+use crate::support::android::{AndroidExplorerConfig, AndroidExplorerDriver};
 
-const ANDROID_SCROLL_STEPS: usize = 8;
+const ANDROID_SCROLL_STEPS: usize = 20;
 
 struct AndroidShell {
     driver: AndroidExplorerDriver,
@@ -19,7 +19,9 @@ struct AndroidShell {
 
 impl AndroidShell {
     fn open(mode: VisualRenderMode) -> Self {
-        let mut driver = AndroidExplorerDriver::launch(mode)
+        let mut config = AndroidExplorerConfig::from_env();
+        config.ui = config.ui.with_max_scroll_steps(24);
+        let mut driver = AndroidExplorerDriver::launch_with_config(mode, config)
             .unwrap_or_else(|error| panic!("Launch Android explorer ({}): {error}", mode.slug()));
         driver
             .open_component("Shell")
@@ -43,10 +45,10 @@ impl AndroidShell {
         }
     }
 
-    fn try_scroll_into_viewport(&self, id: &str) -> Option<AndroidUiNode> {
+    fn ensure_visible(&self, id: &str) -> AndroidUiNode {
         if let Ok(Some(node)) = self.driver.node(id) {
             if Self::is_in_viewport(&node) {
-                return Some(node);
+                return node;
             }
             if node.is_visible() && node.bounds.top < 0 {
                 for _ in 0..ANDROID_SCROLL_STEPS {
@@ -54,16 +56,19 @@ impl AndroidShell {
                     let _ = self.driver.wait_for_settled();
                     if let Ok(Some(updated)) = self.driver.node(id) {
                         if Self::is_in_viewport(&updated) {
-                            return Some(updated);
+                            return updated;
                         }
                     }
                 }
             }
         }
-        let mut node = self.driver.scroll_to(id).ok()?;
+        let mut node = self
+            .driver
+            .scroll_to(id)
+            .unwrap_or_else(|error| panic!("Scroll to Android {id}: {error}"));
         for _ in 0..3 {
             if Self::is_in_viewport(&node) {
-                return Some(node);
+                return node;
             }
             let dy = if node.bounds.top < 0 {
                 -((340 - node.bounds.top).clamp(160, 800))
@@ -78,17 +83,12 @@ impl AndroidShell {
                 }
             }
         }
-        if Self::is_in_viewport(&node) {
-            Some(node)
-        } else {
-            None
-        }
-    }
-
-    fn ensure_visible(&self, id: &str) -> AndroidUiNode {
-        self.try_scroll_into_viewport(id).unwrap_or_else(|| {
-            panic!("Android element {id} remained outside viewport bounds (0..2240)")
-        })
+        assert!(
+            Self::is_in_viewport(&node),
+            "Android element {id} remained outside viewport bounds (0..2240): {:?}",
+            node.bounds
+        );
+        node
     }
 }
 

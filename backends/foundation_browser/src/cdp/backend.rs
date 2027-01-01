@@ -1066,6 +1066,65 @@ impl Backend for CdpBackend<'_> {
         Ok(())
     }
 
+    fn mouse_down_at(&self, x: f64, y: f64) -> Result<()> {
+        self.call(
+            "Input.dispatchMouseEvent",
+            json!({
+                "type": "mousePressed",
+                "x": x,
+                "y": y,
+                "button": "left",
+                "buttons": 1,
+                "clickCount": 1,
+            }),
+        )?;
+        Ok(())
+    }
+
+    fn mouse_move_at(&self, x: f64, y: f64, buttons: u32) -> Result<()> {
+        let button = if buttons & 1 != 0 { "left" } else { "none" };
+        self.call(
+            "Input.dispatchMouseEvent",
+            json!({
+                "type": "mouseMoved",
+                "x": x,
+                "y": y,
+                "button": button,
+                "buttons": buttons,
+            }),
+        )?;
+        Ok(())
+    }
+
+    fn mouse_up_at(&self, x: f64, y: f64) -> Result<()> {
+        self.call(
+            "Input.dispatchMouseEvent",
+            json!({
+                "type": "mouseReleased",
+                "x": x,
+                "y": y,
+                "button": "left",
+                "buttons": 0,
+                "clickCount": 1,
+            }),
+        )?;
+        Ok(())
+    }
+
+    fn mouse_wheel_at(&self, x: f64, y: f64, delta_x: f64, delta_y: f64) -> Result<()> {
+        self.call(
+            "Input.dispatchMouseEvent",
+            json!({
+                "type": "mouseWheel",
+                "x": x,
+                "y": y,
+                "deltaX": delta_x,
+                "deltaY": delta_y,
+            }),
+        )?;
+        Ok(())
+    }
+
     fn hover_at(&self, x: f64, y: f64) -> Result<()> {
         self.call(
             "Input.dispatchMouseEvent",

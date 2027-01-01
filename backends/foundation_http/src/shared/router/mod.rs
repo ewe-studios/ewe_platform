@@ -15,13 +15,20 @@ pub use shared::{RouterHandle, SharedRouter, WeakRouterHandle};
 use foundation_netio::shared::http::SimpleMethod;
 
 pub use method::RouteMethod;
-pub use segments::{ParamStaticValidation, RouteOp, RouteResult, RouteSegment, SegmentType};
+pub use segments::{
+    ParamError, ParamStaticValidation, RouteOp, RouteParams, RouteResult, RouteSegment, SegmentType,
+};
 
 /// Declares the method and paths of a handler.
 pub trait Route {
     const METHOD: SimpleMethod;
     const PATH: &'static str;
     const ALIASES: &'static [&'static str] = &[];
+
+    /// Returns an optional Model Context Protocol (MCP) tool adapter for this route.
+    fn mcp_tool(&self) -> Option<std::sync::Arc<dyn foundation_mcp::McpTool>> {
+        None
+    }
 }
 
 /// Router with a root route segment tree, generic over handler type `S`.
@@ -188,6 +195,17 @@ impl<S> Router<S> {
         self.dispatch_result(method, path).ok()
     }
 
+    /// Dispatch a request and return both the matched handler and [`RouteParams`].
+    ///
+    /// Query strings are stripped from the path before matching.
+    #[must_use]
+    pub fn dispatch_with_params(&self, method: &SimpleMethod, path: &str) -> Option<(S, RouteParams)>
+    where
+        S: Clone,
+    {
+        self.dispatch_result_with_params(method, path).ok()
+    }
+
     /// Dispatch a request and keep the reason of a miss.
     ///
     /// WHY: a path that matches a route node but has no handler for the request
@@ -205,14 +223,34 @@ impl<S> Router<S> {
     where
         S: Clone,
     {
+        self.dispatch_result_with_params(method, path)
+            .map(|(handler, _)| handler)
+    }
+
+    /// Dispatch a request, returning the matched handler and [`RouteParams`],
+    /// or the exact miss reason.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RouteOp::MethodNotAllowed`] when the path matched but the
+    /// method did not. Returns another [`RouteOp`] when no path matched.
+    pub fn dispatch_result_with_params(
+        &self,
+        method: &SimpleMethod,
+        path: &str,
+    ) -> RouteResult<(S, RouteParams)>
+    where
+        S: Clone,
+    {
         let path_without_query = path.split('?').next().unwrap_or(path);
-        match self.root.match_route(method, path_without_query) {
-            Ok(handler) => Ok(handler),
+        match self.root.match_route_with_params(method, path_without_query) {
+            Ok((handler, params)) => Ok((handler, params)),
             // A known path with a wrong method is a 405, not a fallback miss.
             Err(RouteOp::MethodNotAllowed) => Err(RouteOp::MethodNotAllowed),
             Err(_) => self
                 .fallback
                 .clone()
+                .map(|handler| (handler, RouteParams::default()))
                 .ok_or_else(|| RouteOp::NoMatchingRoute(path_without_query.to_string())),
         }
     }

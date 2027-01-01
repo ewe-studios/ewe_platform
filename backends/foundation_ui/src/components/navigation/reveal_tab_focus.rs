@@ -1,7 +1,7 @@
 //! Reusable helpers for nested keyboard focus reveal forms.
 
 use alloc::{
-    borrow::Cow,
+    borrow::{Cow, ToOwned},
     format,
     string::String,
     vec,

@@ -1,4 +1,4 @@
-// See ../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#private-services.
+// See ../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#private-services.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
@@ -178,7 +178,7 @@ async function expectStreamError(response, code, reason) {
   if (reason) assert.match(frames[0].message.error.message, reason);
 }
 
-// See ../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-a-rejected-upload.
+// See ../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-a-rejected-upload.
 async function checkWorkloadTransferLimits(worker, actor) {
   const name = "transfer-limits";
   const maxPartBytes = 64 * 1024;
@@ -218,7 +218,7 @@ async function checkWorkloadTransferLimits(worker, actor) {
   console.log("WorkloadStage accepts a 64 KiB part and issues no receipt for an oversized, corrupt, or short upload.");
 }
 
-// See ../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#read-a-workload-receipt.
+// See ../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#read-a-workload-receipt.
 async function checkReceiptCollision(worker, actor) {
   const namespace = await worker.getDurableObjectNamespace("SANDBOX", actor.app);
   const id = "0123456789ab";
@@ -337,7 +337,7 @@ function expectServiceReply(output, reply) {
   assert.equal(body.toString(), reply);
 }
 
-// See ../../../backends/foundation_sandbox/docs/guides/how-to-check-background-command-deadlines.md.
+// See ../../../backends/foundation_sandbox/docs/guides/local/how-to-check-background-command-deadlines.md.
 async function checkBackgroundResult({ worker, actor, id }) {
   const request = { sandbox_id: id, exec_id: "beef".repeat(4) };
   const run = await call(worker, "Exec", frame({

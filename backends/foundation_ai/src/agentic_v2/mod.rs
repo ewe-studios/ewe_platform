@@ -9,6 +9,7 @@ pub mod conversation;
 pub mod descriptor;
 pub mod error;
 pub mod handle;
+pub mod mcp;
 pub mod state;
 
 pub use actions::{
@@ -31,6 +32,7 @@ pub use error::AgenticV2Error;
 pub use handle::{
     AgenticHandle, ScopedDocumentHandle, ScopedMemoryHandle, ScopedToolsHandle, ScopedVfsHandle,
 };
+pub use mcp::DurableActionMcpTool;
 pub use state::{
     AgenticSessionRecord, ApprovalBinding, BoundApprovalRequest, ConversationKind,
     ConversationSpec, ConversationSpecBuilder, ConversationState, MemoryCompactionConfig,

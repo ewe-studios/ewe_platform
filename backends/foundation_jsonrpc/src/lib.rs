@@ -11,6 +11,7 @@ pub mod message;
 pub use error::JsonRpcCodecError;
 pub use framing::{FrameEncoder, IncrementalFrameDecoder, JsonRpcFramingMode};
 pub use message::{
-    JsonRpcDialect, JsonRpcError, JsonRpcId, JsonRpcMessage, JsonRpcNotification, JsonRpcRequest,
+    from_json_slice_payload, to_json_vec_payload, JsonRpcBatch, JsonRpcDialect, JsonRpcError,
+    JsonRpcId, JsonRpcMessage, JsonRpcNotification, JsonRpcPayload, JsonRpcRequest,
     JsonRpcResponse, JSONRPC_VERSION,
 };

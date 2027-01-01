@@ -10,7 +10,7 @@ use foundation_sandbox::host_client::{HostEndpoint, NamedHostError, SandboxRoute
 use foundation_sandbox::native::task_history::{TaskRun, TaskStore};
 use foundation_sandbox::native::workload::{
     cleanup_worker, deploy, recover_worker_task, DeployFiles, DeployInput, DeployRequest,
-    WorkerBuild, WorkerLocalDeployment,
+    WorkerBuild, WorkerDeployOptions, WorkerLocalDeployment,
 };
 use foundation_sandbox::project_deploy::{
     workload_build::build_project_worker, workload_provider::WorkerWorkloadDeployer,
@@ -73,6 +73,7 @@ fn named_worker_deploys_without_a_guest_and_preserves_selection_after_failure() 
             name: "web".parse().unwrap(),
             input: DeployInput::ProjectOrArchive("project".into()),
             firecracker_launch: FirecrackerLaunch::HostDefault,
+            worker_options: WorkerDeployOptions::default(),
         };
         let source = || DeployFiles {
             source: files.clone(),
@@ -295,6 +296,7 @@ fn task_history_recovers_a_lost_upload_and_retries_retired_cleanup() {
             name: name.clone(),
             input: DeployInput::ProjectOrArchive("project".into()),
             firecracker_launch: FirecrackerLaunch::HostDefault,
+            worker_options: WorkerDeployOptions::default(),
         };
         let source = || DeployFiles {
             source: files.clone(),
@@ -502,6 +504,7 @@ fn a_probe_without_capabilities_still_needs_exact_preflight() {
             name: "web".parse().unwrap(),
             input: DeployInput::ProjectOrArchive("project".into()),
             firecracker_launch: FirecrackerLaunch::HostDefault,
+            worker_options: WorkerDeployOptions::default(),
         };
         let error = deploy(
             &ctx,
@@ -550,6 +553,7 @@ CMD [\"python3\",\"app.py\"]
             name: "web".parse().unwrap(),
             input: DeployInput::ProjectOrArchive("project".into()),
             firecracker_launch: FirecrackerLaunch::HostDefault,
+            worker_options: WorkerDeployOptions::default(),
         };
         let error = deploy(
             &ctx,
@@ -643,5 +647,52 @@ fn expect_cleanup(provider: &Provider, account: &str, script: &str, status: Stat
         Status::OK,
         r#"{"subdomain":"example"}"#,
     );
+    provider.expect(
+        format!("GET /client/v4/accounts/{ACCOUNT}/access/apps"),
+        Status::OK,
+        "[]",
+    );
     provider.expect(format!("DELETE {script}"), status, "null");
+}
+
+#[test]
+fn deploy_worker_rejects_provider_token_secret_before_preflight() {
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        ctx.store(foundation_core::env::system(&ctx).unwrap());
+        let root = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+        let files = build_fixture(&ctx, root.path());
+        let (owner, identity, url) = plane("owner@example.net");
+        let record = registration(HostEndpoint::CloudflareToken { host: owner, url }, identity);
+        let (client, _, server) = worker_client(&ctx, record.clone(), Vec::new());
+        let request = DeployRequest {
+            host: Some(record.registration.name),
+            name: "web".parse().unwrap(),
+            input: DeployInput::ProjectOrArchive("project".into()),
+            firecracker_launch: FirecrackerLaunch::HostDefault,
+            worker_options: WorkerDeployOptions {
+                secrets: vec!["CLOUDFLARE_API_TOKEN".into()],
+                with_cf_access: false,
+                allow_emails: Vec::new(),
+            },
+        };
+        let error = deploy(
+            &ctx,
+            &client,
+            DeployFiles {
+                source: files.clone(),
+                staging: files,
+            },
+            request,
+            SandboxLimits::default(),
+            Arc::new(|_| {}),
+        )
+        .await
+        .unwrap_err();
+        assert!(matches!(
+            error,
+            NamedHostError::Sandbox(SandboxError::InvalidSpec { field, .. }) if field == "secrets"
+        ));
+        assert_eq!(server.preflights.load(Ordering::Relaxed), 0);
+    });
 }

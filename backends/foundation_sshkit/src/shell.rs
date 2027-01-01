@@ -47,6 +47,9 @@ pub fn interactive(host: &Host) -> SshKitResult<()> {
 ///
 /// # Errors
 /// Returns an error if `ssh` fails to spawn or the process exits abnormally.
+///
+/// # Panics
+/// Panics if the child process does not expose piped stdout or stderr handles.
 pub fn exec_streaming(host: &Host, cmd: &str) -> SshKitResult<i32> {
     let key_path =
         find_ssh_key().ok_or_else(|| SshKitError::Operation("no SSH key found".to_string()))?;
@@ -82,17 +85,13 @@ pub fn exec_streaming(host: &Host, cmd: &str) -> SshKitResult<i32> {
     let stderr_reader = BufReader::new(stderr);
 
     std::thread::spawn(move || {
-        for line in stdout_reader.lines() {
-            if let Ok(line) = line {
-                println!("{line}");
-            }
+        for line in stdout_reader.lines().map_while(Result::ok) {
+            println!("{line}");
         }
     });
     std::thread::spawn(move || {
-        for line in stderr_reader.lines() {
-            if let Ok(line) = line {
-                eprintln!("{line}");
-            }
+        for line in stderr_reader.lines().map_while(Result::ok) {
+            eprintln!("{line}");
         }
     });
 

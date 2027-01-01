@@ -17,7 +17,86 @@ pub use preset::target_for_driver as preset_target_for_driver;
 #[cfg(feature = "deploy-cloudflare-cli")]
 pub(crate) use archive::source_path as virtual_path;
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
+
+/// Local-only deployment options for a published Cloudflare Worker workload.
+///
+/// The client applies these options directly against Cloudflare and never sends them to the control plane.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WorkerDeployOptions {
+    /// Declared Worker secret names to read from the local secret store.
+    pub secrets: Vec<String>,
+    /// Protect the published Worker script with a Cloudflare Access application.
+    pub with_cf_access: bool,
+    /// Additional exact email addresses allowed by the workload Access policy.
+    pub allow_emails: Vec<String>,
+}
+
+impl WorkerDeployOptions {
+    /// Return `true` when no local Worker secret or Access option is set.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.secrets.is_empty() && !self.with_cf_access && self.allow_emails.is_empty()
+    }
+
+    /// Validate, normalize, and deduplicate local Worker options before any network call.
+    ///
+    /// # Errors
+    /// Rejects invalid secret names, provider management tokens, invalid emails, or emails without Access.
+    pub fn normalized(&self) -> Result<Self, crate::shared::error::SandboxError> {
+        let mut secrets = BTreeSet::new();
+        for name in &self.secrets {
+            validate_worker_secret_name(name)?;
+            secrets.insert(name.clone());
+        }
+        if !self.with_cf_access && !self.allow_emails.is_empty() {
+            return Err(crate::shared::error::SandboxError::InvalidSpec {
+                field: "allow_emails".into(),
+                reason: "--allow-email requires --with-cf-access".into(),
+            });
+        }
+        let mut allow_emails = BTreeSet::new();
+        for raw in &self.allow_emails {
+            let email = raw.trim().to_ascii_lowercase();
+            if !crate::shared::personal_host::valid_email(&email) {
+                return Err(crate::shared::error::SandboxError::InvalidSpec {
+                    field: "allow_emails".into(),
+                    reason: format!("invalid Cloudflare Access email address: {raw}"),
+                });
+            }
+            allow_emails.insert(email);
+        }
+        Ok(Self {
+            secrets: secrets.into_iter().collect(),
+            with_cf_access: self.with_cf_access,
+            allow_emails: allow_emails.into_iter().collect(),
+        })
+    }
+}
+
+pub(crate) fn validate_worker_secret_name(
+    name: &str,
+) -> Result<(), crate::shared::error::SandboxError> {
+    if name.eq_ignore_ascii_case("CLOUDFLARE_API_TOKEN") {
+        return Err(crate::shared::error::SandboxError::InvalidSpec {
+            field: "secrets".into(),
+            reason: "the account management token cannot be a Worker secret".into(),
+        });
+    }
+    let valid = !name.is_empty()
+        && !name.as_bytes()[0].is_ascii_digit()
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_');
+    if !valid {
+        return Err(crate::shared::error::SandboxError::InvalidSpec {
+            field: "secrets".into(),
+            reason: format!("invalid Worker secret name: {name}"),
+        });
+    }
+    Ok(())
+}
 
 /// Input files selected by the client.
 #[derive(Clone, Debug)]
@@ -40,6 +119,13 @@ pub enum DeployInput {
         /// The client path of the Sandboxfile.
         recipe: Option<PathBuf>,
     },
+    /// A directory or archive payload for a native Linux `systemd` service.
+    Systemd {
+        /// The client path of the directory or `.tar.gz` archive.
+        source: PathBuf,
+        /// The service unit specification.
+        spec: crate::shared::guest_deploy::SystemdServiceSpec,
+    },
 }
 
 /// Select the name, host, and files for an upload.
@@ -53,6 +139,8 @@ pub struct DeployRequest {
     pub input: DeployInput,
     /// The launch request for a prebuilt Firecracker guest.
     pub firecracker_launch: crate::shared::spec::FirecrackerLaunch,
+    /// Local-only Worker secret and Cloudflare Access options.
+    pub worker_options: WorkerDeployOptions,
 }
 
 use std::sync::{Arc, Mutex};
@@ -402,6 +490,7 @@ async fn workload_kind<F: AsyncVfsFileSystem + 'static>(
             }
             WorkloadKind::Program { arch }
         }
+        DeployInput::Systemd { spec, .. } => WorkloadKind::Systemd(spec.clone()),
     };
     Ok(kind)
 }
@@ -490,10 +579,74 @@ where
             }
         }
     }
+    if matches!(request.input, DeployInput::Systemd { .. }) {
+        let route = client
+            .workload_route(request.host.as_ref(), &request.name)
+            .await?;
+        return deploy_systemd(ctx, client, route, files, request, limits, progress).await;
+    }
     let route = client
         .workload_route(request.host.as_ref(), &request.name)
         .await?;
     deploy_program_or_guest(ctx, client, route, files, request, limits, progress).await
+}
+
+async fn deploy_systemd<S, T>(
+    ctx: &Ctx,
+    client: &NamedHostClient,
+    route: crate::host_client::WorkloadRoute,
+    files: DeployFiles<S, T>,
+    request: DeployRequest,
+    limits: SandboxLimits,
+    progress: Arc<dyn Fn(DeployProgress) + Send + Sync>,
+) -> Result<WorkloadResult, NamedHostError>
+where
+    S: AsyncVfsFileSystem + 'static,
+    T: AsyncVfsFileSystem + 'static,
+{
+    let DeployInput::Systemd { ref spec, .. } = request.input else {
+        return Err(io_failure("expected a systemd service deployment input"));
+    };
+    spec.validate()?;
+    let requirements = WorkloadRequirements {
+        name: request.name.clone(),
+        kind: WorkloadKind::Systemd(spec.clone()),
+        firecracker_launch: crate::shared::spec::FirecrackerLaunch::HostDefault,
+        expected_id: route.saved.as_ref().map(|saved| saved.id.clone()),
+        runtime: None,
+        preset: None,
+    };
+    let _preflight = route
+        .session
+        .provider
+        .workload_preflight(requirements.clone())
+        .await?;
+    progress(DeployProgress::Accepted);
+    let prepared = prepare_upload(ctx, files, request.input, requirements, limits.clone()).await?;
+    progress(DeployProgress::Packaged {
+        bytes: prepared.metadata().length,
+    });
+    let uploaded = match client.reconnect_workload(&route).await {
+        Ok(session) => {
+            async {
+                let frames = prepared.frames(Arc::clone(&progress)).await?;
+                send_and_activate(ctx, frames, &session.provider, &limits, progress).await
+            }
+            .await
+        }
+        Err(error) => Err(error),
+    };
+    let cleanup = prepared.close().await;
+    let result = uploaded.inspect_err(|_| {
+        if let Err(cleanup) = &cleanup {
+            tracing::warn!(%cleanup, "cannot remove the failed workload archive");
+        }
+    })?;
+    client
+        .save_workload_route(&route, request.name, result.id.clone())
+        .await?;
+    cleanup?;
+    Ok(result)
 }
 
 #[cfg(feature = "deploy-cloudflare")]
@@ -562,6 +715,11 @@ where
         .probe
         .guest_arch
         .ok_or_else(|| io_failure("the target did not report a guest architecture"))?;
+    if !request.worker_options.is_empty() {
+        return Err(io_failure(
+            "Worker secret and Cloudflare Access options apply only to Cloudflare Worker workloads",
+        ));
+    }
     let preset = if let DeployInput::Preset { project, selector } = &request.input {
         match preset::resolve(ctx, &files.source, project, selector, &route.session.probe).await? {
             preset::PresetSelection::Native(preset) => Some(*preset),
@@ -597,7 +755,9 @@ where
             background(move || archive::project_guest(&SyncFs::from_arc(source), path, target_arch))
                 .await?
         }
-        input @ (DeployInput::Guest { .. } | DeployInput::Preset { .. }) => (input, None),
+        input @ (DeployInput::Guest { .. }
+        | DeployInput::Preset { .. }
+        | DeployInput::Systemd { .. }) => (input, None),
     };
     let kind = workload_kind(
         Arc::clone(&files.source),

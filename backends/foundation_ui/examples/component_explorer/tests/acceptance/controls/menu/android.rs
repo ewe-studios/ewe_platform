@@ -9,7 +9,7 @@ use super::{
     protocol::{Check, Input, LiveMenuPanel},
     spec::{run_scenario, Scenario},
 };
-use crate::support::android::AndroidExplorerDriver;
+use crate::support::android::{AndroidExplorerConfig, AndroidExplorerDriver};
 
 const ANDROID_SCROLL_STEPS: usize = 6;
 
@@ -19,7 +19,9 @@ struct AndroidMenu {
 
 impl AndroidMenu {
     fn open(mode: VisualRenderMode) -> Self {
-        let mut driver = AndroidExplorerDriver::launch(mode)
+        let mut config = AndroidExplorerConfig::from_env();
+        config.ui.max_scroll_steps = 25;
+        let mut driver = AndroidExplorerDriver::launch_with_config(mode, config)
             .unwrap_or_else(|error| panic!("Launch Android explorer ({}): {error}", mode.slug()));
         driver
             .open_component("Menu")
@@ -27,21 +29,22 @@ impl AndroidMenu {
         Self { driver }
     }
 
-    fn is_in_viewport(node: &AndroidUiNode) -> bool {
-        node.is_visible() && node.bounds.top >= 0 && node.bounds.bottom < 2240
+    fn is_in_viewport(id: &str, node: &AndroidUiNode) -> bool {
+        let min_top = if id == "mobile-theme-toggle" { 0 } else { 220 };
+        node.is_visible() && node.bounds.top >= min_top && node.bounds.bottom < 2240
     }
 
     fn ensure_visible(&self, id: &str) -> AndroidUiNode {
         if let Ok(Some(node)) = self.driver.node(id) {
-            if Self::is_in_viewport(&node) {
+            if Self::is_in_viewport(id, &node) {
                 return node;
             }
-            if node.is_visible() && node.bounds.top < 0 {
+            if node.is_visible() && node.bounds.top < 220 {
                 for _ in 0..ANDROID_SCROLL_STEPS {
                     let _ = self.driver.scroll_up();
                     let _ = self.driver.wait_for_settled();
                     if let Ok(Some(updated)) = self.driver.node(id) {
-                        if Self::is_in_viewport(&updated) {
+                        if Self::is_in_viewport(id, &updated) {
                             return updated;
                         }
                     }
@@ -53,10 +56,10 @@ impl AndroidMenu {
             .scroll_to(id)
             .unwrap_or_else(|error| panic!("Scroll to Android {id}: {error}"));
         for _ in 0..3 {
-            if Self::is_in_viewport(&node) {
+            if Self::is_in_viewport(id, &node) {
                 break;
             }
-            let dy = if node.bounds.top < 0 {
+            let dy = if node.bounds.top < 220 {
                 -((340 - node.bounds.top).clamp(160, 800))
             } else {
                 (node.bounds.top - 340).clamp(160, 800)
@@ -161,12 +164,34 @@ impl LiveMenuPanel for AndroidMenu {
                     .unwrap_or_else(|error| panic!("Verify Android {id} == {expected:?}: {error}"));
             }
             Check::ResultEquals(expected) => {
-                self.ensure_visible("menu-gallery-result");
-                self.driver
-                    .wait_for_text("menu-gallery-result", expected)
-                    .unwrap_or_else(|error| {
-                        panic!("Verify Android menu-gallery-result == {expected:?}: {error}")
-                    });
+                if self.driver.node("menu-result").ok().flatten().is_some() {
+                    self.driver
+                        .wait_for_text("menu-result", expected)
+                        .unwrap_or_else(|error| {
+                            panic!("Verify Android menu-result == {expected:?}: {error}")
+                        });
+                } else if self
+                    .driver
+                    .node("ewe-popover-backdrop")
+                    .ok()
+                    .flatten()
+                    .is_some()
+                {
+                    // Modal Dialog window occludes the underlying activity's menu-result while open;
+                    // verify the popup remained open (disabled item did not trigger or dismiss).
+                    self.driver
+                        .wait_for_id("menu-popup")
+                        .unwrap_or_else(|error| {
+                            panic!("Expected Android menu-popup open: {error}")
+                        });
+                } else {
+                    self.ensure_visible("menu-result");
+                    self.driver
+                        .wait_for_text("menu-result", expected)
+                        .unwrap_or_else(|error| {
+                            panic!("Verify Android menu-result == {expected:?}: {error}")
+                        });
+                }
             }
             Check::IsDark(expected) => {
                 self.ensure_visible("mobile-theme-toggle");

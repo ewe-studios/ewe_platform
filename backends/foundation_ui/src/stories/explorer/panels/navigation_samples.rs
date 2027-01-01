@@ -15,11 +15,11 @@ mod welcome_gallery;
 
 use crate::{
     components::{
-        Button, Switch, Tab, TextInput,
         navigation::{
             Breadcrumb, BreadcrumbItem, Collapsible, NavigationTab, RevealTabFocus, Separator,
             SeparatorAxis, Shell, StatusBar, Tabs, Welcome,
         },
+        Button, Switch, Tab, TextInput,
     },
     shared::ui_base::SwitchState,
 };
@@ -30,18 +30,17 @@ use foundation_ui_runtime::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
     },
     view::{
-        RenderPlatform,
         template_types::{Html, HtmlText},
-        typed_action_reference,
+        typed_action_reference, RenderPlatform,
     },
 };
-use foundation_ui_wire::MountSurface;
+use foundation_ui_wire::{MountSurface, Platform};
 
 use super::{
-    Category, Panel, Site,
     sample_actions::{self, Family, Update},
+    Category, Panel, Site,
 };
-use crate::stories::explorer::document::{Document, input_error, with_state};
+use crate::stories::explorer::document::{input_error, with_state, Document};
 
 #[derive(Debug)]
 #[expect(
@@ -181,6 +180,26 @@ impl Family for Navigation {
         }
         Ok(Update::Replace)
     }
+
+    fn change_mobile(
+        doc: &mut Document,
+        key: &str,
+        command: &str,
+    ) -> Result<Update, ErrorTrace<ActionError>> {
+        if key == "Sidebar" {
+            doc.panel_state.navigation.sidebar.change_mobile(command)?;
+            return Ok(Update::Replace);
+        }
+        Self::change(doc, key, command)
+    }
+}
+
+pub(super) fn render_sidebar<const SERVER: bool>(
+    doc: &Document,
+    ctx: &Ctx,
+    platform: Platform,
+) -> Html {
+    sidebar::render_for_platform::<SERVER>(&doc.panel_state.navigation.sidebar, ctx, platform)
 }
 
 fn b<const SERVER: bool>(key: &str, command: &str, label: impl Into<HtmlText>) -> Html {
@@ -210,6 +229,7 @@ fn render<const SERVER: bool>(
 ) -> Html {
     let state = &doc.panel_state.navigation;
     let detail = matches!(site, Site::Detail);
+    let mobile = crate::stories::explorer::document::is_mobile_platform(ctx);
     let demo = match key {
         "Accordion" => return state.accordion.render::<SERVER>(detail, surface),
         "Breadcrumb" if detail => {
@@ -220,14 +240,14 @@ fn render<const SERVER: bool>(
             return state.disclosures.render::<SERVER>();
         }
         "Collapsible" => collapsible::<SERVER>(state, ctx),
-        "Dock" if detail => return state.dock.render::<SERVER>(true),
-        "Dock" => state.dock.render::<SERVER>(false),
-        "GridLayout" if detail => return state.grid_layout.render::<SERVER>(true),
-        "GridLayout" => state.grid_layout.render::<SERVER>(false),
+        "Dock" if detail => return state.dock.render::<SERVER>(true, mobile),
+        "Dock" => state.dock.render::<SERVER>(false, mobile),
+        "GridLayout" if detail => return state.grid_layout.render::<SERVER>(true, mobile),
+        "GridLayout" => state.grid_layout.render::<SERVER>(false, mobile),
         "GroupBox" if detail => return state.group_box.render::<SERVER>(true),
         "GroupBox" => state.group_box.render::<SERVER>(false),
-        "Resizable" if detail => return state.resizable.render::<SERVER>(true),
-        "Resizable" => state.resizable.render::<SERVER>(false),
+        "Resizable" if detail => return state.resizable.render::<SERVER>(true, mobile),
+        "Resizable" => state.resizable.render::<SERVER>(false, mobile),
         "Separator" if detail => return separator_gallery::render_detail(),
         "Separator" => separator::<SERVER>(state, ctx, detail),
         "Shell" if detail => return state.shell_gallery.render::<SERVER>(),
@@ -503,6 +523,7 @@ fn apply_gesture<const SERVER: bool, S>(
     ctx: &Context,
     token: &str,
     event: &Interaction<S>,
+    mobile: bool,
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |doc, _| {
         if let Ok(site) = Site::for_panel(doc, "Sidebar") {
@@ -547,6 +568,8 @@ fn apply_gesture<const SERVER: bool, S>(
                     let sidebar = &mut doc.panel_state.navigation.sidebar;
                     if context {
                         sidebar.context = Some(route);
+                    } else if mobile {
+                        sidebar.change_mobile(route)?;
                     } else {
                         sidebar.change(route)?;
                     }
@@ -567,7 +590,23 @@ impl RenderPlatform for LocalGesture {
         reason = "The action queues its named update immediately"
     )]
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
-        apply_gesture::<false, _>(ctx, "", &event)
+        apply_gesture::<false, _>(ctx, "", &event, false)
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named mobile update immediately"
+    )]
+    async fn mobile(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+        apply_gesture::<false, _>(ctx, "", &event, true)
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named desktop update immediately"
+    )]
+    async fn desktop(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+        apply_gesture::<false, _>(ctx, "", &event, false)
     }
 }
 impl RenderPlatform for ServerGesture {
@@ -582,7 +621,23 @@ impl RenderPlatform for ServerGesture {
         reason = "The action queues its named update immediately"
     )]
     async fn web(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
-        apply_gesture::<true, _>(ctx, &event.state, &event)
+        apply_gesture::<true, _>(ctx, &event.state, &event, false)
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named mobile update immediately"
+    )]
+    async fn mobile(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
+        apply_gesture::<true, _>(ctx, &event.state, &event, true)
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named desktop update immediately"
+    )]
+    async fn desktop(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
+        apply_gesture::<true, _>(ctx, &event.state, &event, false)
     }
 }
 

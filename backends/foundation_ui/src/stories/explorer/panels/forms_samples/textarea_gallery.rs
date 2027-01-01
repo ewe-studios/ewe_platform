@@ -1013,23 +1013,23 @@ fn handle_field_event<const SERVER: bool, T>(
             state.tokens.toggle_disabled();
             site.replace::<SERVER>(ctx, document, "Textarea")
         }
-        "textarea-notes" if event.event_name == "change" => {
+        "textarea-notes" if matches!(event.event_name.as_str(), "input" | "change") => {
             state.apply_notes_edit(event.input_value.clone());
             site.refresh::<SERVER>(ctx, document, "Textarea", &["textarea-notes-position"])
         }
-        "textarea-no-wrap" if event.event_name == "change" => {
+        "textarea-no-wrap" if matches!(event.event_name.as_str(), "input" | "change") => {
             state.no_wrap.clone_from(&event.input_value);
             Ok(())
         }
-        "textarea-auto-grow" if event.event_name == "change" => {
+        "textarea-auto-grow" if matches!(event.event_name.as_str(), "input" | "change") => {
             state.auto_grow.clone_from(&event.input_value);
             Ok(())
         }
-        "textarea-spell-check" if event.event_name == "change" => {
+        "textarea-spell-check" if matches!(event.event_name.as_str(), "input" | "change") => {
             state.spell_check.clone_from(&event.input_value);
             Ok(())
         }
-        "textarea-auto-grow-no-wrap" if event.event_name == "change" => {
+        "textarea-auto-grow-no-wrap" if matches!(event.event_name.as_str(), "input" | "change") => {
             state.auto_grow_no_wrap.clone_from(&event.input_value);
             Ok(())
         }
@@ -1040,15 +1040,15 @@ fn handle_field_event<const SERVER: bool, T>(
             state.chat_draft.clear();
             site.replace::<SERVER>(ctx, document, "Textarea")
         }
-        "textarea-chat" if event.event_name == "change" => {
+        "textarea-chat" if matches!(event.event_name.as_str(), "input" | "change") => {
             state.chat_draft.clone_from(&event.input_value);
             Ok(())
         }
-        "textarea-composer" if event.event_name == "change" => {
+        "textarea-composer" if matches!(event.event_name.as_str(), "input" | "change") => {
             state.composer_draft.clone_from(&event.input_value);
             Ok(())
         }
-        "textarea-tokens" if event.event_name == "change" => {
+        "textarea-tokens" if matches!(event.event_name.as_str(), "input" | "change") => {
             if state.tokens.set_text(event.input_value.clone()) {
                 site.refresh::<SERVER>(
                     ctx,

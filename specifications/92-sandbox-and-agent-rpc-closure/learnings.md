@@ -2061,7 +2061,7 @@ Cargo needs the root workspace to resolve inherited settings. Export tracked wor
 The disk builder starts a guest to add files. Configure the jail before building the disk.
 Bind the empty storage directories before installation writes assets.
 
-[Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2585](https://github.com/ewe-studios/ewe_platform/issues/2585)
+[Agent guest guide](../../backends/foundation_sandbox/docs/guides/local/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2585](https://github.com/ewe-studios/ewe_platform/issues/2585)
 
 ## Linux libkrun and stable Cargo on 16 December 2026
 
@@ -2069,7 +2069,7 @@ The [hosted reader build](https://github.com/ewe-studios/ewe_platform/actions/ru
 Stable Cargo rejects these settings before compilation. Install the checksum-verified protocol compiler separately.
 Use the release toolchain for the linked operator.
 
-[Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2587](https://github.com/ewe-studios/ewe_platform/issues/2587)
+[Agent guest guide](../../backends/foundation_sandbox/docs/guides/local/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2587](https://github.com/ewe-studios/ewe_platform/issues/2587)
 
 ## Registry compatibility on 16 December 2026
 
@@ -2187,7 +2187,7 @@ See the [personal agent prerequisites](../completed/83-agent-rpc-serving-system/
 The native paired runner uses each disposable Worker's saved owner profile and verifies its exact Access application.
 Distinct model replies check routing. The exact prompt and answer history check upstream state isolation.
 The local paired proof sends a second turn through one owner and checks that both sessions can be removed.
-[Paired personal agent guide](../../backends/foundation_sandbox/docs/guides/how-to-verify-paired-personal-agent-workers.md)
+[Paired personal agent guide](../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-verify-paired-personal-agent-workers.md)
 
 ## The linked operator has a separate lock file
 

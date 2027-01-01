@@ -5,10 +5,14 @@ use super::{
 };
 use crate::{
     components::{
-        navigation::{Accordion, AccordionItem, AccordionSize, AccordionStyle},
+        menus::{MenuCommand, MenuEntry, MenuPopupPlacement, ToolbarMenu, ToolbarMenuState},
+        navigation::{
+            Accordion, AccordionIconAssets, AccordionItem, AccordionSize, AccordionStyle,
+        },
         Checkbox,
     },
     shared::ui_base::CheckState,
+    stories::explorer::panels::sample_actions,
 };
 
 struct Row {
@@ -85,7 +89,7 @@ pub(super) struct Gallery {
     questions: Accordion,
     settings: Accordion,
     size: AccordionSize,
-    menu: Option<Menu>,
+    menu: ToolbarMenuState<Menu>,
     options: std::collections::BTreeSet<&'static str>,
     switch_on: bool,
     checkbox_checked: bool,
@@ -101,7 +105,7 @@ impl Default for Gallery {
             questions,
             settings,
             size: AccordionSize::Medium,
-            menu: None,
+            menu: ToolbarMenuState::new(),
             options: std::collections::BTreeSet::new(),
             switch_on: false,
             checkbox_checked: false,
@@ -123,7 +127,6 @@ impl Gallery {
         Ok(())
     }
     pub(super) fn change(&mut self, command: &str) -> Result<(), ErrorTrace<ActionError>> {
-        let menu = self.menu.take();
         match command {
             "size" | "options" => {
                 let requested = if command == "size" {
@@ -131,8 +134,18 @@ impl Gallery {
                 } else {
                     Menu::Options
                 };
-                self.menu = (menu != Some(requested)).then_some(requested);
+                self.menu.toggle(requested);
             }
+            _ => {
+                self.menu.close();
+                self.apply_command(command)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn apply_command(&mut self, command: &str) -> Result<(), ErrorTrace<ActionError>> {
+        match command {
             _ if command.starts_with("size-") => {
                 self.size = AccordionSize::from_label(&command[5..])
                     .filter(|size| SIZES.contains(size))
@@ -186,61 +199,67 @@ impl Gallery {
             Menu::Options => ("options", "Options".to_owned(), "option", OPTIONS),
         };
         let menu_id = format!("accordion-{key}-menu");
-        let expanded = self.menu == Some(which);
-        let trigger = button::<SERVER>("Accordion", key, caption)
-            .with_selected(expanded)
-            .with_utility_classes(if expanded {
-                "accordion-tool accordion-tool-open menu-trigger"
+        let expanded = self.menu.is_open(which);
+        let trigger =
+            button::<SERVER>("Accordion", key, caption.clone()).with_utility_classes(if expanded {
+                "accordion-tool accordion-tool-open"
             } else {
-                "accordion-tool menu-trigger"
-            })
-            .render(true);
-        let menu = expanded.then(|| {
-            let choices = labels
-                .into_iter()
-                .map(|label| {
-                    let checked = match which {
-                        Menu::Size => label == self.size.as_str(),
-                        Menu::Options => self.options.contains(label),
-                    };
-                    let command = format!("{prefix}-{}", label.to_lowercase());
-                    let item =
-                        button::<SERVER>("Accordion", &command, label).with_selected(checked);
-                    let label_id = format!("accordion-{command}-label");
-                    let mark = checked.then(|| {
-                        let mark_id = format!("accordion-{command}-check");
-                        foundation_ui_runtime::html! {<Text id={mark_id} class="accordion-heading">{"✓"}</Text>}
-                    });
-                    let face = foundation_ui_runtime::html! {
-                        <Stack class="accordion-face" axis="horizontal" spacing="8">
-                            <Text id={label_id} class="accordion-heading">{label}</Text>
-                            <Stack class="accordion-grow"/>
-                            {mark}
-                        </Stack>
-                    };
-                    item.with_utility_classes(if checked {
-                        "menu-item accordion-option accordion-selected"
-                    } else {
-                        "menu-item accordion-option"
-                    })
-                    .render_with_content(face, true)
+                "accordion-tool"
+            });
+        let action = sample_actions::action::<SERVER, super::Navigation>();
+        let entries = labels
+            .into_iter()
+            .map(|label| {
+                let checked = match which {
+                    Menu::Size => label == self.size.as_str(),
+                    Menu::Options => self.options.contains(label),
+                };
+                let command = format!("{prefix}-{}", label.to_lowercase());
+                let label_id = format!("accordion-{command}-label");
+                let mark = checked.then(|| {
+                    let mark_id = format!("accordion-{command}-check");
+                    foundation_ui_runtime::html! {<Text id={mark_id} class="accordion-heading">{"✓"}</Text>}
+                });
+                let face = foundation_ui_runtime::html! {
+                    <Stack class="accordion-face" axis="horizontal" spacing="8">
+                        <Text id={label_id} class="accordion-heading">{label}</Text>
+                        <Stack class="accordion-grow"/>
+                        {mark}
+                    </Stack>
+                };
+                let cmd = MenuCommand::new(
+                    sample_actions::name("Accordion", &command),
+                    label,
+                    action.clone(),
+                    sample_actions::value("Accordion", &command),
+                )
+                .with_checked(checked)
+                .with_utility_classes(if checked {
+                    "accordion-option accordion-selected"
+                } else {
+                    "accordion-option"
                 })
-                .collect::<Vec<_>>();
-            let popup_id = format!("accordion-{key}-choices");
-            let class =
-                format!("menu-entries accordion-menu popup-anchor-accordion-{key} popup-top-right");
-            foundation_ui_runtime::html! {<Stack id={popup_id} class={class}>{choices}</Stack>}
-        });
-        foundation_ui_runtime::html! {
-            <Stack id={menu_id} class="menu" spacing="0">{trigger}{menu}</Stack>
-        }
+                .with_content(face);
+                MenuEntry::Command(if SERVER { cmd.with_action_state() } else { cmd })
+            })
+            .collect();
+        ToolbarMenu::new(menu_id, caption, trigger, entries)
+            .with_container_spacing("0")
+            .with_popup_id(format!("accordion-{key}-choices"))
+            .with_popup_placement(MenuPopupPlacement::TopRight)
+            .with_popup_classes("accordion-menu")
+            .render(expanded)
     }
 
     pub(super) fn render<const SERVER: bool>(&self, detail: bool, surface: MountSurface) -> Html {
         let disabled = self.options.contains("Disabled");
-        let default_items =
-            build_items::<SERVER>(QUESTIONS, self.switch_on, self.checkbox_checked);
-        let mut default_group = self
+        let icon_assets = AccordionIconAssets::for_web_assets(
+            surface != MountSurface::Native,
+            "/explorer-media/",
+            ".svg",
+        );
+        let default_items = build_items::<SERVER>(QUESTIONS, self.switch_on, self.checkbox_checked);
+        let group = self
             .questions
             .clone()
             .with_size(self.size)
@@ -250,17 +269,15 @@ impl Gallery {
                 AccordionStyle::Plain
             })
             .with_disabled(disabled)
-            .with_icons(self.options.contains("Icons"));
-        if surface != MountSurface::Native {
-            default_group = default_group.with_icon_assets("/explorer-media/", ".svg");
-        }
-        let group = default_group.render(&default_items);
+            .with_icons(self.options.contains("Icons"))
+            .with_icon_asset_mode(icon_assets.clone())
+            .render(&default_items);
         if !detail {
             return group;
         }
         let toolbar = self.toolbar::<SERVER>();
         let custom_items = build_items::<SERVER>(SETTINGS, self.switch_on, self.checkbox_checked);
-        let mut custom_group = self
+        let custom = self
             .settings
             .clone()
             .with_size(AccordionSize::Custom)
@@ -269,11 +286,9 @@ impl Gallery {
             .with_icons(true)
             .with_icon_tiles(true)
             .with_bold_titles(true)
-            .with_muted_answers(true);
-        if surface != MountSurface::Native {
-            custom_group = custom_group.with_icon_assets("/explorer-media/", ".svg");
-        }
-        let custom = custom_group.render(&custom_items);
+            .with_muted_answers(true)
+            .with_icon_asset_mode(icon_assets)
+            .render(&custom_items);
         foundation_ui_runtime::html! {
             <Stack id="accordion-demo" class="accordion-wide" spacing="23">
                 {toolbar}

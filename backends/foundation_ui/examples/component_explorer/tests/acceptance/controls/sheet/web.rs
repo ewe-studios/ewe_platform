@@ -142,7 +142,6 @@ impl WebSheet<'_> {
         let locator = self.page.locator(&format!("#{id}"));
         let _ = locator.scroll_into_view();
         locator.fill(text).unwrap();
-        let _ = locator.press("Enter");
         if wait_mutation {
             self.wait_for_mutation(&format!("type #{id}"), Duration::from_millis(1500));
         } else {

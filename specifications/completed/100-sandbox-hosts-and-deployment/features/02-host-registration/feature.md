@@ -59,7 +59,7 @@ A new expired enrollment failed. Direct TCP management returned status 404.
 The client created a Docker sandbox, matched the guest reply, stopped it, and saw an empty list.
 A revoked device failed to connect. Both test machines removed their temporary credentials.
 
-[Operator guide](../../../../../backends/foundation_sandbox/docs/guides/how-to-connect-over-wireguard.md)
+[Operator guide](../../../../../backends/foundation_sandbox/docs/guides/hosts/how-to-connect-over-wireguard.md)
 
 The signed Apple Silicon package passed enrollment and named operations on the local network.
 It used a Tower build with bounded stage diagnostics for the successful post-expiry replay.

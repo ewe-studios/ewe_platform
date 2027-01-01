@@ -4,10 +4,15 @@
 //! tooltip updates, `pointerleave` clearing, keyboard guide navigation
 //! (`Home`, `ArrowRight`, `ArrowLeft`, `Escape`), and the Replay control.
 
+use std::path::Path;
+
 use foundation_browser::Page;
 use foundation_core::valtron::block_on_future_scoped;
 
-use crate::browser::{click, run_browser, wait_until_ready, POLL, TIMEOUT};
+use crate::browser::{
+    assert_no_browser_errors, assert_rendered_control, click, open_component_route, run_browser,
+    wait_until_ready, POLL, TIMEOUT,
+};
 
 const VIEWPORT_WIDTH: u32 = 1280;
 const VIEWPORT_HEIGHT: u32 = 1000;
@@ -712,6 +717,237 @@ fn all_chart_cards_render_non_blank_canvases_without_garbled_text_overlap() {
                 .filter_map(serde_json::Value::as_str)
                 .collect::<Vec<_>>()
                 .join("\n  - ")
+        );
+    });
+}
+
+#[test]
+#[allow(clippy::too_many_lines)]
+fn revenue_by_region_hover_highlight_matches_each_bar() {
+    let ctx = foundation_core::env::host();
+    let app = component_explorer::server::app(ctx.clone()).unwrap();
+    run_browser(app, ctx, |_, page, address| {
+        page.set_viewport(VIEWPORT_WIDTH, VIEWPORT_HEIGHT).unwrap();
+        open_component_route(page, address, "chart", "Chart");
+        let _ = page.wait_for_reactive(SETTLE_MS, REACTIVE_TIMEOUT_MS);
+        assert_rendered_control(page, "#chart-bar-regions-plot");
+
+        // Measure the exact painted horizontal pixel spans of all 5 bars while idle.
+        let baseline = page
+            .eval(
+                r"(() => {
+                    const card = document.getElementById('chart-bar-regions-card');
+                    const c = document.getElementById('chart-bar-regions-plot');
+                    if (!card || !c) return { error: 'MISSING_ELEMENTS' };
+                    card.scrollIntoView({ block: 'center' });
+                    const r = c.getBoundingClientRect();
+                    const dpr = window.devicePixelRatio || 1;
+                    const ctx2d = c.getContext('2d');
+                    if (!ctx2d || c.width <= 0 || c.height <= 0) return { error: 'INVALID_CANVAS' };
+
+                    const img = ctx2d.getImageData(0, 0, c.width, c.height).data;
+                    const w = c.width;
+                    const h = c.height;
+
+                    // Pick a scanline near the bottom where all 5 bars are solid blue.
+                    const barScanY = Math.max(0, h - Math.max(4, Math.round(6 * dpr)));
+                    const bars = [];
+                    let inBar = false;
+                    let startX = 0;
+                    for (let x = 0; x < w; x++) {
+                        const idx = (barScanY * w + x) * 4;
+                        const b = img[idx + 2];
+                        const a = img[idx + 3];
+                        const isBlueBar = a >= 90 && b >= 180;
+                        if (isBlueBar && !inBar) {
+                            inBar = true;
+                            startX = x;
+                        } else if (!isBlueBar && inBar) {
+                            inBar = false;
+                            bars.push({ left: startX, right: x - 1 });
+                        }
+                    }
+                    if (inBar) {
+                        bars.push({ left: startX, right: w - 1 });
+                    }
+
+                    // Pick a clean scanline above all bars (where idle alpha is 0 across the row).
+                    let cleanScanY = -1;
+                    const maxScanY = Math.floor(h * 0.25);
+                    for (let y = Math.max(2, Math.round(4 * dpr)); y < maxScanY; y++) {
+                        let empty = true;
+                        for (let x = 0; x < w; x++) {
+                            if (img[(y * w + x) * 4 + 3] > 0) {
+                                empty = false;
+                                break;
+                            }
+                        }
+                        if (empty) {
+                            cleanScanY = y;
+                            break;
+                        }
+                    }
+
+                    // Record Bar 0 opaque center pixel color while idle.
+                    const bar0Mid = bars[0] ? Math.floor((bars[0].left + bars[0].right) / 2) : 0;
+                    const b0Idx = (barScanY * w + bar0Mid) * 4;
+                    const bar0IdleRgba = [img[b0Idx], img[b0Idx + 1], img[b0Idx + 2], img[b0Idx + 3]];
+
+                    return {
+                        rect: { left: r.left, top: r.top, width: r.width, height: r.height },
+                        dpr,
+                        width: w,
+                        height: h,
+                        barScanY,
+                        cleanScanY,
+                        bars,
+                        bar0IdleRgba,
+                    };
+                })()",
+            )
+            .expect("Measure idle Revenue by Region bar geometry");
+
+        assert!(
+            baseline.get("error").is_none(),
+            "Failed to inspect idle Revenue by Region canvas: {baseline:?}"
+        );
+        let bars = baseline["bars"]
+            .as_array()
+            .expect("Expected bars array")
+            .clone();
+        assert_eq!(
+            bars.len(),
+            5,
+            "Expected 5 rendered bars in Revenue by Region, got {bars:?}"
+        );
+        let clean_scan_y = baseline["cleanScanY"]
+            .as_i64()
+            .expect("Expected cleanScanY");
+        assert!(
+            clean_scan_y >= 0,
+            "Could not find empty scanline above Revenue by Region bars"
+        );
+        let dpr = baseline["dpr"].as_f64().unwrap_or(1.0);
+        let rect_left = baseline["rect"]["left"].as_f64().unwrap();
+        let rect_top = baseline["rect"]["top"].as_f64().unwrap();
+        let rect_height = baseline["rect"]["height"].as_f64().unwrap();
+        let bar_scan_y = baseline["barScanY"].as_i64().unwrap();
+        let bar0_idle = baseline["bar0IdleRgba"]
+            .as_array()
+            .expect("Expected bar0IdleRgba");
+
+        let expected_regions = ["N. America", "Europe", "APAC", "LatAm", "Middle East"];
+        let mut failures = Vec::new();
+
+        for (index, (bar, region)) in bars.iter().zip(expected_regions.iter()).enumerate() {
+            let bar_left = bar["left"].as_f64().unwrap();
+            let bar_right = bar["right"].as_f64().unwrap();
+            let bar_width = bar_right - bar_left + 1.0;
+            let bar_center_px = f64::midpoint(bar_left, bar_right);
+
+            let hover_x = rect_left + bar_center_px / dpr;
+            let hover_y = rect_top + rect_height * 0.85;
+
+            // Real CDP mouse move onto the bar.
+            page.mouse_move(hover_x, hover_y)
+                .unwrap_or_else(|err| panic!("CDP mouse_move onto {region} bar failed: {err}"));
+
+            // Wait for tooltip to reflect this region and canvas frame to paint.
+            let expected_region = (*region).to_owned();
+            block_on_future_scoped(page.wait_for_observation(
+                "region tooltip active",
+                TIMEOUT,
+                POLL,
+                || {
+                    let tip = page.eval(
+                        "document.querySelector('.ewe-chart-tooltip:not([hidden])')?.textContent?.trim() || ''",
+                    )?;
+                    Ok(tip
+                        .as_str()
+                        .is_some_and(|text| text.contains(&expected_region))
+                        .then_some(()))
+                },
+            ))
+            .unwrap_or_else(|err| panic!("Tooltip never updated for {region}: {err}"));
+
+            // Wait one animation frame for canvas repaint.
+            let _ = page.eval(
+                "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))",
+            );
+
+            if index == 0 {
+                if let Some(capture_path) = std::env::var_os("EWE_CHART_REGIONS_CAPTURE") {
+                    page.screenshot(Path::new(&capture_path))
+                        .expect("Capture Revenue by Region hovered screenshot");
+                }
+            }
+
+            let probe = page
+                .eval(&format!(
+                    r"(() => {{
+                        const c = document.getElementById('chart-bar-regions-plot');
+                        const ctx2d = c.getContext('2d');
+                        const img = ctx2d.getImageData(0, 0, c.width, c.height).data;
+                        const w = c.width;
+                        const scanY = {clean_scan_y};
+                        let bandLeft = -1;
+                        let bandRight = -1;
+                        for (let x = 0; x < w; x++) {{
+                            const a = img[(scanY * w + x) * 4 + 3];
+                            if (a > 0) {{
+                                if (bandLeft === -1) bandLeft = x;
+                                bandRight = x;
+                            }}
+                        }}
+                        const midX = Math.floor({bar_center_px});
+                        const pIdx = ({bar_scan_y} * w + midX) * 4;
+                        const activeBarRgba = [img[pIdx], img[pIdx + 1], img[pIdx + 2], img[pIdx + 3]];
+                        return {{ bandLeft, bandRight, activeBarRgba }};
+                    }})()"
+                ))
+                .expect("Measure hovered highlight band");
+
+            let band_left = probe["bandLeft"].as_f64().unwrap_or(-1.0);
+            let band_right = probe["bandRight"].as_f64().unwrap_or(-1.0);
+            if band_left < 0.0 || band_right < 0.0 {
+                failures.push(format!("{region}: no highlight band painted above bar"));
+                continue;
+            }
+            let band_width = band_right - band_left + 1.0;
+            let tolerance = 2.0 * dpr;
+
+            if (band_left - bar_left).abs() > tolerance
+                || (band_right - bar_right).abs() > tolerance
+            {
+                failures.push(format!(
+                    "{region}: highlight band [{band_left:.1}..{band_right:.1}] (w={band_width:.1}px) \
+                     does not match bar [{bar_left:.1}..{bar_right:.1}] (w={bar_width:.1}px)"
+                ));
+            }
+
+            if index == 0 {
+                let hovered_rgba = probe["activeBarRgba"]
+                    .as_array()
+                    .expect("Expected activeBarRgba");
+                let r_diff =
+                    (hovered_rgba[0].as_i64().unwrap() - bar0_idle[0].as_i64().unwrap()).abs();
+                let g_diff =
+                    (hovered_rgba[1].as_i64().unwrap() - bar0_idle[1].as_i64().unwrap()).abs();
+                let b_diff =
+                    (hovered_rgba[2].as_i64().unwrap() - bar0_idle[2].as_i64().unwrap()).abs();
+                if r_diff > 2 || g_diff > 2 || b_diff > 2 {
+                    failures.push(format!(
+                        "{region}: highlight painted on top of active bar (idle={bar0_idle:?}, hovered={hovered_rgba:?})"
+                    ));
+                }
+            }
+        }
+
+        assert_no_browser_errors(page, "revenue by region bar highlight alignment");
+        assert!(
+            failures.is_empty(),
+            "Revenue by Region highlight alignment failures:\n  - {}",
+            failures.join("\n  - ")
         );
     });
 }

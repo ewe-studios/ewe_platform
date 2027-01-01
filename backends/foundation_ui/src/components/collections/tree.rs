@@ -615,7 +615,8 @@ impl Tree {
         let row = menu.target()?;
         let entry = self.entry(row)?;
         let prefix = config.prefix.as_ref();
-        let commands = render_menu_commands(entry.is_folder(), menu.is_copy_open(), config, &labels);
+        let commands =
+            render_menu_commands(entry.is_folder(), menu.is_copy_open(), config, &labels);
         let close = render_menu_cancel(prefix, config, labels.close);
 
         let mut panel = Html::view_element(
@@ -628,8 +629,8 @@ impl Tree {
         );
         panel.children.extend([commands, close]);
 
-        let mut popup = Popover::new(format!("{prefix}-file-menu"), labels.title)
-            .with_anchor(row.to_string());
+        let mut popup =
+            Popover::new(format!("{prefix}-file-menu"), labels.title).with_anchor(row.to_string());
         popup.open();
         popup.render(panel)
     }
@@ -674,6 +675,7 @@ impl Tree {
                     "Stack",
                     vec![
                         ("axis".into(), "horizontal".into()),
+                        ("align".into(), "center".into()),
                         ("spacing".into(), "8".into()),
                     ],
                     false,
@@ -905,13 +907,10 @@ fn render_menu_commands(
 }
 
 fn render_menu_cancel(prefix: &str, config: &TreeContextMenuConfig, label: HtmlText) -> Html {
-    let mut cancel = CancelButton::new(
-        format!("{prefix}-close-menu"),
-        label,
-        config.action.clone(),
-    )
-    .with_value(format!("{}close-menu", config.value_prefix))
-    .with_utility_classes("popup-escape-dismiss");
+    let mut cancel =
+        CancelButton::new(format!("{prefix}-close-menu"), label, config.action.clone())
+            .with_value(format!("{}close-menu", config.value_prefix))
+            .with_utility_classes("popup-escape-dismiss");
     if config.attach_state {
         cancel = cancel.with_action_state();
     }

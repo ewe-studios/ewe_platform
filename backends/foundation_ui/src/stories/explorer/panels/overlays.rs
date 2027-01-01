@@ -186,7 +186,7 @@ mod popover_examples {
             Button, Checkbox, TextInput,
             collections::Scrollbar,
             fields::FOCUS_ON_UPDATE_CLASS,
-            menus::{Menu as PopupMenu, MenuCommand, MenuEntry},
+            menus::{Menu as PopupMenu, MenuCommand, MenuEntry, MenuIcons},
             navigation::{Separator, SeparatorAxis},
         },
         shared::ui_base::CheckState,
@@ -493,26 +493,26 @@ mod popover_examples {
         id: &'static str,
         label: impl Into<HtmlText>,
         utility: &'static str,
+        submenu: bool,
     ) -> MenuEntry {
         let mut cmd = MenuCommand::new(id, label.into(), action::<SERVER>(), id)
-            .with_utility_classes(utility);
+            .with_submenu_indicator(submenu);
+        if !utility.is_empty() {
+            cmd = cmd.with_utility_classes(utility);
+        }
         if SERVER {
             cmd = cmd.with_action_state();
         }
         MenuEntry::Command(cmd)
     }
 
-    fn menu<const SERVER: bool>(state: &Examples, ctx: &Ctx) -> Html {
+    fn async_menu_popup<const SERVER: bool>(state: &Examples, ctx: &Ctx, close_btn: Html) -> Html {
         let copy_label = foundation_i18n::text!(ctx, "Copy");
         let submenu_label = foundation_i18n::text!(ctx, "Async Submenu");
         let mut entries = vec![
-            menu_entry::<SERVER>("popover-copy", copy_label, "kit-menu-row"),
+            menu_entry::<SERVER>("popover-copy", copy_label, "", false),
             MenuEntry::Separator,
-            menu_entry::<SERVER>(
-                "popover-submenu",
-                submenu_label,
-                "kit-menu-row popup-load-trigger",
-            ),
+            menu_entry::<SERVER>("popover-submenu", submenu_label, "popup-load-trigger", true),
         ];
         match state.menu {
             Menu::Closed => (),
@@ -529,12 +529,25 @@ mod popover_examples {
                 menu_entry::<SERVER>(
                     id,
                     foundation_i18n::text!(ctx, "Loaded Item {index}", index = index),
-                    "kit-menu-row",
+                    "",
+                    false,
                 )
             })),
         }
+        entries.push(MenuEntry::Custom(close_btn));
+        let popup_classes = if state.menu == Menu::Loading {
+            "kit-menu-popup kit-popover-menu popup-dropdown popup-gap-4 popup-loading popup-delay-ms-1000"
+        } else {
+            "kit-menu-popup kit-popover-menu popup-dropdown popup-gap-4"
+        };
         PopupMenu::popup("popover-async-menu", entries)
-            .with_popup_classes("kit-popover-menu")
+            .with_rich_items(true)
+            .with_icons(MenuIcons::from_root("/explorer-media"))
+            .with_separator_prefix("popover-async-separator")
+            .with_popup_id("popover-form")
+            .with_entries_id("popover-async-menu")
+            .with_popup_anchor("popover-async")
+            .with_popup_classes(popup_classes)
             .render_popup()
     }
 
@@ -591,7 +604,6 @@ mod popover_examples {
             "popover-style" => {
                 foundation_ui_runtime::html! {<Text>A styled Popover with custom background and text color.</Text>}
             }
-            "popover-async" => menu::<SERVER>(state, ctx),
             "popover-free" | "popover-bounded" => {
                 let description = foundation_i18n::text!(
                     ctx,
@@ -604,6 +616,19 @@ mod popover_examples {
     }
     fn panel<const SERVER: bool>(state: &Examples, site: Site, ctx: &Ctx) -> Option<Html> {
         let trigger = state.active(site)?;
+        let mut close_btn = close::<SERVER>(ctx);
+        if matches!(site, Site::Detail) {
+            close_btn = with_class(close_btn, "popup-escape-dismiss");
+            close_btn.attributes.push(("hidden".into(), "true".into()));
+        } else if !matches!(trigger, "popover-edit" | "popover-list") {
+            close_btn = with_class(close_btn, FOCUS_ON_UPDATE_CLASS);
+            if trigger == "popover-default" {
+                close_btn = with_class(close_btn, "popup-initial-focus");
+            }
+        }
+        if trigger == "popover-async" {
+            return Some(async_menu_popup::<SERVER>(state, ctx, close_btn));
+        }
         let mut popup = Popover::new("popover-form", foundation_i18n::text!(ctx, "Popover"))
             .with_anchor(trigger.to_owned())
             .with_arrow_id("popover-tip")
@@ -622,21 +647,8 @@ mod popover_examples {
             }
             "popover-free" => popup.with_utility_classes("popup-top-right picker-popover"),
             "popover-style" => popup.with_utility_classes("popup-primary"),
-            "popover-async" if state.menu == Menu::Loading => {
-                popup.with_utility_classes("popup-loading popup-delay-ms-1000")
-            }
             _ => popup.with_utility_classes("picker-popover"),
         };
-        let mut close_btn = close::<SERVER>(ctx);
-        if matches!(site, Site::Detail) {
-            close_btn = with_class(close_btn, "popup-escape-dismiss");
-            close_btn.attributes.push(("hidden".into(), "true".into()));
-        } else if !matches!(trigger, "popover-edit" | "popover-list") {
-            close_btn = with_class(close_btn, FOCUS_ON_UPDATE_CLASS);
-            if trigger == "popover-default" {
-                close_btn = with_class(close_btn, "popup-initial-focus");
-            }
-        }
         let width = match trigger {
             "popover-open" => Some("382"),
             "popover-free" | "popover-bounded" => Some("194"),
@@ -1233,7 +1245,12 @@ fn progress_gallery<const SERVER: bool>(state: &State) -> Html {
     let bar = if upload.loading {
         let mut sweep = Shimmer::new("progress-sweep", "");
         sweep.replay();
-        sweep.render()
+        let mut node = sweep.render();
+        node.attributes.extend([
+            ("width".into(), "100%".into()),
+            ("height".into(), "8".into()),
+        ]);
+        node
     } else {
         sample_actions::with_class(
             upload

@@ -18,6 +18,7 @@
 
 pub(crate) mod dispatch;
 pub(crate) mod erased;
+pub mod ws;
 
 use std::future::Future;
 use std::sync::Arc;
@@ -37,7 +38,7 @@ use crate::shared::message::{Request, Response};
 use crate::shared::protocol::{
     connect::ConnectHandler, grpc::GrpcHandler, grpc_web::GrpcWebHandler, ProtocolHandler,
 };
-use crate::shared::transport::DEFAULT_PIPE_DEPTH;
+use crate::shared::transport::{FrameMiddleware, TypedMiddleware, DEFAULT_PIPE_DEPTH};
 
 use erased::{
     bidi_stream_handler, client_stream_handler, codec_meta, server_stream_handler, unary_handler,
@@ -57,6 +58,8 @@ pub use erased::RequestStream;
 pub struct HandlerOptions {
     /// Seam interceptors (bytes + metadata), composed closest to the handler.
     pub interceptors: Vec<Arc<dyn Interceptor>>,
+    /// Per-procedure frame middlewares (encoded bytes + headers).
+    pub frame_middlewares: Vec<Arc<dyn FrameMiddleware>>,
     /// Per-procedure compression registry (overrides the router's global one).
     pub compression: Option<CompressionRegistry>,
     /// Read/send/compress size policy (reads default to 4 MiB per message; see
@@ -74,6 +77,7 @@ impl Default for HandlerOptions {
     fn default() -> Self {
         Self {
             interceptors: Vec::new(),
+            frame_middlewares: Vec::new(),
             compression: None,
             limits: SizeLimits::default(),
             idempotency: IdempotencyLevel::Unknown,
@@ -94,6 +98,20 @@ impl HandlerOptions {
     #[must_use]
     pub fn with_interceptors(mut self, interceptors: Vec<Arc<dyn Interceptor>>) -> Self {
         self.interceptors = interceptors;
+        self
+    }
+
+    /// Add one per-procedure frame middleware.
+    #[must_use]
+    pub fn with_frame_middleware(mut self, middleware: Arc<dyn FrameMiddleware>) -> Self {
+        self.frame_middlewares.push(middleware);
+        self
+    }
+
+    /// Replace the per-procedure frame middleware list.
+    #[must_use]
+    pub fn with_frame_middlewares(mut self, middlewares: Vec<Arc<dyn FrameMiddleware>>) -> Self {
+        self.frame_middlewares = middlewares;
         self
     }
 
@@ -185,6 +203,8 @@ pub struct Router {
     handlers: HashMap<String, HandlerEntry>,
     compression: Arc<CompressionRegistry>,
     global_options: Vec<Arc<dyn Interceptor>>,
+    global_frame_middlewares: Vec<Arc<dyn FrameMiddleware>>,
+    mcp_scope: foundation_mcp::McpServiceScope,
 }
 
 impl Default for Router {
@@ -202,6 +222,50 @@ impl Router {
             handlers: HashMap::new(),
             compression: Arc::new(CompressionRegistry::new()),
             global_options: Vec::new(),
+            global_frame_middlewares: Vec::new(),
+            mcp_scope: foundation_mcp::McpServiceScope::new(
+                foundation_mcp::McpScopeConfig::default(),
+            ),
+        }
+    }
+
+    /// Returns a read-only reference to the embedded Model Context Protocol (MCP) scope.
+    #[must_use]
+    pub fn mcp_scope(&self) -> &foundation_mcp::McpServiceScope {
+        &self.mcp_scope
+    }
+
+    /// Returns a mutable reference to the embedded Model Context Protocol (MCP) scope.
+    pub fn mcp_scope_mut(&mut self) -> &mut foundation_mcp::McpServiceScope {
+        &mut self.mcp_scope
+    }
+
+    /// Consumes the router and returns its embedded Model Context Protocol (MCP) scope.
+    #[must_use]
+    pub fn into_mcp_scope(self) -> foundation_mcp::McpServiceScope {
+        self.mcp_scope
+    }
+
+    /// Registers one [`McpTool`](foundation_mcp::McpTool) on this router's MCP scope.
+    ///
+    /// # Errors
+    /// Returns [`foundation_mcp::McpError`] when the tool schema is invalid or duplicated.
+    pub fn register_mcp_tool(
+        &mut self,
+        tool: Arc<dyn foundation_mcp::McpTool>,
+    ) -> foundation_mcp::McpResult<&mut Self> {
+        self.mcp_scope.register_tool(tool)?;
+        Ok(self)
+    }
+
+    /// Registers one MCP tool during macro-generated service registration, logging any error.
+    #[doc(hidden)]
+    pub fn register_mcp_tool_best_effort(&mut self, tool: Arc<dyn foundation_mcp::McpTool>) {
+        if let Err(err) = self.mcp_scope.register_tool(tool) {
+            tracing::warn!(
+                error = %err,
+                "failed to auto-register ConnectRPC MCP tool"
+            );
         }
     }
 
@@ -220,6 +284,13 @@ impl Router {
         self
     }
 
+    /// Add one frame middleware that runs on **every** procedure.
+    #[must_use]
+    pub fn with_frame_middleware(mut self, middleware: Arc<dyn FrameMiddleware>) -> Self {
+        self.global_frame_middlewares.push(middleware);
+        self
+    }
+
     /// Register a unary procedure (Decision 04 unary shape).
     ///
     /// `procedure` is the full `/package.Service/Method` path (R1, leading slash).
@@ -235,17 +306,34 @@ impl Router {
         F: Fn(RpcCtx, Request<Req>) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = ConnectResult<Response<Res>>> + Send + 'static,
     {
-        let codecs = Arc::new(codecs);
-        let inner = unary_handler(codecs.clone(), handler);
-        let func = self.compose_unary(&options, inner);
-        let entry = Self::build_entry(
+        self.procedure_unary(procedure, codecs, handler, options)
+            .register();
+    }
+
+    /// Start registering a unary procedure with typed and frame middleware builders.
+    #[must_use]
+    pub fn procedure_unary<'a, Req, Res, F, Fut>(
+        &'a mut self,
+        procedure: &'a str,
+        codecs: ProcedureCodecs<Req, Res>,
+        handler: F,
+        options: HandlerOptions,
+    ) -> UnaryProcedureBuilder<'a, Req, Res, F>
+    where
+        Req: Send + 'static,
+        Res: Send + 'static,
+        F: Fn(RpcCtx, Request<Req>) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = ConnectResult<Response<Res>>> + Send + 'static,
+    {
+        UnaryProcedureBuilder {
+            router: self,
             procedure,
-            StreamType::Unary,
-            HandlerKind::Unary(Arc::new(UnaryHandlerImpl::new(func))),
-            codec_meta(codecs),
+            codecs,
+            handler,
             options,
-        );
-        self.handlers.insert(procedure.to_string(), entry);
+            typed_req_mw: Vec::new(),
+            typed_res_mw: Vec::new(),
+        }
     }
 
     /// Register a server-streaming procedure (one request, a `Stream` of responses).
@@ -262,17 +350,36 @@ impl Router {
         F: Fn(RpcCtx, Request<Req>) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = ConnectResult<S>> + Send + 'static,
     {
-        let codecs = Arc::new(codecs);
-        let inner = server_stream_handler(codecs.clone(), handler);
-        let func = self.compose_streaming(&options, inner);
-        let entry = Self::build_entry(
+        self.procedure_server_stream(procedure, codecs, handler, options)
+            .register();
+    }
+
+    /// Start registering a server-streaming procedure with typed and frame middleware builders.
+    #[must_use]
+    pub fn procedure_server_stream<'a, Req, Res, S, F, Fut>(
+        &'a mut self,
+        procedure: &'a str,
+        codecs: ProcedureCodecs<Req, Res>,
+        handler: F,
+        options: HandlerOptions,
+    ) -> ServerStreamProcedureBuilder<'a, Req, Res, S, F>
+    where
+        Req: Send + 'static,
+        Res: Send + 'static,
+        S: futures::Stream<Item = ConnectResult<Res>> + Send + 'static,
+        F: Fn(RpcCtx, Request<Req>) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = ConnectResult<S>> + Send + 'static,
+    {
+        ServerStreamProcedureBuilder {
+            router: self,
             procedure,
-            StreamType::ServerStream,
-            HandlerKind::ServerStream(Arc::new(StreamHandlerImpl::new(func))),
-            codec_meta(codecs),
+            codecs,
+            handler,
             options,
-        );
-        self.handlers.insert(procedure.to_string(), entry);
+            typed_req_mw: Vec::new(),
+            typed_res_mw: Vec::new(),
+            _stream: std::marker::PhantomData,
+        }
     }
 
     /// Register a client-streaming procedure (a `Stream` of requests, one response).
@@ -288,17 +395,34 @@ impl Router {
         F: Fn(RpcCtx, RequestStream<Req>) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = ConnectResult<Response<Res>>> + Send + 'static,
     {
-        let codecs = Arc::new(codecs);
-        let inner = client_stream_handler(codecs.clone(), handler);
-        let func = self.compose_streaming(&options, inner);
-        let entry = Self::build_entry(
+        self.procedure_client_stream(procedure, codecs, handler, options)
+            .register();
+    }
+
+    /// Start registering a client-streaming procedure with typed and frame middleware builders.
+    #[must_use]
+    pub fn procedure_client_stream<'a, Req, Res, F, Fut>(
+        &'a mut self,
+        procedure: &'a str,
+        codecs: ProcedureCodecs<Req, Res>,
+        handler: F,
+        options: HandlerOptions,
+    ) -> ClientStreamProcedureBuilder<'a, Req, Res, F>
+    where
+        Req: Send + 'static,
+        Res: Send + 'static,
+        F: Fn(RpcCtx, RequestStream<Req>) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = ConnectResult<Response<Res>>> + Send + 'static,
+    {
+        ClientStreamProcedureBuilder {
+            router: self,
             procedure,
-            StreamType::ClientStream,
-            HandlerKind::ClientStream(Arc::new(StreamHandlerImpl::new(func))),
-            codec_meta(codecs),
+            codecs,
+            handler,
             options,
-        );
-        self.handlers.insert(procedure.to_string(), entry);
+            typed_req_mw: Vec::new(),
+            typed_res_mw: Vec::new(),
+        }
     }
 
     /// Register a bidi-streaming procedure (a `Stream` in, a `Stream` out).
@@ -315,17 +439,36 @@ impl Router {
         F: Fn(RpcCtx, RequestStream<Req>) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = ConnectResult<S>> + Send + 'static,
     {
-        let codecs = Arc::new(codecs);
-        let inner = bidi_stream_handler(codecs.clone(), handler);
-        let func = self.compose_streaming(&options, inner);
-        let entry = Self::build_entry(
+        self.procedure_bidi_stream(procedure, codecs, handler, options)
+            .register();
+    }
+
+    /// Start registering a bidi-streaming procedure with typed and frame middleware builders.
+    #[must_use]
+    pub fn procedure_bidi_stream<'a, Req, Res, S, F, Fut>(
+        &'a mut self,
+        procedure: &'a str,
+        codecs: ProcedureCodecs<Req, Res>,
+        handler: F,
+        options: HandlerOptions,
+    ) -> BidiStreamProcedureBuilder<'a, Req, Res, S, F>
+    where
+        Req: Send + 'static,
+        Res: Send + 'static,
+        S: futures::Stream<Item = ConnectResult<Res>> + Send + 'static,
+        F: Fn(RpcCtx, RequestStream<Req>) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = ConnectResult<S>> + Send + 'static,
+    {
+        BidiStreamProcedureBuilder {
+            router: self,
             procedure,
-            StreamType::BidiStream,
-            HandlerKind::BidiStream(Arc::new(StreamHandlerImpl::new(func))),
-            codec_meta(codecs),
+            codecs,
+            handler,
             options,
-        );
-        self.handlers.insert(procedure.to_string(), entry);
+            typed_req_mw: Vec::new(),
+            typed_res_mw: Vec::new(),
+            _stream: std::marker::PhantomData,
+        }
     }
 
     /// Consume the router, producing the frozen `foundation_http` prefix handler
@@ -377,6 +520,12 @@ impl Router {
         all
     }
 
+    fn merged_frame_middlewares(&self, options: &HandlerOptions) -> Vec<Arc<dyn FrameMiddleware>> {
+        let mut all = self.global_frame_middlewares.clone();
+        all.extend(options.frame_middlewares.iter().cloned());
+        all
+    }
+
     fn build_entry(
         procedure: &str,
         stream_type: StreamType,
@@ -407,4 +556,316 @@ fn default_protocol_handlers() -> Vec<Box<dyn ProtocolHandler>> {
         Box::new(GrpcHandler),
         Box::new(GrpcWebHandler),
     ]
+}
+
+/// Builder for registering a unary procedure with typed and frame middlewares.
+pub struct UnaryProcedureBuilder<'a, Req, Res, F> {
+    router: &'a mut Router,
+    procedure: &'a str,
+    codecs: ProcedureCodecs<Req, Res>,
+    handler: F,
+    options: HandlerOptions,
+    typed_req_mw: Vec<Arc<dyn TypedMiddleware<Req>>>,
+    typed_res_mw: Vec<Arc<dyn TypedMiddleware<Res>>>,
+}
+
+impl<'a, Req, Res, F, Fut> UnaryProcedureBuilder<'a, Req, Res, F>
+where
+    Req: Send + 'static,
+    Res: Send + 'static,
+    F: Fn(RpcCtx, Request<Req>) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = ConnectResult<Response<Res>>> + Send + 'static,
+{
+    /// Attach a frame middleware to this procedure.
+    #[must_use]
+    pub fn with_frame_middleware(mut self, middleware: Arc<dyn FrameMiddleware>) -> Self {
+        self.options.frame_middlewares.push(middleware);
+        self
+    }
+
+    /// Attach a typed middleware for incoming requests.
+    #[must_use]
+    pub fn with_typed_middleware(mut self, middleware: Arc<dyn TypedMiddleware<Req>>) -> Self {
+        self.typed_req_mw.push(middleware);
+        self
+    }
+
+    /// Attach a typed middleware for incoming requests.
+    #[must_use]
+    pub fn with_typed_request_middleware(
+        mut self,
+        middleware: Arc<dyn TypedMiddleware<Req>>,
+    ) -> Self {
+        self.typed_req_mw.push(middleware);
+        self
+    }
+
+    /// Attach a typed middleware for outgoing responses.
+    #[must_use]
+    pub fn with_typed_response_middleware(
+        mut self,
+        middleware: Arc<dyn TypedMiddleware<Res>>,
+    ) -> Self {
+        self.typed_res_mw.push(middleware);
+        self
+    }
+
+    /// Finalize and register the procedure on the router.
+    pub fn register(self) {
+        let codecs = Arc::new(self.codecs);
+        let frame_mw = self.router.merged_frame_middlewares(&self.options);
+        let inner = unary_handler(
+            codecs.clone(),
+            self.handler,
+            frame_mw,
+            self.typed_req_mw,
+            self.typed_res_mw,
+        );
+        let func = self.router.compose_unary(&self.options, inner);
+        let entry = Router::build_entry(
+            self.procedure,
+            StreamType::Unary,
+            HandlerKind::Unary(Arc::new(UnaryHandlerImpl::new(func))),
+            codec_meta(codecs),
+            self.options,
+        );
+        self.router
+            .handlers
+            .insert(self.procedure.to_string(), entry);
+    }
+}
+
+/// Builder for registering a server-streaming procedure with typed and frame middlewares.
+pub struct ServerStreamProcedureBuilder<'a, Req, Res, S, F> {
+    router: &'a mut Router,
+    procedure: &'a str,
+    codecs: ProcedureCodecs<Req, Res>,
+    handler: F,
+    options: HandlerOptions,
+    typed_req_mw: Vec<Arc<dyn TypedMiddleware<Req>>>,
+    typed_res_mw: Vec<Arc<dyn TypedMiddleware<Res>>>,
+    _stream: std::marker::PhantomData<fn() -> S>,
+}
+
+impl<'a, Req, Res, S, F, Fut> ServerStreamProcedureBuilder<'a, Req, Res, S, F>
+where
+    Req: Send + 'static,
+    Res: Send + 'static,
+    S: futures::Stream<Item = ConnectResult<Res>> + Send + 'static,
+    F: Fn(RpcCtx, Request<Req>) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = ConnectResult<S>> + Send + 'static,
+{
+    /// Attach a frame middleware to this procedure.
+    #[must_use]
+    pub fn with_frame_middleware(mut self, middleware: Arc<dyn FrameMiddleware>) -> Self {
+        self.options.frame_middlewares.push(middleware);
+        self
+    }
+
+    /// Attach a typed middleware for incoming requests.
+    #[must_use]
+    pub fn with_typed_middleware(mut self, middleware: Arc<dyn TypedMiddleware<Req>>) -> Self {
+        self.typed_req_mw.push(middleware);
+        self
+    }
+
+    /// Attach a typed middleware for incoming requests.
+    #[must_use]
+    pub fn with_typed_request_middleware(
+        mut self,
+        middleware: Arc<dyn TypedMiddleware<Req>>,
+    ) -> Self {
+        self.typed_req_mw.push(middleware);
+        self
+    }
+
+    /// Attach a typed middleware for outgoing responses.
+    #[must_use]
+    pub fn with_typed_response_middleware(
+        mut self,
+        middleware: Arc<dyn TypedMiddleware<Res>>,
+    ) -> Self {
+        self.typed_res_mw.push(middleware);
+        self
+    }
+
+    /// Finalize and register the procedure on the router.
+    pub fn register(self) {
+        let codecs = Arc::new(self.codecs);
+        let frame_mw = self.router.merged_frame_middlewares(&self.options);
+        let inner = server_stream_handler(
+            codecs.clone(),
+            self.handler,
+            frame_mw,
+            self.typed_req_mw,
+            self.typed_res_mw,
+        );
+        let func = self.router.compose_streaming(&self.options, inner);
+        let entry = Router::build_entry(
+            self.procedure,
+            StreamType::ServerStream,
+            HandlerKind::ServerStream(Arc::new(StreamHandlerImpl::new(func))),
+            codec_meta(codecs),
+            self.options,
+        );
+        self.router
+            .handlers
+            .insert(self.procedure.to_string(), entry);
+    }
+}
+
+/// Builder for registering a client-streaming procedure with typed and frame middlewares.
+pub struct ClientStreamProcedureBuilder<'a, Req, Res, F> {
+    router: &'a mut Router,
+    procedure: &'a str,
+    codecs: ProcedureCodecs<Req, Res>,
+    handler: F,
+    options: HandlerOptions,
+    typed_req_mw: Vec<Arc<dyn TypedMiddleware<Req>>>,
+    typed_res_mw: Vec<Arc<dyn TypedMiddleware<Res>>>,
+}
+
+impl<'a, Req, Res, F, Fut> ClientStreamProcedureBuilder<'a, Req, Res, F>
+where
+    Req: Send + 'static,
+    Res: Send + 'static,
+    F: Fn(RpcCtx, RequestStream<Req>) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = ConnectResult<Response<Res>>> + Send + 'static,
+{
+    /// Attach a frame middleware to this procedure.
+    #[must_use]
+    pub fn with_frame_middleware(mut self, middleware: Arc<dyn FrameMiddleware>) -> Self {
+        self.options.frame_middlewares.push(middleware);
+        self
+    }
+
+    /// Attach a typed middleware for incoming requests.
+    #[must_use]
+    pub fn with_typed_middleware(mut self, middleware: Arc<dyn TypedMiddleware<Req>>) -> Self {
+        self.typed_req_mw.push(middleware);
+        self
+    }
+
+    /// Attach a typed middleware for incoming requests.
+    #[must_use]
+    pub fn with_typed_request_middleware(
+        mut self,
+        middleware: Arc<dyn TypedMiddleware<Req>>,
+    ) -> Self {
+        self.typed_req_mw.push(middleware);
+        self
+    }
+
+    /// Attach a typed middleware for outgoing responses.
+    #[must_use]
+    pub fn with_typed_response_middleware(
+        mut self,
+        middleware: Arc<dyn TypedMiddleware<Res>>,
+    ) -> Self {
+        self.typed_res_mw.push(middleware);
+        self
+    }
+
+    /// Finalize and register the procedure on the router.
+    pub fn register(self) {
+        let codecs = Arc::new(self.codecs);
+        let frame_mw = self.router.merged_frame_middlewares(&self.options);
+        let inner = client_stream_handler(
+            codecs.clone(),
+            self.handler,
+            frame_mw,
+            self.typed_req_mw,
+            self.typed_res_mw,
+        );
+        let func = self.router.compose_streaming(&self.options, inner);
+        let entry = Router::build_entry(
+            self.procedure,
+            StreamType::ClientStream,
+            HandlerKind::ClientStream(Arc::new(StreamHandlerImpl::new(func))),
+            codec_meta(codecs),
+            self.options,
+        );
+        self.router
+            .handlers
+            .insert(self.procedure.to_string(), entry);
+    }
+}
+
+/// Builder for registering a bidi-streaming procedure with typed and frame middlewares.
+pub struct BidiStreamProcedureBuilder<'a, Req, Res, S, F> {
+    router: &'a mut Router,
+    procedure: &'a str,
+    codecs: ProcedureCodecs<Req, Res>,
+    handler: F,
+    options: HandlerOptions,
+    typed_req_mw: Vec<Arc<dyn TypedMiddleware<Req>>>,
+    typed_res_mw: Vec<Arc<dyn TypedMiddleware<Res>>>,
+    _stream: std::marker::PhantomData<fn() -> S>,
+}
+
+impl<'a, Req, Res, S, F, Fut> BidiStreamProcedureBuilder<'a, Req, Res, S, F>
+where
+    Req: Send + 'static,
+    Res: Send + 'static,
+    S: futures::Stream<Item = ConnectResult<Res>> + Send + 'static,
+    F: Fn(RpcCtx, RequestStream<Req>) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = ConnectResult<S>> + Send + 'static,
+{
+    /// Attach a frame middleware to this procedure.
+    #[must_use]
+    pub fn with_frame_middleware(mut self, middleware: Arc<dyn FrameMiddleware>) -> Self {
+        self.options.frame_middlewares.push(middleware);
+        self
+    }
+
+    /// Attach a typed middleware for incoming requests.
+    #[must_use]
+    pub fn with_typed_middleware(mut self, middleware: Arc<dyn TypedMiddleware<Req>>) -> Self {
+        self.typed_req_mw.push(middleware);
+        self
+    }
+
+    /// Attach a typed middleware for incoming requests.
+    #[must_use]
+    pub fn with_typed_request_middleware(
+        mut self,
+        middleware: Arc<dyn TypedMiddleware<Req>>,
+    ) -> Self {
+        self.typed_req_mw.push(middleware);
+        self
+    }
+
+    /// Attach a typed middleware for outgoing responses.
+    #[must_use]
+    pub fn with_typed_response_middleware(
+        mut self,
+        middleware: Arc<dyn TypedMiddleware<Res>>,
+    ) -> Self {
+        self.typed_res_mw.push(middleware);
+        self
+    }
+
+    /// Finalize and register the procedure on the router.
+    pub fn register(self) {
+        let codecs = Arc::new(self.codecs);
+        let frame_mw = self.router.merged_frame_middlewares(&self.options);
+        let inner = bidi_stream_handler(
+            codecs.clone(),
+            self.handler,
+            frame_mw,
+            self.typed_req_mw,
+            self.typed_res_mw,
+        );
+        let func = self.router.compose_streaming(&self.options, inner);
+        let entry = Router::build_entry(
+            self.procedure,
+            StreamType::BidiStream,
+            HandlerKind::BidiStream(Arc::new(StreamHandlerImpl::new(func))),
+            codec_meta(codecs),
+            self.options,
+        );
+        self.router
+            .handlers
+            .insert(self.procedure.to_string(), entry);
+    }
 }

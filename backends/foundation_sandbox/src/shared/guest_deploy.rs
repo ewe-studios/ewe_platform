@@ -1,5 +1,10 @@
 //! Check the host requirements of a custom guest before artifact transfer.
 
+use std::collections::BTreeMap;
+use std::fmt;
+use std::path::{Component, Path};
+use std::str::FromStr;
+
 use serde::{Deserialize, Serialize};
 
 use crate::shared::error::{SandboxError, SandboxResult};
@@ -129,8 +134,189 @@ impl ProgramRuntimeRequirements {
     }
 }
 
+/// The restart policy for a native Linux `systemd` service unit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SystemdRestartPolicy {
+    /// Do not restart the service automatically.
+    No,
+    /// Restart the service only after a clean exit.
+    OnSuccess,
+    /// Restart the service only after a failure.
+    OnFailure,
+    /// Always restart the service.
+    Always,
+}
+
+impl SystemdRestartPolicy {
+    /// Return the value expected in a `systemd` unit `Restart=` directive.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::No => "no",
+            Self::OnSuccess => "on-success",
+            Self::OnFailure => "on-failure",
+            Self::Always => "always",
+        }
+    }
+}
+
+impl fmt::Display for SystemdRestartPolicy {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+
+impl FromStr for SystemdRestartPolicy {
+    type Err = SandboxError;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value {
+            "no" => Ok(Self::No),
+            "on-success" => Ok(Self::OnSuccess),
+            "on-failure" => Ok(Self::OnFailure),
+            "always" => Ok(Self::Always),
+            _ => Err(SandboxError::InvalidSpec {
+                field: "restart".to_string(),
+                reason: "expected no, on-success, on-failure, or always".to_string(),
+            }),
+        }
+    }
+}
+
+/// Service definition for a native Linux `systemd` workload.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SystemdServiceSpec {
+    /// The service name used to render `ewe-<name>.service`.
+    pub name: String,
+    /// The release version directory name under the install root.
+    pub version: String,
+    /// Executable path relative to the unpacked `current` directory, or an absolute path.
+    pub exec_path: String,
+    /// Arguments passed to the service executable.
+    #[serde(default)]
+    pub args: Vec<String>,
+    /// Non-secret environment values written to the unit file.
+    #[serde(default)]
+    pub env: BTreeMap<String, String>,
+    /// The Linux user that runs the service. Defaults to `ewe`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user: Option<String>,
+    /// The `systemd` `Restart=` policy. Defaults to `on-failure`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restart: Option<SystemdRestartPolicy>,
+    /// Optional working directory for `WorkingDirectory=`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub working_dir: Option<String>,
+    /// Extra Linux groups for `SupplementaryGroups=`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub supplementary_groups: Vec<String>,
+    /// Optional `systemd` `KillMode=` value, such as `process` or `control-group`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kill_mode: Option<String>,
+    /// Create a home directory when creating the service user.
+    #[serde(default)]
+    pub create_home: bool,
+    /// Optional path to a private `0600` file referenced by `EnvironmentFile=`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment_file: Option<String>,
+}
+
+impl SystemdServiceSpec {
+    /// Validate all fields before preflight, archive unpack, or unit rendering.
+    ///
+    /// # Errors
+    /// Rejects invalid service names, unsafe paths, or newline-bearing directives.
+    pub fn validate(&self) -> SandboxResult<()> {
+        let invalid = |field: &str, reason: &str| SandboxError::InvalidSpec {
+            field: field.to_string(),
+            reason: reason.to_string(),
+        };
+        if self.name.is_empty()
+            || self.name.len() > 63
+            || self.name.starts_with('-')
+            || self.name.ends_with('-')
+            || !self
+                .name
+                .bytes()
+                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+        {
+            return Err(invalid(
+                "name",
+                "use 1 to 63 lowercase ASCII letters, digits, or hyphens without leading or trailing hyphens",
+            )
+            .into());
+        }
+        if self.version.is_empty()
+            || self.version == "current"
+            || self.version == "."
+            || self.version == ".."
+            || self.version.contains(['/', '\\', '\0', '\n', '\r'])
+        {
+            return Err(invalid(
+                "version",
+                "use a single non-empty version directory name other than 'current'",
+            )
+            .into());
+        }
+        if self.exec_path.is_empty() || self.exec_path.contains(['\0', '\n', '\r']) {
+            return Err(invalid("exec_path", "provide a valid executable path").into());
+        }
+        if Path::new(&self.exec_path)
+            .components()
+            .any(|component| matches!(component, Component::ParentDir))
+        {
+            return Err(invalid("exec_path", "executable path must not contain '..'").into());
+        }
+        if let Some(user) = &self.user {
+            if user.is_empty() || user.chars().any(char::is_whitespace) {
+                return Err(invalid("user", "user must be non-empty without whitespace").into());
+            }
+        }
+        if let Some(working_dir) = &self.working_dir {
+            if working_dir.is_empty() || working_dir.contains(['\0', '\n', '\r']) {
+                return Err(invalid(
+                    "working_dir",
+                    "working directory must be non-empty without newlines",
+                )
+                .into());
+            }
+        }
+        for group in &self.supplementary_groups {
+            if group.is_empty() || group.chars().any(char::is_whitespace) {
+                return Err(invalid(
+                    "supplementary_groups",
+                    "each supplementary group must be non-empty without whitespace",
+                )
+                .into());
+            }
+        }
+        if let Some(kill_mode) = &self.kill_mode {
+            if kill_mode.trim().is_empty() || kill_mode.contains(['\0', '\n', '\r']) {
+                return Err(
+                    invalid("kill_mode", "kill mode must be non-empty without newlines").into(),
+                );
+            }
+        }
+        if let Some(env_file) = &self.environment_file {
+            if env_file.is_empty() || env_file.contains(['\0', '\n', '\r']) {
+                return Err(invalid(
+                    "environment_file",
+                    "environment file path must be non-empty without newlines",
+                )
+                .into());
+            }
+        }
+        Ok(())
+    }
+}
+
 /// The execution format the host must accept before upload.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "systemd service specifications travel once per workload header"
+)]
 pub enum WorkloadKind {
     /// A program archive for the guest architecture.
     Program {
@@ -147,6 +333,8 @@ pub enum WorkloadKind {
         /// The pinned build tool selected by the recipe.
         tool: crate::shared::sandboxfile::WorkerBase,
     },
+    /// A native Linux `systemd` service archive and unit specification.
+    Systemd(SystemdServiceSpec),
 }
 
 /// Project binding with the verified container base and its entry executables.

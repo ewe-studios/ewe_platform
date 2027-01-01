@@ -9,7 +9,7 @@ use super::{
     live_protocol::{Check, Input, LiveInputPanel},
     live_spec::{run_scenario, Scenario},
 };
-use crate::support::android::AndroidExplorerDriver;
+use crate::support::android::{AndroidExplorerConfig, AndroidExplorerDriver};
 
 const SIZE_IDS: [&str; 4] = [
     "input-story-size-xsmall",
@@ -37,7 +37,9 @@ struct AndroidInput {
 
 impl AndroidInput {
     fn open(mode: VisualRenderMode) -> Self {
-        let mut driver = AndroidExplorerDriver::launch(mode)
+        let mut config = AndroidExplorerConfig::from_env();
+        config.ui.max_scroll_steps = 24;
+        let mut driver = AndroidExplorerDriver::launch_with_config(mode, config)
             .unwrap_or_else(|error| panic!("Launch Android explorer ({}): {error}", mode.slug()));
         driver
             .open_component("Input")
@@ -45,21 +47,22 @@ impl AndroidInput {
         Self { driver }
     }
 
-    fn ensure_visible(&self, id: &str) {
+    fn ensure_visible_with_max_bottom(&self, id: &str, max_bottom: i32) {
+        let min_top = if id == "mobile-theme-toggle" { 0 } else { 220 };
         let mut node = self
             .driver
             .scroll_to(id)
             .unwrap_or_else(|error| panic!("Scroll to Android {id}: {error}"));
-        for _ in 0..3 {
-            if node.bounds.top >= 0 && node.bounds.bottom < 2240 {
+        for _ in 0..4 {
+            if node.bounds.top >= min_top && node.bounds.bottom < max_bottom {
                 break;
             }
-            let dy = if node.bounds.top < 0 {
+            let dy = if node.bounds.top < min_top {
                 -((340 - node.bounds.top).clamp(160, 800))
             } else {
                 (node.bounds.top - 340).clamp(160, 800)
             };
-            let _ = self.driver.ui().swipe(540, 1400, 540, 1400 - dy, 650);
+            let _ = self.driver.ui().swipe(540, 1100, 540, 1100 - dy, 650);
             let _ = self.driver.wait_for_settled();
             if let Ok(Some(updated)) = self.driver.node(id) {
                 if updated.is_visible() {
@@ -72,6 +75,10 @@ impl AndroidInput {
             "Android element {id} remained outside viewport: {:?}",
             node.bounds
         );
+    }
+
+    fn ensure_visible(&self, id: &str) {
+        self.ensure_visible_with_max_bottom(id, 2240);
     }
 
     fn verify_checkable_menu(&self, menu_id: &str, item_ids: &[&str], expected: &[(&str, bool)]) {
@@ -117,19 +124,19 @@ impl LiveInputPanel for AndroidInput {
                     .unwrap_or_else(|error| panic!("Tap Android {id}: {error}"));
             }
             Input::Tap(id) => {
-                self.ensure_visible(id);
+                self.ensure_visible_with_max_bottom(id, 1200);
                 self.driver
                     .tap(id)
                     .unwrap_or_else(|error| panic!("Tap Android {id}: {error}"));
             }
             Input::TypeText(id, text) => {
-                self.ensure_visible(id);
+                self.ensure_visible_with_max_bottom(id, 1200);
                 self.driver
                     .type_text(id, text)
                     .unwrap_or_else(|error| panic!("Type into Android {id}: {error}"));
             }
             Input::SubmitText(id, text) => {
-                self.ensure_visible(id);
+                self.ensure_visible_with_max_bottom(id, 1200);
                 self.driver
                     .type_text(id, text)
                     .unwrap_or_else(|error| panic!("Type into Android {id}: {error}"));

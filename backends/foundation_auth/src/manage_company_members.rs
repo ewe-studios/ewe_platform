@@ -60,6 +60,10 @@ pub enum LinkedMethod {
     UsernamePassword,
     /// Google `OpenID` Connect (OIDC) external identity link.
     Google,
+    /// Facebook OAuth 2.0 external identity link.
+    Facebook,
+    /// X OAuth 2.0 external identity link.
+    X,
 }
 
 /// Pending or accepted invitation record for one tenant.
@@ -256,8 +260,21 @@ pub async fn load_member_linked_methods<QS: QueryStore + ?Sized>(
         let provider_id: String = row
             .get_by_name("provider_id")
             .map_err(|e| MemberError::Storage(e.to_string()))?;
-        if provider_id.eq_ignore_ascii_case("google") && !methods.contains(&LinkedMethod::Google) {
-            methods.push(LinkedMethod::Google);
+        let method = if provider_id.eq_ignore_ascii_case("google") {
+            Some(LinkedMethod::Google)
+        } else if provider_id.eq_ignore_ascii_case("facebook") {
+            Some(LinkedMethod::Facebook)
+        } else if provider_id.eq_ignore_ascii_case("x")
+            || provider_id.eq_ignore_ascii_case("twitter")
+        {
+            Some(LinkedMethod::X)
+        } else {
+            None
+        };
+        if let Some(m) = method {
+            if !methods.contains(&m) {
+                methods.push(m);
+            }
         }
     }
 

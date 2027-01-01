@@ -5,6 +5,7 @@
 
 use std::cmp::Ordering;
 use std::collections::HashMap;
+use std::str::FromStr;
 use std::sync::LazyLock;
 
 use foundation_netio::shared::http::SimpleMethod;
@@ -13,10 +14,91 @@ use regex::Regex;
 use super::method::RouteMethod;
 
 // ---------------------------------------------------------------------------
-// Type aliases
+// Type aliases and RouteParams
 
 /// Route parameters extracted during matching.
 pub type Params = HashMap<String, String>;
+
+/// Error returned when reading or parsing a named route parameter fails.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ParamError {
+    /// The requested parameter key does not exist in the matched route.
+    Missing { key: String },
+    /// The parameter value failed to parse into the requested type.
+    Parse {
+        key: String,
+        value: String,
+        reason: String,
+    },
+}
+
+impl std::fmt::Display for ParamError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ParamError::Missing { key } => write!(f, "missing route parameter `{key}`"),
+            ParamError::Parse { key, value, reason } => {
+                write!(f, "invalid route parameter `{key}` = `{value}`: {reason}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for ParamError {}
+
+/// Extracted route parameters stored in request extensions on dispatch.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RouteParams(pub HashMap<String, String>);
+
+impl RouteParams {
+    /// Create an empty parameter map.
+    #[must_use]
+    pub fn new() -> Self {
+        Self(HashMap::new())
+    }
+
+    /// Look up a route parameter by name.
+    #[must_use]
+    pub fn get(&self, key: &str) -> Option<&str> {
+        self.0.get(key).map(String::as_str)
+    }
+
+    /// Parse a named route parameter into `T`.
+    ///
+    /// # Errors
+    /// Returns [`ParamError::Missing`] when `key` is absent or
+    /// [`ParamError::Parse`] when parsing fails.
+    pub fn parse<T>(&self, key: &str) -> Result<T, ParamError>
+    where
+        T: FromStr,
+        T::Err: std::fmt::Display,
+    {
+        let value = self.get(key).ok_or_else(|| ParamError::Missing {
+            key: key.to_string(),
+        })?;
+        value.parse::<T>().map_err(|err| ParamError::Parse {
+            key: key.to_string(),
+            value: value.to_string(),
+            reason: err.to_string(),
+        })
+    }
+
+    /// Return `true` when no parameters were captured.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Return the number of captured parameters.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    /// Iterate over all captured `(key, value)` pairs.
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.0.iter().map(|(k, v)| (k.as_str(), v.as_str()))
+    }
+}
 
 /// Result type for route operations.
 pub type RouteResult<T> = Result<T, RouteOp>;
@@ -563,8 +645,29 @@ impl<S> RouteSegment<S> {
     where
         S: Clone,
     {
-        let (matched, _params) = self.match_path(route)?;
-        matched.method.get_method(method)
+        self.match_route_with_params(method, route)
+            .map(|(handler, _)| handler)
+    }
+
+    /// Match a route path and return both the handler and extracted [`RouteParams`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RouteOp::NoMatchingRoute`] if the route does not match any
+    /// registered pattern, [`RouteOp::MethodNotAllowed`] if the path matches but
+    /// the method does not, or [`RouteOp::DidNotMatchExpected`] if a regex
+    /// parameter fails to match.
+    pub fn match_route_with_params(
+        &self,
+        method: &SimpleMethod,
+        route: &str,
+    ) -> RouteResult<(S, RouteParams)>
+    where
+        S: Clone,
+    {
+        let (matched, params) = self.match_path(route)?;
+        let handler = matched.method.get_method(method)?;
+        Ok((handler, RouteParams(params)))
     }
 
     /// Match `route` to a node without checking the method.

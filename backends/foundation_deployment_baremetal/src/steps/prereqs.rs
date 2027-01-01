@@ -1,0 +1,135 @@
+//! Bare-metal host prerequisites: Kernel-based Virtual Machine (KVM) udev rule,
+//! device checks, Debian packages, Docker Engine, and unattended upgrades.
+
+use foundation_context::Ctx;
+use foundation_tasks::Cancellation;
+use tracing::info;
+
+use crate::config::{BaremetalTarget, HostPrereqsConfig};
+use crate::error::BaremetalResult;
+use crate::service::BaremetalSshService;
+use crate::steps::{check_cancelled, privileged_command, shell_quote};
+
+const STEP_NAME: &str = "prereqs";
+
+/// Managed udev rule granting non-root access to `/dev/kvm`.
+pub const KVM_UDEV_RULE: &str =
+    r#"KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm""#;
+
+/// Configure KVM udev rules, verify devices, install packages, Docker, and unattended upgrades.
+///
+/// # Errors
+/// Returns an error when configuration is invalid, the SSH service is missing,
+/// a prerequisite check or package command fails, or the task is cancelled.
+#[allow(clippy::unused_async)]
+pub async fn run(
+    ctx: &Ctx,
+    target: &BaremetalTarget,
+    config: &HostPrereqsConfig,
+    cancellation: &Cancellation,
+) -> BaremetalResult<()> {
+    check_cancelled(STEP_NAME, cancellation)?;
+    target.validate()?;
+    config.validate()?;
+    let service = BaremetalSshService::from_ctx(ctx)?;
+    let host = target.to_key_only_ssh_host();
+
+    let use_sudo = target.should_use_sudo();
+
+    if config.configure_kvm_udev {
+        info!(host = %target.host, path = %config.kvm_udev_rule_path, "configuring kvm udev rule");
+        let rule_line = format!("{KVM_UDEV_RULE}\n");
+        let path = shell_quote(&config.kvm_udev_rule_path);
+        let write_script = format!(
+            "mkdir -p /etc/udev/rules.d && printf '%s' {} > {path} && chmod 644 {path}",
+            shell_quote(&rule_line)
+        );
+        service.execute_checked(
+            STEP_NAME,
+            &host,
+            &privileged_command(use_sudo, &write_script),
+            target.max_error_stderr_bytes,
+        )?;
+
+        check_cancelled(STEP_NAME, cancellation)?;
+        service.execute_checked(
+            STEP_NAME,
+            &host,
+            &privileged_command(
+                use_sudo,
+                "udevadm control --reload-rules && udevadm trigger",
+            ),
+            target.max_error_stderr_bytes,
+        )?;
+    }
+
+    if config.require_kvm {
+        check_cancelled(STEP_NAME, cancellation)?;
+        service.execute_checked(
+            STEP_NAME,
+            &host,
+            &privileged_command(use_sudo, "test -e /dev/kvm"),
+            target.max_error_stderr_bytes,
+        )?;
+    }
+
+    if config.require_tun {
+        check_cancelled(STEP_NAME, cancellation)?;
+        service.execute_checked(
+            STEP_NAME,
+            &host,
+            &privileged_command(use_sudo, "test -e /dev/net/tun"),
+            target.max_error_stderr_bytes,
+        )?;
+    }
+
+    let mut packages = config.apt_packages.clone();
+    if config.enable_unattended_upgrades && !packages.iter().any(|p| p == "unattended-upgrades") {
+        packages.push("unattended-upgrades".to_owned());
+    }
+    if config.install_docker && !packages.iter().any(|p| p == "docker.io") {
+        packages.push("docker.io".to_owned());
+    }
+
+    if !packages.is_empty() {
+        check_cancelled(STEP_NAME, cancellation)?;
+        info!(host = %target.host, packages = ?packages, "installing apt packages");
+        let pkg_list = packages.join(" ");
+        let apt_script = format!(
+            "DEBIAN_FRONTEND=noninteractive apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y {pkg_list}"
+        );
+        service.execute_checked(
+            STEP_NAME,
+            &host,
+            &privileged_command(use_sudo, &apt_script),
+            target.max_error_stderr_bytes,
+        )?;
+    }
+
+    if config.install_docker {
+        check_cancelled(STEP_NAME, cancellation)?;
+        info!(host = %target.host, "enabling docker service");
+        service.execute_checked(
+            STEP_NAME,
+            &host,
+            &privileged_command(use_sudo, "systemctl enable --now docker"),
+            target.max_error_stderr_bytes,
+        )?;
+    }
+
+    if config.enable_unattended_upgrades {
+        check_cancelled(STEP_NAME, cancellation)?;
+        info!(host = %target.host, "enabling unattended-upgrades");
+        service.execute_checked(
+            STEP_NAME,
+            &host,
+            &privileged_command(
+                use_sudo,
+                "dpkg-reconfigure -f noninteractive unattended-upgrades && systemctl enable --now unattended-upgrades",
+            ),
+            target.max_error_stderr_bytes,
+        )?;
+    }
+
+    Ok(())
+}

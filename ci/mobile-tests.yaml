@@ -144,7 +144,26 @@ groups:
     - table
     - tree
     - picker
-  tier3: []
+  tier3:
+    - skeleton
+    - icon
+    - tag
+    - separator
+    - image
+    - collapsible
+    - stepper
+    - toggle
+    - rating
+    - group_box
+    - pagination
+    - shimmer
+    - description_list
+    - input_group
+    - otp_input
+    - number_input
+    - hover_card
+    - textarea
+    - time_field
   all:
     - diff
     - editor
@@ -179,3 +198,22 @@ groups:
     - table
     - tree
     - picker
+    - skeleton
+    - icon
+    - tag
+    - separator
+    - image
+    - collapsible
+    - stepper
+    - toggle
+    - rating
+    - group_box
+    - pagination
+    - shimmer
+    - description_list
+    - input_group
+    - otp_input
+    - number_input
+    - hover_card
+    - textarea
+    - time_field

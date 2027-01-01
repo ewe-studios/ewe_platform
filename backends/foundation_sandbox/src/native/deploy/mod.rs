@@ -2,6 +2,7 @@
 
 mod docker;
 
+pub(crate) use docker::cloudflare_project_host_without_container;
 pub use docker::{
     cloudflare_on_native_host, cloudflare_project_host, cloudflare_project_host_for_image,
     cloudflare_with_docker, CloudflareAccount, CloudflareProjectHost,

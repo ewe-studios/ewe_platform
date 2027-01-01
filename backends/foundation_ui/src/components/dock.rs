@@ -1,7 +1,7 @@
 //! Keep dock group identities and selections in application state.
 
 use alloc::{
-    borrow::Cow,
+    borrow::{Cow, ToOwned},
     collections::BTreeSet,
     format,
     string::{String, ToString},
@@ -9,14 +9,16 @@ use alloc::{
     vec::Vec,
 };
 
-use foundation_ui_traits::Html;
+use foundation_ui_traits::{Html, HtmlText};
 
 use super::{
+    menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
     navigation::{ResizableAxis, ResizableDividerSpec, ResizableGroup, ResizablePanel},
-    Button,
+    Button, Tab,
 };
-use crate::shared::layout::{
-    DOCK_GROUP_DROP_CLASS, DOCK_PANEL_DRAG_CLASS, DOCK_SPLIT_DROP_CLASS,
+use crate::shared::{
+    layout::{DOCK_GROUP_DROP_CLASS, DOCK_PANEL_DRAG_CLASS, DOCK_SPLIT_DROP_CLASS},
+    tabs::TAB_SCROLL_CLASS,
 };
 
 /// The edge of an existing group where a new split begins.
@@ -364,6 +366,131 @@ pub struct DockWorkspaceSnapshot {
     pub right_width: u32,
 }
 
+/// Icon asset sources used by dock workspace headers and controls.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DockIcons {
+    /// Icon shown when the left dock is open.
+    pub left_open: Cow<'static, str>,
+    /// Icon shown when the left dock is closed.
+    pub left_closed: Cow<'static, str>,
+    /// Icon shown when the right dock is open.
+    pub right_open: Cow<'static, str>,
+    /// Icon shown when the right dock is closed.
+    pub right_closed: Cow<'static, str>,
+    /// Icon shown when the bottom dock is open.
+    pub bottom_open: Cow<'static, str>,
+    /// Icon shown when the bottom dock is closed.
+    pub bottom_closed: Cow<'static, str>,
+    /// Icon shown on each group ellipsis menu button.
+    pub ellipsis: Cow<'static, str>,
+    /// Icon shown on tab and header close buttons.
+    pub close: Cow<'static, str>,
+}
+
+impl DockIcons {
+    /// Build standard dock icon paths under the given asset directory prefix.
+    #[must_use]
+    pub fn from_root(root: &str) -> Self {
+        let root = root.trim_end_matches('/');
+        Self {
+            left_open: format!("{root}/panel-left.svg").into(),
+            left_closed: format!("{root}/panel-left-open.svg").into(),
+            right_open: format!("{root}/panel-right.svg").into(),
+            right_closed: format!("{root}/panel-right-open.svg").into(),
+            bottom_open: format!("{root}/panel-bottom.svg").into(),
+            bottom_closed: format!("{root}/panel-bottom-open.svg").into(),
+            ellipsis: format!("{root}/ellipsis.svg").into(),
+            close: format!("{root}/close.svg").into(),
+        }
+    }
+}
+
+impl Default for DockIcons {
+    fn default() -> Self {
+        Self {
+            left_open: Cow::Borrowed("/explorer-media/panel-left.svg"),
+            left_closed: Cow::Borrowed("/explorer-media/panel-left-open.svg"),
+            right_open: Cow::Borrowed("/explorer-media/panel-right.svg"),
+            right_closed: Cow::Borrowed("/explorer-media/panel-right-open.svg"),
+            bottom_open: Cow::Borrowed("/explorer-media/panel-bottom.svg"),
+            bottom_closed: Cow::Borrowed("/explorer-media/panel-bottom-open.svg"),
+            ellipsis: Cow::Borrowed("/explorer-media/ellipsis.svg"),
+            close: Cow::Borrowed("/explorer-media/close.svg"),
+        }
+    }
+}
+
+/// Action and asset settings for default dock workspace panel chrome.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DockChrome {
+    /// Action used for dividers, drop targets, and tab selections.
+    pub gesture_action: Cow<'static, str>,
+    /// Action used for edge toggles, close buttons, and group ellipsis menus.
+    pub command_action: Cow<'static, str>,
+    /// Optional prefix prepended to command button values.
+    pub command_value_prefix: Cow<'static, str>,
+    /// Whether generated interactive controls attach serialized server state.
+    pub attach_state: bool,
+    /// Icon asset paths for edge toggles, close buttons, and group menus.
+    pub icons: DockIcons,
+}
+
+impl DockChrome {
+    /// Create default dock chrome settings for gesture and command actions.
+    #[must_use]
+    pub fn new(
+        gesture_action: impl Into<Cow<'static, str>>,
+        command_action: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self {
+            gesture_action: gesture_action.into(),
+            command_action: command_action.into(),
+            command_value_prefix: Cow::Borrowed(""),
+            attach_state: false,
+            icons: DockIcons::default(),
+        }
+    }
+
+    /// Prepend a prefix to command button values.
+    #[must_use]
+    pub fn with_command_value_prefix(mut self, prefix: impl Into<Cow<'static, str>>) -> Self {
+        self.command_value_prefix = prefix.into();
+        self
+    }
+
+    /// Attach serialized server state to interactive controls when true.
+    #[must_use]
+    pub const fn with_attach_state(mut self, attach_state: bool) -> Self {
+        self.attach_state = attach_state;
+        self
+    }
+
+    /// Replace the icon asset set used by dock headers and controls.
+    #[must_use]
+    pub fn with_icons(mut self, icons: DockIcons) -> Self {
+        self.icons = icons;
+        self
+    }
+
+    fn command_button(&self, command: &str, label: impl Into<HtmlText>) -> Button {
+        let btn = Button::new(
+            format!("dock-{command}"),
+            label,
+            self.command_action.clone(),
+        )
+        .with_value(self.command_value(command));
+        if self.attach_state {
+            btn.with_action_state()
+        } else {
+            btn
+        }
+    }
+
+    fn command_value(&self, command: &str) -> String {
+        format!("{}{command}", self.command_value_prefix)
+    }
+}
+
 /// Stateful multi-dock workspace supporting split, join, collapse, resize, close, save, and restore.
 #[derive(Clone, Debug)]
 pub struct DockWorkspace {
@@ -371,6 +498,8 @@ pub struct DockWorkspace {
     saved: Option<DockWorkspaceSnapshot>,
     /// Independent workspace options.
     pub options: DockOptions,
+    open_group_menu: Option<String>,
+    mobile_active: Option<String>,
     split_seq: usize,
 }
 
@@ -389,6 +518,8 @@ impl DockWorkspace {
                 split_divider_lines: true,
                 dock_toggle_buttons: true,
             },
+            open_group_menu: None,
+            mobile_active: None,
             split_seq: 0,
         }
     }
@@ -399,6 +530,29 @@ impl DockWorkspace {
         &self.state
     }
 
+    /// Return the identifier of the group whose ellipsis menu is open, if any.
+    #[must_use]
+    pub fn open_group_menu(&self) -> Option<&str> {
+        self.open_group_menu.as_deref()
+    }
+
+    /// Toggle the ellipsis menu for the named group.
+    pub fn toggle_group_menu(&mut self, group_id: &str) {
+        self.open_group_menu =
+            (self.open_group_menu.as_deref() != Some(group_id)).then(|| group_id.to_owned());
+    }
+
+    /// Close any open group ellipsis menu.
+    pub fn close_group_menu(&mut self) {
+        self.open_group_menu = None;
+    }
+
+    /// Return true when the named panel can be closed.
+    #[must_use]
+    pub fn is_panel_closable(&self, panel: &str) -> bool {
+        panel != "editor"
+    }
+
     /// Return true when a saved layout is available to restore.
     #[must_use]
     pub const fn has_saved_layout(&self) -> bool {
@@ -407,31 +561,60 @@ impl DockWorkspace {
 
     /// Save the current groups, active tabs, sizes, and open states.
     pub fn save_layout(&mut self) {
+        self.open_group_menu = None;
         self.saved = Some(self.state.clone());
     }
 
     /// Restore the previously saved layout snapshot if one exists.
     pub fn restore_layout(&mut self) -> bool {
+        self.open_group_menu = None;
         let Some(snapshot) = self.saved.clone() else {
             return false;
         };
         self.state = snapshot;
+        self.mobile_active = None;
         true
     }
 
     /// Select a panel tab inside whichever group currently owns it.
     pub fn select_tab(&mut self, panel: &str) -> bool {
-        for group in self.all_groups_mut() {
-            if group.tabs.iter().any(|t| t == panel) && group.active != panel {
-                panel.clone_into(&mut group.active);
+        self.open_group_menu = None;
+        if self.state.bottom.tabs.iter().any(|t| t == panel) {
+            if self.state.bottom.active != panel {
+                panel.clone_into(&mut self.state.bottom.active);
                 return true;
             }
+            return false;
         }
-        false
+        let prev_mobile = self.active_mobile_panel().map(ToOwned::to_owned);
+        let mut group_changed = false;
+        let mut found = false;
+        for group in [&mut self.state.left, &mut self.state.right]
+            .into_iter()
+            .chain(self.state.center.iter_mut())
+        {
+            if group.tabs.iter().any(|t| t == panel) {
+                found = true;
+                if group.active != panel {
+                    panel.clone_into(&mut group.active);
+                    group_changed = true;
+                }
+                break;
+            }
+        }
+        if !found {
+            return false;
+        }
+        let mobile_changed = prev_mobile.as_deref() != Some(panel);
+        if mobile_changed {
+            self.mobile_active = Some(panel.to_owned());
+        }
+        group_changed || mobile_changed
     }
 
     /// Toggle visibility of the left, right, or bottom outer dock.
     pub fn toggle_edge(&mut self, edge: DockEdge) -> bool {
+        self.open_group_menu = None;
         match edge {
             DockEdge::Left => {
                 self.state.left_open = !self.state.left_open;
@@ -481,9 +664,10 @@ impl DockWorkspace {
         changed
     }
 
-    /// Close a panel tab unless it is locked or the non-closable `editor` panel.
+    /// Close a panel tab unless it is non-closable.
     pub fn close_panel(&mut self, panel: &str) -> bool {
-        if panel == "editor" {
+        self.open_group_menu = None;
+        if !self.is_panel_closable(panel) {
             return false;
         }
         if let Some(removed) = self.remove_panel_from_outer(panel) {
@@ -505,7 +689,12 @@ impl DockWorkspace {
     }
 
     /// Move `panel` into the center of `target_group_id`, or split at an edge.
-    pub fn drop_panel(&mut self, panel: &str, target_group_id: &str, zone: Option<DockEdge>) -> bool {
+    pub fn drop_panel(
+        &mut self,
+        panel: &str,
+        target_group_id: &str,
+        zone: Option<DockEdge>,
+    ) -> bool {
         if self.options.lock_layout {
             return false;
         }
@@ -648,26 +837,217 @@ impl DockWorkspace {
         }
     }
 
-    fn all_groups_mut(&mut self) -> impl Iterator<Item = &mut DockTabGroup> {
-        [
-            &mut self.state.left,
-            &mut self.state.right,
-            &mut self.state.bottom,
-        ]
-        .into_iter()
-        .chain(self.state.center.iter_mut())
-    }
-
-    /// Render the full dock workspace (left, center groups + bottom, right) with active splitters.
+    /// Render the full dock workspace with default panel chrome and caller-supplied panel bodies.
     #[must_use]
     pub fn render_workspace(
+        &self,
+        chrome: &DockChrome,
+        panel_title: &dyn Fn(&str) -> Cow<'static, str>,
+        render_body: &dyn Fn(&str) -> Html,
+    ) -> Html {
+        self.render_workspace_groups(
+            &chrome.gesture_action,
+            chrome.attach_state,
+            &|group, placement| {
+                self.render_group(chrome, group, placement, panel_title, render_body)
+            },
+        )
+    }
+
+    /// Render the dock workspace, adapting to a single active pane with a scrollable tab bar on mobile.
+    #[must_use]
+    pub fn render_workspace_for_mobile(
+        &self,
+        mobile: bool,
+        chrome: &DockChrome,
+        panel_title: &dyn Fn(&str) -> Cow<'static, str>,
+        render_body: &dyn Fn(&str) -> Html,
+    ) -> Html {
+        if !mobile {
+            return self.render_workspace(chrome, panel_title, render_body);
+        }
+        self.render_mobile_workspace(chrome, panel_title, render_body)
+    }
+
+    fn primary_panels(&self) -> Vec<&str> {
+        let mut panels = Vec::new();
+        for group in &self.state.center {
+            panels.extend(group.tabs.iter().map(String::as_str));
+        }
+        panels.extend(self.state.left.tabs.iter().map(String::as_str));
+        panels.extend(self.state.right.tabs.iter().map(String::as_str));
+        panels
+    }
+
+    fn active_mobile_panel(&self) -> Option<&str> {
+        let panels = self.primary_panels();
+        if let Some(active) = self.mobile_active.as_deref() {
+            if panels.contains(&active) {
+                return Some(active);
+            }
+        }
+        for group in &self.state.center {
+            if !group.active.is_empty() && panels.contains(&group.active.as_str()) {
+                return Some(group.active.as_str());
+            }
+        }
+        panels.first().copied()
+    }
+
+    fn render_mobile_workspace(
+        &self,
+        chrome: &DockChrome,
+        panel_title: &dyn Fn(&str) -> Cow<'static, str>,
+        render_body: &dyn Fn(&str) -> Html,
+    ) -> Html {
+        let panels = self.primary_panels();
+        let active_panel = self.active_mobile_panel().unwrap_or_default();
+        let show_close = self.options.tab_close_buttons;
+        let tabs: Vec<Html> = panels
+            .iter()
+            .map(|panel| {
+                let title = panel_title(panel);
+                self.render_tab_button(chrome, panel, &title, *panel == active_panel, show_close)
+            })
+            .collect();
+        let strip = Tab::render_strip(
+            "dock-mobile-tabs",
+            format!("kit-dock-tabs-row {TAB_SCROLL_CLASS}"),
+            "0",
+            tabs,
+        );
+        let mut tab_scroll = Html::view_element(
+            "Scroll",
+            vec![
+                ("id".into(), "dock-mobile-tab-scroll".into()),
+                (
+                    "class".into(),
+                    format!("{TAB_SCROLL_CLASS} kit-dock-mobile-tab-scroll").into(),
+                ),
+                ("axis".into(), "horizontal".into()),
+            ],
+            false,
+        );
+        tab_scroll.children.push(strip);
+
+        let mut active_pane = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), "dock-mobile-active-pane".into()),
+                ("class".into(), "kit-dock-group kit-dock-mobile-pane".into()),
+                ("spacing".into(), "0".into()),
+            ],
+            false,
+        );
+        if !active_panel.is_empty() {
+            active_pane.children.push(render_body(active_panel));
+        }
+
+        let mut root = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), "dock-workspace".into()),
+                ("class".into(), "kit-dock-workspace kit-dock-mobile".into()),
+                ("axis".into(), "vertical".into()),
+                ("spacing".into(), "0".into()),
+            ],
+            false,
+        );
+        root.children.push(tab_scroll);
+        root.children.push(active_pane);
+
+        let show_bottom = (self.state.bottom_open || self.options.collapsed_bottom_tab_bar)
+            && !self.state.bottom.tabs.is_empty();
+        if show_bottom {
+            let bottom_placement = DockGroupPlacement {
+                is_first_center: false,
+                is_last_center: false,
+                collapsed_bottom: !self.state.bottom_open,
+            };
+            let bottom_group = self.render_group(
+                chrome,
+                &self.state.bottom,
+                bottom_placement,
+                panel_title,
+                render_body,
+            );
+            let mut bottom_wrap = Html::view_element(
+                "Stack",
+                vec![
+                    ("id".into(), "dock-mobile-bottom".into()),
+                    ("class".into(), "kit-dock-mobile-bottom".into()),
+                    ("spacing".into(), "0".into()),
+                ],
+                false,
+            );
+            bottom_wrap.children.push(bottom_group);
+            root.children.push(bottom_wrap);
+        }
+
+        root
+    }
+
+    /// Render a single dock tab button with optional close button and drag handle class.
+    #[must_use]
+    pub fn render_tab_button(
+        &self,
+        chrome: &DockChrome,
+        panel: &str,
+        title: &str,
+        active: bool,
+        show_close: bool,
+    ) -> Html {
+        let state_class = if active {
+            "kit-dock-tab kit-dock-tab-active"
+        } else {
+            "kit-dock-tab kit-dock-tab-inactive"
+        };
+        let btn_classes = if self.options.lock_layout {
+            format!("{state_class} selected-face")
+        } else {
+            format!("{state_class} selected-face {DOCK_PANEL_DRAG_CLASS}")
+        };
+        let tab = Tab::new(
+            format!("dock-tab-{panel}"),
+            title.to_owned(),
+            chrome.gesture_action.clone(),
+        );
+        let tab = if chrome.attach_state {
+            tab.with_action_state()
+        } else {
+            tab
+        };
+        let tab_btn = with_added_classes(tab.render(panel.to_owned(), active), &btn_classes);
+        let close_btn = (show_close && self.is_panel_closable(panel))
+            .then(|| Self::render_close_button(chrome, panel, title));
+        let mut wrap = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), format!("dock-tab-wrap-{panel}").into()),
+                ("class".into(), state_class.into()),
+                ("axis".into(), "horizontal".into()),
+                ("spacing".into(), "0".into()),
+            ],
+            false,
+        );
+        wrap.children.push(tab_btn);
+        if let Some(close) = close_btn {
+            wrap.children.push(close);
+        }
+        wrap
+    }
+
+    /// Render the full dock workspace (left, center groups + bottom, right) with custom group views.
+    #[must_use]
+    pub fn render_workspace_groups(
         &self,
         action: &str,
         attach_state: bool,
         render_group: &dyn Fn(&DockTabGroup, DockGroupPlacement) -> Html,
     ) -> Html {
         let center_row = self.render_center_row(action, attach_state, render_group);
-        let center_column = self.render_center_column(center_row, action, attach_state, render_group);
+        let center_column =
+            self.render_center_column(center_row, action, attach_state, render_group);
 
         let left_visible = self.state.left_open && !self.state.left.tabs.is_empty();
         let right_visible = self.state.right_open && !self.state.right.tabs.is_empty();
@@ -754,12 +1134,7 @@ impl DockWorkspace {
                 };
                 let mut panel = if center_count == 2 && index == 0 {
                     if let Some(width) = self.state.center_split_width {
-                        ResizablePanel::bounded(
-                            format!("dock-pane-{}", group.id),
-                            120,
-                            900,
-                            width,
-                        )
+                        ResizablePanel::bounded(format!("dock-pane-{}", group.id), 120, 900, width)
                     } else {
                         ResizablePanel::grow(format!("dock-pane-{}", group.id))
                             .with_classes("kit-dock-center-primary")
@@ -772,12 +1147,7 @@ impl DockWorkspace {
                     };
                     ResizablePanel::grow(format!("dock-pane-{}", group.id)).with_classes(class)
                 } else if let Some(width) = group.width {
-                    ResizablePanel::bounded(
-                        format!("dock-pane-{}", group.id),
-                        100,
-                        800,
-                        width,
-                    )
+                    ResizablePanel::bounded(format!("dock-pane-{}", group.id), 100, 800, width)
                 } else {
                     ResizablePanel::grow(format!("dock-pane-{}", group.id))
                         .with_classes("kit-dock-center-grow")
@@ -834,7 +1204,12 @@ impl DockWorkspace {
             collapsed_bottom: !self.state.bottom_open,
         };
         let mut bottom_body = render_group(&self.state.bottom, bottom_placement);
-        Self::attach_drop_target(&mut bottom_body, &self.state.bottom.id, action, attach_state);
+        Self::attach_drop_target(
+            &mut bottom_body,
+            &self.state.bottom.id,
+            action,
+            attach_state,
+        );
         let bottom_panel = if self.state.bottom_open {
             ResizablePanel::bounded("dock-pane-bottom", 80, 400, self.state.bottom_height)
         } else {
@@ -862,14 +1237,310 @@ impl DockWorkspace {
             .render_with_dividers(
                 vec![
                     (
-                        ResizablePanel::grow("dock-center-top")
-                            .with_classes("kit-dock-center-top"),
+                        ResizablePanel::grow("dock-center-top").with_classes("kit-dock-center-top"),
                         center_row,
                     ),
                     (bottom_panel, bottom_body),
                 ],
                 dividers,
             )
+    }
+
+    fn render_group(
+        &self,
+        chrome: &DockChrome,
+        group: &DockTabGroup,
+        placement: DockGroupPlacement,
+        panel_title: &dyn Fn(&str) -> Cow<'static, str>,
+        render_body: &dyn Fn(&str) -> Html,
+    ) -> Html {
+        let is_tab_bar = group.tabs.len() > 1 || self.options.panel_style == DockPanelStyle::TabBar;
+
+        let left_toggle =
+            (placement.is_first_center && self.options.dock_toggle_buttons).then(|| {
+                let (asset, label) = if self.state.left_open {
+                    (chrome.icons.left_open.as_ref(), "Collapse left dock")
+                } else {
+                    (chrome.icons.left_closed.as_ref(), "Expand left dock")
+                };
+                Self::render_edge_toggle(chrome, "left", label, asset, is_tab_bar)
+            });
+        let right_toggle =
+            (placement.is_last_center && self.options.dock_toggle_buttons).then(|| {
+                let (asset, label) = if self.state.right_open {
+                    (chrome.icons.right_open.as_ref(), "Collapse right dock")
+                } else {
+                    (chrome.icons.right_closed.as_ref(), "Expand right dock")
+                };
+                Self::render_edge_toggle(chrome, "right", label, asset, false)
+            });
+        let bottom_toggle = (group.id == "bottom" && self.options.dock_toggle_buttons).then(|| {
+            let (asset, label) = if self.state.bottom_open {
+                (chrome.icons.bottom_open.as_ref(), "Collapse bottom dock")
+            } else {
+                (chrome.icons.bottom_closed.as_ref(), "Expand bottom dock")
+            };
+            Self::render_edge_toggle(chrome, "bottom", label, asset, true)
+        });
+
+        let ellipsis_wrap = self.render_group_ellipsis(chrome, group);
+        let leading = left_toggle.or(bottom_toggle);
+        let header = if is_tab_bar {
+            self.render_tab_bar_header(
+                chrome,
+                group,
+                panel_title,
+                leading,
+                right_toggle,
+                ellipsis_wrap,
+            )
+        } else {
+            self.render_single_title_header(
+                chrome,
+                group,
+                panel_title,
+                leading,
+                right_toggle,
+                ellipsis_wrap,
+            )
+        };
+
+        let mut container = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), format!("dock-group-{}", group.id).into()),
+                ("class".into(), "kit-dock-group".into()),
+                ("spacing".into(), "0".into()),
+            ],
+            false,
+        );
+        container.children.push(header);
+        if !placement.collapsed_bottom {
+            container.children.push(render_body(group.active.as_str()));
+        }
+        container
+    }
+
+    fn render_group_ellipsis(&self, chrome: &DockChrome, group: &DockTabGroup) -> Html {
+        let menu_cmd = format!("menu-{}", group.id);
+        let menu_icon = Button::icon_asset(
+            format!("dock-menu-{}-icon", group.id),
+            chrome.icons.ellipsis.clone(),
+            14,
+            "icon-tint kit-dock-icon",
+        );
+        let active_panel = group.active.as_str();
+        let entries = if self.is_panel_closable(active_panel) {
+            let cmd = format!("close-{active_panel}");
+            let close = MenuCommand::new(
+                format!("dock-{cmd}"),
+                "Close",
+                chrome.command_action.clone(),
+                chrome.command_value(&cmd),
+            )
+            .with_utility_classes("kit-dock-menu-row selected-face");
+            vec![MenuEntry::Command(if chrome.attach_state {
+                close.with_action_state()
+            } else {
+                close
+            })]
+        } else {
+            Vec::new()
+        };
+        Menu::new(
+            format!("dock-menu-wrap-{}", group.id),
+            "Panel menu",
+            chrome
+                .command_button(&menu_cmd, "Panel menu")
+                .with_utility_classes("kit-dock-icon-btn selected-face"),
+            entries,
+        )
+        .with_container_spacing("0")
+        .with_trigger_content(menu_icon)
+        .with_popup_id(format!("dock-group-menu-{}", group.id))
+        .with_popup_anchor(format!("dock-menu-{}", group.id))
+        .with_popup_placement(MenuPopupPlacement::TopRight)
+        .with_popup_classes("kit-dock-group-menu")
+        .render(self.open_group_menu.as_deref() == Some(group.id.as_str()))
+    }
+
+    fn render_tab_bar_header(
+        &self,
+        chrome: &DockChrome,
+        group: &DockTabGroup,
+        panel_title: &dyn Fn(&str) -> Cow<'static, str>,
+        leading: Option<Html>,
+        right_toggle: Option<Html>,
+        ellipsis_wrap: Html,
+    ) -> Html {
+        let show_close = self.options.tab_close_buttons;
+        let tabs: Vec<Html> = group
+            .tabs
+            .iter()
+            .map(|panel| {
+                let title = panel_title(panel);
+                let active = panel == &group.active;
+                self.render_tab_button(chrome, panel, &title, active, show_close)
+            })
+            .collect();
+        let strip = Tab::render_strip(
+            format!("dock-tabs-{}", group.id),
+            "kit-dock-tabs-row",
+            "0",
+            tabs,
+        );
+        let mut header = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), format!("dock-header-{}", group.id).into()),
+                ("class".into(), "kit-dock-tab-bar".into()),
+                ("axis".into(), "horizontal".into()),
+                ("spacing".into(), "0".into()),
+            ],
+            false,
+        );
+        if let Some(btn) = leading {
+            let mut leading_cell = Html::view_element(
+                "Stack",
+                vec![
+                    ("class".into(), "kit-dock-strip-leading".into()),
+                    ("axis".into(), "horizontal".into()),
+                ],
+                false,
+            );
+            leading_cell.children.push(btn);
+            header.children.push(leading_cell);
+        }
+        header.children.push(strip);
+        header.children.push(Html::view_element(
+            "Stack",
+            vec![("class".into(), "kit-dock-grow".into())],
+            false,
+        ));
+        let mut trailing_cell = Html::view_element(
+            "Stack",
+            vec![
+                ("class".into(), "kit-dock-strip-trailing".into()),
+                ("axis".into(), "horizontal".into()),
+                ("spacing".into(), "2".into()),
+            ],
+            false,
+        );
+        trailing_cell.children.push(ellipsis_wrap);
+        if let Some(toggle) = right_toggle {
+            trailing_cell.children.push(toggle);
+        }
+        header.children.push(trailing_cell);
+        header
+    }
+
+    fn render_single_title_header(
+        &self,
+        chrome: &DockChrome,
+        group: &DockTabGroup,
+        panel_title: &dyn Fn(&str) -> Cow<'static, str>,
+        leading: Option<Html>,
+        right_toggle: Option<Html>,
+        ellipsis_wrap: Html,
+    ) -> Html {
+        let panel = group.active.as_str();
+        let title = panel_title(panel);
+        let title_tab = Tab::new(
+            format!("dock-tab-{panel}"),
+            title.as_ref().to_owned(),
+            chrome.gesture_action.clone(),
+        );
+        let title_tab = if chrome.attach_state {
+            title_tab.with_action_state()
+        } else {
+            title_tab
+        };
+        let title_classes = if self.options.lock_layout {
+            Cow::Borrowed("kit-dock-single-title selected-face")
+        } else {
+            Cow::Owned(format!(
+                "kit-dock-single-title selected-face {DOCK_PANEL_DRAG_CLASS}"
+            ))
+        };
+        let title_btn =
+            with_added_classes(title_tab.render(panel.to_owned(), false), &title_classes);
+        let close_btn = (self.options.tab_close_buttons && self.is_panel_closable(panel))
+            .then(|| Self::render_close_button(chrome, panel, &title));
+        let mut title_wrap = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), format!("dock-title-{panel}").into()),
+                ("class".into(), "kit-dock-title-wrap".into()),
+                ("axis".into(), "horizontal".into()),
+            ],
+            false,
+        );
+        title_wrap.children.push(title_btn);
+
+        let mut header = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), format!("dock-header-{}", group.id).into()),
+                ("class".into(), "kit-dock-title-row".into()),
+                ("axis".into(), "horizontal".into()),
+                ("spacing".into(), "4".into()),
+            ],
+            false,
+        );
+        if let Some(btn) = leading {
+            header.children.push(btn);
+        }
+        header.children.push(title_wrap);
+        header.children.push(Html::view_element(
+            "Stack",
+            vec![("class".into(), "kit-dock-grow".into())],
+            false,
+        ));
+        if let Some(close) = close_btn {
+            header.children.push(close);
+        }
+        header.children.push(ellipsis_wrap);
+        if let Some(toggle) = right_toggle {
+            header.children.push(toggle);
+        }
+        header
+    }
+
+    fn render_close_button(chrome: &DockChrome, panel: &str, title: &str) -> Html {
+        let icon = Button::icon_asset(
+            format!("dock-close-{panel}-icon"),
+            chrome.icons.close.clone(),
+            12,
+            "icon-tint kit-dock-close-icon",
+        );
+        chrome
+            .command_button(&format!("close-{panel}"), format!("Close {title}"))
+            .with_utility_classes("kit-dock-close-btn")
+            .render_with_content(icon, true)
+    }
+
+    fn render_edge_toggle(
+        chrome: &DockChrome,
+        edge: &str,
+        label: &str,
+        asset: &str,
+        in_strip: bool,
+    ) -> Html {
+        let icon = Button::icon_asset(
+            format!("dock-toggle-{edge}-icon"),
+            asset.to_owned(),
+            14,
+            "icon-tint kit-dock-icon",
+        );
+        let class = if in_strip {
+            "kit-dock-icon-btn kit-dock-strip-toggle"
+        } else {
+            "kit-dock-icon-btn"
+        };
+        chrome
+            .command_button(&format!("toggle-{edge}"), label.to_owned())
+            .with_utility_classes(class)
+            .render_with_content(icon, true)
     }
 
     fn attach_drop_target(view: &mut Html, group_id: &str, action: &str, attach_state: bool) {
@@ -892,7 +1563,8 @@ impl DockWorkspace {
                     .flatten()
             });
             if let Some(local) = local {
-                view.parts.push(foundation_ui_traits::Part::state_marker(local));
+                view.parts
+                    .push(foundation_ui_traits::Part::state_marker(local));
             }
         }
     }
@@ -907,4 +1579,18 @@ pub struct DockGroupPlacement {
     pub is_last_center: bool,
     /// True when rendering the collapsed bottom tab strip without its body.
     pub collapsed_bottom: bool,
+}
+
+fn with_added_classes(mut node: Html, classes: &str) -> Html {
+    if let Some((_, current)) = node
+        .attributes
+        .iter_mut()
+        .find(|(name, _)| name.name() == Some("class"))
+    {
+        *current = format!("{} {classes}", current.as_ref()).into();
+    } else {
+        node.attributes
+            .push(("class".into(), classes.to_owned().into()));
+    }
+    node
 }

@@ -4,7 +4,7 @@
 //! Engine, or without the slave program, prints the report and returns. The
 //! Docker continuous integration (CI) job sets `EWE_SANDBOX_E2E_REQUIRED=1`,
 //! so a skipped run fails there.
-//! See `docs/guides/how-to-run-local-sandboxes.md` for the steps.
+//! See `docs/guides/local/how-to-run-local-sandboxes.md` for the steps.
 //!
 //! On Linux the tests use the Unix domain socket (UDS) link with
 //! `NetworkMode::None`. On another host they use the Transmission Control

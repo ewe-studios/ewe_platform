@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2026-12-31
+---
+
 # Discover and delegate tasks to remote Agent2Agent agents
 
 ## Product goals

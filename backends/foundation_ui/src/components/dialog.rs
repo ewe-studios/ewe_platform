@@ -2,6 +2,48 @@ use alloc::{borrow::Cow, vec, vec::Vec};
 
 use foundation_ui_traits::{Html, HtmlText};
 
+/// Entrance motion style for a modal dialog.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum DialogEntrance {
+    /// Slide the dialog down into view.
+    #[default]
+    SlideDown,
+    /// Fade the dialog into view.
+    Fade,
+    /// Combine fade and slide motion.
+    FadeSlide,
+    /// Show the dialog immediately with no entrance motion.
+    None,
+}
+
+/// Reusable modal behavior and presentation options for a [`Dialog`].
+#[allow(clippy::struct_excessive_bools)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct DialogOptions {
+    /// Render a backdrop overlay behind the modal surface.
+    pub overlay: bool,
+    /// Allow clicks on the backdrop overlay to dismiss the dialog.
+    pub overlay_closable: bool,
+    /// Show a close button in the dialog header.
+    pub close_button: bool,
+    /// Allow keyboard shortcuts such as Escape to dismiss the dialog.
+    pub keyboard: bool,
+    /// Entrance motion style used when opening the dialog.
+    pub entrance: DialogEntrance,
+}
+
+impl Default for DialogOptions {
+    fn default() -> Self {
+        Self {
+            overlay: true,
+            overlay_closable: true,
+            close_button: true,
+            keyboard: true,
+            entrance: DialogEntrance::SlideDown,
+        }
+    }
+}
+
 /// A named modal presentation. The host owns focus while the dialog is open.
 #[derive(Clone, Debug)]
 pub struct Dialog {
@@ -11,6 +53,9 @@ pub struct Dialog {
     padding_class: Option<Cow<'static, str>>,
     style_class: Option<Cow<'static, str>>,
     utility_classes: Option<Cow<'static, str>>,
+    overlay: Option<bool>,
+    overlay_closable: Option<bool>,
+    entrance: Option<DialogEntrance>,
 }
 
 impl Dialog {
@@ -27,6 +72,9 @@ impl Dialog {
             padding_class: None,
             style_class: None,
             utility_classes: None,
+            overlay: None,
+            overlay_closable: None,
+            entrance: None,
         }
     }
 
@@ -56,6 +104,41 @@ impl Dialog {
     pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
         self.utility_classes = Some(classes.into());
         self
+    }
+
+    /// Configure whether the modal displays a backdrop overlay.
+    #[must_use]
+    pub const fn with_overlay(mut self, overlay: bool) -> Self {
+        self.overlay = Some(overlay);
+        self
+    }
+
+    /// Configure whether clicking the backdrop overlay dismisses the dialog.
+    #[must_use]
+    pub const fn with_overlay_closable(mut self, closable: bool) -> Self {
+        self.overlay_closable = Some(closable);
+        self
+    }
+
+    /// Select the entrance motion style for this dialog.
+    #[must_use]
+    pub const fn with_entrance(mut self, entrance: DialogEntrance) -> Self {
+        self.entrance = Some(entrance);
+        self
+    }
+
+    /// Apply overlay, backdrop dismissal, and entrance settings from [`DialogOptions`].
+    #[must_use]
+    pub const fn with_options(self, options: DialogOptions) -> Self {
+        self.with_overlay(options.overlay)
+            .with_overlay_closable(options.overlay_closable)
+            .with_entrance(options.entrance)
+    }
+
+    /// Return the configured entrance motion style, if set.
+    #[must_use]
+    pub const fn entrance(&self) -> Option<DialogEntrance> {
+        self.entrance
     }
 
     /// Compose a horizontal dialog header row from title and action elements.
@@ -125,10 +208,21 @@ impl Dialog {
             ("id".into(), self.name.clone().into()),
             ("a11y_label".into(), self.accessibility_label.clone()),
         ];
+        let overlay_class = match self.overlay {
+            Some(false) => Some("sheet-no-overlay"),
+            Some(true) | None => None,
+        };
+        let closable_class = match self.overlay_closable {
+            Some(true) => Some("sheet-overlay-closable"),
+            Some(false) => Some("sheet-overlay-locked"),
+            None => None,
+        };
         let classes: Vec<&str> = [
             self.size_class.as_deref(),
             self.padding_class.as_deref(),
             self.style_class.as_deref(),
+            overlay_class,
+            closable_class,
             self.utility_classes.as_deref(),
         ]
         .into_iter()

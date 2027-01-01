@@ -309,6 +309,20 @@ impl NativeWorkloads {
                     return Err(invalid("the host has no usable sandbox driver").into());
                 }
             }
+            WorkloadKind::Systemd(ref spec) => {
+                spec.validate()?;
+                #[cfg(feature = "systemd-deploy")]
+                {
+                    let _ = super::systemd::SystemdDeployRuntime::from_ctx(ctx)?;
+                }
+                #[cfg(not(feature = "systemd-deploy"))]
+                {
+                    return Err(SandboxError::UnsupportedCapability {
+                        capability: "native systemd service deployment".to_string(),
+                    }
+                    .into());
+                }
+            }
         }
         let live = existing.as_ref().map(|sandbox| sandbox.id().clone());
         let selected =
@@ -434,6 +448,10 @@ impl NativeWorkloads {
                     self, ctx, control, stage, begin, target, rpc_limits, progress, budget,
                 )
                 .await
+            }
+            #[cfg(feature = "systemd-deploy")]
+            VerifiedInput::Systemd(stage) => {
+                activate_systemd(self, ctx, stage, begin).await
             }
         }
     }
@@ -851,7 +869,9 @@ fn workload_firecracker_launch(
 ) -> SandboxResult<Option<&'static str>> {
     let driver = match requirements.kind {
         WorkloadKind::Guest { target } => Some(target.driver),
-        WorkloadKind::Program { .. } | WorkloadKind::Worker { .. } => None,
+        WorkloadKind::Program { .. }
+        | WorkloadKind::Worker { .. }
+        | WorkloadKind::Systemd(_) => None,
     };
     let launch = requirements.firecracker_launch;
     launch.validate(driver)?;
@@ -1451,4 +1471,32 @@ pub(super) async fn program_stream<F: AsyncVfsFileSystem + 'static>(
         }
     });
     Ok(Box::pin(stream))
+}
+
+#[cfg(feature = "systemd-deploy")]
+async fn activate_systemd(
+    workloads: &NativeWorkloads,
+    ctx: &Ctx,
+    stage: StagedWorkload<NativeFs>,
+    begin: WorkloadBegin,
+) -> SandboxResult<WorkloadResult> {
+    let WorkloadKind::Systemd(spec) = begin.requirements.kind else {
+        return Err(invalid("the verified upload is not a systemd service").into());
+    };
+    let runtime = super::systemd::SystemdDeployRuntime::from_ctx(ctx)?;
+    let archive_path = stage
+        .fs
+        .root()
+        .join(stage.archive().trim_start_matches('/'));
+    let deployed =
+        super::systemd::unpack_and_apply(ctx, &archive_path, &spec, &workloads.limits, &runtime)
+            .await?;
+    let service_address = match deployed {
+        foundation_installer::Deployed::Systemd { unit, .. } => Some(format!("systemd://{unit}")),
+        _ => None,
+    };
+    Ok(WorkloadResult {
+        id: SandboxId::generate(ctx),
+        service_address,
+    })
 }

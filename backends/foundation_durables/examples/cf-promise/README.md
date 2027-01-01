@@ -2,7 +2,7 @@
 
 This example deploys an authoritative durable promise server and dynamic worker Durable Objects (DOs) on Cloudflare Workers.
 
-The full sandbox operator guide lives at [Deploy durable promise workers on Cloudflare](../../../foundation_sandbox/docs/guides/how-to-deploy-promise-workers-cloudflare.md).
+The full sandbox operator guide lives at [Deploy durable promise workers on Cloudflare](../../../foundation_sandbox/docs/guides/cloudflare/how-to-deploy-promise-workers-cloudflare.md).
 
 ## Architecture
 

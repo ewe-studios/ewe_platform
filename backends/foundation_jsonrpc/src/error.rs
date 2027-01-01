@@ -28,4 +28,13 @@ pub enum JsonRpcCodecError {
         /// Diagnostic description of the protocol violation.
         message: String,
     },
+
+    /// Incoming batch array contains more messages than the configured limit.
+    #[display("JSON-RPC batch size {actual} exceeds limit {limit}")]
+    BatchTooLarge {
+        /// Actual number of messages in the batch array.
+        actual: usize,
+        /// Configured maximum number of messages allowed per batch.
+        limit: usize,
+    },
 }

@@ -179,6 +179,11 @@ fn calendar_picker<const SERVER: bool>(
 }
 
 fn multi_titles(ctx: &Ctx, first: CalendarMonth) -> Html {
+    let axis = if crate::stories::explorer::document::is_mobile_platform(ctx) {
+        "vertical"
+    } else {
+        "horizontal"
+    };
     let titles = CalendarExample::Multiple
         .months(first)
         .into_iter()
@@ -199,7 +204,7 @@ fn multi_titles(ctx: &Ctx, first: CalendarMonth) -> Html {
             }
         })
         .collect::<Vec<_>>();
-    foundation_ui_runtime::html! {<Stack axis="horizontal" spacing="0">{titles}</Stack>}
+    foundation_ui_runtime::html! {<Stack axis={axis} spacing="0">{titles}</Stack>}
 }
 
 fn month_grid(
@@ -243,9 +248,11 @@ fn days<const SERVER: bool>(
     let today = state
         .calendar_today
         .unwrap_or_else(|| resolve_today(ctx).expect("Use the supplied date"));
+    let mobile = crate::stories::explorer::document::is_mobile_platform(ctx);
     let mut control =
         calendar::<SERVER>(example, action.to_owned(), state.calendar[example as usize])
-            .with_today(today);
+            .with_today(today)
+            .with_mobile_layout(mobile);
     if matches!(example, CalendarExample::Multiple) {
         control = control.with_scoped_adjacent();
     }
@@ -265,9 +272,7 @@ fn days<const SERVER: bool>(
     } else {
         "16"
     };
-    foundation_ui_runtime::html! {
-        <Stack class="kit-calendar-grids" axis="horizontal" spacing={grid_spacing} align="center">{grids}</Stack>
-    }
+    control.render_month_grids(grids, grid_spacing)
 }
 
 pub(super) fn move_focus(state: &mut State, example: CalendarExample, input: &str) -> ActionResult {

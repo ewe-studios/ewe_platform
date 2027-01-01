@@ -32,7 +32,7 @@ Both disposable origins reject requests without Access credentials.
 
 The local fixture checks cross-owner dispatch denial with a verified synthetic grantee.
 It also checks valid and invalid bearer credentials. The owner excludes cross-owner sign-ins from the hosted run.
-[Hosted receipt](progress.md#hosted-positive-agent-check-on-20-december-2026) · [Local fixture](progress.md#personal-agent-owner-authorization-on-20-december-2026) · [Operator guide](../../../backends/foundation_sandbox/docs/guides/how-to-verify-paired-personal-agent-workers.md)
+[Hosted receipt](progress.md#hosted-positive-agent-check-on-20-december-2026) · [Local fixture](progress.md#personal-agent-owner-authorization-on-20-december-2026) · [Operator guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-verify-paired-personal-agent-workers.md)
 
 ## Follow-up scope
 

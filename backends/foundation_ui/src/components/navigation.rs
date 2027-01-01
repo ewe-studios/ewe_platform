@@ -6,13 +6,17 @@ mod status_bar;
 mod welcome;
 
 pub use reveal_tab_focus::RevealTabFocusField;
+pub use shell::{
+    CardListPresentation, MasterDetailShell, NativeCardList, NativeDetailStyle, ShellLayoutMode,
+    SplitView,
+};
 pub use welcome::{
     WELCOME_ECOSYSTEM_ROWS, WELCOME_FEATURES, WELCOME_LAYER_COLUMNS, WELCOME_LAYER_ROWS,
     WELCOME_LINKS, WelcomeLinkSpec,
 };
 
 use alloc::{
-    borrow::Cow,
+    borrow::{Cow, ToOwned},
     collections::BTreeSet,
     format,
     string::{String, ToString},
@@ -29,7 +33,7 @@ use foundation_ui_traits::{Html, HtmlText};
 
 use super::{
     Button, Slider, Tab,
-    overlays::{Popover, Tooltip, TooltipPlacement},
+    overlays::{Popover, Sheet, SheetEdge, Tooltip, TooltipPlacement},
     visuals::Icon,
 };
 use crate::shared::{
@@ -609,6 +613,56 @@ enum AccordionIconDisplay {
     Tiled,
 }
 
+/// How accordion icon keys resolve into rendered asset sources.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub enum AccordionIconAssets {
+    /// Pass bare icon keys directly to the host icon registry.
+    #[default]
+    BareKeys,
+    /// Wrap each icon key with a prefix and suffix such as `"/explorer-media/"` and `".svg"`.
+    Affixed {
+        /// Prefix prepended before the icon key.
+        prefix: Cow<'static, str>,
+        /// Suffix appended after the icon key.
+        suffix: Cow<'static, str>,
+    },
+}
+
+impl AccordionIconAssets {
+    /// Build an affixed asset resolver with the given prefix and suffix.
+    #[must_use]
+    pub fn affixed(
+        prefix: impl Into<Cow<'static, str>>,
+        suffix: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self::Affixed {
+            prefix: prefix.into(),
+            suffix: suffix.into(),
+        }
+    }
+
+    /// Choose affixed asset paths for web surfaces and bare keys for native surfaces.
+    #[must_use]
+    pub fn for_web_assets(
+        use_web_assets: bool,
+        prefix: impl Into<Cow<'static, str>>,
+        suffix: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        if use_web_assets {
+            Self::affixed(prefix, suffix)
+        } else {
+            Self::BareKeys
+        }
+    }
+
+    fn resolve(&self, key: &str) -> String {
+        match self {
+            Self::BareKeys => key.to_string(),
+            Self::Affixed { prefix, suffix } => alloc::format!("{prefix}{key}{suffix}"),
+        }
+    }
+}
+
 /// An accordion with either single or multiple expansion.
 #[derive(Clone, Debug)]
 pub struct Accordion {
@@ -620,8 +674,7 @@ pub struct Accordion {
     style: AccordionStyle,
     icon_display: AccordionIconDisplay,
     tone: AccordionTone,
-    icon_prefix: Cow<'static, str>,
-    icon_suffix: Cow<'static, str>,
+    icon_assets: AccordionIconAssets,
 }
 
 impl Accordion {
@@ -637,8 +690,7 @@ impl Accordion {
             style: AccordionStyle::Plain,
             icon_display: AccordionIconDisplay::Hidden,
             tone: AccordionTone::default(),
-            icon_prefix: Cow::Borrowed(""),
-            icon_suffix: Cow::Borrowed(""),
+            icon_assets: AccordionIconAssets::BareKeys,
         }
     }
 
@@ -731,16 +783,21 @@ impl Accordion {
         self
     }
 
+    /// Configure how icon keys resolve into rendered asset sources.
+    #[must_use]
+    pub fn with_icon_asset_mode(mut self, mode: AccordionIconAssets) -> Self {
+        self.icon_assets = mode;
+        self
+    }
+
     /// Set a prefix and suffix applied to icon asset keys, such as `"/explorer-media/"` and `".svg"`.
     #[must_use]
     pub fn with_icon_assets(
-        mut self,
+        self,
         prefix: impl Into<Cow<'static, str>>,
         suffix: impl Into<Cow<'static, str>>,
     ) -> Self {
-        self.icon_prefix = prefix.into();
-        self.icon_suffix = suffix.into();
-        self
+        self.with_icon_asset_mode(AccordionIconAssets::affixed(prefix, suffix))
     }
 
     /// Toggle an available row and report whether its expansion changed.
@@ -870,16 +927,14 @@ impl Accordion {
             (AccordionIconDisplay::Plain, Some(asset)) => Some(accordion_glyph(
                 alloc::format!("{id}-icon"),
                 asset,
-                &self.icon_prefix,
-                &self.icon_suffix,
+                &self.icon_assets,
                 false,
             )),
             (AccordionIconDisplay::Tiled, Some(asset)) => {
                 let glyph = accordion_glyph(
                     alloc::format!("{id}-icon"),
                     asset,
-                    &self.icon_prefix,
-                    &self.icon_suffix,
+                    &self.icon_assets,
                     false,
                 );
                 let mut icon_tile = node(
@@ -896,8 +951,7 @@ impl Accordion {
             accordion_glyph(
                 alloc::format!("{id}-chevron"),
                 if open { "chevron-up" } else { "chevron-down" },
-                &self.icon_prefix,
-                &self.icon_suffix,
+                &self.icon_assets,
                 true,
             )
         });
@@ -1035,8 +1089,8 @@ impl Accordion {
     }
 }
 
-fn accordion_glyph(id: String, key: &str, prefix: &str, suffix: &str, chevron: bool) -> Html {
-    let path = alloc::format!("{prefix}{key}{suffix}");
+fn accordion_glyph(id: String, key: &str, assets: &AccordionIconAssets, chevron: bool) -> Html {
+    let path = assets.resolve(key);
     let class = if chevron {
         "icon-tint accordion-glyph accordion-muted accordion-chevron"
     } else {
@@ -1890,6 +1944,7 @@ pub struct GridBoard {
     compact: GridCompact,
     prevent_collision: bool,
     one_column: bool,
+    one_column_explicit: bool,
     editable: bool,
     items: Vec<GridItem>,
     initial: Vec<GridItem>,
@@ -1913,6 +1968,7 @@ impl GridBoard {
             compact: GridCompact::Vertical,
             prevent_collision: false,
             one_column: false,
+            one_column_explicit: false,
             editable: true,
             initial: items.clone(),
             items,
@@ -1967,6 +2023,16 @@ impl GridBoard {
         self.one_column
     }
 
+    /// Return whether single-column mode is active, defaulting to true on mobile viewports.
+    #[must_use]
+    pub const fn is_one_column_for_mobile(&self, mobile: bool) -> bool {
+        if self.one_column_explicit {
+            self.one_column
+        } else {
+            self.one_column || mobile
+        }
+    }
+
     /// Return whether editing is enabled.
     #[must_use]
     pub const fn is_editable(&self) -> bool {
@@ -2016,6 +2082,7 @@ impl GridBoard {
     /// Toggle one-column presentation without altering stored item bounds.
     pub fn set_one_column(&mut self, one_column: bool) {
         self.one_column = one_column;
+        self.one_column_explicit = true;
     }
 
     /// Toggle item editing.
@@ -2207,13 +2274,27 @@ impl GridBoard {
         tile_id_prefix: &str,
         render_item: impl Fn(&GridItem, bool, bool) -> Html,
     ) -> Html {
+        self.render_for_mobile(false, action, attach_state, tile_id_prefix, render_item)
+    }
+
+    /// Render the grid canvas, defaulting to a single-column vertical stack when `mobile` is true.
+    #[must_use]
+    pub fn render_for_mobile(
+        &self,
+        mobile: bool,
+        action: &str,
+        attach_state: bool,
+        tile_id_prefix: &str,
+        render_item: impl Fn(&GridItem, bool, bool) -> Html,
+    ) -> Html {
+        let one_column = self.is_one_column_for_mobile(mobile);
         let mut canvas_classes = format!(
             "{GRID_CANVAS_CLASS} grid-cols-{} grid-rowh-{} grid-gap-{}",
             self.columns.get(),
             self.row_height,
             self.gap
         );
-        if self.one_column {
+        if one_column {
             canvas_classes.push(' ');
             canvas_classes.push_str("grid-one-column");
         }
@@ -2232,7 +2313,7 @@ impl GridBoard {
         );
         for item in &self.items {
             let selected = self.selected.as_deref() == Some(item.id.as_ref());
-            let show_resize = self.editable && !self.one_column && !item.pinned;
+            let show_resize = self.editable && !one_column && !item.pinned;
             let dom_id = format!("{tile_id_prefix}{}", item.id);
             let mut tile_classes = format!(
                 "{GRID_TILE_CLASS} grid-item-{} grid-x-{} grid-y-{} grid-w-{} grid-h-{} grid-minw-{} grid-minh-{}",
@@ -2252,7 +2333,7 @@ impl GridBoard {
             }
             if item.drag_from_handle_only {
                 tile_classes.push_str(" grid-handle-only");
-            } else if self.editable && !self.one_column && !item.pinned {
+            } else if self.editable && !one_column && !item.pinned {
                 tile_classes.push(' ');
                 tile_classes.push_str(GRID_TILE_DRAG_CLASS);
             }
@@ -2640,6 +2721,7 @@ pub struct ResizableGroup {
     axis: ResizableAxis,
     classes: Cow<'static, str>,
     hidden_dividers: bool,
+    mobile: bool,
 }
 
 impl ResizableGroup {
@@ -2651,6 +2733,7 @@ impl ResizableGroup {
             axis,
             classes: Cow::Borrowed("resizable"),
             hidden_dividers: false,
+            mobile: false,
         }
     }
 
@@ -2668,6 +2751,13 @@ impl ResizableGroup {
         self
     }
 
+    /// Stack horizontal panes vertically on compact mobile viewports.
+    #[must_use]
+    pub const fn with_mobile(mut self, mobile: bool) -> Self {
+        self.mobile = mobile;
+        self
+    }
+
     /// Render visible panes with explicit dividers targeting either the leading or trailing pane.
     #[must_use]
     pub fn render_with_dividers(
@@ -2675,11 +2765,17 @@ impl ResizableGroup {
         panels: Vec<(ResizablePanel, Html)>,
         dividers: Vec<ResizableDividerSpec>,
     ) -> Html {
-        let direction = match self.axis {
+        let stacked_for_mobile = self.mobile && self.axis == ResizableAxis::Horizontal;
+        let effective_axis = if stacked_for_mobile {
+            ResizableAxis::Vertical
+        } else {
+            self.axis
+        };
+        let direction = match effective_axis {
             ResizableAxis::Horizontal => "horizontal",
             ResizableAxis::Vertical => "vertical",
         };
-        let dimension = match self.axis {
+        let dimension = match effective_axis {
             ResizableAxis::Horizontal => "width",
             ResizableAxis::Vertical => "height",
         };
@@ -2712,8 +2808,10 @@ impl ResizableGroup {
                 ("id".into(), panel.id.clone().into()),
                 ("class".into(), classes.into()),
             ];
-            if let Some(px) = panel.size {
-                attrs.push((dimension.into(), px.to_string().into()));
+            if !stacked_for_mobile {
+                if let Some(px) = panel.size {
+                    attrs.push((dimension.into(), px.to_string().into()));
+                }
             }
             let mut pane = Html::view_element("Stack", attrs, false);
             pane.children.push(body);
@@ -2728,7 +2826,7 @@ impl ResizableGroup {
                         let slider = Slider::new(spec.id, spec.label, range, spec.action);
                         let mut control = slider
                             .render(spec.value.clamp(spec.min, spec.max), spec.min != spec.max);
-                        let axis_class = match self.axis {
+                        let axis_class = match effective_axis {
                             ResizableAxis::Horizontal => SPLITTER_HORIZONTAL_CLASS,
                             ResizableAxis::Vertical => SPLITTER_VERTICAL_CLASS,
                         };
@@ -3284,6 +3382,9 @@ pub struct Sidebar {
     compact_footer: Option<Html>,
     body_classes: Option<Cow<'static, str>>,
     compact_tooltips: bool,
+    drawer_close: Option<Button>,
+    drawer_classes: Option<Cow<'static, str>>,
+    drawer_label: Option<HtmlText>,
 }
 
 impl Sidebar {
@@ -3300,6 +3401,9 @@ impl Sidebar {
             compact_footer: None,
             body_classes: None,
             compact_tooltips: false,
+            drawer_close: None,
+            drawer_classes: None,
+            drawer_label: None,
         }
     }
 
@@ -3343,6 +3447,143 @@ impl Sidebar {
     pub const fn with_compact_tooltips(mut self) -> Self {
         self.compact_tooltips = true;
         self
+    }
+
+    /// Set the close button rendered inside the mobile floating drawer header.
+    ///
+    /// Native Android and iPhone Operating System (iOS) hosts also invoke this
+    /// cancel control when the user taps the scrim backdrop.
+    #[must_use]
+    pub fn with_drawer_close(mut self, close: Button) -> Self {
+        self.drawer_close = Some(close);
+        self
+    }
+
+    /// Add utility classes to the mobile floating drawer `Sheet`.
+    #[must_use]
+    pub fn with_drawer_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.drawer_classes = Some(classes.into());
+        self
+    }
+
+    /// Set the accessible label of the mobile floating drawer `Sheet`.
+    #[must_use]
+    pub fn with_drawer_label(mut self, label: impl Into<HtmlText>) -> Self {
+        self.drawer_label = Some(label.into());
+        self
+    }
+
+    /// Render the leading hamburger toggle button for a mobile top app bar.
+    #[must_use]
+    pub fn render_mobile_toggle(&self, open: bool) -> Html {
+        self.toggle
+            .clone()
+            .with_selected(open)
+            .render_with_content(sidebar_symbol("☰".into()), true)
+    }
+
+    /// Render a full-width mobile page with a floating edge drawer `Sheet` over a scrim.
+    ///
+    /// The page `content` always stays mounted at full width behind the drawer.
+    /// When `open` is true, the sidebar floats in from `self.side` inside a native
+    /// edge `Sheet` (`SheetEdge::Left` or `SheetEdge::Right`) with a translucent
+    /// scrim backdrop and a cancel control that dismisses the drawer.
+    #[must_use]
+    pub fn render_mobile_drawer(
+        &self,
+        open: bool,
+        selected: &str,
+        entries: &[SidebarEntry],
+        header: Option<Html>,
+        footer: Option<Html>,
+        content: Html,
+    ) -> Html {
+        let workspace_id = Cow::Owned(format!("{}-mobile-workspace", self.name));
+        let mut workspace = node("Stack", workspace_id, "sidebar-mobile-workspace");
+        workspace.attributes.push(("spacing".into(), "0".into()));
+        workspace.children.push(content);
+
+        if open {
+            let edge = match self.side {
+                SidebarSide::Left => SheetEdge::Left,
+                SidebarSide::Right => SheetEdge::Right,
+            };
+            let drawer_id = format!("{}-drawer", self.name);
+            let drawer_label = self
+                .drawer_label
+                .clone()
+                .unwrap_or_else(|| "Navigation".into());
+            let drawer_classes = match self.drawer_classes.as_ref() {
+                Some(extra) if !extra.is_empty() => format!("sidebar-mobile-drawer {extra}"),
+                _ => "sidebar-mobile-drawer".to_string(),
+            };
+            let mut sheet = Sheet::new(drawer_id, drawer_label, edge)
+                .with_overlay(true)
+                .with_overlay_closable(true)
+                .with_utility_classes(drawer_classes);
+            sheet.open();
+
+            let mut drawer_body = node(
+                "Stack",
+                Cow::Owned(format!("{}-drawer-content", self.name)),
+                "sidebar-mobile-drawer-content",
+            );
+            drawer_body.attributes.push(("spacing".into(), "8".into()));
+
+            let close_control = self
+                .drawer_close
+                .clone()
+                .unwrap_or_else(|| {
+                    Button::passive(format!("{}-drawer-close", self.name), "Close sidebar")
+                })
+                .as_cancel()
+                .append_class("kit-sheet-close-button")
+                .render_with_content(sidebar_symbol("×".into()), true);
+
+            let mut top_row = Html::view_element(
+                "Stack",
+                vec![
+                    ("class".into(), "sidebar-drawer-header kit-sidebar-drawer-header".into()),
+                    ("axis".into(), "horizontal".into()),
+                    ("align".into(), "center".into()),
+                    ("spacing".into(), "8".into()),
+                ],
+                false,
+            );
+            if let Some(header_node) = header {
+                top_row.children.push(header_node);
+            }
+            top_row.children.push(close_control);
+            drawer_body.children.push(top_row);
+
+            let rendered_entries: Vec<Html> = entries
+                .iter()
+                .map(|entry| entry.render(selected, false, None))
+                .collect();
+            if let Some(body_classes) = self.body_classes.as_ref() {
+                let mut body = Html::view_element(
+                    "Stack",
+                    vec![(
+                        "class".into(),
+                        format!("sidebar-body {body_classes}").into(),
+                    )],
+                    false,
+                );
+                body.children = rendered_entries;
+                drawer_body.children.push(body);
+            } else {
+                drawer_body.children.extend(rendered_entries);
+            }
+            if let Some(footer_node) = footer {
+                drawer_body.children.push(footer_node);
+            }
+
+            if let Some(sheet_view) = sheet.render(drawer_body) {
+                workspace.children.push(sheet_view);
+            }
+        }
+
+        workspace
     }
 
     /// Render the routes that remain available in the current mode.

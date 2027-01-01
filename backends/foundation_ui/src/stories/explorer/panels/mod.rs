@@ -8,11 +8,11 @@ use foundation_ui_runtime::{
     view::template_types::{Html, Part},
 };
 
-use foundation_ui_wire::{MountSurface, NodeKind};
+use foundation_ui_wire::{MountSurface, NodeKind, Platform};
 
 use crate::stories::explorer::{
     catalog::{Section, refresh_panel, refresh_preview, replace_sample},
-    document::{Document, input_error},
+    document::{input_error, is_mobile_platform, Document},
 };
 
 mod button;
@@ -32,6 +32,7 @@ mod sample_actions;
 mod settings_samples;
 mod switch;
 mod tabs;
+mod toolbar_menu;
 mod visual_information;
 pub(super) use visual_information::chart_toolbar;
 
@@ -262,6 +263,7 @@ pub(super) fn render<const SERVER: bool>(
     document: &Document,
     render: &Ctx,
     surface: MountSurface,
+    platform: Platform,
 ) -> Html {
     let state = &document.panel_state;
     match panel.sample {
@@ -269,8 +271,15 @@ pub(super) fn render<const SERVER: bool>(
         Sample::Switch => switch::render::<SERVER>(&state.switch, render, surface),
         Sample::Button => button::detail::<SERVER>(&state.button, render, surface),
         Sample::Input => input::render::<SERVER>(&state.input, render, Site::Detail, surface),
-        Sample::Tabs => tabs::render::<SERVER>(&state.tabs, render),
+        Sample::Tabs => tabs::render::<SERVER>(&state.tabs, render, is_mobile_platform(render)),
         Sample::Dialog => dialog::render::<SERVER>(&state.dialog, render),
+        Sample::Family { .. } if panel.key == "Sidebar" => {
+            let mut view = navigation_samples::render_sidebar::<SERVER>(document, render, platform);
+            if SERVER {
+                bind_signed_state(&mut view);
+            }
+            view
+        }
         Sample::Family { renders, .. } => {
             family_view::<SERVER>(renders, panel.key, document, render, surface, Site::Detail)
         }
@@ -284,7 +293,9 @@ pub(super) fn preview<const SERVER: bool>(
     surface: MountSurface,
 ) -> Html {
     let mut view = match panel.sample {
-        Sample::Checkbox => checkbox::preview::<SERVER>(&document.panel_state.checkbox, ctx),
+        Sample::Checkbox => {
+            checkbox::preview::<SERVER>(&document.panel_state.checkbox, ctx, surface)
+        }
         Sample::Button => button::preview::<SERVER>(&document.panel_state.button, ctx),
         Sample::Input => {
             input::render::<SERVER>(&document.panel_state.input, ctx, Site::Preview, surface)
@@ -297,23 +308,18 @@ pub(super) fn preview<const SERVER: bool>(
         Sample::Switch => switch::preview::<SERVER>(&document.panel_state.switch, ctx, surface),
     };
     match panel.sample {
-        Sample::Checkbox => {
-            if surface == MountSurface::Native {
-                for row in view.children.iter_mut().take(3) {
-                    row.children.reverse();
-                    row.attributes
-                        .push(("class".into(), "explorer-preview-checkbox-row".into()));
-                }
-            }
-        }
-
         Sample::Switch => {
             view.children.truncate(1);
             view.children[0]
                 .attributes
                 .push(("class".into(), "explorer-preview-switch-container".into()));
         }
-        Sample::Input | Sample::Button | Sample::Dialog | Sample::Tabs | Sample::Family { .. } => {}
+        Sample::Checkbox
+        | Sample::Input
+        | Sample::Button
+        | Sample::Dialog
+        | Sample::Tabs
+        | Sample::Family { .. } => {}
     }
     namespace_preview(&mut view);
     view

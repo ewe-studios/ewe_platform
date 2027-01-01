@@ -43,7 +43,7 @@ A failed download or verification preserves the prior installation.
 
 ## Acceptance
 
-Run the [Apple Silicon installation check](../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#apple-silicon-execution-host).
+Run the [Apple Silicon installation check](../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md#apple-silicon-execution-host).
 Verify fresh installation, upgrade, a corrupt download, and an unsafe protected package.
 Run default jailed Firecracker and native libkrun through the same installed Linux operator.
 Run a Sandboxfile `ADD` step, then execute the resulting program.

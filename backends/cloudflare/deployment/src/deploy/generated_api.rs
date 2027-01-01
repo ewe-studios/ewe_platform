@@ -1340,6 +1340,23 @@ fn binding_json(binding: &Binding) -> Value {
             "name": name,
             "text": value,
         }),
+        Binding::SendEmail {
+            name,
+            destination_address,
+            allowed_destination_addresses,
+        } => {
+            let mut value = json!({
+                "type": "send_email",
+                "name": name,
+            });
+            if let Some(address) = destination_address {
+                value["destination_address"] = json!(address);
+            }
+            if !allowed_destination_addresses.is_empty() {
+                value["allowed_destination_addresses"] = json!(allowed_destination_addresses);
+            }
+            value
+        }
     }
 }
 

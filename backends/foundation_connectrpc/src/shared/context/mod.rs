@@ -31,7 +31,7 @@ use foundation_compact::Instant;
 use foundation_context::Clock;
 use foundation_http::shared::context::Ctx;
 use foundation_netio::netcap::ConnectionContext;
-use foundation_netio::shared::http::{Extensions, SimpleHeaders};
+use foundation_netio::shared::http::{Extensions, SimpleHeader, SimpleHeaders};
 
 /// The RPC's streaming shape.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -217,6 +217,13 @@ impl RpcCtx {
         RpcCtx { ctx, request }
     }
 
+    /// Server-side base context: app deps and injected clock/RNG with empty per-call state.
+    #[must_use]
+    pub fn server(ctx: Ctx) -> RpcCtx {
+        let request = RequestContext::empty(false, ctx.clone());
+        RpcCtx { ctx, request }
+    }
+
     /// Empty-context base — tests, CLIs, wasm entry points.
     ///
     /// This is a host entry point. It calls `foundation_core::env::host()`, so
@@ -254,6 +261,19 @@ impl RpcCtx {
     #[must_use]
     pub fn with_extension<T: Send + Sync + 'static>(mut self, v: T) -> RpcCtx {
         self.request.extensions.insert(v);
+        self
+    }
+
+    /// Return a new `RpcCtx` with a request header appended (copy-on-write).
+    #[must_use]
+    pub fn with_header(
+        mut self,
+        key: impl Into<SimpleHeader>,
+        value: impl Into<String>,
+    ) -> RpcCtx {
+        let mut headers = (*self.request.headers).clone();
+        headers.entry(key.into()).or_default().push(value.into());
+        self.request.headers = Arc::new(headers);
         self
     }
 

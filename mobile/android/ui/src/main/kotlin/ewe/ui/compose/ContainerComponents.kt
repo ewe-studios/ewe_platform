@@ -302,9 +302,16 @@ internal object ModalComponent {
                 else -> dialogShape
             }
             val panelModifier = when (placement) {
-                SheetPlacement.LEFT, SheetPlacement.RIGHT -> Modifier.fillMaxHeight().fillMaxWidth(0.84f).widthIn(max = 340.dp)
+                SheetPlacement.LEFT, SheetPlacement.RIGHT ->
+                    Modifier.fillMaxHeight().fillMaxWidth(0.80f).widthIn(min = 280.dp, max = 300.dp)
                 SheetPlacement.TOP -> Modifier.fillMaxWidth()
                 else -> Modifier.fillMaxWidth()
+            }
+            val edgePadding = when (placement) {
+                SheetPlacement.LEFT, SheetPlacement.RIGHT ->
+                    if (isMaterial) PaddingValues(horizontal = 12.dp, vertical = 16.dp)
+                    else PaddingValues(horizontal = 12.dp, vertical = 12.dp)
+                else -> contentPadding
             }
             Dialog(
                 onDismissRequest = { dismiss?.invoke() },
@@ -319,7 +326,7 @@ internal object ModalComponent {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(if (noOverlay) Color.Transparent else Color.Black.copy(alpha = 0.24f))
+                        .background(if (noOverlay) Color.Transparent else Color.Black.copy(alpha = 0.32f))
                         .testTag("ewe-modal-backdrop")
                         .semantics { testTagsAsResourceId = true }
                         .clickable(
@@ -359,8 +366,8 @@ internal object ModalComponent {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .verticalScroll(rememberScrollState())
-                                        .padding(contentPadding),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                        .padding(edgePadding),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) { children() }
                             }
                         }

@@ -10,6 +10,9 @@ use crate::shared::listen::ListenAddress;
 #[cfg(feature = "address-reporter-service")]
 pub mod address_reporter;
 
+#[cfg(feature = "baremetal")]
+pub mod baremetal;
+
 #[cfg(feature = "deploy-cloudflare-cli")]
 pub mod deploy;
 

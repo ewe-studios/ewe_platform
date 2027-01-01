@@ -514,7 +514,7 @@ fn e2e_host_network() {
 }
 
 #[test]
-// User steps and expected output are in the [local sandbox guide](../../docs/guides/how-to-run-local-sandboxes.md#firecracker-on-amd64-linux).
+// User steps and expected output are in the [local sandbox guide](../../docs/guides/local/how-to-run-local-sandboxes.md#firecracker-on-amd64-linux).
 fn e2e_bad_listen_arg() {
     let Some((ctx, host)) = usable_host() else {
         return;
@@ -726,7 +726,7 @@ fn process_exists(pid: u32) -> bool {
 }
 
 /// The restart procedure is in the linked Firecracker host guide.
-/// See ../../docs/guides/how-to-run-linked-firecracker.md#recover-a-surviving-guest.
+/// See ../../docs/guides/release/how-to-run-linked-firecracker.md#recover-a-surviving-guest.
 #[test]
 fn e2e_recover_surviving_guests_after_operator_exit() {
     use std::io::Write as _;
@@ -820,7 +820,7 @@ fn e2e_recover_surviving_guests_after_operator_exit() {
 }
 
 /// Published direct guests keep their listeners across a hard operator exit.
-/// See ../../docs/guides/how-to-run-linked-firecracker.md#recover-published-services.
+/// See ../../docs/guides/release/how-to-run-linked-firecracker.md#recover-published-services.
 #[test]
 fn e2e_recover_published_services_after_operator_exit() {
     use std::os::unix::process::ExitStatusExt as _;

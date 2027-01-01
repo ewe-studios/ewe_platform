@@ -1,12 +1,13 @@
 //! Build one pinned Worker from a private project snapshot.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use foundation_context::Ctx;
 use foundation_deployment_cloudflare::deploy::wrangler::WranglerOutputLimits;
 use foundation_deployment_cloudflare::deploy::{
-    Binding, CommandRunner, DeployError, DeploymentPlan, DoMigration, WorkerDeployment,
+    validate, Binding, CommandRunner, DeployError, DeploymentPlan, DoMigration, WorkerDeployment,
 };
 use foundation_nativeapis::native::vfs::NativeFs;
 use serde::Deserialize;
@@ -16,7 +17,7 @@ use crate::native::workload::PreparedWorkerUpload;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::sandboxfile::{
     DurableObjectBind, DurableObjectMigrate, EweCloudflareConfig, EweCloudflareInlineConfig,
-    MigrationKind, Sandboxfile, WorkerBase,
+    MigrationKind, Sandboxfile, SendEmailBind, WorkerBase,
 };
 use crate::shared::worker_workload::WorkerPublicationTarget;
 
@@ -34,6 +35,8 @@ struct CloudflareWorkerConfig {
     #[serde(default)]
     bindings: Vec<Binding>,
     #[serde(default)]
+    send_email: Vec<SendEmailBindingSettings>,
+    #[serde(default)]
     migrations: Vec<MigrationSettings>,
 }
 
@@ -42,9 +45,22 @@ struct WorkerSettings {
     main: PathBuf,
     compatibility_date: String,
     #[serde(default)]
+    vars: BTreeMap<String, toml::Value>,
+    #[serde(default)]
     durable_objects: Option<DurableObjectsSettings>,
     #[serde(default)]
+    send_email: Vec<SendEmailBindingSettings>,
+    #[serde(default)]
     migrations: Vec<MigrationSettings>,
+}
+
+#[derive(Deserialize)]
+struct SendEmailBindingSettings {
+    name: String,
+    #[serde(default)]
+    destination_address: Option<String>,
+    #[serde(default)]
+    allowed_destination_addresses: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -78,6 +94,35 @@ struct MigrationSettings {
 struct RenamedClassSettings {
     from: String,
     to: String,
+}
+
+fn parse_var_bindings(vars: BTreeMap<String, toml::Value>) -> Result<Vec<Binding>, DeployError> {
+    let mut bindings = Vec::with_capacity(vars.len());
+    for (name, raw) in vars {
+        if name.trim().is_empty() || name != name.trim() {
+            return Err(DeployError::InvalidPlan {
+                field: "vars".into(),
+                reason: "each Worker variable name must be non-empty without outer whitespace"
+                    .into(),
+            });
+        }
+        let value = match raw {
+            toml::Value::String(text) => text,
+            toml::Value::Integer(number) => number.to_string(),
+            toml::Value::Float(number) => number.to_string(),
+            toml::Value::Boolean(flag) => flag.to_string(),
+            _ => {
+                return Err(DeployError::InvalidPlan {
+                    field: format!("vars.{name}"),
+                    reason:
+                        "Worker [vars] entries must be string, integer, float, or boolean values"
+                            .into(),
+                });
+            }
+        };
+        bindings.push(Binding::PlainText { name, value });
+    }
+    Ok(bindings)
 }
 
 fn parse_durable_object_bindings(
@@ -133,6 +178,28 @@ fn parse_migrations(entries: Vec<MigrationSettings>) -> Result<Vec<DoMigration>,
         });
     }
     Ok(migrations)
+}
+
+fn parse_send_email_bindings(entries: Vec<SendEmailBindingSettings>) -> Vec<Binding> {
+    entries
+        .into_iter()
+        .map(|entry| Binding::SendEmail {
+            name: entry.name,
+            destination_address: entry.destination_address,
+            allowed_destination_addresses: entry.allowed_destination_addresses,
+        })
+        .collect()
+}
+
+fn parse_inline_send_email_bindings(entries: Vec<SendEmailBind>) -> Vec<Binding> {
+    entries
+        .into_iter()
+        .map(|entry| Binding::SendEmail {
+            name: entry.name,
+            destination_address: entry.destination_address,
+            allowed_destination_addresses: entry.allowed_destination_addresses,
+        })
+        .collect()
 }
 
 fn parse_inline_bindings(entries: Vec<DurableObjectBind>) -> Result<Vec<Binding>, DeployError> {
@@ -197,9 +264,11 @@ async fn load_wrangler_plan(
             .map(PathBuf::from)
             .ok_or_else(invalid_configuration)?,
     };
-    let bindings = parse_durable_object_bindings(settings.durable_objects)?;
+    let mut bindings = parse_durable_object_bindings(settings.durable_objects)?;
+    bindings.extend(parse_send_email_bindings(settings.send_email));
+    bindings.extend(parse_var_bindings(settings.vars)?);
     let migrations = parse_migrations(settings.migrations)?;
-    Ok(DeploymentPlan {
+    let plan = DeploymentPlan {
         worker: WorkerDeployment {
             name: target.name.to_string(),
             main,
@@ -211,7 +280,9 @@ async fn load_wrangler_plan(
         containers: Vec::new(),
         routes: Vec::new(),
         secrets: Vec::new(),
-    })
+    };
+    validate(&plan)?;
+    Ok(plan)
 }
 
 async fn load_ewe_config_file_plan(
@@ -236,20 +307,24 @@ async fn load_ewe_config_file_plan(
             field: config_path.display().to_string(),
             reason: format!("the Cloudflare configuration file is invalid: {error}"),
         })?;
+    let mut bindings = config.bindings;
+    bindings.extend(parse_send_email_bindings(config.send_email));
     let migrations = parse_migrations(config.migrations)?;
-    Ok(DeploymentPlan {
+    let plan = DeploymentPlan {
         worker: WorkerDeployment {
             name: target.name.to_string(),
             main: config.main,
             compatibility_date: config.compatibility_date,
             cpu_ms: config.cpu_ms,
         },
-        bindings: config.bindings,
+        bindings,
         migrations,
         containers: Vec::new(),
         routes: Vec::new(),
         secrets: Vec::new(),
-    })
+    };
+    validate(&plan)?;
+    Ok(plan)
 }
 
 fn build_ewe_inline_plan(
@@ -267,9 +342,10 @@ fn build_ewe_inline_plan(
             reason: "inline ewe/Cloudflare configuration requires COMPATIBILITY_DATE <YYYY-MM-DD>"
                 .into(),
         })?;
-    let bindings = parse_inline_bindings(inline.bindings)?;
+    let mut bindings = parse_inline_bindings(inline.bindings)?;
+    bindings.extend(parse_inline_send_email_bindings(inline.send_email_bindings));
     let migrations = parse_inline_migrations(inline.migrations)?;
-    Ok(DeploymentPlan {
+    let plan = DeploymentPlan {
         worker: WorkerDeployment {
             name: target.name.to_string(),
             main,
@@ -281,7 +357,9 @@ fn build_ewe_inline_plan(
         containers: Vec::new(),
         routes: Vec::new(),
         secrets: Vec::new(),
-    })
+    };
+    validate(&plan)?;
+    Ok(plan)
 }
 
 async fn load_ewe_plan(

@@ -27,8 +27,9 @@ fn test_logger_middleware_debug() {
 #[tracing_test::traced_test]
 #[test]
 fn logger_includes_query_only_in_its_enabled_field() {
+    use foundation_core::valtron::block_on_future_scoped;
     use foundation_http::shared::context::Ctx;
-    use foundation_http::shared::middleware::RequestMiddleware;
+    use foundation_http::shared::middleware::HttpMiddleware;
     use foundation_http::{SimpleIncomingRequest, SimpleMethod};
 
     // A token stands in for a secret. It must never reach the logger's own
@@ -49,7 +50,7 @@ fn logger_includes_query_only_in_its_enabled_field() {
         .build()
         .expect("valid request");
     let ctx = Ctx::host();
-    middleware.handle(&ctx, &mut request);
+    let _ = block_on_future_scoped(middleware.on_request(&ctx, &mut request));
 
     logs_assert(|lines| {
         let logger_lines: Vec<&str> = lines
@@ -81,7 +82,7 @@ fn logger_includes_query_only_in_its_enabled_field() {
         Ok(())
     });
 
-    LoggerMiddleware::defaults().handle(&ctx, &mut request);
+    let _ = block_on_future_scoped(LoggerMiddleware::defaults().on_request(&ctx, &mut request));
 
     logs_assert(|lines| {
         let logger_lines: Vec<&str> = lines

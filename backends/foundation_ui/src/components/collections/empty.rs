@@ -1,11 +1,11 @@
 //! Compose empty states with media, descriptions, actions, and extra content.
 
-use alloc::{borrow::Cow, format, vec, vec::Vec};
+use alloc::{borrow::Cow, format, string::String, vec, vec::Vec};
 
 use foundation_ui_traits::{Html, HtmlText};
 
 use super::{named, text};
-use crate::components::{Button, visuals::Icon};
+use crate::components::{visuals::Icon, Button};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 enum EmptyAlignment {

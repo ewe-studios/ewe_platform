@@ -1,6 +1,6 @@
 # The sandbox Cloudflare Worker
 
-See the [operator how-to](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md) for direct commands and expected results.
+See the [operator how-to](../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md) for direct commands and expected results.
 
 The Worker of the foundation sandbox platform (spec 77 feature 08) exports these Durable Object (DO) classes.
 
@@ -143,7 +143,7 @@ The test checks the deadline error and that the guest removes the original proce
 It runs a second command in the same guest and stops the guest if a check fails.
 Delete the temporary Worker when the check finishes.
 
-See the [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-the-command-deadline-and-sandbox-lifetime) for the sandbox lifetime and local result.
+See the [operator guide](../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-the-command-deadline-and-sandbox-lifetime) for the sandbox lifetime and local result.
 
 
 ### Verify personal workload authority locally
@@ -157,7 +157,7 @@ It then signs test assertions for two local applications.
 Both Workers stage the same workload name. Cross-project activation and forged authority fail.
 The fixture closes both local Workers when it exits.
 
-[Named workload operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md)
+[Named workload operator guide](../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md)
 
 ## Use two pinned container images
 
@@ -172,4 +172,4 @@ Use the matching reference in Create. Keep both bindings and image variables whi
 Scoped calls use the index to find the class of each alternate sandbox.
 The index retains the class assignment after Stop so a retry reaches the same class.
 
-See the [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes).
+See the [operator guide](../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes).

@@ -66,6 +66,8 @@ exclude = [
   "backends/foundation_platform/examples/platform_ios/src-tauri",
   "backends/foundation_durables/examples/cf-promise",
   "backends/foundation_sandbox/examples/cf-sandbox-demo",
+  "backends/foundation_secrets/examples/cf-private-secrets-worker",
+  "backends/foundation_secrets/worker",
   "backends/foundation_testbed/examples/testbed/tauri-app",
   "backends/foundation_toolings/examples/devbinary",
   "backends/foundation_ui/examples/gpui",
@@ -156,7 +158,9 @@ foundation_i18n_build = { path = "backends/foundation_i18n_build", version = "0.
 # Pure core infrastructure primitives shared by more than one crate (spec 92
 # feature 13). The SigV4 signer lives here.
 foundation_infracore = { path = "backends/foundation_infracore", version = "0.0.1" }
+foundation_secrets = { path = "backends/foundation_secrets", version = "0.0.1", default-features = false }
 foundation_jsonrpc = { path = "backends/foundation_jsonrpc", version = "0.0.1" }
+foundation_mcp = { path = "backends/foundation_mcp", version = "0.0.1" }
 foundation_email = { path = "backends/foundation_email", version = "0.0.1", default-features = false }
 # The central deployment crate, shared by the per-platform provider crates.
 foundation_deployment = { path = "backends/foundation_deployment", version = "0.0.10" }
@@ -258,6 +262,11 @@ sha1 = "0.11.0"
 sha2 = "0.11.1"
 subtle = "2.6.1"
 zeroize = "1.9.2"
+# Authenticated encryption for sealed secrets and session payloads.
+# foundation_boringtun uses chacha20poly1305 0.11; workspace crates share 0.10.
+chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
+argon2 = "0.5"
+rpassword = "7"
 
 derive_more = { version = ">=2.0", features = ["full"] }
 

@@ -28,7 +28,7 @@ fn directory_store(directory: &TempDir, limits: ImageLimits) -> ImageStore {
     )
 }
 
-/// See the [image guide](../../docs/guides/how-to-import-a-sandbox-image.md).
+/// See the [image guide](../../docs/guides/local/how-to-import-a-sandbox-image.md).
 #[test]
 fn automatic_directory_extent_leaves_free_blocks_and_inodes() {
     let dir = TempDir::new("automatic-directory-capacity");
@@ -77,7 +77,7 @@ fn automatic_directory_extent_leaves_free_blocks_and_inodes() {
     );
 }
 
-/// See the [image guide](../../docs/guides/how-to-import-a-sandbox-image.md).
+/// See the [image guide](../../docs/guides/local/how-to-import-a-sandbox-image.md).
 #[test]
 fn directory_ceiling_does_not_change_explicit_or_blank_capacity() {
     let dir = TempDir::new("directory-capacity-limit");

@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create account — Foundation Auth</title>
+  <style>
+    :root {
+      --surface-pure: #FFFFFF;
+      --canvas-workspace: #F7F8FA;
+      --surface-showcase: #F8F9FB;
+      --surface-track: #F3F4F6;
+      --border-subtle: #ECEEF2;
+      --border-control: #E5E7EB;
+      --ink-primary: #111827;
+      --ink-cta: #0F172A;
+      --ink-cta-hover: #1E293B;
+      --ink-label: #374151;
+      --ink-secondary: #525B6B;
+      --ink-decorative: #D1D5DB;
+      --badge-active-bg: #DCFCE7;
+      --badge-active-fg: #15803D;
+      --error-inline: #DC2626;
+      --font-sans: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    [hidden] { display: none !important; }
+
+    ::selection {
+      background: #E2E8F0;
+      color: var(--ink-primary);
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      overflow-x: clip;
+      background: var(--surface-pure);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      caret-color: var(--ink-cta);
+    }
+
+    button, input {
+      font-family: inherit;
+      font-size: 14px;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--ink-cta);
+      outline-offset: 2px;
+    }
+
+    .auth-shell {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      min-height: 100vh;
+      background: var(--surface-pure);
+    }
+
+    .auth-left {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 36px 28px 24px;
+      background: var(--surface-pure);
+    }
+
+    .auth-spacer {
+      height: 12px;
+    }
+
+    .auth-column {
+      width: 100%;
+      max-width: 390px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .brand-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--ink-cta);
+      color: var(--surface-pure);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 18px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+    }
+
+    .brand-header h1 {
+      margin: 0 0 6px;
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.025em;
+      color: var(--ink-primary);
+    }
+
+    .brand-header p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--ink-secondary);
+    }
+
+    .social-auth-section {
+      display: flex;
+      flex-direction: column;
+      margin-bottom: 4px;
+    }
+
+    .social-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .btn-social {
+      position: relative;
+      width: 100%;
+      height: 42px;
+      padding: 0 42px;
+      border: 1px solid var(--border-control);
+      border-radius: 8px;
+      background: var(--surface-pure);
+      color: var(--ink-primary);
+      font-size: 13.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .btn-social:hover {
+      background: var(--surface-showcase);
+      border-color: #D1D5DB;
+    }
+
+    .social-icon-badge {
+      position: absolute;
+      left: 12px;
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      background: var(--ink-cta);
+      color: var(--surface-pure);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .social-divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 18px 0 14px;
+      color: var(--ink-secondary);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .social-divider::before,
+    .social-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border-subtle);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .field label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-label);
+      line-height: 1.3;
+    }
+
+    .optional-tag {
+      font-weight: 400;
+      color: var(--ink-secondary);
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .text-input {
+      width: 100%;
+      height: 40px;
+      padding: 0 12px;
+      border: 1px solid var(--border-control);
+      border-radius: 8px;
+      background: var(--surface-pure);
+      color: var(--ink-primary);
+      font-size: 14px;
+      transition: border-color 140ms ease, box-shadow 140ms ease;
+    }
+
+    .text-input::placeholder {
+      color: var(--ink-secondary);
+      opacity: 0.72;
+    }
+
+    .text-input:focus {
+      outline: none;
+      border-color: var(--ink-cta);
+      box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
+    }
+
+    .text-input.has-error {
+      border-color: var(--error-inline);
+    }
+
+    .text-input.has-suffix {
+      padding-right: 40px;
+    }
+
+    .text-input.mono-input {
+      font-family: var(--font-mono);
+      font-size: 13px;
+    }
+
+    .text-input.otp-input {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.22em;
+      text-align: center;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .icon-btn {
+      position: absolute;
+      right: 6px;
+      width: 30px;
+      height: 30px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--ink-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .icon-btn:hover {
+      background: var(--surface-track);
+      color: var(--ink-primary);
+    }
+
+    .method-selector {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 10px;
+      background: var(--surface-track);
+      margin-bottom: 16px;
+    }
+
+    .method-tab {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 10px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+
+    .method-tab:hover {
+      color: var(--ink-primary);
+    }
+
+    .method-tab[aria-selected="true"] {
+      background: var(--surface-pure);
+      border-color: var(--border-control);
+      color: var(--ink-primary);
+      font-weight: 600;
+    }
+
+    .method-panel {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .helper-copy {
+      margin: 0 0 14px;
+      font-size: 13px;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+
+    .btn-primary {
+      width: 100%;
+      height: 44px;
+      padding: 0 16px;
+      border: none;
+      border-radius: 8px;
+      background: var(--ink-cta);
+      color: var(--surface-pure);
+      font-size: 14px;
+      font-weight: 500;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: background-color 140ms ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--ink-cta-hover);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      height: 38px;
+      padding: 0 14px;
+      border: 1px solid var(--border-control);
+      border-radius: 8px;
+      background: var(--surface-pure);
+      color: var(--ink-primary);
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-showcase);
+      border-color: #D1D5DB;
+    }
+
+    .btn-compact {
+      width: auto;
+      height: 30px;
+      padding: 0 10px;
+      font-size: 12px;
+    }
+
+    .inline-error {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      margin: 0 0 14px;
+      color: var(--error-inline);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .inline-error svg {
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .inline-notice {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin: 0 0 14px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--badge-active-bg);
+      color: var(--badge-active-fg);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .inline-notice svg {
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .subflow-panel {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 10px;
+      background: var(--surface-showcase);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .subflow-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .action-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .invite-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      border-radius: 8px;
+      background: var(--surface-showcase);
+      border: 1px solid var(--border-subtle);
+      font-size: 13px;
+      color: var(--ink-secondary);
+    }
+
+    .invite-pill strong {
+      color: var(--ink-primary);
+      font-weight: 600;
+    }
+
+    .invite-change-btn {
+      flex-shrink: 0;
+      border: none;
+      background: transparent;
+      padding: 2px 4px;
+      color: var(--ink-primary);
+      font-size: 12.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .invite-change-btn:hover {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .switch-link {
+      margin-top: 22px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--ink-secondary);
+    }
+
+    .switch-link a {
+      color: var(--ink-primary);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .switch-link a:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .auth-footer {
+      width: 100%;
+      max-width: 390px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding-top: 20px;
+      font-size: 12px;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    /* Right Showcase Pane */
+    .auth-right {
+      padding: 16px;
+      display: flex;
+      background: var(--surface-pure);
+    }
+
+    .showcase-card {
+      flex: 1;
+      border-radius: 16px;
+      background-color: var(--surface-showcase);
+      background-image: radial-gradient(#D1D5DB 1px, transparent 1px);
+      background-size: 18px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 56px 36px 36px;
+      text-align: center;
+    }
+
+    .showcase-copy {
+      max-width: 420px;
+    }
+
+    .showcase-copy h2 {
+      margin: 0 0 8px;
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.025em;
+      color: var(--ink-primary);
+    }
+
+    .showcase-copy p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+
+    .constellation {
+      position: relative;
+      width: 340px;
+      height: 340px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      place-items: center;
+      margin: 24px 0;
+    }
+
+    .constellation-lines {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .node-wrap {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .node-tile {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      background: var(--surface-pure);
+      color: var(--ink-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+    }
+
+    .node-tile.center {
+      width: 66px;
+      height: 66px;
+      border-radius: 14px;
+      background: var(--ink-cta);
+      color: var(--surface-pure);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.16);
+    }
+
+    .node-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .carousel-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 9999px;
+      background: var(--surface-pure);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background: var(--ink-decorative);
+    }
+
+    .dot.active {
+      width: 14px;
+      background: var(--ink-cta);
+    }
+
+    @media (max-width: 960px) {
+      .auth-shell {
+        grid-template-columns: 1fr;
+      }
+      .auth-right {
+        display: none;
+      }
+      .auth-left {
+        padding: 28px 20px 20px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .auth-left {
+        padding: 24px 16px 20px;
+      }
+      .method-tab {
+        padding: 0 8px;
+        gap: 5px;
+        font-size: 12.5px;
+        min-width: 0;
+      }
+      .method-tab span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .auth-footer {
+        white-space: normal;
+        text-align: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="auth-shell">
+    <main class="auth-left">
+      <div class="auth-spacer" aria-hidden="true"></div>
+
+      <div class="auth-column">
+        <div class="brand-header">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"/>
+              <path d="M9.5 12l1.8 1.8L15 10"/>
+            </svg>
+          </div>
+          <h1 id="register-heading">Invitation required</h1>
+          <p id="register-subtitle">New accounts on this platform require an administrator invitation.</p>
+        </div>
+
+        <div id="auth-notice" class="inline-notice" role="status" aria-live="polite" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+          <span id="auth-notice-text"></span>
+        </div>
+
+        <div id="auth-error" class="inline-error" role="alert" aria-live="polite" data-testid="auth-error" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M12 7v6" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="12" cy="16.5" r="1.1" fill="#FFFFFF"/>
+          </svg>
+          <span id="auth-error-text"></span>
+        </div>
+
+        <section id="invite-gate" data-testid="invite-gate">
+          <form id="form-invite-verify" novalidate data-testid="form-invite-verify">
+            <div class="field">
+              <label for="invite-token-input">Invitation token</label>
+              <input id="invite-token-input" name="invitation_token" type="text" class="text-input mono-input" autocomplete="off" placeholder="Paste invitation token from your email" data-testid="invite-token-input">
+            </div>
+            <p class="helper-copy">Ask your platform or tenant administrator for an invitation to create an account.</p>
+            <button id="btn-invite-continue" type="submit" class="btn-primary" data-testid="btn-invite-continue">Continue with invitation</button>
+          </form>
+        </section>
+
+        <div id="register-flow" data-testid="register-flow" hidden>
+        <div id="invited-context-pill" class="invite-pill" data-testid="invited-context-pill">
+          <span id="invited-context-text">Invitation verified</span>
+          <button id="btn-change-invite" type="button" class="invite-change-btn" data-testid="btn-change-invite">Change token</button>
+        </div>
+
+        <div id="social-auth-section" class="social-auth-section" data-testid="social-auth-section" hidden>
+          <div class="social-stack">
+            <a id="btn-social-google" class="btn-social" href="#" data-social-provider="google" data-testid="btn-social-google" hidden>
+              <span class="social-icon-badge" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M21.35 11.1h-9.18v2.92h5.27c-.23 1.38-1.45 4.05-5.27 4.05-3.17 0-5.76-2.63-5.76-5.87s2.59-5.87 5.76-5.87c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.79 3.81 14.69 2.9 12.17 2.9 7.15 2.9 3.08 6.97 3.08 12s4.07 9.1 9.09 9.1c5.25 0 8.73-3.69 8.73-8.89 0-.6-.07-1.05-.15-1.11z"/>
+                </svg>
+              </span>
+              <span>Continue with Google</span>
+            </a>
+            <a id="btn-social-facebook" class="btn-social" href="#" data-social-provider="facebook" data-testid="btn-social-facebook" hidden>
+              <span class="social-icon-badge" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.87.24-1.46 1.49-1.46h1.59V4.45c-.28-.04-1.22-.12-2.32-.12-2.3 0-3.87 1.4-3.87 3.98V10.5H7.8v3h2.59V21h3.11z"/>
+                </svg>
+              </span>
+              <span>Continue with Facebook</span>
+            </a>
+            <a id="btn-social-x" class="btn-social" href="#" data-social-provider="x" data-testid="btn-social-x" hidden>
+              <span class="social-icon-badge" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                </svg>
+              </span>
+              <span>Continue with X</span>
+            </a>
+          </div>
+          <div id="social-divider" class="social-divider" data-testid="social-divider">OR</div>
+        </div>
+
+        <div class="field">
+          <label for="auth-email">Email</label>
+          <input id="auth-email" name="email" type="email" class="text-input" autocomplete="email" placeholder="grace@org.com" data-testid="auth-email">
+        </div>
+
+        <div class="method-selector" role="tablist" aria-label="Registration methods">
+          <button id="tab-password" type="button" class="method-tab" role="tab" aria-selected="true" aria-controls="panel-password" data-method="password" data-testid="method-password">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="11" width="16" height="10" rx="2"/>
+              <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+            </svg>
+            <span>Password</span>
+          </button>
+          <button id="tab-passkey" type="button" class="method-tab" role="tab" aria-selected="false" aria-controls="panel-passkey" data-method="passkey" data-testid="method-passkey">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="8.5" cy="10.5" r="4.5"/>
+              <path d="M12 14h8"/>
+              <path d="M17 14v3"/>
+              <path d="M20 14v2"/>
+            </svg>
+            <span>Passkeys</span>
+          </button>
+          <button id="tab-magic" type="button" class="method-tab" role="tab" aria-selected="false" aria-controls="panel-magic" data-method="magic" data-testid="method-magic">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10 13a5 5 0 0 0 7.07 0l2.12-2.12a5 5 0 0 0-7.07-7.07L10.7 5.2"/>
+              <path d="M14 11a5 5 0 0 0-7.07 0L4.8 13.12a5 5 0 0 0 7.07 7.07l1.42-1.42"/>
+            </svg>
+            <span>Email magic link</span>
+          </button>
+          <button id="tab-otp" type="button" class="method-tab" role="tab" aria-selected="false" aria-controls="panel-otp" data-method="otp" data-testid="method-otp">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2"/>
+              <path d="M8 12h.01M12 12h.01M16 12h.01"/>
+            </svg>
+            <span>Email magic code</span>
+          </button>
+        </div>
+
+        <!-- Panel 1: Password registration -->
+        <section id="panel-password" class="method-panel" role="tabpanel" aria-labelledby="tab-password">
+          <form id="form-register-password" novalidate data-testid="form-register-password">
+            <div class="field">
+              <label for="reg-username">Username <span class="optional-tag">(optional)</span></label>
+              <input id="reg-username" name="username" type="text" class="text-input" autocomplete="username" placeholder="grace" data-testid="reg-username">
+            </div>
+
+            <div class="field">
+              <label for="reg-password">Password</label>
+              <div class="input-wrap">
+                <input id="reg-password" name="password" type="password" class="text-input has-suffix" autocomplete="new-password" placeholder="At least 8 characters" data-testid="reg-password">
+                <button id="btn-toggle-pw" type="button" class="icon-btn" aria-label="Show password">
+                  <svg id="eye-icon-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/>
+                    <circle cx="12" cy="12" r="2.5"/>
+                  </svg>
+                  <svg id="eye-icon-off" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                    <path d="M3 3l18 18"/>
+                    <path d="M10.6 10.6a2.5 2.5 0 0 0 3.5 3.5"/>
+                    <path d="M9.9 5.2A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17.4 17.4 0 0 1-3.2 4.3"/>
+                    <path d="M6.6 6.6C4 8.3 2 12 2 12s3.5 7 10 7c1.8 0 3.4-.5 4.8-1.2"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <button id="btn-register-password" type="submit" class="btn-primary" data-testid="btn-register-password">Create account</button>
+          </form>
+        </section>
+
+        <!-- Panel 2: Passkey-first registration (independent form) -->
+        <section id="panel-passkey" class="method-panel" role="tabpanel" aria-labelledby="tab-passkey" hidden>
+          <form id="form-register-passkey" novalidate data-testid="form-register-passkey">
+            <div class="field">
+              <label for="reg-passkey-name">Passkey device name <span class="optional-tag">(optional)</span></label>
+              <input id="reg-passkey-name" name="passkey_name" type="text" class="text-input" placeholder="MacBook Touch ID" data-testid="reg-passkey-name">
+            </div>
+            <p class="helper-copy">Create a passwordless account backed by a Web Authentication passkey. You can add a password later in Security.</p>
+            <button id="btn-register-passkey" type="submit" class="btn-primary" data-testid="btn-register-passkey">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="8.5" cy="10.5" r="4.5"/>
+                <path d="M12 14h8"/>
+                <path d="M17 14v3"/>
+                <path d="M20 14v2"/>
+              </svg>
+              <span>Register with Passkey</span>
+            </button>
+          </form>
+        </section>
+
+        <!-- Panel 3: Email magic link registration -->
+        <section id="panel-magic" class="method-panel" role="tabpanel" aria-labelledby="tab-magic" hidden>
+          <form id="form-register-magic-request" novalidate data-testid="form-register-magic-request">
+            <p class="helper-copy">Send a single-use sign-in link to your email.</p>
+            <button id="btn-magic-send" type="submit" class="btn-primary" data-testid="btn-magic-send">Send magic link</button>
+          </form>
+
+          <form id="form-register-magic-verify" class="subflow-panel" data-testid="form-register-magic-verify" hidden>
+            <p class="subflow-title">Verify magic link</p>
+            <p class="helper-copy" style="margin:0">Check your inbox for your sign-in link.</p>
+            <div class="field" style="margin:0">
+              <label for="magic-token-input">Magic link token</label>
+              <input id="magic-token-input" type="text" class="text-input" placeholder="Paste token from your email" data-testid="magic-token-input">
+            </div>
+            <button type="submit" class="btn-primary" data-testid="btn-magic-verify">Verify magic link</button>
+          </form>
+        </section>
+
+        <!-- Panel 4: Email magic code registration -->
+        <section id="panel-otp" class="method-panel" role="tabpanel" aria-labelledby="tab-otp" hidden>
+          <form id="form-register-otp-request" novalidate data-testid="form-register-otp-request">
+            <p class="helper-copy">Send a 6-digit verification code to your email.</p>
+            <button id="btn-otp-send" type="submit" class="btn-primary" data-testid="btn-otp-send">Send 6-digit code</button>
+          </form>
+
+          <form id="form-register-otp-verify" class="subflow-panel" data-testid="form-register-otp-verify" hidden>
+            <p class="subflow-title">Verify and create account</p>
+            <p class="helper-copy" style="margin:0">Enter the 6-digit code sent to your email.</p>
+            <div class="field" style="margin:0">
+              <label for="otp-code-input">6-digit code</label>
+              <input id="otp-code-input" type="text" inputmode="numeric" maxlength="6" class="text-input otp-input" placeholder="000000" data-testid="otp-code-input">
+            </div>
+            <button type="submit" class="btn-primary" data-testid="btn-otp-verify">Verify &amp; create account</button>
+          </form>
+        </section>
+        </div>
+
+        <p class="switch-link">
+          Already have an account? <a href="/login" data-testid="link-login">Sign in</a>
+        </p>
+      </div>
+
+      <footer class="auth-footer">
+        <span>Foundation Auth on Cloudflare D1</span>
+      </footer>
+    </main>
+
+    <aside class="auth-right" aria-label="Platform capabilities">
+      <div class="showcase-card">
+        <div class="showcase-copy">
+          <h2>Identity, Multi-Tenancy &amp; Policy.</h2>
+          <p>Passwords, passkeys, magic links, email codes, and Cedar access control on Cloudflare.</p>
+        </div>
+
+        <div class="constellation" aria-hidden="true">
+          <svg class="constellation-lines" viewBox="0 0 340 340" fill="none">
+            <line x1="56" y1="56" x2="284" y2="284" stroke="#D1D5DB" stroke-width="1" stroke-dasharray="3 4"/>
+            <line x1="284" y1="56" x2="56" y2="284" stroke="#D1D5DB" stroke-width="1" stroke-dasharray="3 4"/>
+            <line x1="170" y1="56" x2="170" y2="284" stroke="#D1D5DB" stroke-width="1" stroke-dasharray="3 4"/>
+            <line x1="56" y1="170" x2="284" y2="170" stroke="#D1D5DB" stroke-width="1" stroke-dasharray="3 4"/>
+            <rect x="56" y="56" width="228" height="228" rx="12" stroke="#E5E7EB" stroke-width="1" stroke-dasharray="3 4"/>
+          </svg>
+
+          <div class="node-wrap">
+            <div class="node-tile">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="11" width="16" height="10" rx="2"/>
+                <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+              </svg>
+            </div>
+            <span class="node-label">Password</span>
+          </div>
+
+          <div class="node-wrap">
+            <div class="node-tile">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="8.5" cy="10.5" r="4"/>
+                <path d="M12 14h8M17 14v3M20 14v2"/>
+              </svg>
+            </div>
+            <span class="node-label">Passkeys</span>
+          </div>
+
+          <div class="node-wrap">
+            <div class="node-tile">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10 13a5 5 0 0 0 7.07 0l2.12-2.12a5 5 0 0 0-7.07-7.07L10.7 5.2"/>
+                <path d="M14 11a5 5 0 0 0-7.07 0L4.8 13.12a5 5 0 0 0 7.07 7.07l1.42-1.42"/>
+              </svg>
+            </div>
+            <span class="node-label">Magic Link</span>
+          </div>
+
+          <div class="node-wrap">
+            <div class="node-tile">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="5" width="18" height="14" rx="2"/>
+                <path d="M8 12h.01M12 12h.01M16 12h.01"/>
+              </svg>
+            </div>
+            <span class="node-label">Email Code</span>
+          </div>
+
+          <div class="node-wrap">
+            <div class="node-tile center">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"/>
+                <path d="M9.5 12l1.8 1.8L15 10"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="node-wrap">
+            <div class="node-tile">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="7" height="16" rx="1.5"/>
+                <rect x="14" y="8" width="7" height="12" rx="1.5"/>
+              </svg>
+            </div>
+            <span class="node-label">Tenants</span>
+          </div>
+
+          <div class="node-wrap">
+            <div class="node-tile">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3l8 4v6c0 4-3 7-8 8-5-1-8-4-8-8V7l8-4z"/>
+                <path d="M9 12h6"/>
+              </svg>
+            </div>
+            <span class="node-label">Cedar RBAC</span>
+          </div>
+
+          <div class="node-wrap">
+            <div class="node-tile">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M3.6 9h16.8M3.6 15h16.8"/>
+                <path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>
+              </svg>
+            </div>
+            <span class="node-label">OIDC</span>
+          </div>
+
+          <div class="node-wrap">
+            <div class="node-tile">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 4h12v16H6z"/>
+                <path d="M9 9h6M9 13h6M9 17h4"/>
+              </svg>
+            </div>
+            <span class="node-label">Audit Log</span>
+          </div>
+        </div>
+
+        <div class="carousel-dots" aria-hidden="true">
+          <span class="dot"></span>
+          <span class="dot active"></span>
+          <span class="dot"></span>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const $ = (id) => document.getElementById(id);
+      const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+      let activeInvitationToken = '';
+
+      function lockToInvitationGate() {
+        activeInvitationToken = '';
+        $('register-heading').textContent = 'Invitation required';
+        $('register-subtitle').textContent = 'New accounts on this platform require an administrator invitation.';
+        $('invite-gate').hidden = false;
+        $('register-flow').hidden = true;
+        $('auth-email').readOnly = false;
+      }
+
+      function unlockRegistrationWithInvite(token, details) {
+        activeInvitationToken = token;
+        $('register-heading').textContent = 'Create your account';
+        $('register-subtitle').textContent = 'Select a method to register your invited Foundation Auth identity.';
+        $('invite-gate').hidden = true;
+        $('register-flow').hidden = false;
+        if (details && details.email) {
+          $('auth-email').value = details.email;
+          $('auth-email').readOnly = true;
+        }
+        const tenantLabel = details && details.tenant_id ? details.tenant_id : 'platform';
+        const roleLabel = details && details.role ? details.role.replace(/_/g, ' ') : 'member';
+        $('invited-context-text').textContent = 'Invited to ' + tenantLabel + ' (' + roleLabel + ')';
+      }
+
+      async function verifyInvitationToken(token) {
+        clearError();
+        clearNotice();
+        const trimmed = (token || '').trim();
+        if (!trimmed) {
+          showError('Enter your invitation token to continue.');
+          $('invite-token-input').focus();
+          return false;
+        }
+        const btn = $('btn-invite-continue');
+        btn.disabled = true;
+        try {
+          const r = await api('GET', '/api/demo/invitations/verify?token=' + encodeURIComponent(trimmed));
+          if (r.ok && r.data.valid) {
+            unlockRegistrationWithInvite(trimmed, r.data);
+            return true;
+          }
+          lockToInvitationGate();
+          showError(r.data.error_description || 'Invitation token is invalid or expired.');
+          return false;
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      $('form-invite-verify').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await verifyInvitationToken($('invite-token-input').value);
+      });
+
+      $('btn-change-invite').addEventListener('click', () => {
+        clearError();
+        clearNotice();
+        lockToInvitationGate();
+        $('invite-token-input').focus();
+      });
+
+      function showError(message) {
+        $('auth-error-text').textContent = message;
+        $('auth-error').hidden = false;
+      }
+
+      function clearError() {
+        $('auth-error').hidden = true;
+        $('auth-error-text').textContent = '';
+      }
+
+      function showNotice(message) {
+        $('auth-notice-text').textContent = message;
+        $('auth-notice').hidden = false;
+      }
+
+      function clearNotice() {
+        $('auth-notice').hidden = true;
+        $('auth-notice-text').textContent = '';
+      }
+
+      function getEmail() {
+        const email = $('auth-email').value.trim();
+        if (!email || !email.includes('@')) {
+          $('auth-email').classList.add('has-error');
+          showError('Enter a valid email address first.');
+          $('auth-email').focus();
+          return null;
+        }
+        $('auth-email').classList.remove('has-error');
+        return email;
+      }
+
+      function switchMethod(method) {
+        clearError();
+        tabs.forEach((tab) => {
+          const active = tab.getAttribute('data-method') === method;
+          tab.setAttribute('aria-selected', active ? 'true' : 'false');
+          tab.tabIndex = active ? 0 : -1;
+          const panel = $(tab.getAttribute('aria-controls'));
+          if (panel) panel.hidden = !active;
+        });
+      }
+
+      tabs.forEach((tab, idx) => {
+        tab.addEventListener('click', () => switchMethod(tab.getAttribute('data-method')));
+        tab.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            const next = e.key === 'ArrowRight'
+              ? (idx + 1) % tabs.length
+              : (idx - 1 + tabs.length) % tabs.length;
+            tabs[next].focus();
+            switchMethod(tabs[next].getAttribute('data-method'));
+          }
+        });
+      });
+
+      $('auth-email').addEventListener('input', () => {
+        $('auth-email').classList.remove('has-error');
+      });
+
+      $('btn-toggle-pw').addEventListener('click', () => {
+        const input = $('reg-password');
+        const showing = input.type === 'text';
+        input.type = showing ? 'password' : 'text';
+        $('eye-icon-open').hidden = !showing;
+        $('eye-icon-off').hidden = showing;
+        $('btn-toggle-pw').setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+      });
+
+      async function api(method, path, body) {
+        const opts = { method, credentials: 'same-origin', headers: {} };
+        if (body !== undefined) {
+          opts.headers['Content-Type'] = 'application/json';
+          opts.body = JSON.stringify(body);
+        }
+        const res = await fetch(path, opts);
+        const text = await res.text();
+        let data = {};
+        try { data = text ? JSON.parse(text) : {}; } catch { data = { raw: text }; }
+        return { ok: res.ok, status: res.status, data };
+      }
+
+      function b64urlToUint8(str) {
+        const pad = '='.repeat((4 - (str.length % 4)) % 4);
+        const b64 = (str + pad).replace(/-/g, '+').replace(/_/g, '/');
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+      }
+
+      function bufToB64url(buf) {
+        const bytes = new Uint8Array(buf);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      // 1. Password registration -> auto sign-in -> /dashboard
+      $('form-register-password').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearError();
+        clearNotice();
+        const email = getEmail();
+        if (!email) return;
+        const password = $('reg-password').value;
+        const username = $('reg-username').value.trim();
+        if (!password) {
+          showError('Enter a password to create your account.');
+          $('reg-password').focus();
+          return;
+        }
+        const btn = $('btn-register-password');
+        btn.disabled = true;
+        try {
+          const payload = { email, password };
+          if (username) payload.preferred_username = username;
+          if (activeInvitationToken) payload.invitation_token = activeInvitationToken;
+          const reg = await api('POST', '/auth/v1/users/register', payload);
+          if (!reg.ok) {
+            showError(reg.data.error_description || 'Could not create account.');
+            return;
+          }
+          const login = await api('POST', '/auth/v1/oidc/authorize', { email, password });
+          if (login.ok && login.data.status === 'authenticated') {
+            window.location.assign('/dashboard');
+            return;
+          }
+          window.location.assign('/login?registered=1');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      // 2. Passkey-first registration (independent form)
+      $('form-register-passkey').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearError();
+        clearNotice();
+        const email = getEmail();
+        if (!email) return;
+        if (!window.PublicKeyCredential || !navigator.credentials) {
+          showError('This browser does not support WebAuthn passkeys.');
+          return;
+        }
+        const name = $('reg-passkey-name').value.trim() || 'Passkey';
+        const btn = $('btn-register-passkey');
+        btn.disabled = true;
+        try {
+          const start = await api('POST', '/api/demo/passkey-register/start', {
+            email,
+            name,
+            invitation_token: activeInvitationToken || undefined,
+          });
+          if (!start.ok) {
+            showError(start.data.error_description || 'Could not start passkey registration.');
+            return;
+          }
+          const pk = start.data.publicKey;
+          pk.challenge = b64urlToUint8(pk.challenge);
+          pk.user.id = b64urlToUint8(pk.user.id);
+          if (Array.isArray(pk.excludeCredentials)) {
+            pk.excludeCredentials = pk.excludeCredentials.map((c) => ({ ...c, id: b64urlToUint8(c.id) }));
+          }
+          const cred = await navigator.credentials.create({ publicKey: pk });
+          const fin = await api('POST', '/api/demo/passkey-register/finish', {
+            session: start.data.session,
+            id: cred.id,
+            name,
+            response: {
+              clientDataJSON: bufToB64url(cred.response.clientDataJSON),
+              attestationObject: bufToB64url(cred.response.attestationObject),
+            },
+          });
+          if (fin.ok) {
+            window.location.assign('/dashboard');
+            return;
+          }
+          showError(fin.data.error_description || 'Passkey registration failed.');
+        } catch (err) {
+          showError(err && err.message ? err.message : 'Passkey registration was cancelled.');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      // 3. Email magic link registration
+      $('form-register-magic-request').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearError();
+        clearNotice();
+        const email = getEmail();
+        if (!email) return;
+        const btn = $('btn-magic-send');
+        btn.disabled = true;
+        try {
+          const ensure = await api('POST', '/api/demo/email-register', {
+            email,
+            invitation_token: activeInvitationToken || undefined,
+          });
+          if (!ensure.ok) {
+            showError(ensure.data.error_description || 'Could not register email.');
+            return;
+          }
+          const r = await api('POST', '/auth/v1/magic-link/request', { email });
+          if (r.ok) {
+            $('form-register-magic-verify').hidden = false;
+            showNotice('Check your inbox for your sign-in link.');
+          } else {
+            showError(r.data.error_description || 'Could not send magic link.');
+          }
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      async function verifyMagicToken(token) {
+        clearError();
+        if (!token) {
+          showError('Enter or select a magic link token.');
+          return;
+        }
+        const r = await api('POST', '/auth/v1/magic-link/verify', { token });
+        if (r.ok) {
+          window.location.assign('/dashboard');
+          return;
+        }
+        showError(r.data.error_description || 'Magic link is invalid or expired.');
+      }
+
+      $('form-register-magic-verify').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await verifyMagicToken($('magic-token-input').value.trim());
+      });
+
+      // 4. Email magic code registration
+      $('form-register-otp-request').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearError();
+        clearNotice();
+        const email = getEmail();
+        if (!email) return;
+        const btn = $('btn-otp-send');
+        btn.disabled = true;
+        try {
+          const ensure = await api('POST', '/api/demo/email-register', {
+            email,
+            invitation_token: activeInvitationToken || undefined,
+          });
+          if (!ensure.ok) {
+            showError(ensure.data.error_description || 'Could not register email.');
+            return;
+          }
+          const r = await api('POST', '/auth/v1/email-otp/request', { email });
+          if (r.ok) {
+            $('form-register-otp-verify').hidden = false;
+            $('otp-code-input').focus();
+            showNotice('Enter the 6-digit code sent to your email.');
+          } else {
+            showError(r.data.error_description || 'Could not send verification code.');
+          }
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      $('form-register-otp-verify').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearError();
+        const email = getEmail();
+        if (!email) return;
+        const code = $('otp-code-input').value.trim();
+        if (!code) {
+          showError('Enter the 6-digit verification code.');
+          return;
+        }
+        const r = await api('POST', '/auth/v1/email-otp/verify', { email, code });
+        if (r.ok) {
+          window.location.assign('/dashboard');
+          return;
+        }
+        showError(r.data.error_description || 'Invalid or expired verification code.');
+      });
+
+      async function loadSocialProviders() {
+        const section = $('social-auth-section');
+        if (!section) return;
+        try {
+          const r = await api('GET', '/auth/v1/social/providers');
+          if (!r.ok) return;
+          const list = Array.isArray(r.data)
+            ? r.data
+            : (Array.isArray(r.data.providers) ? r.data.providers : []);
+          let visibleCount = 0;
+          list.forEach((provider) => {
+            if (!provider || !provider.id || !provider.authorize_url_path) return;
+            const id = String(provider.id).toLowerCase() === 'twitter' ? 'x' : String(provider.id).toLowerCase();
+            const btn = $('btn-social-' + id);
+            if (!btn) return;
+            const sep = provider.authorize_url_path.includes('?') ? '&' : '?';
+            btn.href = provider.authorize_url_path + sep + 'return_to=%2Fdashboard';
+            btn.hidden = false;
+            visibleCount += 1;
+          });
+          section.hidden = visibleCount === 0;
+        } catch {
+          section.hidden = true;
+        }
+      }
+
+      loadSocialProviders();
+      const params = new URLSearchParams(window.location.search);
+      const urlInvite = params.get('invite') || params.get('invitation_token');
+      const urlMagicToken = params.get('magic_token') || params.get('token');
+      if (urlInvite) {
+        $('invite-token-input').value = urlInvite;
+        verifyInvitationToken(urlInvite);
+      } else if (urlMagicToken) {
+        $('invite-gate').hidden = true;
+        $('register-flow').hidden = false;
+        switchMethod('magic');
+        $('form-register-magic-verify').hidden = false;
+        $('magic-token-input').value = urlMagicToken;
+        verifyMagicToken(urlMagicToken);
+      } else {
+        lockToInvitationGate();
+      }
+    })();
+  </script>
+</body>
+</html>

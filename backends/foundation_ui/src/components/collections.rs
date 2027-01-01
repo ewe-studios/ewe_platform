@@ -52,6 +52,17 @@ pub enum PaginationWindow {
     },
 }
 
+impl PaginationWindow {
+    /// Compact window for narrow mobile viewports so bars stay on one line.
+    #[must_use]
+    pub const fn mobile_compact() -> Self {
+        Self::Adaptive {
+            edge: NonZeroUsize::MIN,
+            middle: NonZeroUsize::MIN,
+        }
+    }
+}
+
 /// Visual control size for styled pagination buttons.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum PaginationSize {
@@ -100,10 +111,31 @@ pub struct PaginationOptions {
     pub compact: bool,
     /// Enable interactive controls when true.
     pub enabled: bool,
+    /// Use the compact mobile page window so pagination bars stay on one line.
+    pub mobile: bool,
     /// Asset path prefix prepended to icon names (`chevron-left`, `chevron-right`, `ellipsis`).
     pub icon_prefix: Cow<'static, str>,
     /// Asset path suffix appended to icon names (for example `".svg"`).
     pub icon_suffix: Cow<'static, str>,
+}
+
+impl PaginationOptions {
+    /// Enable or disable the compact mobile page window.
+    #[must_use]
+    pub const fn with_mobile_layout(mut self, mobile: bool) -> Self {
+        self.mobile = mobile;
+        self
+    }
+
+    /// Return the active page window for the configured platform layout.
+    #[must_use]
+    pub const fn effective_window(&self) -> PaginationWindow {
+        if self.mobile {
+            PaginationWindow::mobile_compact()
+        } else {
+            self.window
+        }
+    }
 }
 
 impl Default for PaginationOptions {
@@ -113,6 +145,7 @@ impl Default for PaginationOptions {
             window: PaginationWindow::Fixed(NonZeroUsize::new(3).expect("Non-zero default window")),
             compact: false,
             enabled: true,
+            mobile: false,
             icon_prefix: Cow::Borrowed("/explorer-media/"),
             icon_suffix: Cow::Borrowed(".svg"),
         }
@@ -309,7 +342,7 @@ impl Pagination {
         )];
         if !options.compact {
             let mut prior = 0;
-            for number in self.visible_pages(options.window) {
+            for number in self.visible_pages(options.effective_window()) {
                 if number > prior + 1 {
                     items.push(render_pagination_button(
                         prefix,
@@ -437,14 +470,28 @@ fn render_pagination_button(
     let compact = options.compact;
     let enabled = options.enabled;
     let id = format!("{prefix}-{suffix}");
+    let is_nav_suffix = suffix == "previous" || suffix == "next";
+    let mut classes = String::from(if selected {
+        "pagination-page input-gallery-page input-gallery-current selected-face"
+    } else {
+        "pagination-page input-gallery-page"
+    });
+    if !compact && is_nav_suffix {
+        classes.push_str(" kit-pagination-nav");
+    }
+    if suffix.starts_with("ellipsis-") {
+        classes.push_str(" kit-pagination-ellipsis-btn");
+    }
+    if compact && is_nav_suffix {
+        classes.push_str(" kit-pagination-compact-btn");
+    }
+    if !enabled || (!available && !selected) {
+        classes.push_str(" kit-pagination-disabled");
+    }
     let button = Button::new(id.clone(), String::from(label), action)
         .with_value(id.clone())
         .with_selected(selected)
-        .with_utility_classes(if selected {
-            "pagination-page input-gallery-page input-gallery-current"
-        } else {
-            "pagination-page input-gallery-page"
-        });
+        .with_utility_classes(classes);
     let icon = match label {
         "Previous" => Some(("chevron-left", "ChevronLeft")),
         "Next" => Some(("chevron-right", "ChevronRight")),
@@ -728,6 +775,7 @@ pub struct TableHeader {
     name: Cow<'static, str>,
     label: HtmlText,
     span: NonZeroUsize,
+    style: Option<Cow<'static, str>>,
 }
 
 impl TableHeader {
@@ -742,7 +790,15 @@ impl TableHeader {
             name: name.into(),
             label: label.into(),
             span,
+            style: None,
         }
+    }
+
+    /// Override the cell utility classes for this grouped heading.
+    #[must_use]
+    pub fn with_cell_style(mut self, style: impl Into<Cow<'static, str>>) -> Self {
+        self.style = Some(style.into());
+        self
     }
 }
 
@@ -753,6 +809,7 @@ pub struct Table<const COLUMNS: usize> {
     caption: HtmlText,
     headers: [HtmlText; COLUMNS],
     grouped_headers: Option<Vec<TableHeader>>,
+    header_styles: Option<[Cow<'static, str>; COLUMNS]>,
     bordered: bool,
 }
 
@@ -769,8 +826,16 @@ impl<const COLUMNS: usize> Table<COLUMNS> {
             caption: caption.into(),
             headers: headers.map(Into::into),
             grouped_headers: None,
+            header_styles: None,
             bordered: false,
         }
+    }
+
+    /// Set utility classes for each ungrouped column heading in display order.
+    #[must_use]
+    pub fn with_header_styles(mut self, styles: [impl Into<Cow<'static, str>>; COLUMNS]) -> Self {
+        self.header_styles = Some(styles.map(Into::into));
+        self
     }
 
     /// Replace separate headings with named spans that cover all columns.

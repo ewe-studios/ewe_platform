@@ -1,7 +1,12 @@
 //! Keep each gallery example independent of the chart preview.
-use super::{Carousel, CarouselAxis, CarouselDirection, CarouselState, Ctx, Html, NonZeroUsize, Site};
+use super::{
+    Carousel, CarouselAxis, CarouselDirection, CarouselState, Ctx, Html, NonZeroUsize, Site,
+};
+use crate::components::{
+    menus::{MenuCommand, MenuEntry, MenuPopupPlacement, ToolbarMenu},
+    Button,
+};
 use crate::stories::explorer::document::{input_error, with_state};
-use crate::components::Button;
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
     view::{typed_action_reference, RenderPlatform},
@@ -184,24 +189,33 @@ impl Gallery {
     fn size_menu<const SERVER: bool>(&self, ctx: &Ctx) -> Html {
         let size = SIZES[self.size].1;
         let caption = foundation_i18n::text!(ctx, "Size: {size}", size = size);
-        let trigger = button::<SERVER>("story-size", caption)
-            .with_utility_classes("accordion-tool button-tool kit-carousel-tool center-face menu-trigger selected-face")
-            .with_selected(self.menu)
-            .render(true);
-        let choices = self.menu.then(|| {
-            let items = SIZES.iter().enumerate().map(|(index, &(id, label, _))| {
-                button::<SERVER>(id, label)
-                    .with_selected(index == self.size)
-                    .with_utility_classes("menu-item accordion-option avatar-choice selected-face")
-                    .render(true)
-            }).collect::<Vec<_>>();
-            foundation_ui_runtime::html! {
-                <Stack id="carousel-size-menu" class="menu-entries button-demo-menu popup-anchor-story-size popup-top-right">{items}</Stack>
-            }
-        });
+        let action = if SERVER {
+            typed_action_reference::<Remote, String>()
+        } else {
+            typed_action_reference::<Local, String>()
+        };
+        let trigger = button::<SERVER>("story-size", caption.clone()).with_utility_classes(
+            "accordion-tool button-tool kit-carousel-tool center-face selected-face",
+        );
+        let entries = SIZES
+            .iter()
+            .enumerate()
+            .map(|(index, &(id, label, _))| {
+                let cmd = MenuCommand::new(id, label, action.clone(), id)
+                    .with_checked(index == self.size)
+                    .with_utility_classes("accordion-option avatar-choice selected-face");
+                MenuEntry::Command(if SERVER { cmd.with_action_state() } else { cmd })
+            })
+            .collect();
+        let menu = ToolbarMenu::new("carousel-size-wrap", caption, trigger, entries)
+            .with_container_spacing("0")
+            .with_popup_id("carousel-size-menu")
+            .with_popup_placement(MenuPopupPlacement::TopRight)
+            .with_popup_classes("button-demo-menu")
+            .render(self.menu);
         foundation_ui_runtime::html! {
             <Stack class="accordion-end" axis="horizontal" spacing="0">
-                <Stack class="menu" spacing="0">{trigger}{choices}</Stack>
+                {menu}
             </Stack>
         }
     }
@@ -211,7 +225,12 @@ impl Gallery {
         ctx: &Ctx,
         group: Group,
         next: bool,
-    ) -> (Button, Option<Html>, Cow<'static, str>, Option<Cow<'static, str>>) {
+    ) -> (
+        Button,
+        Option<Html>,
+        Cow<'static, str>,
+        Option<Cow<'static, str>>,
+    ) {
         let action = if next { "next" } else { "previous" };
         let id = format!("{}-{action}", group.id());
         let size = SIZES[self.size].2;
@@ -221,8 +240,9 @@ impl Gallery {
         } else {
             format!("{size}-icon")
         };
-        let classes =
-            format!("kit-carousel-button center-face carousel-{action} kit-carousel-round {shape} {size}");
+        let classes = format!(
+            "kit-carousel-button center-face carousel-{action} kit-carousel-round {shape} {size}"
+        );
         if custom {
             let caption = if next {
                 foundation_i18n::text!(ctx, "Forward")
@@ -263,11 +283,14 @@ impl Gallery {
         }
         let first = self.positions[group as usize].current(group.positions())? + 1;
         let status = foundation_i18n::text!(ctx, "Selected slide: {first}", first = first);
-        let start = button::<SERVER>("controlled-first", foundation_i18n::text!(ctx, "Go to first"))
-            .with_utility_classes(
-                "kit-carousel-button kit-carousel-medium kit-carousel-pill center-face carousel-first",
-            )
-            .render(true);
+        let start = button::<SERVER>(
+            "controlled-first",
+            foundation_i18n::text!(ctx, "Go to first"),
+        )
+        .with_utility_classes(
+            "kit-carousel-button kit-carousel-medium kit-carousel-pill center-face carousel-first",
+        )
+        .render(true);
         let end = button::<SERVER>("controlled-last", foundation_i18n::text!(ctx, "Go to last"))
             .with_utility_classes(
                 "kit-carousel-button kit-carousel-medium kit-carousel-pill center-face carousel-last",
@@ -299,7 +322,8 @@ impl Gallery {
         let items = (1..=group.count())
             .map(|index| group.card(index))
             .collect::<Vec<_>>();
-        let (previous, prev_icon, prev_tip, prev_a11y) = self.arrow_config::<SERVER>(ctx, group, false);
+        let (previous, prev_icon, prev_tip, prev_a11y) =
+            self.arrow_config::<SERVER>(ctx, group, false);
         let (next, next_icon, next_tip, next_a11y) = self.arrow_config::<SERVER>(ctx, group, true);
         let mut carousel = Carousel::new(id, heading.clone(), previous, next)
             .with_looping(group == Group::Looping)
@@ -331,8 +355,9 @@ impl Gallery {
                         3 => "carousel-last",
                         _ => "",
                     };
-                    let class =
-                        format!("kit-carousel-button {size}-icon selected-face center-face {size} {edge}");
+                    let class = format!(
+                        "kit-carousel-button {size}-icon selected-face center-face {size} {edge}"
+                    );
                     let label =
                         foundation_i18n::text!(ctx, "Go to slide {number}", number = number);
                     (

@@ -98,7 +98,7 @@ pub(super) const ROW_SELECTION_FLOW: &[Step] = &[
     },
 ];
 
-pub(super) const DISABLED_AND_PASSIVE_FLOW: &[Step] = &[
+pub(super) const DISABLED_AND_PASSIVE_BASE_FLOW: &[Step] = &[
     Step {
         input: Input::Observe,
         checks: &[
@@ -106,7 +106,6 @@ pub(super) const DISABLED_AND_PASSIVE_FLOW: &[Step] = &[
             Check::ElementEnabled("tabs-standard-profile", false),
             Check::ElementEnabled("tabs-pill-profile", false),
             Check::ElementEnabled("tabs-outline-profile", false),
-            Check::ElementEnabled("tabs-profile", false),
         ],
     },
     Step {
@@ -120,10 +119,6 @@ pub(super) const DISABLED_AND_PASSIVE_FLOW: &[Step] = &[
     Step {
         input: Input::TapDisabled("tabs-outline-profile"),
         checks: &[Check::TabSelected("tabs-outline-account", true)],
-    },
-    Step {
-        input: Input::TapDisabled("tabs-profile"),
-        checks: &[Check::TextEquals("tabs-selected", "Overview is selected")],
     },
     Step {
         input: Input::TapDisabled("tabs-standard-previous"),
@@ -144,6 +139,32 @@ pub(super) const DISABLED_AND_PASSIVE_FLOW: &[Step] = &[
     Step {
         input: Input::TapDisabled("tabs-folder-add"),
         checks: &[Check::TabSelected("tabs-folder-account", true)],
+    },
+];
+
+pub(super) const DISABLED_SAMPLE_OVERFLOW_OPEN: &[Step] = &[
+    Step {
+        input: Input::Tap("tabs-more"),
+        checks: &[Check::ElementEnabled("tabs-profile", false)],
+    },
+    Step {
+        input: Input::TapDisabled("tabs-profile"),
+        checks: &[Check::TextEquals("tabs-selected", "Overview is selected")],
+    },
+    Step {
+        input: Input::Tap("tabs-more"),
+        checks: &[Check::ElementPresent("tabs-profile", false)],
+    },
+];
+
+pub(super) const DISABLED_SAMPLE_OVERFLOW_INLINE: &[Step] = &[
+    Step {
+        input: Input::Observe,
+        checks: &[Check::ElementEnabled("tabs-profile", false)],
+    },
+    Step {
+        input: Input::TapDisabled("tabs-profile"),
+        checks: &[Check::TextEquals("tabs-selected", "Overview is selected")],
     },
 ];
 
@@ -272,7 +293,7 @@ pub(super) const TOOLBAR_SIZE_AND_WIDTH_FLOW: &[Step] = &[
     },
 ];
 
-pub(super) const SHOW_MORE_OVERFLOW_FLOW: &[Step] = &[
+pub(super) const SHOW_MORE_OVERFLOW_OPEN: &[Step] = &[
     Step {
         input: Input::Observe,
         checks: &[
@@ -307,6 +328,45 @@ pub(super) const SHOW_MORE_OVERFLOW_FLOW: &[Step] = &[
             Check::ElementEnabled("tabs-standard-menu-profile", false),
         ],
     },
+];
+
+pub(super) const SHOW_MORE_OVERFLOW_COLLAPSED_TAIL: &[Step] = &[
+    Step {
+        input: Input::Tap("tabs-standard-menu-license"),
+        checks: &[
+            Check::TabSelected("tabs-standard-more", false),
+            Check::ElementPresent("tabs-standard-menu-license", false),
+        ],
+    },
+    Step {
+        input: Input::Tap("tabs-standard-more"),
+        checks: &[
+            Check::TabSelected("tabs-standard-more", true),
+            Check::TabSelected("tabs-standard-menu-license", true),
+        ],
+    },
+    Step {
+        input: Input::Tap("tabs-standard-more"),
+        checks: &[
+            Check::TabSelected("tabs-standard-more", false),
+            Check::ElementPresent("tabs-standard-strip-menu", false),
+        ],
+    },
+    Step {
+        input: Input::OpenOptionsMenu,
+        checks: &[Check::ElementVisible("tabs-show-more")],
+    },
+    Step {
+        input: Input::ToggleShowMore,
+        checks: &[
+            Check::ElementPresent("tabs-standard-more", false),
+            Check::ElementPresent("tabs-standard-menu-license", false),
+            Check::TabSelected("tabs-standard-license", true),
+        ],
+    },
+];
+
+pub(super) const SHOW_MORE_OVERFLOW_INLINE_TAIL: &[Step] = &[
     Step {
         input: Input::Tap("tabs-standard-menu-license"),
         checks: &[
@@ -328,12 +388,12 @@ pub(super) const SHOW_MORE_OVERFLOW_FLOW: &[Step] = &[
     },
 ];
 
-pub(super) const DYNAMIC_AND_SAMPLE_RESET_FLOW: &[Step] = &[
+pub(super) const DYNAMIC_RESET_BASE_FLOW: &[Step] = &[
     Step {
         input: Input::Tap("tabs-dynamic-add"),
         checks: &[
             Check::ElementVisible("tabs-dynamic-3"),
-            Check::TextEquals("tabs-dynamic-3", "Tab 3"),
+            Check::TextEquals("tabs-dynamic-3", "Draft 4"),
             Check::TabSelected("tabs-dynamic-3", true),
         ],
     },
@@ -348,6 +408,32 @@ pub(super) const DYNAMIC_AND_SAMPLE_RESET_FLOW: &[Step] = &[
         input: Input::Tap("tabs-dynamic-1"),
         checks: &[Check::TabSelected("tabs-dynamic-1", true)],
     },
+];
+
+pub(super) const DYNAMIC_RESET_COLLAPSED_TAIL: &[Step] = &[
+    Step {
+        input: Input::Tap("tabs-more"),
+        checks: &[Check::ElementVisible("tabs-details")],
+    },
+    Step {
+        input: Input::Tap("tabs-details"),
+        checks: &[
+            Check::TextEquals("tabs-selected", "Details is selected"),
+            Check::TextEquals("tabs-selection-count", "Tab changes: 1"),
+            Check::ElementPresent("tabs-details", false),
+        ],
+    },
+    Step {
+        input: Input::Tap("tabs-reset"),
+        checks: &[
+            Check::TabSelected("tabs-dynamic-0", true),
+            Check::TextEquals("tabs-selected", "Overview is selected"),
+            Check::TextEquals("tabs-selection-count", "Tab changes: 0"),
+        ],
+    },
+];
+
+pub(super) const DYNAMIC_RESET_INLINE_TAIL: &[Step] = &[
     Step {
         input: Input::Tap("tabs-details"),
         checks: &[
@@ -381,6 +467,7 @@ pub(super) const THEME_TOGGLE_FLOW: &[Step] = &[
 ];
 
 pub(super) async fn run_all_cards_and_variants<D: LiveTabsPanel>(driver: &mut D) {
+    let collapsed = driver.sample_overflow_collapsed();
     let mut spec = LiveTabsSpec::new(driver);
     spec.perform(Input::Observe).await;
     spec.verify_check(Check::Title("Tabs")).await;
@@ -430,10 +517,17 @@ pub(super) async fn run_all_cards_and_variants<D: LiveTabsPanel>(driver: &mut D)
         "tabs-dynamic-close-0",
         "tabs-strip-sample",
         "tabs-overview",
-        "tabs-details",
         "tabs-reset",
     ] {
         spec.verify_check(Check::ElementVisible(id)).await;
+    }
+    if collapsed {
+        spec.verify_check(Check::ElementVisible("tabs-more")).await;
+        spec.verify_check(Check::ElementPresent("tabs-details", false))
+            .await;
+    } else {
+        spec.verify_check(Check::ElementVisible("tabs-details"))
+            .await;
     }
 
     spec.verify_check(Check::TextEquals("tabs-selected", "Overview is selected"))
@@ -480,14 +574,39 @@ pub(super) enum Scenario {
 
 /// Execute one shared `Tabs` scenario on `driver`.
 pub(super) async fn run_scenario<D: LiveTabsPanel>(driver: &mut D, scenario: Scenario) {
+    let collapsed = driver.sample_overflow_collapsed();
     let mut spec = LiveTabsSpec::new(driver);
     match scenario {
         Scenario::AllCardsAndVariants => run_all_cards_and_variants(driver).await,
         Scenario::RowSelectionAndSharedIndex => spec.run_steps(ROW_SELECTION_FLOW).await,
-        Scenario::DisabledTabsRejectInput => spec.run_steps(DISABLED_AND_PASSIVE_FLOW).await,
+        Scenario::DisabledTabsRejectInput => {
+            spec.run_steps(DISABLED_AND_PASSIVE_BASE_FLOW).await;
+            spec.run_steps(if collapsed {
+                DISABLED_SAMPLE_OVERFLOW_OPEN
+            } else {
+                DISABLED_SAMPLE_OVERFLOW_INLINE
+            })
+            .await;
+        }
         Scenario::ToolbarSizeAndMaxWidth => spec.run_steps(TOOLBAR_SIZE_AND_WIDTH_FLOW).await,
-        Scenario::ShowMoreOverflowMenus => spec.run_steps(SHOW_MORE_OVERFLOW_FLOW).await,
-        Scenario::DynamicAndSampleReset => spec.run_steps(DYNAMIC_AND_SAMPLE_RESET_FLOW).await,
+        Scenario::ShowMoreOverflowMenus => {
+            spec.run_steps(SHOW_MORE_OVERFLOW_OPEN).await;
+            spec.run_steps(if collapsed {
+                SHOW_MORE_OVERFLOW_COLLAPSED_TAIL
+            } else {
+                SHOW_MORE_OVERFLOW_INLINE_TAIL
+            })
+            .await;
+        }
+        Scenario::DynamicAndSampleReset => {
+            spec.run_steps(DYNAMIC_RESET_BASE_FLOW).await;
+            spec.run_steps(if collapsed {
+                DYNAMIC_RESET_COLLAPSED_TAIL
+            } else {
+                DYNAMIC_RESET_INLINE_TAIL
+            })
+            .await;
+        }
         Scenario::KeyboardNavigation => run_keyboard_navigation(driver).await,
         Scenario::ThemeToggle => spec.run_steps(THEME_TOGGLE_FLOW).await,
     }

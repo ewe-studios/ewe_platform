@@ -26,8 +26,11 @@ end-to-end today, over a real loopback socket:
 | Compression: gzip (+ optional zstd, brotli) | ✅ working |
 | Auth middleware (crate `foundation_connectrpc_auth`) | ✅ working |
 | Code generation: proto (build.rs / protoc) + code-first macro | ✅ working |
-| gRPC status trailers (client-visible) | ⏳ trailers consumed by h2 pump, not forwarded |
-| HTTP/3, WebSocket transports | ⏳ pending |
+| gRPC status trailers (client-visible) | ✅ working |
+| HTTP/3 transport (client `H3Transport` / `H3Pool` + server `ConnectRpcServeH3`) | ✅ working (feature `h3`) |
+| WebSocket transport (client `WsTransport` + server `ConnectRpcServeWs` with `0x04` metadata) | ✅ working |
+| Multiplexed HTTP/2 pool (`H2Pool`) | ✅ working |
+| Client/server interceptors (`HooksInterceptor`, GET, streaming) & facade middleware | ✅ working |
 
 The [`examples/`](examples/) directory holds runnable, self-contained programs,
 each standing up a server and calling it over a real TCP socket:
@@ -435,11 +438,11 @@ Where each convention is used:
 > | `server` | R1 (procedure constants), R2 (name), R3 (trait), R4 (registration fn), R5 (unimplemented handler) | The crate that implements the service |
 > | `client` | R1 (procedure constants), R6 (typed client struct), R7 (client trait) | A crate that only calls the service |
 >
-> **Today's behavior:** Filtering is not yet implemented. The macro parses
-> `{ server, client }` but always emits every artifact regardless. The
-> recommended practice is to write `{ server, client }` when you need both
-> sides, or just `{ server }` / `{ client }` when your crate only plays one
-> role — that way your intent is recorded for when filtering lands.
+> **Filtering behavior:** `generate!` validates artifact identifiers (`common`,
+> `server`, `client`), rejects unknown identifiers at compile time, and emits
+> only the requested artifact groups (`{ server }` emits `common` + `server`;
+> `{ client }` emits `common` + `client`; `{}` emits all groups for backward
+> compatibility).
 
 #### Implementing the service — same crate
 

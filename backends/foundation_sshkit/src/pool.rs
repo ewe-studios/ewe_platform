@@ -20,6 +20,7 @@ pub struct ConnectionPool {
 }
 
 impl ConnectionPool {
+    #[must_use]
     pub fn new(idle_timeout: Duration, ctx: Ctx) -> Self {
         Self {
             sessions: Mutex::new(HashMap::new()),
@@ -45,6 +46,10 @@ impl ConnectionPool {
     }
 
     /// Get or create a session for the given host.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SshKitError`] when the session lock fails or the SSH connection fails.
     pub fn get(&self, host: &Host) -> SshKitResult<ssh2::Session> {
         let key = Self::key(host);
         let mut sessions = self

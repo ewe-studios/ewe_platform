@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-const NATIVE_THEME_JSON: &str = include_str!("../../../src/stories/explorer/native-theme.json");
+use foundation_ui::theme::{COMPONENTS_CSS, NATIVE_THEME_JSON};
 
 type ThemeManifest = BTreeMap<String, BTreeMap<String, [String; 2]>>;
 
@@ -607,15 +607,14 @@ fn separator_contrast_and_definition() {
     }
 
     // Verify Web CSS defines visible line rules for horizontal, vertical, and dashed separators.
-    let shell_css = include_str!("../../../examples/component_explorer/web/shell.css");
     for selector in [
         ".separator-horizontal",
         ".separator-vertical",
         ".separator-dashed",
     ] {
-        if !shell_css.contains(selector) {
+        if !COMPONENTS_CSS.contains(selector) {
             failures.push(format!(
-                "Web shell.css is missing '{selector}' rule for Separator line rendering"
+                "Shared foundation_ui components.css is missing '{selector}' rule for Separator line rendering"
             ));
         }
     }

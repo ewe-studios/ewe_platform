@@ -1,6 +1,6 @@
 //! Proves the transfer boundary with separate virtual filesystems.
 //!
-//! The [remote deployment guide](../../docs/guides/how-to-deploy-a-remote-workload.md)
+//! The [remote deployment guide](../../docs/guides/hosts/how-to-deploy-a-remote-workload.md)
 //! describes the separate acceptance test that boots a real guest.
 
 mod transport;
@@ -239,6 +239,8 @@ async fn check_public_deploy(
                     kernel: "client/vmlinux".into(),
                     recipe: Some("client/Sandboxfile".into()),
                 },
+                worker_options: foundation_sandbox::native::workload::WorkerDeployOptions::default(
+                ),
             },
             limits.clone(),
             Arc::new(|_| {}),

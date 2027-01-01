@@ -30,6 +30,11 @@ fn systemd_deploy() -> DeploySpec {
         env,
         user: Some("ewe".to_string()),
         restart: Some(SystemdRestart::Always),
+        working_dir: None,
+        supplementary_groups: Vec::new(),
+        kill_mode: None,
+        create_home: false,
+        environment_file: None,
     }
 }
 
@@ -129,6 +134,16 @@ async fn systemd_writes_the_expected_unit() {
         unit.contains("Environment=\"EWE_VERSION=0.4.0\""),
         "unexpected unit:\n{unit}"
     );
+    assert!(!unit.contains("WorkingDirectory="), "unexpected unit:\n{unit}");
+    assert!(
+        !unit.contains("SupplementaryGroups="),
+        "unexpected unit:\n{unit}"
+    );
+    assert!(!unit.contains("KillMode="), "unexpected unit:\n{unit}");
+    assert!(
+        !unit.contains("EnvironmentFile="),
+        "unexpected unit:\n{unit}"
+    );
 
     match &deployed {
         Deployed::Systemd {
@@ -183,6 +198,174 @@ async fn systemd_tool_uses_the_program_path() {
     match deployed {
         Deployed::Systemd { exec_path, .. } => assert_eq!(exec_path, program),
         other => panic!("expected a systemd deployment, got {other:?}"),
+    }
+}
+
+#[valtron_test]
+async fn systemd_writes_optional_service_fields_when_set() {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let config = test_config(directory.path());
+    let program = directory.path().join("bin").join("run.sh");
+    std::fs::create_dir_all(program.parent().expect("a parent")).expect("the bin directory");
+    std::fs::write(&program, b"#!/bin/sh\n").expect("the fake runner");
+    let artifact = Artifact::Tool {
+        program: "run.sh".to_string(),
+        path: program,
+    };
+    let commands = FakeCommands::new();
+    commands.respond("systemctl", &["is-active"], true, "active");
+    let ctx = fake_context(
+        config.clone(),
+        FakeHttpClient::ok(Vec::new()),
+        commands,
+        FakeDocker::new("sha256:x"),
+    );
+    let deploy = DeploySpec::Systemd {
+        args: Vec::new(),
+        env: BTreeMap::new(),
+        user: Some("runner".to_string()),
+        restart: Some(SystemdRestart::Always),
+        working_dir: Some(std::path::PathBuf::from("/opt/actions-runner")),
+        supplementary_groups: vec!["kvm".to_string(), "docker".to_string()],
+        kill_mode: Some("process".to_string()),
+        create_home: true,
+        environment_file: Some(std::path::PathBuf::from("/etc/ewe/runner.env")),
+    };
+    let item = entry("github-runner", "2.323.0", source_for_none(), deploy);
+
+    SystemdDeploy
+        .apply(&item, &artifact, None, &ctx)
+        .await
+        .expect("the runner unit is applied");
+
+    let unit_path = config.systemd_unit_dir.join("ewe-github-runner.service");
+    let unit = std::fs::read_to_string(&unit_path).expect("the unit file exists");
+    assert!(
+        unit.contains("WorkingDirectory=/opt/actions-runner\n"),
+        "unexpected unit:\n{unit}"
+    );
+    assert!(
+        unit.contains("SupplementaryGroups=kvm docker\n"),
+        "unexpected unit:\n{unit}"
+    );
+    assert!(
+        unit.contains("KillMode=process\n"),
+        "unexpected unit:\n{unit}"
+    );
+    assert!(
+        unit.contains("EnvironmentFile=-/etc/ewe/runner.env\n"),
+        "unexpected unit:\n{unit}"
+    );
+}
+
+#[valtron_test]
+async fn systemd_ensure_user_respects_create_home_flag() {
+    for (create_home, expected_flag, username) in [
+        (true, "--create-home", "runner"),
+        (false, "--no-create-home", "svc"),
+    ] {
+        let directory = tempfile::tempdir().expect("a temporary directory");
+        let config = test_config(directory.path());
+        let program = directory.path().join("bin").join("worker");
+        std::fs::create_dir_all(program.parent().expect("a parent")).expect("the bin directory");
+        std::fs::write(&program, b"binary").expect("the fake binary");
+        let artifact = Artifact::Tool {
+            program: "worker".to_string(),
+            path: program,
+        };
+        let commands = FakeCommands::new();
+        commands.respond("id", &["-u", username], false, "");
+        commands.respond("systemctl", &["is-active"], true, "active");
+        let ctx = fake_context(
+            config,
+            FakeHttpClient::ok(Vec::new()),
+            Arc::clone(&commands),
+            FakeDocker::new("sha256:x"),
+        );
+        let deploy = DeploySpec::Systemd {
+            args: Vec::new(),
+            env: BTreeMap::new(),
+            user: Some(username.to_string()),
+            restart: None,
+            working_dir: None,
+            supplementary_groups: Vec::new(),
+            kill_mode: None,
+            create_home,
+            environment_file: None,
+        };
+        let item = entry("worker", "1.0.0", source_for_none(), deploy);
+
+        SystemdDeploy
+            .apply(&item, &artifact, None, &ctx)
+            .await
+            .expect("the unit is applied");
+
+        let useradd_calls: Vec<Vec<String>> = commands
+            .calls()
+            .into_iter()
+            .filter(|(program, _)| program == "useradd")
+            .map(|(_, args)| args)
+            .collect();
+        assert_eq!(
+            useradd_calls,
+            vec![vec![
+                "--system".to_string(),
+                expected_flag.to_string(),
+                "--shell".to_string(),
+                "/usr/sbin/nologin".to_string(),
+                username.to_string(),
+            ]]
+        );
+    }
+}
+
+#[valtron_test]
+async fn systemd_rejects_invalid_kill_mode_and_supplementary_groups() {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let config = test_config(directory.path());
+    let program = directory.path().join("bin").join("worker");
+    std::fs::create_dir_all(program.parent().expect("a parent")).expect("the bin directory");
+    std::fs::write(&program, b"binary").expect("the fake binary");
+    let artifact = Artifact::Tool {
+        program: "worker".to_string(),
+        path: program,
+    };
+
+    let cases = [
+        (Some(String::new()), Vec::new()),
+        (Some("process\nExecStart=/evil".to_string()), Vec::new()),
+        (None, vec!["kvm docker".to_string()]),
+        (None, vec!["kvm\nExecStart=/evil".to_string()]),
+        (None, vec![String::new()]),
+    ];
+
+    for (kill_mode, supplementary_groups) in cases {
+        let ctx = fake_context(
+            config.clone(),
+            FakeHttpClient::ok(Vec::new()),
+            FakeCommands::new(),
+            FakeDocker::new("sha256:x"),
+        );
+        let deploy = DeploySpec::Systemd {
+            args: Vec::new(),
+            env: BTreeMap::new(),
+            user: None,
+            restart: None,
+            working_dir: None,
+            supplementary_groups,
+            kill_mode,
+            create_home: false,
+            environment_file: None,
+        };
+        let item = entry("worker", "1.0.0", source_for_none(), deploy);
+        let error = SystemdDeploy
+            .apply(&item, &artifact, None, &ctx)
+            .await
+            .expect_err("invalid unit option must fail");
+        assert!(matches!(
+            error,
+            foundation_installer::InstallError::Apply { .. }
+        ));
     }
 }
 

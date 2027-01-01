@@ -490,6 +490,19 @@ impl Avatar {
     }
 }
 
+/// Scroll container options applied when an avatar group reaches a threshold size.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AvatarGroupOverflowScroll {
+    /// Stable element identifier for the outer `<Scroll>` container.
+    pub scroll_id: Cow<'static, str>,
+    /// Utility classes applied to the outer `<Scroll>` container.
+    pub scroll_classes: Cow<'static, str>,
+    /// Optional utility class appended to the inner avatar row when scrolling activates.
+    pub row_class: Option<Cow<'static, str>>,
+    /// Minimum avatar portrait size that activates the scroll wrapper.
+    pub min_size: AvatarSize,
+}
+
 /// A named group with a visible limit and optional overflow count.
 #[derive(Clone, Debug)]
 pub struct AvatarGroup {
@@ -502,6 +515,7 @@ pub struct AvatarGroup {
     reversed: bool,
     fallback_icon: Option<Vec<DrawingMark>>,
     utility_classes: Option<Cow<'static, str>>,
+    overflow_scroll: Option<AvatarGroupOverflowScroll>,
 }
 
 impl AvatarGroup {
@@ -518,6 +532,7 @@ impl AvatarGroup {
             reversed: false,
             fallback_icon: None,
             utility_classes: None,
+            overflow_scroll: None,
         }
     }
 
@@ -570,10 +585,34 @@ impl AvatarGroup {
         self
     }
 
+    /// Wrap the group in a `<Scroll>` container when its portrait size meets `scroll.min_size`.
+    #[must_use]
+    pub fn with_overflow_scroll(mut self, scroll: AvatarGroupOverflowScroll) -> Self {
+        self.overflow_scroll = Some(scroll);
+        self
+    }
+
+    /// Conditionally enable overflow scrolling for surfaces that need a scroll wrapper.
+    #[must_use]
+    pub fn with_overflow_scroll_when(
+        self,
+        enabled: bool,
+        scroll: AvatarGroupOverflowScroll,
+    ) -> Self {
+        if enabled {
+            self.with_overflow_scroll(scroll)
+        } else {
+            self
+        }
+    }
+
     /// Render the given portraits in order and report any additional items.
     #[must_use]
     pub fn render(&self, members: &[(Avatar, Option<HtmlText>)]) -> Html {
-        let classes = match self
+        let active_scroll = self.overflow_scroll.as_ref().filter(|scroll| {
+            self.size.unwrap_or_default().diameter() >= scroll.min_size.diameter()
+        });
+        let mut classes = match self
             .utility_classes
             .as_deref()
             .filter(|extra| !extra.is_empty())
@@ -581,6 +620,13 @@ impl AvatarGroup {
             Some(extra) => format!("avatar-group {extra}"),
             None => "avatar-group".to_string(),
         };
+        if let Some(extra) = active_scroll
+            .and_then(|scroll| scroll.row_class.as_deref())
+            .filter(|extra| !extra.is_empty())
+        {
+            classes.push(' ');
+            classes.push_str(extra);
+        }
         let mut view = Html::view_element(
             "Stack",
             vec![
@@ -631,6 +677,15 @@ impl AvatarGroup {
         }
         if self.reversed {
             view.children.reverse();
+        }
+        if let Some(scroll) = active_scroll {
+            let mut scroll_attrs = vec![("id".into(), scroll.scroll_id.clone().into())];
+            if !scroll.scroll_classes.is_empty() {
+                scroll_attrs.push(("class".into(), scroll.scroll_classes.clone().into()));
+            }
+            let mut wrapper = Html::view_element("Scroll", scroll_attrs, false);
+            wrapper.children.push(view);
+            return wrapper;
         }
         view
     }
@@ -843,6 +898,7 @@ pub struct DescriptionList {
     columns: NonZeroUsize,
     vertical: bool,
     bordered: bool,
+    mobile: bool,
 }
 
 impl DescriptionList {
@@ -854,6 +910,7 @@ impl DescriptionList {
             columns,
             vertical: false,
             bordered: false,
+            mobile: false,
         }
     }
 
@@ -862,6 +919,13 @@ impl DescriptionList {
     pub fn with_appearance(mut self, vertical: bool, bordered: bool) -> Self {
         self.vertical = vertical;
         self.bordered = bordered;
+        self
+    }
+
+    /// Collapse multi-column rows to one column on narrow mobile viewports.
+    #[must_use]
+    pub const fn with_mobile_layout(mut self, mobile: bool) -> Self {
+        self.mobile = mobile;
         self
     }
 
@@ -881,7 +945,7 @@ impl DescriptionList {
             ],
             false,
         );
-        let columns = self.columns.get();
+        let columns = if self.mobile { 1 } else { self.columns.get() };
         let mut used = 0;
         let mut row = description_row();
         for entry in entries {

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 128,
+  "revision": 158,
   "workbench": "ai-sdk-and-protocol-providers",
   "status": "active",
   "agents": {
@@ -296,29 +296,6 @@
       "worktree_owned": false,
       "agent_id": "734f3f8f-31ec-4b83-88ca-224a0548d655",
       "resume_id": null,
-      "worktree_history": [],
-      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
-      "worktree_name": "ai-sdk-and-protocol-providers",
-      "branch": "ai-sdk-and-protocol-providers",
-      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
-      "harness": "antigravity"
-    },
-    "story-01-verifier": {
-      "name": "story-01-verifier",
-      "record": "workers/story-01-verifier.md",
-      "parent": "main-agent",
-      "role": "worker",
-      "assignment": "Fresh independent verification of all Story 01 gates (fmt, clippy, wasm32, determinism, telemetry, docs, scenario parity, placement, research approval, Cargo.lock)",
-      "status": "completed",
-      "revision": 1,
-      "resume_required": false,
-      "pending": false,
-      "history": [],
-      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
-      "worktree_owned": false,
-      "agent_id": "268603e6-3638-4776-8d96-c1c567103fbb",
-      "resume_id": null,
-      "story": "01-js-provider-runtime",
       "worktree_history": [],
       "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
       "worktree_name": "ai-sdk-and-protocol-providers",
@@ -864,6 +841,209 @@
       "branch": "ai-sdk-and-protocol-providers",
       "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
       "harness": "antigravity"
+    },
+    "lockfile-sync-fixer": {
+      "name": "lockfile-sync-fixer",
+      "record": "workers/lockfile-sync-fixer.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Regenerate stale standalone Cargo.lock files affected by adding foundation_jsonrpc and verify foundation-ci check-lockfiles exits 0.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "b7e727bf-0a8f-4102-af72-8380bff680ef",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
+    },
+    "crate-readme-writer": {
+      "name": "crate-readme-writer",
+      "record": "workers/crate-readme-writer.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Write comprehensive ASD-STE100 README.md files for backends/foundation_ai_js_providers and backends/foundation_jsonrpc covering providers, helpers, architecture, and foundation_ai integration.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "72528ccc-3ce3-4c45-9509-4b269b23130a",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
+    },
+    "cf-live-deploy-runner": {
+      "name": "cf-live-deploy-runner",
+      "record": "workers/cf-live-deploy-runner.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Build or locate ewe_sandbox, inspect existing registered Cloudflare hosts and exact CLI flags, deploy examples/cloudflare_worker live with Cloudflare Access (owner trinoxf@gmail.com, grantee alex.ewetumo@gmail.com), validate /health and /v1/stream, and update the Rule 20 guide if any command differs.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "79adbb1f-48ae-4525-ac18-678df54955b9",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
+    },
+    "wrangler-and-cf-plane-prep": {
+      "name": "wrangler-and-cf-plane-prep",
+      "record": "workers/wrangler-and-cf-plane-prep.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Upgrade local wrangler to latest, check how sandbox_worker validates Wrangler version, check Kiri container readiness, and read Cloudflare Zero Trust access_team and personal plane setup requirements.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "18b5f698-c6a2-4b79-9033-b47baa8e70a5",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
+    },
+    "sandbox-workload-upgrade-builder": {
+      "name": "sandbox-workload-upgrade-builder",
+      "record": "workers/sandbox-workload-upgrade-builder.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement #3084 in foundation_sandbox and foundation_deployment_cloudflare: parse and forward wrangler.toml [vars], support --secret references on ewe_sandbox deploy, and support optional Cloudflare Access protection (--with-cf-access, --access-team, --allow-email) on published workload Worker scripts with tests.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "6ce12017-4d2c-4cbe-bb30-799bc799bf2d",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
+    },
+    "cf-access-plane-and-deploy": {
+      "name": "cf-access-plane-and-deploy",
+      "record": "workers/cf-access-plane-and-deploy.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Update examples/cloudflare_worker for Wrangler 4.177.0, build personal control-plane artifacts in Kiri, launch ewe_sandbox create cloudflare --with-cf-access --email trinoxf@gmail.com for owner browser sign-in, and deploy examples/cloudflare_worker live with secrets and Cloudflare Access.",
+      "status": "waiting",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "266bab66-a5ed-4048-968c-815ac20b9c69",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
+    },
+    "cf-zero-container-plane-builder": {
+      "name": "cf-zero-container-plane-builder",
+      "record": "workers/cf-zero-container-plane-builder.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Allow Worker-only personal Cloudflare control planes with zero containers (containers = []) in foundation_sandbox personal.rs and personal_worker.rs, skipping Docker/container provisioning when empty, with tests.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "4daaeddb-a8e8-4e9f-b027-64d949ef3cf9",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -878,9 +1058,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 66,
-    "last_event": 34,
-    "reviewed_through": 34,
+    "sequence": 79,
+    "last_event": 40,
+    "reviewed_through": 40,
     "remaining_work": "none",
     "events": []
   },
@@ -891,7 +1071,7 @@
     "role": "main-agent",
     "assignment": "Coordinate ai-sdk-and-protocol-providers.",
     "status": "active",
-    "revision": 38,
+    "revision": 46,
     "resume_required": true,
     "pending": false,
     "history": [],

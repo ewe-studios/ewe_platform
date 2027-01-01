@@ -539,3 +539,64 @@ fn validates_ewe_cloudflare_directive_arguments_and_multiplicity() {
     assert!(reason("FROM ewe/Cloudflare:0.5.0\nMIGRATE v1 sqlite\n")
         .contains("at least one class name"));
 }
+
+#[test]
+fn parses_and_prints_ewe_cloudflare_send_email_bindings() {
+    use foundation_sandbox::shared::sandboxfile::{EweCloudflareConfig, SendEmailBind};
+
+    let source = "\
+FROM ewe/Cloudflare:0.5.0
+COMPATIBILITY_DATE 2026-05-12
+MAIN build/worker/shim.mjs
+BIND SEND_EMAIL SEND_EMAIL
+BIND SEND_EMAIL ALERT_EMAIL alerts@example.com
+BIND SEND_EMAIL TEAM_EMAIL alice@example.com bob@example.com
+";
+    let recipe = Sandboxfile::parse(source).expect("BIND SEND_EMAIL recipe parses");
+    assert_eq!(recipe.print(), source);
+
+    let Some(EweCloudflareConfig::Inline(inline)) = recipe.ewe_cloudflare_config() else {
+        panic!("expected inline ewe/Cloudflare configuration");
+    };
+    assert_eq!(
+        inline.send_email_bindings,
+        vec![
+            SendEmailBind {
+                name: "SEND_EMAIL".to_string(),
+                destination_address: None,
+                allowed_destination_addresses: Vec::new(),
+            },
+            SendEmailBind {
+                name: "ALERT_EMAIL".to_string(),
+                destination_address: Some("alerts@example.com".to_string()),
+                allowed_destination_addresses: Vec::new(),
+            },
+            SendEmailBind {
+                name: "TEAM_EMAIL".to_string(),
+                destination_address: None,
+                allowed_destination_addresses: vec![
+                    "alice@example.com".to_string(),
+                    "bob@example.com".to_string(),
+                ],
+            },
+        ]
+    );
+
+    assert!(
+        reason("FROM ewe/Cloudflare:0.5.0\nBIND SEND_EMAIL\n").contains("BIND SEND_EMAIL needs")
+    );
+    assert!(
+        reason("FROM ewe/Cloudflare:0.5.0\nBIND SEND_EMAIL \"   \"\n")
+            .contains("non-empty binding name")
+    );
+    assert!(
+        reason("FROM ewe/Cloudflare:0.5.0\nBIND SEND_EMAIL SEND_EMAIL \"  \"\n")
+            .contains("destination address is empty")
+    );
+    assert!(reason(
+        "FROM ewe/Cloudflare:0.5.0\nCONFIG cloudflare.toml\nBIND SEND_EMAIL SEND_EMAIL\n"
+    )
+    .contains("cannot be combined with CONFIG"));
+    assert!(reason("FROM alpine:3.22\nBIND SEND_EMAIL SEND_EMAIL\n")
+        .contains("only valid with FROM ewe/Cloudflare:<version>"));
+}

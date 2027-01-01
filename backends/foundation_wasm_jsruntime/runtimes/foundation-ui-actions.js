@@ -1,7 +1,7 @@
 // Route browser actions through the negotiated frame protocol.
 import * as wire from "./foundation-ui-wire.js";
 import { VOCABULARY_VERSION, STRUCTURED_INPUT_VERSION } from "./foundation-ui-vocab.js";
-import { base64urlDecode, base64urlEncode, readFrames, sheetSubmitField, installFrameRuntime, readViewResponse } from "./foundation-ui-frames.js";
+import { base64urlDecode, base64urlEncode, readFrames, sheetSubmitField, installFrameRuntime, readViewResponse, syncTintedIconMask } from "./foundation-ui-frames.js";
 import * as ui from "./foundation-wasm-ui.js";
 import * as behaviours from "./foundation-ui-behaviours.js";
 
@@ -115,7 +115,8 @@ function encodeAction(name, el, event, type, state, stream, sequence, json, clic
   const id = element => Number(element?.getAttribute("primal-id") ?? 0);
   const b = new wire.Builder();
   const mods = Number(!!event.altKey) | Number(!!event.ctrlKey) << 1 | Number(!!event.shiftKey) << 2 | Number(!!event.metaKey) << 3;
-  let value = type === "viewport" ? event.detail : clickValue ?? el?.value;
+  const elementValue = el?.__eweFormattedInput ? (el.__eweRawValue ?? "") : el?.value;
+  let value = type === "viewport" ? event.detail : clickValue ?? elementValue;
   if (event.type === "click") value = sheetSubmitField(el)?.value ?? value;
   if (isCheckedControlChange(el, type)) value = String(el.checked);
   const input = new wire.ActionInputT(type, json === null ? String(value ?? "") : null, !!el?.checked, event.keyCode ?? 0, mods, id(el?.parentElement), json).pack(b);
@@ -198,7 +199,9 @@ function watchLatestPress(doc, frames, trigger) {
 
 export class WebActionManager {
   #busy = new Set();
+  #continuousBusy = new Set();
   #continuousPending = new Map();
+  #deferredAfterContinuous = new Map();
   #lastSliderValues = new WeakMap();
   #clipboardActive = new Map();
   #clipboardNotices = new Map();
@@ -365,13 +368,19 @@ export class WebActionManager {
       if (prior) clearTimer(prior.timer);
       const icon = doc.getElementById(config.iconName);
       const originalSrc = prior?.originalSrc ?? icon?.getAttribute("src") ?? "";
-      if (icon) icon.setAttribute("src", config.confirmIcon);
+      if (icon) {
+        icon.setAttribute("src", config.confirmIcon);
+        syncTintedIconMask(icon);
+      }
       const timer = setTimer(() => {
         const current = this.#clipboardActive.get(key);
         if (current?.timer !== timer) return;
         this.#clipboardActive.delete(key);
         const liveIcon = doc.getElementById(config.iconName);
-        if (liveIcon && originalSrc) liveIcon.setAttribute("src", originalSrc);
+        if (liveIcon && originalSrc) {
+          liveIcon.setAttribute("src", originalSrc);
+          syncTintedIconMask(liveIcon);
+        }
       }, config.confirmMs);
       this.#clipboardActive.set(key, {
         until: now + config.confirmMs,
@@ -455,6 +464,8 @@ export class WebActionManager {
       const root = el?.closest("[data-ewe-root]") ?? el;
       const continuous = !delivery && (
         type === "input"
+        || type === "viewport"
+        || (type === "change" && (el?.tagName === "INPUT" || el?.tagName === "TEXTAREA"))
         || (el?.tagName === "INPUT" && el?.type === "range")
         || el?.classList?.contains?.("color-sheet-wheel")
       );
@@ -469,6 +480,20 @@ export class WebActionManager {
               event,
               type,
               value: el?.value,
+              formatted: Boolean(el?.__eweFormattedInput),
+              rawValue: el?.__eweRawValue,
+            });
+            return;
+          }
+          if (this.#continuousBusy.has(root) && !this.#deferredAfterContinuous.has(root)) {
+            this.#deferredAfterContinuous.set(root, {
+              reference,
+              el,
+              id: el?.id || null,
+              doc: el?.ownerDocument ?? this.deps.document,
+              event,
+              type,
+              payload,
             });
             return;
           }
@@ -476,6 +501,7 @@ export class WebActionManager {
         }
         claimed = root;
         this.#busy.add(root);
+        if (continuous) this.#continuousBusy.add(root);
       }
       if (choice.route === "host" && page) {
         if (clickValue !== undefined && el.matches(virtualGroup)) return fail({code: "UnsupportedAction"});
@@ -511,13 +537,16 @@ export class WebActionManager {
       const transport = choice.route === "host" ? this.deps.local : this.deps.server;
       let replies;
       if (choice.route === "host") replies = await transport.send(bytes, callAction);
-      else if (parent && transport.sendChild) replies = await transport.sendChild(bytes);
+      else if ((parent || continuous) && transport.sendChild) replies = await transport.sendChild(bytes);
       else replies = await transport.send(bytes);
       let hasError = false;
       for (const reply of replies) {
         if (findReplyError(reply)) hasError = true;
         await this.receive(reply, viewMount);
         if (parent) checkChildReply(reply);
+      }
+      if (continuous && replies.length) {
+        this.deps.frames?.flush?.();
       }
       if (clipboardAction && !hasError) {
         this.deps.frames?.flush?.();
@@ -530,6 +559,7 @@ export class WebActionManager {
     } finally {
       if (claimed) {
         this.#busy.delete(claimed);
+        this.#continuousBusy.delete(claimed);
         const queued = this.#continuousPending.get(claimed);
         if (queued) {
           this.#continuousPending.delete(claimed);
@@ -539,9 +569,25 @@ export class WebActionManager {
           if (target && queued.value !== undefined && target.value !== queued.value) {
             target.value = queued.value;
           }
+          if (target && queued.formatted && queued.rawValue !== undefined) {
+            target.__eweFormattedInput = true;
+            target.__eweRawValue = queued.rawValue;
+            target.__eweLastDisplay = queued.value;
+          }
           if (target?.isConnected !== false) {
             const nextRef = target?.getAttribute?.("primal:on" + queued.type) ?? queued.reference;
             await this.#submit(nextRef, target, queued.event, queued.type, undefined);
+          }
+        }
+        const deferred = this.#deferredAfterContinuous.get(claimed);
+        if (deferred && !this.#busy.has(claimed)) {
+          this.#deferredAfterContinuous.delete(claimed);
+          this.deps.frames?.flush?.();
+          const target = (deferred.el?.isConnected ? deferred.el
+            : deferred.id && deferred.doc?.getElementById?.(deferred.id)) ?? deferred.el;
+          if (target?.isConnected !== false) {
+            const nextRef = target?.getAttribute?.("primal:on" + deferred.type) ?? deferred.reference;
+            await this.#submit(nextRef, target, deferred.event, deferred.type, deferred.payload);
           }
         }
       }

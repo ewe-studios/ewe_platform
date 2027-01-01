@@ -501,7 +501,7 @@ fn a_registry_layer_commit_timeout_reports_only_safe_details() {
     assert!(!message.contains("fixture-registry-secret"), "{message}");
 }
 
-/// See [Deploy a Cloudflare workload](../../docs/guides/how-to-run-a-cloudflare-sandbox.md).
+/// See [Deploy a Cloudflare workload](../../docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md).
 #[test]
 fn a_denied_container_read_stops_registered_deployment_before_writes() {
     use foundation_deployment_cloudflare::deploy::{
@@ -885,7 +885,7 @@ fn personal_project_checks_the_saved_access_app_and_policy_before_upload() {
                 plan,
                 worker_upload: scratch.path().join("no-worker-upload"),
                 secrets: Arc::new(NoSecrets),
-                engine,
+                engine: Some(engine),
                 http: api.client(),
                 limits: &SandboxLimits::default(),
             },
@@ -1045,7 +1045,7 @@ fn run_direct_provisioning(
     diagnostic
 }
 
-/// [Recover after a creation conflict](../../docs/guides/how-to-provision-a-personal-cloudflare-worker.md#recover-after-a-creation-conflict).
+/// [Recover after a creation conflict](../../docs/guides/cloudflare/how-to-provision-a-personal-cloudflare-worker.md#recover-after-a-creation-conflict).
 #[test]
 fn direct_provisioning_reopens_denials_and_rejects_unconfirmed_reservations() {
     let scratch = tempfile::tempdir().unwrap();
@@ -1072,7 +1072,7 @@ fn direct_provisioning_reopens_denials_and_rejects_unconfirmed_reservations() {
     assert!(unrelated.contains("403"), "{unrelated}");
 }
 
-/// [Recover after a creation conflict](../../docs/guides/how-to-provision-a-personal-cloudflare-worker.md#recover-after-a-creation-conflict).
+/// [Recover after a creation conflict](../../docs/guides/cloudflare/how-to-provision-a-personal-cloudflare-worker.md#recover-after-a-creation-conflict).
 #[test]
 fn direct_provisioning_refuses_foreign_and_unreadable_progress_without_changes() {
     let scratch = tempfile::tempdir().unwrap();
@@ -1249,7 +1249,7 @@ fn registry_confirmation_checks_source_and_exact_digest_on_published_tag() {
     }
 }
 
-/// [Recover after a creation conflict](../../docs/guides/how-to-provision-a-personal-cloudflare-worker.md#recover-after-a-creation-conflict).
+/// [Recover after a creation conflict](../../docs/guides/cloudflare/how-to-provision-a-personal-cloudflare-worker.md#recover-after-a-creation-conflict).
 #[cfg(unix)]
 #[test]
 fn stale_owner_registration_cannot_confirm_a_new_candidate_at_the_same_address() {
@@ -1325,7 +1325,7 @@ fn stale_owner_registration_cannot_confirm_a_new_candidate_at_the_same_address()
     assert_eq!(std::fs::read(receipt).unwrap(), newer);
 }
 
-/// [Recover after a creation conflict](../../docs/guides/how-to-provision-a-personal-cloudflare-worker.md#recover-after-a-creation-conflict).
+/// [Recover after a creation conflict](../../docs/guides/cloudflare/how-to-provision-a-personal-cloudflare-worker.md#recover-after-a-creation-conflict).
 #[test]
 fn confirmed_reservation_cleanup_after_a_failed_write_allows_retry() {
     let scratch = tempfile::tempdir().unwrap();

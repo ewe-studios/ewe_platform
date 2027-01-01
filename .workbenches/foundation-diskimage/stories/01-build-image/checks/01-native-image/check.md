@@ -17,7 +17,7 @@ cargo test --locked --profile uat -p foundation_diskimage
 ```
 
 Expect ten acceptance tests and exit code zero.
-Use [the boot guide](../../../../../../backends/foundation_sandbox/docs/guides/how-to-boot-a-composed-disk.md)
+Use [the boot guide](../../../../../../backends/foundation_sandbox/docs/guides/local/how-to-boot-a-composed-disk.md)
 for the independent filesystem check and each live guest boot.
 
 On Linux and macOS, compare both paths with the same input and capacity.

@@ -214,13 +214,13 @@ fn peers() -> (WgHandle, WgHandle) {
     (server, client)
 }
 
-/// See [Connect to a host over `WireGuard`](../../docs/guides/how-to-connect-over-wireguard.md).
+/// See [Connect to a host over `WireGuard`](../../docs/guides/hosts/how-to-connect-over-wireguard.md).
 #[test]
 fn encrypted_overlay_delivers_late_create_terminal_update() {
     check_create(true);
 }
 
-/// See [Connect to a host over `WireGuard`](../../docs/guides/how-to-connect-over-wireguard.md).
+/// See [Connect to a host over `WireGuard`](../../docs/guides/hosts/how-to-connect-over-wireguard.md).
 #[test]
 #[ignore = "manual WireGuard proof keeps the original 30-second silence deadline"]
 fn encrypted_overlay_reports_the_create_silence_deadline() {

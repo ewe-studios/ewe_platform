@@ -324,7 +324,7 @@ const ADDED_ORDER: &[u8] = &[0, 1, 2, 3];
 
 fn add_checks() -> [Check; 3] {
     [
-        Label(numbered(3), "Tab 3"),
+        Label(numbered(3), "Draft 4"),
         Selected(numbered(3), true),
         Order(ADDED_ORDER, ADDED_ORDER),
     ]

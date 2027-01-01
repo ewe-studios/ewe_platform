@@ -110,7 +110,7 @@ The default native test batch passed nine checks.
 It ran the native configuration, access secret, and model catalog test targets.
 
 [Hosted runner receipt](https://github.com/ewe-studios/ewe_platform/actions/runs/48936866223/job/150512265136).
-[Sandbox usage guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md).
+[Sandbox usage guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-run-local-sandboxes.md).
 
 
 ### December 12. Compatibility and documentation checks
@@ -434,7 +434,7 @@ Ordinary named deployment refuses legacy bearer credentials. Scoped Worker, cont
 Master carries the verified Access principal into private stage and activation dispatch. Hosted acceptance requires an authorized Access organization, two approved identities, and two reachable HTTPS control planes.
 The personal Worker turn also requires separate model routes.
 
-[Remote workload guide](../../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#register-an-access-control-plane)
+[Remote workload guide](../../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md#register-an-access-control-plane)
 
 
 ### December 13. Native Windows generator proof
@@ -564,7 +564,7 @@ The prior reactor fix `aa0a28389` checks the descriptor directly while the slave
 The request body fix in `7342c64b8` checks readiness after the socket registers its waker.
 They protect different waits. Keep the streaming issue open.
 
-[Issue 866](https://github.com/ewe-studios/ewe_platform/issues/866) · [Issue 1637](https://github.com/ewe-studios/ewe_platform/issues/1637) · [Local sandbox guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md)
+[Issue 866](https://github.com/ewe-studios/ewe_platform/issues/866) · [Issue 1637](https://github.com/ewe-studios/ewe_platform/issues/1637) · [Local sandbox guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-run-local-sandboxes.md)
 
 ### Operator image commands
 

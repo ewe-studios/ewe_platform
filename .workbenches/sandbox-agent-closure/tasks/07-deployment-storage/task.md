@@ -186,7 +186,7 @@ The rejection checks exchange, remove and revoke each half. They also check fore
 For #2462, the collision test keeps the saved digest and marker length unchanged.
 It changes each identity field, role, project and half name independently in both stores.
 Both opening and provisioning must reject every mismatch. Neither operation may change the marker.
-These tests exercise the Rust storage interface. The [personal host guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md) covers the separate command workflow.
+These tests exercise the Rust storage interface. The [personal host guide](../../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md) covers the separate command workflow.
 
 ## Worker integration checks for #2474
 
@@ -232,7 +232,7 @@ Keep the personal Cloudflare store and encrypted agent archives separate.
 
 ### Native upgrade checks
 
-Use the [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-migrate-native-storage.md) to confirm existing storage.
+Use the [operator guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-migrate-native-storage.md) to confirm existing storage.
 The test host uses separate registry, state and cache directories.
 The [provider checks](../../../../backends/foundation_sandbox/tests/native_storage/mod.rs) exercise the saved identity and both directory bindings.
 The [command checks](../../../../backends/foundation_sandbox/tests/cli/storage.rs) exercise the operator interface.
@@ -248,7 +248,7 @@ Keep the existing authenticated client working after the upgrade.
 
 ### Personal Agent session recovery on 16 December 2026
 
-The [personal Agent restart check](../../../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#verify-an-agent-session-after-a-restart) uses the current control plane key.
+The [personal Agent restart check](../../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-provision-a-personal-cloudflare-worker.md#verify-an-agent-session-after-a-restart) uses the current control plane key.
 The owner recovers the original session after pairing and restart. A foreign binding fails at the original object.
 The production Agent opens the file store. Only adapter checks exercise its file operations.
 The Sandbox Worker uses its own paired file store for workload parts.
@@ -277,7 +277,7 @@ The native transport has no public ingress counter. This test cannot establish i
 
 ## Rejected Worker uploads on 16 December 2026
 
-The [local Worker check](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-a-rejected-upload) accepts a 64 kibibyte part on macOS.
+The [local Worker check](../../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-a-rejected-upload) accepts a 64 kibibyte part on macOS.
 Oversized, corrupt and short uploads return one error and no receipt. The same name accepts a valid retry.
 Dark Tower passes all 13 workload tests, including the paired storage tests for [issue 2590](https://github.com/ewe-studios/ewe_platform/issues/2590).
 The first part reaches storage before the source supplies the next part.

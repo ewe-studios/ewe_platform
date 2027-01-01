@@ -18,6 +18,32 @@ pub enum CheckboxSize {
     Large,
 }
 
+/// Placement of a checkbox's visible label relative to the indicator.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CheckboxLabelPlacement {
+    /// Keep the label accessible only without a visible text node.
+    #[default]
+    Hidden,
+    /// Render the visible label text inside the checkbox element.
+    Inline,
+    /// Render a horizontal row with the text label before the checkbox.
+    Leading,
+    /// Render a horizontal row with the checkbox before the text label.
+    Trailing,
+}
+
+impl CheckboxLabelPlacement {
+    /// Choose trailing label order on native surfaces and leading order on web surfaces.
+    #[must_use]
+    pub const fn for_native(native: bool) -> Self {
+        if native {
+            Self::Trailing
+        } else {
+            Self::Leading
+        }
+    }
+}
+
 /// WHY: Share checked, unchecked, and mixed states across application hosts.
 ///
 /// WHAT: Represent a named checkbox in a Foundation application view.
@@ -32,7 +58,9 @@ pub struct Checkbox {
     attach_state: bool,
     size: Option<CheckboxSize>,
     utility_classes: Option<Cow<'static, str>>,
-    visible_label: bool,
+    label_placement: CheckboxLabelPlacement,
+    row_classes: Option<Cow<'static, str>>,
+    row_spacing: Option<Cow<'static, str>>,
 }
 
 impl Checkbox {
@@ -58,7 +86,9 @@ impl Checkbox {
             attach_state: false,
             size: None,
             utility_classes: None,
-            visible_label: false,
+            label_placement: CheckboxLabelPlacement::Hidden,
+            row_classes: None,
+            row_spacing: None,
         }
     }
 
@@ -79,8 +109,65 @@ impl Checkbox {
     /// Display the accessible label as visible text inside the checkbox element.
     #[must_use]
     pub const fn with_visible_label(mut self) -> Self {
-        self.visible_label = true;
+        self.label_placement = CheckboxLabelPlacement::Inline;
         self
+    }
+
+    /// Choose how the visible label is placed relative to the checkbox indicator.
+    #[must_use]
+    pub const fn with_label_placement(mut self, placement: CheckboxLabelPlacement) -> Self {
+        self.label_placement = placement;
+        self
+    }
+
+    /// Set utility classes on the horizontal wrapper row used by leading and trailing labels.
+    #[must_use]
+    pub fn with_row_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.row_classes = Some(classes.into());
+        self
+    }
+
+    /// Set the spacing on the horizontal wrapper row used by leading and trailing labels.
+    #[must_use]
+    pub fn with_row_spacing(mut self, spacing: impl Into<Cow<'static, str>>) -> Self {
+        self.row_spacing = Some(spacing.into());
+        self
+    }
+
+    /// Render horizontal supporting text with an inline link button between two text segments.
+    #[must_use]
+    pub fn render_inline_link_help(
+        id: impl Into<Cow<'static, str>>,
+        before_id: impl Into<Cow<'static, str>>,
+        before_text: impl Into<HtmlText>,
+        link: Html,
+        after_id: impl Into<Cow<'static, str>>,
+        after_text: impl Into<HtmlText>,
+    ) -> Html {
+        let mut before =
+            Html::view_element("Text", vec![("id".into(), before_id.into().into())], false);
+        before.children.push(Html {
+            text: Some(before_text.into()),
+            ..Html::new()
+        });
+        let mut after =
+            Html::view_element("Text", vec![("id".into(), after_id.into().into())], false);
+        after.children.push(Html {
+            text: Some(after_text.into()),
+            ..Html::new()
+        });
+        let mut stack = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), id.into().into()),
+                ("axis".into(), "horizontal".into()),
+                ("align".into(), "center".into()),
+                ("spacing".into(), "4".into()),
+            ],
+            false,
+        );
+        stack.children.extend([before, link, after]);
+        stack
     }
 
     /// WHY: Protect a server action with the state of its mounted view.
@@ -145,12 +232,47 @@ impl Checkbox {
             attributes.push(("ewe:on:change".into(), self.action.clone().into()));
         }
         let mut node = Html::view_element("Checkbox", attributes, self.attach_state && enabled);
-        if self.visible_label {
-            let mut label = Html::new();
-            label.text = Some(self.accessibility_label.clone());
-            node.children.push(label);
+        match self.label_placement {
+            CheckboxLabelPlacement::Hidden => node,
+            CheckboxLabelPlacement::Inline => {
+                let mut label = Html::new();
+                label.text = Some(self.accessibility_label.clone());
+                node.children.push(label);
+                node
+            }
+            CheckboxLabelPlacement::Leading | CheckboxLabelPlacement::Trailing => {
+                let mut label = Html::view_element("Text", alloc::vec::Vec::new(), false);
+                label.children.push(Html {
+                    text: Some(self.accessibility_label.clone()),
+                    ..Html::new()
+                });
+                let mut row_attrs = vec![
+                    ("axis".into(), "horizontal".into()),
+                    ("align".into(), "center".into()),
+                    (
+                        "spacing".into(),
+                        self.row_spacing
+                            .clone()
+                            .unwrap_or(Cow::Borrowed("10"))
+                            .into(),
+                    ),
+                ];
+                if let Some(classes) = self
+                    .row_classes
+                    .as_ref()
+                    .filter(|classes| !classes.is_empty())
+                {
+                    row_attrs.push(("class".into(), classes.clone().into()));
+                }
+                let mut row = Html::view_element("Stack", row_attrs, false);
+                if self.label_placement == CheckboxLabelPlacement::Leading {
+                    row.children.extend([label, node]);
+                } else {
+                    row.children.extend([node, label]);
+                }
+                row
+            }
         }
-        node
     }
 }
 
