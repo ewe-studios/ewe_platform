@@ -46,3 +46,9 @@ worker = { version = "0.8.3", features = ["http", "d1"] }
 
 [lib]
 crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
