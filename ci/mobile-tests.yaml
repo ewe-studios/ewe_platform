@@ -154,6 +154,8 @@ groups:
     - stepper
     - toggle
     - rating
+    - group_box
+    - pagination
   all:
     - diff
     - editor
@@ -197,3 +199,5 @@ groups:
     - stepper
     - toggle
     - rating
+    - group_box
+    - pagination

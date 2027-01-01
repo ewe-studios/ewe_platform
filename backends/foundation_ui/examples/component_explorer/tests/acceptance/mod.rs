@@ -83,6 +83,9 @@ mod focus_fixture;
 #[path = "controls/form/live.rs"]
 mod form;
 #[cfg(feature = "server")]
+#[path = "controls/group_box/live.rs"]
+mod group_box;
+#[cfg(feature = "server")]
 #[path = "controls/icon/live.rs"]
 mod icon;
 #[cfg(feature = "server")]
@@ -108,6 +111,9 @@ mod menu;
 mod notification;
 #[cfg(feature = "server")]
 mod order;
+#[cfg(feature = "server")]
+#[path = "controls/pagination/live.rs"]
+mod pagination;
 #[cfg(feature = "server")]
 #[path = "controls/picker/live.rs"]
 mod picker;

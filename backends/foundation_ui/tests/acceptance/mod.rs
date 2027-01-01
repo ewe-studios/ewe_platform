@@ -26,6 +26,7 @@ mod explorer_ownership_gate;
 #[cfg(feature = "stories")]
 mod explorer_stories;
 mod form;
+mod group_box;
 mod icon;
 mod image;
 mod input;
@@ -35,6 +36,7 @@ mod link;
 mod menu;
 mod message;
 mod notification;
+mod pagination;
 mod picker;
 mod platform_extractions;
 mod popover;
