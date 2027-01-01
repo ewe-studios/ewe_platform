@@ -13,7 +13,9 @@
 use std::future::Future;
 use std::io;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex};
+#[cfg(not(target_family = "wasm"))]
+use std::sync::Mutex;
+use std::sync::Arc;
 
 use foundation_netio::shared::http::{
     SimpleHeader, SimpleHeaders, SimpleIncomingRequest, SimpleMethod, SimpleOutgoingResponse,
@@ -345,6 +347,7 @@ pub(crate) fn notify_response_complete(
 
 /// Per-request response hook state carried inside [`Ctx`] for native HTTP/1.1
 /// handlers writing through `ResponseWriter`.
+#[cfg(not(target_family = "wasm"))]
 #[derive(Clone)]
 pub(crate) struct ResponseMiddlewareHook {
     pub chain: Arc<[Arc<dyn HttpMiddleware>]>,
@@ -353,6 +356,7 @@ pub(crate) struct ResponseMiddlewareHook {
 }
 
 /// Mutable completion tracker shared between `ResponseWriter` and `ConnectionHandler`.
+#[cfg(not(target_family = "wasm"))]
 #[derive(Default)]
 pub(crate) struct ResponseHookState {
     pub status: Option<Status>,
@@ -361,6 +365,7 @@ pub(crate) struct ResponseHookState {
     pub completed: bool,
 }
 
+#[cfg(not(target_family = "wasm"))]
 impl ResponseMiddlewareHook {
     /// Create a new per-request hook for the given middleware slice and metadata.
     #[must_use]

@@ -103,7 +103,7 @@ fn finalize_cf_response(
     chain: &[Arc<dyn HttpMiddleware>],
     ctx: &Ctx,
     req_meta: &RequestMeta,
-    start: std::time::Instant,
+    start: foundation_context::Instant,
     mut conn: CfConn,
 ) -> Result<web_sys::Response, foundation_errstacks::ErrorTrace<ServeError>> {
     if !chain.is_empty() {
@@ -155,7 +155,7 @@ fn finalize_web_response(
     chain: &[Arc<dyn HttpMiddleware>],
     ctx: &Ctx,
     req_meta: &RequestMeta,
-    start: std::time::Instant,
+    start: foundation_context::Instant,
     mut conn: WebConn,
 ) -> Result<web_sys::Response, foundation_errstacks::ErrorTrace<ServeError>> {
     if !chain.is_empty() {

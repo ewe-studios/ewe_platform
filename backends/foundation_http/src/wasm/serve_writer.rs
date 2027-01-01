@@ -88,7 +88,7 @@ fn finalize_wasm_response(
     app: &HttpApp<Arc<dyn ServeWriter>>,
     ctx: &Ctx,
     req_meta: &RequestMeta,
-    start: std::time::Instant,
+    start: foundation_context::Instant,
     mut response: WasmResponse,
 ) -> Result<WasmResponse, ErrorTrace<ServeError>> {
     if !app.middleware_chain().is_empty() {
