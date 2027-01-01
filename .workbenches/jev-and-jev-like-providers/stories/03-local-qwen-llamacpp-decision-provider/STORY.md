@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2027-01-01
+---
+
 # Evaluate decisions locally with Qwen models on llamacpp
 
 ## Product goals

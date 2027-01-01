@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2027-01-01
+---
+
 # Deploy decision models across supported hosts with ewe_sandbox
 
 ## Product goals

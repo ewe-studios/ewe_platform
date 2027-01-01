@@ -1,7 +1,7 @@
 ---
 workbench: jev-and-jev-like-providers
 created: 2026-12-31
-status: active
+status: completed
 stack: [rust]
 ---
 

@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "revision": 58,
+  "revision": 64,
   "workbench": "jev-and-jev-like-providers",
-  "status": "active",
+  "status": "stopped",
   "agents": {
     "provider-research": {
       "name": "provider-research",
@@ -149,126 +149,6 @@
       "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
       "harness": "antigravity"
     },
-    "story01-verify": {
-      "name": "story01-verify",
-      "record": "workers/story01-verify.md",
-      "parent": "main-agent",
-      "role": "worker",
-      "assignment": "Fresh independent code, telemetry, spec-parity, and live test verification for Story 01 in backends/foundation_ai.",
-      "status": "completed",
-      "revision": 1,
-      "resume_required": false,
-      "pending": false,
-      "history": [
-        {
-          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
-          "harness": "antigravity",
-          "agent_id": null,
-          "resume_id": null
-        }
-      ],
-      "worktree": ".worktrees/jev-and-jev-like-providers",
-      "worktree_owned": false,
-      "agent_id": "93d7e2fb-b3c7-4288-8e11-7282c4010d08",
-      "resume_id": null,
-      "story": "01-jev-decision-provider",
-      "worktree_history": [],
-      "worktree_path": ".worktrees/jev-and-jev-like-providers",
-      "worktree_name": "jev-and-jev-like-providers",
-      "branch": "jev-and-jev-like-providers",
-      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
-      "harness": "antigravity"
-    },
-    "story01-parity-align": {
-      "name": "story01-parity-align",
-      "record": "workers/story01-parity-align.md",
-      "parent": "main-agent",
-      "role": "worker",
-      "assignment": "Align jev_decision_acceptance.rs and core.md with ewe_specs scenario parity gate (03-scenario-parity) and verify 0 problems + 19/19 passing tests.",
-      "status": "completed",
-      "revision": 1,
-      "resume_required": false,
-      "pending": false,
-      "history": [
-        {
-          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
-          "harness": "antigravity",
-          "agent_id": null,
-          "resume_id": null
-        }
-      ],
-      "worktree": ".worktrees/jev-and-jev-like-providers",
-      "worktree_owned": false,
-      "agent_id": "49dfaa84-0cc9-450c-96d3-620dac65c8fb",
-      "resume_id": null,
-      "story": "01-jev-decision-provider",
-      "worktree_history": [],
-      "worktree_path": ".worktrees/jev-and-jev-like-providers",
-      "worktree_name": "jev-and-jev-like-providers",
-      "branch": "jev-and-jev-like-providers",
-      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
-      "harness": "antigravity"
-    },
-    "story02-clef-qwen-impl": {
-      "name": "story02-clef-qwen-impl",
-      "record": "workers/story02-clef-qwen-impl.md",
-      "parent": "main-agent",
-      "role": "worker",
-      "assignment": "Implement Story 02 in backends/foundation_ai: WorkersAiClefProvider, BindingClefProvider, QwenJevProvider, MockDecisionProvider, ewe_specs acceptance suite, unit tests, and passing scenario parity/fmt/clippy/test checks.",
-      "status": "completed",
-      "revision": 1,
-      "resume_required": false,
-      "pending": false,
-      "history": [
-        {
-          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
-          "harness": "antigravity",
-          "agent_id": null,
-          "resume_id": null
-        }
-      ],
-      "worktree": ".worktrees/jev-and-jev-like-providers",
-      "worktree_owned": false,
-      "agent_id": "d1bd9cd5-e3b8-4cdf-b23d-e85bc690f937",
-      "resume_id": null,
-      "story": "02-cloudflare-clef-and-qwen-http-providers",
-      "worktree_history": [],
-      "worktree_path": ".worktrees/jev-and-jev-like-providers",
-      "worktree_name": "jev-and-jev-like-providers",
-      "branch": "jev-and-jev-like-providers",
-      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
-      "harness": "antigravity"
-    },
-    "story03-llamacpp-qwen-impl": {
-      "name": "story03-llamacpp-qwen-impl",
-      "record": "workers/story03-llamacpp-qwen-impl.md",
-      "parent": "main-agent",
-      "role": "worker",
-      "assignment": "Implement Story 03 in backends/foundation_ai: LlamaCppDecisionProvider, LlamaDecisionExecutor, real #[cfg(feature = llamacpp)] LlamaCppEngineExecutor, Qwen/Clef GGUF presets, ewe_specs acceptance suite, unit tests, and validate with --features llamacpp.",
-      "status": "completed",
-      "revision": 1,
-      "resume_required": false,
-      "pending": false,
-      "history": [
-        {
-          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
-          "harness": "antigravity",
-          "agent_id": null,
-          "resume_id": null
-        }
-      ],
-      "worktree": ".worktrees/jev-and-jev-like-providers",
-      "worktree_owned": false,
-      "agent_id": "c346b48c-8f92-4315-a266-c8aa41f5c018",
-      "resume_id": null,
-      "story": "03-local-qwen-llamacpp-decision-provider",
-      "worktree_history": [],
-      "worktree_path": ".worktrees/jev-and-jev-like-providers",
-      "worktree_name": "jev-and-jev-like-providers",
-      "branch": "jev-and-jev-like-providers",
-      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
-      "harness": "antigravity"
-    },
     "typesafe-source-audit": {
       "name": "typesafe-source-audit",
       "record": "workers/typesafe-source-audit.md",
@@ -291,126 +171,6 @@
       "worktree_owned": false,
       "agent_id": "04f69859-b289-4f2a-9359-f5b4455f3204",
       "resume_id": null,
-      "worktree_history": [],
-      "worktree_path": ".worktrees/jev-and-jev-like-providers",
-      "worktree_name": "jev-and-jev-like-providers",
-      "branch": "jev-and-jev-like-providers",
-      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
-      "harness": "antigravity"
-    },
-    "jev-wire-parity-and-live-test": {
-      "name": "jev-wire-parity-and-live-test",
-      "record": "workers/jev-wire-parity-and-live-test.md",
-      "parent": "main-agent",
-      "role": "worker",
-      "assignment": "Fix all upstream TypeSafe SDK v0.7.6 wire discrepancies across foundation_ai decision providers, add #[cfg(feature = external-service-tests)] #[ignore] TYPESAFE_API_TOKEN live tests, and run them live against api.typesafe.ai.",
-      "status": "completed",
-      "revision": 1,
-      "resume_required": false,
-      "pending": false,
-      "history": [
-        {
-          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
-          "harness": "antigravity",
-          "agent_id": null,
-          "resume_id": null
-        }
-      ],
-      "worktree": ".worktrees/jev-and-jev-like-providers",
-      "worktree_owned": false,
-      "agent_id": "e46db567-74e9-4d98-ad58-9509656ba081",
-      "resume_id": null,
-      "story": "01-jev-decision-provider",
-      "worktree_history": [],
-      "worktree_path": ".worktrees/jev-and-jev-like-providers",
-      "worktree_name": "jev-and-jev-like-providers",
-      "branch": "jev-and-jev-like-providers",
-      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
-      "harness": "antigravity"
-    },
-    "llamacpp-live-qwen-gguf-test": {
-      "name": "llamacpp-live-qwen-gguf-test",
-      "record": "workers/llamacpp-live-qwen-gguf-test.md",
-      "parent": "main-agent",
-      "role": "worker",
-      "assignment": "Download a real Qwen GGUF model into ~/.cache/huggingface/ewe_decision_models/ (outside Git), add a gated live llamacpp decision test in llamacpp_qwen_decision_tests.rs, and run it live on macOS.",
-      "status": "completed",
-      "revision": 1,
-      "resume_required": false,
-      "pending": false,
-      "history": [
-        {
-          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
-          "harness": "antigravity",
-          "agent_id": null,
-          "resume_id": null
-        }
-      ],
-      "worktree": ".worktrees/jev-and-jev-like-providers",
-      "worktree_owned": false,
-      "agent_id": "96fc3a56-2b6b-4c66-b9f6-42a0f9dcc1ec",
-      "resume_id": null,
-      "story": "03-local-qwen-llamacpp-decision-provider",
-      "worktree_history": [],
-      "worktree_path": ".worktrees/jev-and-jev-like-providers",
-      "worktree_name": "jev-and-jev-like-providers",
-      "branch": "jev-and-jev-like-providers",
-      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
-      "harness": "antigravity"
-    },
-    "story04-agentic-agentrpc-impl": {
-      "name": "story04-agentic-agentrpc-impl",
-      "record": "workers/story04-agentic-agentrpc-impl.md",
-      "parent": "main-agent",
-      "role": "worker",
-      "assignment": "Implement Story 04 across agentic_v2, foundation_ai_agentrpc (Decide RPC + catalogs), and foundation_ai_agentrpc_dst (DST tests without multi), with passing scenario parity, fmt, clippy -D warnings, and live tests.",
-      "status": "completed",
-      "revision": 1,
-      "resume_required": false,
-      "pending": false,
-      "history": [
-        {
-          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
-          "harness": "antigravity",
-          "agent_id": null,
-          "resume_id": null
-        }
-      ],
-      "worktree": ".worktrees/jev-and-jev-like-providers",
-      "worktree_owned": false,
-      "agent_id": "ed05ce1e-2092-4565-9887-913fd4bcd49b",
-      "resume_id": null,
-      "story": "04-agentic-v2-and-agentrpc-decision-support",
-      "worktree_history": [],
-      "worktree_path": ".worktrees/jev-and-jev-like-providers",
-      "worktree_name": "jev-and-jev-like-providers",
-      "branch": "jev-and-jev-like-providers",
-      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
-      "harness": "antigravity"
-    },
-    "story05-sandbox-deploy-impl": {
-      "name": "story05-sandbox-deploy-impl",
-      "record": "workers/story05-sandbox-deploy-impl.md",
-      "parent": "main-agent",
-      "role": "worker",
-      "assignment": "Implement Story 05: PresetStartup decision manifests, ServeManifest decision models, Cloudflare agent_rpc_plan Binding::Ai, how-to-deploy-decision-models.md user guide, ewe_specs acceptance tests, and passing checks.",
-      "status": "completed",
-      "revision": 1,
-      "resume_required": false,
-      "pending": false,
-      "history": [
-        {
-          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
-          "harness": "antigravity",
-          "agent_id": null,
-          "resume_id": null
-        }
-      ],
-      "worktree": ".worktrees/jev-and-jev-like-providers",
-      "worktree_owned": false,
-      "agent_id": "74a1a6a5-92f0-47e1-92dc-72979bba86b5",
-      "resume_id": null,
-      "story": "05-ewe-sandbox-deployment-and-guides",
       "worktree_history": [],
       "worktree_path": ".worktrees/jev-and-jev-like-providers",
       "worktree_name": "jev-and-jev-like-providers",
@@ -443,9 +203,9 @@
     "parent": null,
     "role": "main-agent",
     "assignment": "Coordinate jev-and-jev-like-providers.",
-    "status": "active",
-    "revision": 15,
-    "resume_required": true,
+    "status": "completed",
+    "revision": 16,
+    "resume_required": false,
     "pending": false,
     "history": [],
     "worktree": ".worktrees/jev-and-jev-like-providers",

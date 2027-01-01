@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2027-01-01
+---
+
 # Support decision models in agentic_v2 and foundation_ai_agentrpc
 
 ## Product goals

@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2027-01-01
+---
+
 # Evaluate state with the TypeSafe Jev decision provider
 
 ## Product goals
