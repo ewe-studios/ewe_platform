@@ -15,6 +15,7 @@ mod calendar;
 mod carousel;
 mod chart;
 mod checkbox;
+mod collapsible;
 mod color_picker;
 mod combobox;
 mod date_picker;

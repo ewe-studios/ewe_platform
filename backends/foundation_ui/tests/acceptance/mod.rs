@@ -11,6 +11,7 @@ mod carousel;
 mod chart;
 mod checkbox;
 mod clipboard;
+mod collapsible;
 mod color_picker;
 mod combobox;
 mod component_extractions;

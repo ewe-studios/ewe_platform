@@ -43,6 +43,9 @@ mod checkbox;
 #[path = "controls/clipboard/live.rs"]
 mod clipboard;
 #[cfg(feature = "server")]
+#[path = "controls/collapsible/live.rs"]
+mod collapsible;
+#[cfg(feature = "server")]
 mod collection;
 #[cfg(feature = "server")]
 #[path = "controls/color_picker/mod.rs"]

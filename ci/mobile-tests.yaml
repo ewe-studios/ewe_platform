@@ -150,6 +150,7 @@ groups:
     - tag
     - separator
     - image
+    - collapsible
   all:
     - diff
     - editor
@@ -189,3 +190,4 @@ groups:
     - tag
     - separator
     - image
+    - collapsible
