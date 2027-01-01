@@ -1140,8 +1140,10 @@ fn annual_charts() -> Html {
 }
 
 fn descriptions<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
+    let mobile = crate::stories::explorer::document::is_mobile_platform(ctx);
     let sample = DescriptionList::new("description-list-sample", NonZeroUsize::new(3).unwrap())
         .with_appearance(state.description_vertical, state.description_bordered)
+        .with_mobile_layout(mobile)
         .render(&[
             DescriptionEntry::Pair {
                 name: "description-list-owner".into(),

@@ -81,7 +81,7 @@ impl DiffView {
             }
             Pair::Conflict(_, _) => return out,
         };
-        if state.doc.split {
+        if self.effective_split(state) {
             out.push(self.render_split_pair(
                 state, file_idx, hunk_idx, row_idx, old_num, new_num, left, right, inline,
             ));

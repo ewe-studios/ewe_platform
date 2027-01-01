@@ -214,6 +214,7 @@ pub struct DatePicker {
     prev_icon: Cow<'static, str>,
     next_icon: Cow<'static, str>,
     presentation: PickerPresentation,
+    mobile: bool,
 }
 
 impl DatePicker {
@@ -278,7 +279,15 @@ impl DatePicker {
             prev_icon: Cow::Borrowed("/explorer-media/chevron-left.svg"),
             next_icon: Cow::Borrowed("/explorer-media/chevron-right.svg"),
             presentation: PickerPresentation::BuiltIn,
+            mobile: false,
         }
+    }
+
+    /// Stack presets and multi-month grids vertically in one column on narrow mobile viewports.
+    #[must_use]
+    pub const fn with_mobile_layout(mut self, mobile: bool) -> Self {
+        self.mobile = mobile;
+        self
     }
 
     /// Select built-in popup rendering or native operating system picker binding.
@@ -1166,11 +1175,16 @@ impl DatePicker {
         commands.children.push(dismiss.render(true));
         body.children.push(commands);
 
+        let row_axis = if self.mobile {
+            "vertical"
+        } else {
+            "horizontal"
+        };
         let mut row = Html::view_element(
             "Stack",
             vec![
                 ("id".into(), format!("{}-popup-row", self.name).into()),
-                ("axis".into(), "horizontal".into()),
+                ("axis".into(), row_axis.into()),
                 ("align".into(), "start".into()),
                 ("spacing".into(), "12".into()),
                 ("class".into(), "kit-dp-popup-row".into()),
@@ -1227,15 +1241,20 @@ impl DatePicker {
                 .into_iter()
                 .map(|month| self.render_month_column(month, &cal, &labels.weekdays))
                 .collect::<Vec<_>>();
-            let grids_class = if multi {
+            let grids_class = if multi && !self.mobile {
                 "kit-calendar-grids kit-dp-grids-2"
             } else {
                 "kit-calendar-grids"
             };
+            let grids_axis = if self.mobile {
+                "vertical"
+            } else {
+                "horizontal"
+            };
             let mut grids_stack = Html::view_element(
                 "Stack",
                 vec![
-                    ("axis".into(), "horizontal".into()),
+                    ("axis".into(), grids_axis.into()),
                     ("align".into(), "center".into()),
                     ("spacing".into(), "0".into()),
                     ("class".into(), grids_class.into()),
@@ -1246,7 +1265,7 @@ impl DatePicker {
             grids_stack
         };
 
-        let cal_class = match (multi, self.size) {
+        let cal_class = match (multi && !self.mobile, self.size) {
             (true, _) => "calendar-days calendar-paging kit-dp-cal kit-dp-cal-2",
             (false, DatePickerSize::Small) => {
                 "calendar-days calendar-paging kit-dp-cal kit-dp-cal-sm"
@@ -1271,6 +1290,7 @@ impl DatePicker {
         container
     }
 
+    #[allow(clippy::too_many_lines)]
     fn render_calendar_nav(
         &self,
         nav: CalendarNavigation,
@@ -1280,10 +1300,11 @@ impl DatePicker {
         let prev = self.nav_arrow(false, nav.can_step(false), labels);
         let next = self.nav_arrow(true, nav.can_step(true), labels);
 
+        let center_axis = if multi && self.mobile { "vertical" } else { "horizontal" };
         let mut center = Html::view_element(
             "Stack",
             vec![
-                ("axis".into(), "horizontal".into()),
+                ("axis".into(), center_axis.into()),
                 ("spacing".into(), if multi { "0" } else { "4" }.into()),
                 ("class".into(), "kit-calendar-selectors".into()),
             ],
@@ -1365,7 +1386,7 @@ impl DatePicker {
             }
         }
 
-        let nav_class = if multi {
+        let nav_class = if multi && !self.mobile {
             "kit-calendar-nav kit-dp-nav-2"
         } else {
             "kit-calendar-nav"
@@ -1658,6 +1679,7 @@ impl DatePicker {
             focus_date: None,
             scoped_adjacent: false,
             attach_state: self.attach_state,
+            mobile: self.mobile,
             selected: match self.pending {
                 PendingDate::Empty => None,
                 PendingDate::First(date) => Some(date),

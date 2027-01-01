@@ -263,6 +263,22 @@ pub(super) fn render_context(ctx: &Context, state: &Document) -> Context {
     Context::for_render_on_platform(snapshot, ctx.surface(), ctx.platform())
 }
 
+/// Return true when the render context targets iOS or Android.
+pub(super) fn is_mobile_platform(ctx: &Ctx) -> bool {
+    matches!(
+        ctx.get::<foundation_ui_wire::Platform>().as_deref().copied(),
+        Some(foundation_ui_wire::Platform::Ios | foundation_ui_wire::Platform::Android)
+    )
+}
+
+/// Return true when the action context targets iOS or Android.
+pub(super) fn is_mobile_context(ctx: &Context) -> bool {
+    matches!(
+        ctx.platform(),
+        foundation_ui_wire::Platform::Ios | foundation_ui_wire::Platform::Android
+    )
+}
+
 pub(super) fn uses_mounted_updates<const SERVER: bool>(ctx: &Context) -> bool {
     !SERVER || ctx.surface() == MountSurface::Native
 }

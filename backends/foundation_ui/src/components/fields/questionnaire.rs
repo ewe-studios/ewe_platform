@@ -1,7 +1,7 @@
 //! Multi-step questionnaire state, validation, navigation, and themed rendering.
 
 use alloc::{
-    borrow::Cow,
+    borrow::{Cow, ToOwned},
     collections::{BTreeMap, BTreeSet},
     format,
     string::{String, ToString},

@@ -898,6 +898,7 @@ pub struct DescriptionList {
     columns: NonZeroUsize,
     vertical: bool,
     bordered: bool,
+    mobile: bool,
 }
 
 impl DescriptionList {
@@ -909,6 +910,7 @@ impl DescriptionList {
             columns,
             vertical: false,
             bordered: false,
+            mobile: false,
         }
     }
 
@@ -917,6 +919,13 @@ impl DescriptionList {
     pub fn with_appearance(mut self, vertical: bool, bordered: bool) -> Self {
         self.vertical = vertical;
         self.bordered = bordered;
+        self
+    }
+
+    /// Collapse multi-column rows to one column on narrow mobile viewports.
+    #[must_use]
+    pub const fn with_mobile_layout(mut self, mobile: bool) -> Self {
+        self.mobile = mobile;
         self
     }
 
@@ -936,7 +945,7 @@ impl DescriptionList {
             ],
             false,
         );
-        let columns = self.columns.get();
+        let columns = if self.mobile { 1 } else { self.columns.get() };
         let mut used = 0;
         let mut row = description_row();
         for entry in entries {

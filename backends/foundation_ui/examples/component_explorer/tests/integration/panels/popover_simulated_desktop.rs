@@ -155,3 +155,54 @@ async fn popover_arrow_and_eight_anchors_follow_the_trigger_edges() {
         }
     }
 }
+
+#[valtron_test]
+async fn popover_async_submenu_does_not_retrigger_on_hover_or_flicker_during_load() {
+    for server in [false, true] {
+        let mut app = panel(server).await;
+        // Keep the Async Menu section well above the bottom viewport margin so
+        // growing from Closed -> Loading -> Loaded does not trigger bottom-edge clamping.
+        resize(&mut app, 1320., 1600.);
+        activate(&mut app, "popover-async");
+        // Let the initial open animation finish.
+        app.advance_animation(std::time::Duration::from_millis(200));
+        redraw(&mut app);
+
+        let submenu = bounds(&app, "popover-submenu");
+        let popup_initial = bounds(&app, "popover-form");
+        // Moving the pointer across Async Submenu must not trigger loading or replace the popup.
+        app.pointer_hover(submenu.center());
+        redraw(&mut app);
+        app.pointer_hover(submenu.center() + gpui::point(px(4.), px(0.)));
+        redraw(&mut app);
+        assert!(
+            app.named_bounds("popover-loading").is_none(),
+            "Hovering Async Submenu must not trigger async loading (server={server})"
+        );
+
+        // Clicking Async Submenu enters Loading without restarting the dropdown slide-in animation.
+        click(&mut app, "popover-submenu");
+        assert!(app.named_bounds("popover-loading").is_some());
+        let popup_loading = bounds(&app, "popover-form");
+        assert!(
+            (popup_loading.top() - popup_initial.top()).abs() <= px(1.),
+            "Popup must not restart slide-in animation on Loading (server={server}): initial={popup_initial:?} loading={popup_loading:?}"
+        );
+
+        // Hovering while loading must not reset the async load timer.
+        app.pointer_hover(submenu.center() + gpui::point(px(6.), px(0.)));
+        redraw(&mut app);
+        app.advance_animation(std::time::Duration::from_millis(1000));
+        redraw(&mut app);
+        assert!(
+            app.named_bounds("popover-loading").is_none(),
+            "Async Submenu must finish loading even after pointer movement (server={server})"
+        );
+        assert!(app.named_bounds("popover-loaded-1").is_some());
+        let popup_loaded = bounds(&app, "popover-form");
+        assert!(
+            (popup_loaded.top() - popup_initial.top()).abs() <= px(1.),
+            "Popup must not restart slide-in animation on Loaded (server={server}): initial={popup_initial:?} loaded={popup_loaded:?}"
+        );
+    }
+}

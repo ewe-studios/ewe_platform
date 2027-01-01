@@ -3,7 +3,7 @@
 use alloc::{
     borrow::{Cow, ToOwned},
     format,
-    string::String,
+    string::{String, ToString},
     vec,
     vec::Vec,
 };

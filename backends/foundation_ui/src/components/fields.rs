@@ -217,6 +217,7 @@ pub struct Calendar {
     focus_date: Option<CalendarDate>,
     scoped_adjacent: bool,
     attach_state: bool,
+    mobile: bool,
 }
 
 impl Calendar {
@@ -238,6 +239,7 @@ impl Calendar {
             focus_date: None,
             scoped_adjacent: false,
             attach_state: false,
+            mobile: false,
         }
     }
 
@@ -266,6 +268,13 @@ impl Calendar {
     #[must_use]
     pub const fn with_action_state(mut self) -> Self {
         self.attach_state = true;
+        self
+    }
+
+    /// Stack multiple months vertically in one column on narrow mobile viewports.
+    #[must_use]
+    pub const fn with_mobile_layout(mut self, mobile: bool) -> Self {
+        self.mobile = mobile;
         self
     }
 

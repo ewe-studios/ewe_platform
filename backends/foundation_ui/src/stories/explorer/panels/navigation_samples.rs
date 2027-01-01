@@ -15,11 +15,11 @@ mod welcome_gallery;
 
 use crate::{
     components::{
-        Button, Switch, Tab, TextInput,
         navigation::{
             Breadcrumb, BreadcrumbItem, Collapsible, NavigationTab, RevealTabFocus, Separator,
             SeparatorAxis, Shell, StatusBar, Tabs, Welcome,
         },
+        Button, Switch, Tab, TextInput,
     },
     shared::ui_base::SwitchState,
 };
@@ -30,18 +30,17 @@ use foundation_ui_runtime::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
     },
     view::{
-        RenderPlatform,
         template_types::{Html, HtmlText},
-        typed_action_reference,
+        typed_action_reference, RenderPlatform,
     },
 };
 use foundation_ui_wire::{MountSurface, Platform};
 
 use super::{
-    Category, Panel, Site,
     sample_actions::{self, Family, Update},
+    Category, Panel, Site,
 };
-use crate::stories::explorer::document::{Document, input_error, with_state};
+use crate::stories::explorer::document::{input_error, with_state, Document};
 
 #[derive(Debug)]
 #[expect(
@@ -230,6 +229,7 @@ fn render<const SERVER: bool>(
 ) -> Html {
     let state = &doc.panel_state.navigation;
     let detail = matches!(site, Site::Detail);
+    let mobile = crate::stories::explorer::document::is_mobile_platform(ctx);
     let demo = match key {
         "Accordion" => return state.accordion.render::<SERVER>(detail, surface),
         "Breadcrumb" if detail => {
@@ -240,14 +240,14 @@ fn render<const SERVER: bool>(
             return state.disclosures.render::<SERVER>();
         }
         "Collapsible" => collapsible::<SERVER>(state, ctx),
-        "Dock" if detail => return state.dock.render::<SERVER>(true),
-        "Dock" => state.dock.render::<SERVER>(false),
-        "GridLayout" if detail => return state.grid_layout.render::<SERVER>(true),
-        "GridLayout" => state.grid_layout.render::<SERVER>(false),
+        "Dock" if detail => return state.dock.render::<SERVER>(true, mobile),
+        "Dock" => state.dock.render::<SERVER>(false, mobile),
+        "GridLayout" if detail => return state.grid_layout.render::<SERVER>(true, mobile),
+        "GridLayout" => state.grid_layout.render::<SERVER>(false, mobile),
         "GroupBox" if detail => return state.group_box.render::<SERVER>(true),
         "GroupBox" => state.group_box.render::<SERVER>(false),
-        "Resizable" if detail => return state.resizable.render::<SERVER>(true),
-        "Resizable" => state.resizable.render::<SERVER>(false),
+        "Resizable" if detail => return state.resizable.render::<SERVER>(true, mobile),
+        "Resizable" => state.resizable.render::<SERVER>(false, mobile),
         "Separator" if detail => return separator_gallery::render_detail(),
         "Separator" => separator::<SERVER>(state, ctx, detail),
         "Shell" if detail => return state.shell_gallery.render::<SERVER>(),

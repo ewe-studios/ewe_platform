@@ -65,7 +65,7 @@ impl Default for Pages {
 }
 
 impl Pages {
-    pub(super) fn change(&mut self, target: &str) -> bool {
+    pub(super) fn change(&mut self, target: &str, mobile: bool) -> bool {
         if target == "pagination-size" {
             self.menu = (self.menu != Some(Menu::Sizes)).then_some(Menu::Sizes);
             return true;
@@ -89,7 +89,12 @@ impl Pages {
                 Some(Menu::Gap(row, start, end)) if row == i => Some(start..end),
                 _ => None,
             };
-            let result = self.pagers[i].apply_command(window_for(*total), i == 2, suffix, open_gap);
+            let window = if mobile {
+                PaginationWindow::mobile_compact()
+            } else {
+                window_for(*total)
+            };
+            let result = self.pagers[i].apply_command(window, i == 2, suffix, open_gap);
             match result {
                 Some(PaginationCommandResult::EllipsisToggled(gap)) => {
                     let next = Menu::Gap(i, gap.start, gap.end);
@@ -116,7 +121,7 @@ impl Pages {
         false
     }
 
-    pub(super) fn render<const SERVER: bool>(&self) -> Html {
+    pub(super) fn render<const SERVER: bool>(&self, mobile: bool) -> Html {
         let active_size = SIZES[self.size].1;
         let size_trigger = Button::new(
             "pagination-size",
@@ -155,6 +160,7 @@ impl Pages {
                     window: window_for(total),
                     compact,
                     enabled,
+                    mobile,
                     ..PaginationOptions::default()
                 };
                 let row = pager.render_controls(prefix, row_action::<SERVER>(), &options);
