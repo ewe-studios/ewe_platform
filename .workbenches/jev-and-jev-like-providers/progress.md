@@ -4,25 +4,22 @@ Updated: 2027-01-01
 
 ## Active unit
 
-story-01 (`01-jev-decision-provider`)
+story-02 (`02-cloudflare-clef-and-qwen-http-providers`)
 
 ## Current step
 
-Story 01 implementation and fresh independent verification pass on macOS.
-Commit, push, and verify the remote checkpoint on branch `jev-and-jev-like-providers`.
+Story 02 is implemented and verified (`03-scenario-parity` 0 problems, `fmt`/`clippy -D warnings`/`testing-mock` exit 0, 15 live tests passed).
+Committing and pushing Story 02, then starting Story 03 (`03-local-qwen-llamacpp-decision-provider`).
 
 ## Done
 
-- Agree on `GOAL.md`, Valtron runtime, no UI design, and `DecisionProvider` + `DecisionModel` trait direction.
-- Complete fresh adversarial feature review and resolve all 15 findings.
-- Obtain explicit owner approval of Story 01 feature, data models, and core technical plan.
-- Implement `DecisionProvider`, `DecisionModel`, `DecisionRouter`, and `JevDecisionProvider` in `backends/foundation_ai`.
-- Build acceptance infrastructure, protocol driver, DSL, 19 executable Gherkin scenarios, 6 unit tests, and 4 integration tests.
-- Pass fresh independent verification (`story01-verify`): `fmt`, `clippy -- -D warnings`, `--no-default-features --features testing-mock`, and 29 live tests.
+- Story 01 (`01-jev-decision-provider`): delivered and verified (`834b6cf843c9e5bf5510030246d7cb20c0dc545f`).
+- Story 02 (`02-cloudflare-clef-and-qwen-http-providers`): implemented `WorkersAiClefProvider`, `BindingClefProvider` + `ClefBindingInput`, `QwenJevProvider`, `MockDecisionProvider` (`testing-mock`), 9 acceptance tests, and 6 unit tests.
 
 ## Next
 
-- Confirm remote commit on `origin/jev-and-jev-like-providers` and ask the owner whether to close Story 01 and begin Story 02 (Cloudflare Workers AI Clef / `agentic_v2` / `foundation_ai_agentrpc`).
+- Commit, push, and verify Story 02 remote checkpoint.
+- Start Story 03 (`03-local-qwen-llamacpp-decision-provider`) with `tools/llama.cpp` validation.
 
 ## Blockers
 
@@ -30,6 +27,6 @@ Commit, push, and verify the remote checkpoint on branch `jev-and-jev-like-provi
 
 ## Last check report
 
-- Check: story01-verify (fresh independent verification and telemetry check)
+- Check: story02-clef-qwen-impl
 - Result: pass
-- Evidence: `cargo fmt --check` (0), `cargo clippy -- -D warnings` (0), `cargo check --no-default-features --features testing-mock` (0), `cargo test` (0: 19 acceptance + 6 unit + 4 integration passed).
+- Evidence: `03-scenario-parity` (0 problems), `fmt` (0), `clippy -D warnings` (0), `testing-mock` check (0), 15 live tests passed (9 acceptance, 6 unit).

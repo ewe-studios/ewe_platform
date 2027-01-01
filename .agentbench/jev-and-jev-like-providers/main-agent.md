@@ -39,3 +39,7 @@ Reviewed story01-verify PASS report. Ready to commit, push, and verify remote ch
 ## 8 · active
 
 Reviewed story01-parity-align report. Committing and pushing Story 01 now.
+
+## 9 · active
+
+Reviewed Story 02 results. Committing Story 02 and moving to Story 03 (local Qwen llamacpp decision provider).

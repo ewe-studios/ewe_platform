@@ -3,6 +3,8 @@
 pub mod agentic;
 pub mod base_types;
 pub mod decision_router;
+#[cfg(any(feature = "testing-mock", feature = "testing"))]
+pub mod decision_testing;
 pub mod decision_types;
 pub mod routable_provider;
 
@@ -12,6 +14,8 @@ pub use base_types::*;
 pub use decision_router::{
     DecisionRouter, DecisionRoutingRule, RoutableDecisionProvider, RoutableDecisionProviderBox,
 };
+#[cfg(any(feature = "testing-mock", feature = "testing"))]
+pub use decision_testing::{MockDecisionConfig, MockDecisionModel, MockDecisionProvider};
 pub use decision_types::{
     BoxDecisionModel, DecisionAnswer, DecisionAsset, DecisionBox, DecisionError, DecisionImageData,
     DecisionImageFormat, DecisionModel, DecisionProvider, DecisionProviderLimits, DecisionQuestion,
