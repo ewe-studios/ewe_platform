@@ -64,6 +64,26 @@ def install_probe(repo, fixture):
     )
 
 
+def windows_build_env(base_env):
+    """Return the build environment and optional temporary Cargo target on Windows."""
+    build_env = dict(base_env)
+    if os.name != "nt":
+        return build_env, None
+    # Use a short Cargo target path on Windows so compiler paths stay under 260 characters.
+    existing = build_env.get("CARGO_TARGET_DIR", "")
+    if existing and Path(existing).is_absolute() and len(existing) <= 64:
+        return build_env, None
+    candidates = [
+        path
+        for path in (build_env.get("RUNNER_TEMP"), tempfile.gettempdir())
+        if path and os.path.isdir(path)
+    ]
+    temp_root = min(candidates, key=len) if candidates else None
+    temp_target = Path(tempfile.mkdtemp(prefix="ewe-t-", dir=temp_root))
+    build_env["CARGO_TARGET_DIR"] = str(temp_target)
+    return build_env, temp_target
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--offline", action="store_true", help="Use cached build dependencies")
@@ -95,6 +115,7 @@ def main():
 
     offline = ["--offline"] if args.offline else []
     links = []
+    build_env, temp_target = windows_build_env(os.environ)
     try:
         if sys.platform == "darwin":
             for root in ([explorer, fixture] if args.prepare_all else [fixture]):
@@ -105,18 +126,31 @@ def main():
                     link.symlink_to(target, target_is_directory=True)
                     links.append(link)
         if args.prepare_all:
-            subprocess.run([ewe_ui, "build", "--target", "web", *offline], cwd=explorer, check=True)
+            subprocess.run(
+                [ewe_ui, "build", "--target", "web", *offline],
+                cwd=explorer,
+                env=build_env,
+                check=True,
+            )
         subprocess.run(
             ["cargo", "metadata", *offline, "--format-version", "1"],
             cwd=fixture / "web",
+            env=build_env,
             stdout=subprocess.DEVNULL,
             check=True,
         )
-        subprocess.run([ewe_ui, "build", "--target", "web", *offline], cwd=fixture, check=True)
+        subprocess.run(
+            [ewe_ui, "build", "--target", "web", *offline],
+            cwd=fixture,
+            env=build_env,
+            check=True,
+        )
     finally:
         for link in links:
             if link.is_symlink():
                 link.unlink()
+        if temp_target is not None:
+            shutil.rmtree(temp_target, ignore_errors=True)
 
     dist = fixture / "web/dist"
     (artifacts / "browser-local-overlap.txt").write_text(str(dist), encoding="utf-8")
