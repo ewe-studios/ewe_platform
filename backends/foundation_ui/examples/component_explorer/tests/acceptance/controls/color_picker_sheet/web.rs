@@ -146,10 +146,9 @@ impl WebSheet<'_> {
             if current == value {
                 break;
             }
-            let diff = i64::from(value) - i64::from(current);
+            let diff = f64::from(value) - f64::from(current);
             let step_px = (usable / 100.0).max(1.0);
-            target_x =
-                (target_x + (diff as f64) * step_px * 0.75).clamp(left - 4.0, left + width + 4.0);
+            target_x = (target_x + diff * step_px * 0.75).clamp(left - 4.0, left + width + 4.0);
             self.arm_mutation_watch();
             self.page
                 .mouse_move_at(target_x, mid_y, 1)
@@ -472,13 +471,15 @@ fn slider_value(page: &Page<'_>, id: &str) -> u32 {
     ))
     .ok()
     .and_then(|v| v.as_f64())
-    .map(|v| {
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        {
-            v.round() as u32
-        }
-    })
-    .unwrap_or_else(|| panic!("Missing slider value for #{id}"))
+    .map_or_else(
+        || panic!("Missing slider value for #{id}"),
+        |v| {
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            {
+                v.round() as u32
+            }
+        },
+    )
 }
 
 #[test]
