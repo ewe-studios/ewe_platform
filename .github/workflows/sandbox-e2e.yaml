@@ -219,6 +219,9 @@ jobs:
           unshare -Urn true
           echo "unprivileged user and network namespaces work"
 
+      - name: Ensure Linux build tools
+        run: bash scripts/ci/ensure-linux-tools.sh
+
       - name: Install the pinned toolchain and the musl targets
         run: |
           toolchain=$(python3 -c "import tomllib; print(tomllib.load(open('rust-toolchain.toml', 'rb'))['toolchain']['channel'])")
@@ -470,6 +473,9 @@ jobs:
         with:
           submodules: false
 
+      - name: Ensure Linux build tools
+        run: bash scripts/ci/ensure-linux-tools.sh
+
       - name: Install the pinned toolchain and the wasm and musl targets
         run: |
           toolchain=$(python3 -c "import tomllib; print(tomllib.load(open('rust-toolchain.toml', 'rb'))['toolchain']['channel'])")
@@ -571,6 +577,9 @@ jobs:
           for tool in bc bison curl debootstrap mke2fs flex gcc wget xz; do
             command -v "$tool" >/dev/null || { echo "missing required host tool: $tool" >&2; exit 1; }
           done
+
+      - name: Ensure Linux build tools
+        run: bash scripts/ci/ensure-linux-tools.sh
 
       - name: Install the pinned toolchain
         run: |
@@ -686,6 +695,9 @@ jobs:
           test -r /dev/net/tun && test -w /dev/net/tun
           unshare -Urn true
 
+      - name: Ensure Linux build tools
+        run: bash scripts/ci/ensure-linux-tools.sh
+
       - name: Download the exact build artifact
         uses: actions/download-artifact@v8
         with:
@@ -734,6 +746,9 @@ jobs:
           test -c /dev/net/tun
           test -r /dev/net/tun && test -w /dev/net/tun
           unshare -Urn true
+
+      - name: Ensure Linux build tools
+        run: bash scripts/ci/ensure-linux-tools.sh
 
       - name: Install stable Rust and the pinned protoc
         shell: bash

@@ -203,6 +203,9 @@ jobs:
           fetch-depth: 0 # change detection diffs against the PR base
           submodules: false
 
+      - name: Ensure Linux build tools
+        run: bash scripts/ci/ensure-linux-tools.sh
+
       - name: Install the pinned toolchain
         # Skip the install when rustup already has the channel. The runner keeps
         # a Rust toolchain. An install contacts static.rust-lang.org; a runner
@@ -1144,6 +1147,9 @@ jobs:
         if: github.event_name == 'pull_request'
         run: git fetch --no-tags --depth=1 origin "$CI_BASE_SHA"
 
+      - name: Ensure Linux build tools
+        run: bash scripts/ci/ensure-linux-tools.sh
+
       - name: Install the pinned toolchain
         run: |
           toolchain=$(python3 -c "import tomllib; print(tomllib.load(open('rust-toolchain.toml', 'rb'))['toolchain']['channel'])")
@@ -1215,6 +1221,9 @@ jobs:
       - name: Fetch the pull request base
         if: github.event_name == 'pull_request'
         run: git fetch --no-tags --depth=1 origin "$CI_BASE_SHA"
+
+      - name: Ensure Linux build tools
+        run: bash scripts/ci/ensure-linux-tools.sh
 
       - name: Install the pinned toolchain
         run: |
@@ -1316,6 +1325,9 @@ jobs:
         with:
           fetch-depth: 0
           submodules: false
+
+      - name: Ensure Linux build tools
+        run: bash scripts/ci/ensure-linux-tools.sh
 
       - name: Install the pinned toolchain
         # Skip the install when rustup lists the channel, so a missing network
@@ -1443,6 +1455,9 @@ jobs:
         with:
           fetch-depth: 0
           submodules: false
+
+      - name: Ensure Linux build tools
+        run: bash scripts/ci/ensure-linux-tools.sh
 
       - name: Install the pinned toolchain
         # Skip the install when rustup lists the channel, so a missing network

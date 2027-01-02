@@ -62,6 +62,86 @@ env:
   RELEASE_PLZ_VERSION: "0.3.169"
 
 jobs:
+  ensure-runner:
+    name: Ensure bare-metal runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      linux_runner: ${{ steps.select.outputs.linux_runner }}
+      kvm_runner: ${{ steps.select.outputs.kvm_runner }}
+    steps:
+      - name: Authenticate to Google Cloud
+        id: gcp-auth
+        if: >-
+          vars.GCP_WIF_PROVIDER != '' &&
+          vars.GCP_RUNNER_SA != '' &&
+          vars.GCP_RUNNER_VM != '' &&
+          vars.GCP_RUNNER_ZONE != ''
+        continue-on-error: true
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_RUNNER_SA }}
+
+      - name: Set up gcloud
+        id: gcloud-setup
+        if: steps.gcp-auth.outcome == 'success'
+        continue-on-error: true
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Select runner labels
+        id: select
+        env:
+          GCLOUD_READY: ${{ steps.gcp-auth.outcome == 'success' && steps.gcloud-setup.outcome == 'success' && '1' || '0' }}
+          VM: ${{ vars.GCP_RUNNER_VM }}
+          ZONE: ${{ vars.GCP_RUNNER_ZONE }}
+        run: |
+          LINUX='["ubuntu-latest"]'
+          KVM='["ubuntu-latest"]'
+          if [ "$GCLOUD_READY" = "1" ]; then
+            STARTED=0
+            STATUS=$(gcloud compute instances describe "$VM" --zone="$ZONE" --format="value(status)" 2>/dev/null || echo "UNKNOWN")
+            echo "Runner VM $VM ($ZONE) initial status: $STATUS"
+            if [ "$STATUS" = "TERMINATED" ] || [ "$STATUS" = "STOPPED" ]; then
+              STARTED=1
+              if gcloud compute instances start "$VM" --zone="$ZONE"; then
+                STATUS=$(gcloud compute instances describe "$VM" --zone="$ZONE" --format="value(status)" 2>/dev/null || echo "UNKNOWN")
+                echo "Runner VM $VM ($ZONE) status after start: $STATUS"
+              else
+                echo "Failed to start runner VM $VM; falling back to ubuntu-latest"
+                STATUS="START_FAILED"
+              fi
+            fi
+            if [ "$STATUS" = "PROVISIONING" ] || [ "$STATUS" = "STAGING" ]; then
+              STARTED=1
+              deadline=$((SECONDS + 90))
+              while [ "$SECONDS" -lt "$deadline" ]; do
+                sleep 5
+                STATUS=$(gcloud compute instances describe "$VM" --zone="$ZONE" --format="value(status)" 2>/dev/null || echo "UNKNOWN")
+                echo "Runner VM $VM ($ZONE) status: $STATUS"
+                if [ "$STATUS" = "RUNNING" ]; then
+                  break
+                fi
+                if [ "$STATUS" != "PROVISIONING" ] && [ "$STATUS" != "STAGING" ]; then
+                  break
+                fi
+              done
+            fi
+            if [ "$STATUS" = "RUNNING" ]; then
+              if [ "$STARTED" = "1" ]; then
+                sleep 20
+              fi
+              LINUX='["self-hosted","linux","x64","ewe-linux"]'
+              KVM='["self-hosted","linux","x64","ewe-kvm"]'
+            fi
+          fi
+          echo "Selected linux_runner=$LINUX kvm_runner=$KVM"
+          echo "linux_runner=$LINUX" >> "$GITHUB_OUTPUT"
+          echo "kvm_runner=$KVM" >> "$GITHUB_OUTPUT"
+
   gate:
     name: "Gate (Audit: Checks & Tests passed on master?)"
     # A green check.yaml run for a push to master, or a manual run.
@@ -69,7 +149,9 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push')
-    runs-on: ubuntu-latest
+    needs: ensure-runner
+    environment: ci-linux
+    runs-on: ${{ fromJSON(needs.ensure-runner.outputs.linux_runner) }}
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
     steps:
@@ -91,12 +173,9 @@ jobs:
 
   publish:
     name: Publish to crates.io
-    needs: [gate, image]
-    # Stays on the GitHub-hosted runner. The job spends hours waiting out the
-    # crates.io rate limit (the release retry task), so a paid
-    # runner would bill for idle time, and faster hardware does not shorten
-    # a rate-limit wait.
-    runs-on: ubuntu-latest
+    needs: [ensure-runner, gate, image]
+    environment: ci-linux
+    runs-on: ${{ fromJSON(needs.ensure-runner.outputs.linux_runner) }}
     # Publishing builds every crate from its packaged tarball, llama.cpp
     # included, so it runs in the CI image with the baked submodules.
     container:
@@ -211,9 +290,10 @@ jobs:
     # After publishing, so the next bumps are computed against what
     # crates.io now has. Runs even when publishing failed, so the PR still
     # reflects master; it skips only when the gate did.
-    needs: [gate, image, publish]
+    needs: [ensure-runner, gate, image, publish]
     if: ${{ !cancelled() && needs.gate.result == 'success' && needs.image.result == 'success' }}
-    runs-on: ubuntu-latest
+    environment: ci-linux
+    runs-on: ${{ fromJSON(needs.ensure-runner.outputs.linux_runner) }}
     # Publishing builds every crate from its packaged tarball, llama.cpp
     # included, so it runs in the CI image with the baked submodules.
     container:
