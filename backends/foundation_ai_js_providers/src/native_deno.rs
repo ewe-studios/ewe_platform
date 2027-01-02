@@ -877,6 +877,7 @@ struct ExecutionOpState {
     ctx: foundation_context::Ctx,
     next_stream_id: Arc<AtomicU32>,
     active_streams: Arc<Mutex<HashMap<u32, Arc<tokio::sync::Mutex<ActiveFetchStream>>>>>,
+    in_flight_fetches: Arc<Mutex<Vec<tokio::task::JoinHandle<()>>>>,
 }
 
 fn record_first_error(slot: &Arc<Mutex<Option<StructuredError>>>, err: StructuredError) {
@@ -1090,40 +1091,67 @@ async fn op_provider_fetch_start(
         resolved_ips: Vec::new(),
     };
 
-    let opened = if let Some(native_transport) = &exec.streaming_transport {
-        execute_guarded_streaming(
-            &exec.permissions,
-            &exec.dns,
-            native_transport,
-            &exec.redaction_config,
-            &exec.redactor,
-            &exec.counters,
-            http_req,
-            abort,
-        )
-        .await
-    } else {
-        let target_url = http_req.url.clone();
-        exec.http_client
-            .execute(http_req, abort)
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let permissions = exec.permissions.clone();
+    let dns = Arc::clone(&exec.dns);
+    let streaming_transport = exec.streaming_transport.clone();
+    let redaction_config = exec.redaction_config.clone();
+    let redactor = Arc::clone(&exec.redactor);
+    let counters = Arc::clone(&exec.counters);
+    let http_client = exec.http_client.clone();
+
+    // Run network execution on a spawned task so V8 preemption cannot drop pending abort futures.
+    let fetch_handle = tokio::spawn(async move {
+        let outcome = if let Some(native_transport) = streaming_transport {
+            execute_guarded_streaming(
+                &permissions,
+                &dns,
+                &native_transport,
+                &redaction_config,
+                &redactor,
+                &counters,
+                http_req,
+                abort,
+            )
             .await
-            .map(|response| OpenedHttpStream {
-                status: response.status,
-                status_text: String::new(),
-                url: target_url,
-                headers: response.headers,
-                body: ActiveFetchStream::Buffered(Some(response.body)),
-            })
-    }
-    .map_err(|err| {
-        record_first_error(&exec.recorded_error, err.clone());
-        let name = if err.category == ErrorCategory::PermissionDenial {
-            "PermissionDenied"
         } else {
-            err.category.as_code()
+            let target_url = http_req.url.clone();
+            http_client
+                .execute(http_req, abort)
+                .await
+                .map(|response| OpenedHttpStream {
+                    status: response.status,
+                    status_text: String::new(),
+                    url: target_url,
+                    headers: response.headers,
+                    body: ActiveFetchStream::Buffered(Some(response.body)),
+                })
         };
-        JsErrorBox::new(name, err.message)
-    })?;
+        let _ = tx.send(outcome);
+    });
+    {
+        let mut fetches = recover_lock!(exec.in_flight_fetches.lock());
+        fetches.retain(|handle| !handle.is_finished());
+        fetches.push(fetch_handle);
+    }
+
+    let opened = rx
+        .await
+        .map_err(|_| {
+            let structured =
+                StructuredError::adapter_runtime("fetch task exited before returning a response");
+            record_first_error(&exec.recorded_error, structured.clone());
+            JsErrorBox::new("AdapterRuntime", structured.message)
+        })?
+        .map_err(|err| {
+            record_first_error(&exec.recorded_error, err.clone());
+            let name = if err.category == ErrorCategory::PermissionDenial {
+                "PermissionDenied"
+            } else {
+                err.category.as_code()
+            };
+            JsErrorBox::new(name, err.message)
+        })?;
 
     let stream_id = exec.next_stream_id.fetch_add(1, Ordering::SeqCst);
     {
@@ -1829,6 +1857,8 @@ fn run_isolated_v8_execution(
     let watchdog_done = Arc::new(AtomicBool::new(false));
     let active_streams: Arc<Mutex<HashMap<u32, Arc<tokio::sync::Mutex<ActiveFetchStream>>>>> =
         Arc::new(Mutex::new(HashMap::new()));
+    let in_flight_fetches: Arc<Mutex<Vec<tokio::task::JoinHandle<()>>>> =
+        Arc::new(Mutex::new(Vec::new()));
 
     let tokio_rt = match tokio::runtime::Builder::new_current_thread()
         .enable_io()
@@ -1861,6 +1891,7 @@ fn run_isolated_v8_execution(
                 ctx,
                 next_stream_id: Arc::new(AtomicU32::new(1)),
                 active_streams: Arc::clone(&active_streams),
+                in_flight_fetches: Arc::clone(&in_flight_fetches),
             },
             Arc::clone(&recorded_error),
             config.max_v8_heap_bytes,
@@ -1895,6 +1926,21 @@ fn run_isolated_v8_execution(
         watchdog_done.store(true, Ordering::SeqCst);
         if let Ok(handle) = watchdog_thread {
             let _ = handle.join();
+        }
+
+        // Let aborted fetch tasks finish cooperative cancellation before runtime teardown.
+        let fetch_handles = {
+            let mut fetches = recover_lock!(in_flight_fetches.lock());
+            std::mem::take(&mut *fetches)
+        };
+        if channel.abort_token().is_aborted() {
+            for handle in fetch_handles {
+                let _ = handle.await;
+            }
+        } else {
+            for handle in fetch_handles {
+                handle.abort();
+            }
         }
 
         // Release any unclosed streaming fetch handles before dropping the runtime.

@@ -758,3 +758,70 @@ fn diagnostic_log_overflow_policies_and_resource_snapshot_counters() {
     assert!(end.stream_closed);
     assert!(end.isolate_reclaimed);
 }
+
+#[test]
+fn concurrent_emit_and_pop_preserve_contiguous_sequences_across_completion() {
+    let clock = Arc::new(ManualClock::new());
+    let counters = Arc::new(RuntimeResourceCounters::new());
+    let redactor = Arc::new(SecretRedactor::new(
+        RedactionConfig::default(),
+        None,
+        &BTreeMap::new(),
+    ));
+    let token = "tok-seq-race".to_string();
+
+    for _ in 0..200 {
+        let channel = ExecutionChannel::new(
+            token.clone(),
+            ExecutionLimits::default(),
+            Arc::clone(&redactor),
+            Arc::clone(&clock) as Arc<dyn foundation_context::Clock>,
+            Arc::clone(&counters),
+        );
+        let producer_channel = Arc::clone(&channel);
+        let producer_token = token.clone();
+        let barrier = Arc::new(Barrier::new(2));
+        let producer_barrier = Arc::clone(&barrier);
+
+        let producer = std::thread::spawn(move || {
+            futures_lite::future::block_on(async move {
+                producer_barrier.wait();
+                for idx in 0..5 {
+                    let _ = producer_channel
+                        .emit_event(
+                            &producer_token,
+                            StreamEventPayload::TextChunk {
+                                text: format!("chunk-{idx}"),
+                            },
+                            BTreeMap::new(),
+                        )
+                        .await
+                        .expect("emit chunk");
+                }
+                let _ = producer_channel
+                    .emit_event(
+                        &producer_token,
+                        StreamEventPayload::Completion {
+                            stop_reason: "stop".to_string(),
+                        },
+                        BTreeMap::new(),
+                    )
+                    .await
+                    .expect("emit completion");
+            });
+        });
+
+        barrier.wait();
+        let mut sequences = Vec::new();
+        loop {
+            match channel.try_pop_for_consumer() {
+                TryPopOutcome::Event(ev) => sequences.push(ev.sequence),
+                TryPopOutcome::Pending => std::thread::yield_now(),
+                TryPopOutcome::Ended => break,
+                TryPopOutcome::Error(err) => panic!("unexpected error: {err:?}"),
+            }
+        }
+        producer.join().expect("producer join");
+        assert_eq!(sequences, vec![0, 1, 2, 3, 4, 5]);
+    }
+}
