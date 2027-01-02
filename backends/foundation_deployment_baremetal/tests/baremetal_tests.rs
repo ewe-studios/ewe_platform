@@ -1154,6 +1154,7 @@ fn prereqs_installs_build_toolchain_and_docker_plugins_by_default() {
         "rsync",
         "iproute2",
         "iptables",
+        "sccache",
     ];
     for expected_pkg in expected_baseline {
         assert!(
@@ -1213,6 +1214,13 @@ fn prereqs_installs_build_toolchain_and_docker_plugins_by_default() {
     }
     assert!(
         calls.iter().any(|c| {
+            c.command.contains("mkdir -p '/var/cache/ewe-sccache'")
+                && c.command.contains("chown -R 'runner:runner' '/var/cache/ewe-sccache'")
+        }),
+        "sccache cache dir must be created and owned by runner: {calls:?}"
+    );
+    assert!(
+        calls.iter().any(|c| {
             c.command.contains("if [ ! -x ~runner/.cargo/bin/rustup ]; then")
                 && c.command.contains("su - 'runner'")
                 && c.command.contains("--profile minimal")
@@ -1248,13 +1256,21 @@ fn prereqs_and_provision_respect_no_build_toolchain_opt_out_and_compat_flag() {
     futures_lite::future::block_on(opt_out_runner.run())
         .expect("baremetal:prereqs with --no-build-toolchain succeeds");
 
-    assert!(opt_out_backend.calls().iter().any(|c| {
+    let opt_out_calls = opt_out_backend.calls();
+    assert!(opt_out_calls.iter().any(|c| {
         c.command.contains("apt-get install -y")
             && !c.command.contains("build-essential")
             && !c.command.contains("lld")
+            && !c.command.contains("sccache")
             && !c.command.contains("docker-compose-v2")
             && !c.command.contains("docker-buildx")
     }));
+    assert!(
+        !opt_out_calls
+            .iter()
+            .any(|c| c.command.contains("/var/cache/ewe-sccache")),
+        "sccache cache dir setup must be skipped when --no-build-toolchain is passed"
+    );
 
     // 2. --no-build-toolchain works on baremetal:provision while keeping Docker plugins.
     let provision_backend = MockSshBackend::new(healthy_host_responder);
@@ -1277,16 +1293,26 @@ fn prereqs_and_provision_respect_no_build_toolchain_opt_out_and_compat_flag() {
     futures_lite::future::block_on(provision_runner.run())
         .expect("baremetal:provision with --no-build-toolchain succeeds");
 
-    assert!(provision_backend.calls().iter().any(|c| {
+    let provision_calls = provision_backend.calls();
+    assert!(provision_calls.iter().any(|c| {
         c.command.contains("apt-get install -y")
             && !c.command.contains("build-essential")
             && !c.command.contains("lld")
+            && !c.command.contains("sccache")
             && c.command.contains("docker.io")
             && c.command.contains("docker-compose-v2")
             && c.command.contains("docker-buildx")
     }));
+    assert!(
+        !provision_calls
+            .iter()
+            .any(|c| c.command.contains("/var/cache/ewe-sccache")),
+        "provision with --no-build-toolchain must skip /var/cache/ewe-sccache setup"
+    );
+}
 
-    // 3. --with-build-toolchain remains accepted as a compatibility flag.
+#[test]
+fn prereqs_compat_flag_sets_sticky_sccache_dir_when_no_rustup_user_is_set() {
     let compat_backend = MockSshBackend::new(|host, _| ok_result(host, ""));
     let compat_ctx = Ctx::host();
     compat_ctx.store(BaremetalSshService::new(compat_backend.clone()));
@@ -1309,8 +1335,14 @@ fn prereqs_and_provision_respect_no_build_toolchain_opt_out_and_compat_flag() {
         .expect("task_set registers");
     futures_lite::future::block_on(compat_runner.run())
         .expect("baremetal:prereqs accepts --with-build-toolchain compatibility flag");
-    assert!(compat_backend
-        .calls()
-        .iter()
-        .any(|c| c.command.contains("apt-get install -y") && c.command.contains("lld")));
+    let compat_calls = compat_backend.calls();
+    assert!(compat_calls.iter().any(|c| {
+        c.command.contains("apt-get install -y")
+            && c.command.contains("lld")
+            && c.command.contains("sccache")
+    }));
+    assert!(compat_calls.iter().any(|c| {
+        c.command.contains("mkdir -p '/var/cache/ewe-sccache'")
+            && c.command.contains("chmod 1777 '/var/cache/ewe-sccache'")
+    }));
 }

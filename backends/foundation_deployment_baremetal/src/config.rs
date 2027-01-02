@@ -647,6 +647,7 @@ pub const DEFAULT_BUILD_TOOLCHAIN_PACKAGES: &[&str] = &[
     "rsync",
     "iproute2",
     "iptables",
+    "sccache",
 ];
 
 const fn default_install_build_toolchain() -> bool {

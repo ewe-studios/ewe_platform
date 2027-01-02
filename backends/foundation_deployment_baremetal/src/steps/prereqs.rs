@@ -12,6 +12,9 @@ use crate::steps::{check_cancelled, parent_dir_of, privileged_command, shell_quo
 
 const STEP_NAME: &str = "prereqs";
 
+/// Shared `sccache` compiler cache directory created when build toolchain setup runs.
+pub const SCCACHE_CACHE_DIR: &str = "/var/cache/ewe-sccache";
+
 /// Default managed udev rule granting `kvm` group access to `/dev/kvm`.
 pub const KVM_UDEV_RULE: &str =
     r#"KERNEL=="kvm", GROUP="kvm", MODE="0660", OPTIONS+="static_node=kvm""#;
@@ -110,8 +113,55 @@ pub async fn run(
         )?;
     }
 
+    if config.install_build_toolchain {
+        ensure_sccache_cache_dir(
+            service.as_ref(),
+            target,
+            &host,
+            use_sudo,
+            config,
+            cancellation,
+        )?;
+    }
+
     enable_host_services(service.as_ref(), target, &host, use_sudo, config, cancellation)?;
 
+    Ok(())
+}
+
+fn ensure_sccache_cache_dir(
+    service: &BaremetalSshService,
+    target: &BaremetalTarget,
+    host: &foundation_sshkit::Host,
+    use_sudo: bool,
+    config: &HostPrereqsConfig,
+    cancellation: &Cancellation,
+) -> BaremetalResult<()> {
+    check_cancelled(STEP_NAME, cancellation)?;
+    let cache_dir = shell_quote(SCCACHE_CACHE_DIR);
+    let script = if let Some(user) = &config.install_rustup_for_user {
+        info!(
+            host = %target.host,
+            dir = SCCACHE_CACHE_DIR,
+            user = %user,
+            "ensuring sccache cache directory for user"
+        );
+        let owner = shell_quote(&format!("{user}:{user}"));
+        format!("mkdir -p {cache_dir} && chown -R {owner} {cache_dir}")
+    } else {
+        info!(
+            host = %target.host,
+            dir = SCCACHE_CACHE_DIR,
+            "ensuring shared sccache cache directory"
+        );
+        format!("mkdir -p {cache_dir} && chmod 1777 {cache_dir}")
+    };
+    service.execute_checked(
+        STEP_NAME,
+        host,
+        &privileged_command(use_sudo, &script),
+        target.max_error_stderr_bytes,
+    )?;
     Ok(())
 }
 
