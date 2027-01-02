@@ -67,6 +67,7 @@ mod textarea;
 mod theme_contrast;
 mod time_field;
 mod toggle;
+mod toolbar;
 mod toolbar_menu;
 mod tooltip;
 mod tree;

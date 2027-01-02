@@ -1346,3 +1346,99 @@ fn prereqs_compat_flag_sets_sticky_sccache_dir_when_no_rustup_user_is_set() {
             && c.command.contains("chmod 1777 '/var/cache/ewe-sccache'")
     }));
 }
+
+#[test]
+fn prereqs_persists_unprivileged_userns_sysctl_by_default_and_skips_when_disabled() {
+    let default_cfg = HostPrereqsConfig::default();
+    assert!(default_cfg.allow_unprivileged_userns);
+
+    let minimal_json = r#"{
+        "configure_kvm_udev": true,
+        "kvm_udev_rule_path": "/etc/udev/rules.d/99-kvm4all.rules",
+        "require_kvm": true,
+        "require_tun": true,
+        "apt_packages": [],
+        "install_docker": false,
+        "enable_unattended_upgrades": false
+    }"#;
+    let deserialized: HostPrereqsConfig =
+        serde_json::from_str(minimal_json).expect("deserialize HostPrereqsConfig");
+    assert!(
+        deserialized.allow_unprivileged_userns,
+        "allow_unprivileged_userns must default to true in serde"
+    );
+
+    // 1. Default prereqs writes /etc/sysctl.d/99-ewe-userns.conf and runs sysctl -w.
+    let enabled_backend = MockSshBackend::new(|host, _| ok_result(host, ""));
+    let enabled_ctx = Ctx::host();
+    enabled_ctx.store(BaremetalSshService::new(enabled_backend.clone()));
+    let target = BaremetalTarget::new("203.0.113.89");
+    let enabled_cfg = HostPrereqsConfig::default()
+        .with_configure_kvm_udev(false)
+        .with_require_kvm(false)
+        .with_require_tun(false)
+        .with_apt_packages(Vec::new())
+        .with_install_docker(false)
+        .with_enable_unattended_upgrades(false)
+        .with_install_build_toolchain(false);
+
+    futures_lite::future::block_on(prereqs::run(
+        &enabled_ctx,
+        &target,
+        &enabled_cfg,
+        &Cancellation::new(),
+    ))
+    .expect("prereqs with default allow_unprivileged_userns succeeds");
+
+    let enabled_calls = enabled_backend.calls();
+    let idx_write_sysctl = find_call(
+        &enabled_calls,
+        |c| {
+            c.command.contains(prereqs::USERNS_SYSCTL_PATH)
+                && c.command.contains("kernel.apparmor_restrict_unprivileged_userns = 0")
+                && c.command.contains("kernel.unprivileged_userns_clone = 1")
+                && c.command.contains("chmod 644 '/etc/sysctl.d/99-ewe-userns.conf'")
+        },
+        "write /etc/sysctl.d/99-ewe-userns.conf",
+    );
+    let idx_sysctl_apparmor = find_call(
+        &enabled_calls,
+        |c| c.command == "sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true",
+        "sysctl -w apparmor_restrict_unprivileged_userns",
+    );
+    let idx_sysctl_clone = find_call(
+        &enabled_calls,
+        |c| c.command == "sysctl -w kernel.unprivileged_userns_clone=1 || true",
+        "sysctl -w unprivileged_userns_clone",
+    );
+    assert!(idx_write_sysctl < idx_sysctl_apparmor);
+    assert!(idx_write_sysctl < idx_sysctl_clone);
+
+    // 2. Opting out via with_allow_unprivileged_userns(false) skips both the file and sysctl -w.
+    let disabled_backend = MockSshBackend::new(|host, _| ok_result(host, ""));
+    let disabled_ctx = Ctx::host();
+    disabled_ctx.store(BaremetalSshService::new(disabled_backend.clone()));
+    let disabled_cfg = enabled_cfg.with_allow_unprivileged_userns(false);
+
+    futures_lite::future::block_on(prereqs::run(
+        &disabled_ctx,
+        &target,
+        &disabled_cfg,
+        &Cancellation::new(),
+    ))
+    .expect("prereqs with allow_unprivileged_userns=false succeeds");
+
+    let disabled_calls = disabled_backend.calls();
+    assert!(
+        !disabled_calls
+            .iter()
+            .any(|c| c.command.contains(prereqs::USERNS_SYSCTL_PATH)),
+        "must skip writing /etc/sysctl.d/99-ewe-userns.conf when allow_unprivileged_userns=false"
+    );
+    assert!(
+        !disabled_calls
+            .iter()
+            .any(|c| c.command.contains("sysctl -w")),
+        "must skip sysctl -w commands when allow_unprivileged_userns=false"
+    );
+}

@@ -33,7 +33,7 @@ private func textFrame(_ sequence: UInt64, _ label: String, node: UInt32 = 42, a
   func trigger(reference: String, event: EventInput) async throws -> Data? {
     events.append(event)
     invoked?()
-    if fail { throw URLError(.badServerResponse) }
+    if fail { throw CocoaError(.coderInvalidValue) }
     return nil
   }
 }

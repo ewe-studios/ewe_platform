@@ -1377,8 +1377,8 @@ extension View {
       let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
       let tintBg =
         colorScheme == .dark
-        ? (EweTheme.color("#252528") ?? Color(uiColor: .secondarySystemGroupedBackground)).opacity(0.94)
-        : (EweTheme.color("#FAF9FB") ?? Color(uiColor: .secondarySystemGroupedBackground)).opacity(0.94)
+        ? (EweTheme.color("#252528") ?? Color.gray.opacity(0.2)).opacity(0.94)
+        : (EweTheme.color("#FAF9FB") ?? Color.white).opacity(0.94)
       let edgeColor = colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.05)
       ViewThatFits(in: .vertical) {
         panel.fixedSize(horizontal: false, vertical: true)
@@ -1476,7 +1476,7 @@ extension View {
     }
     let hairline =
       EweTheme.color(colorScheme == .dark ? "#38383A" : "#E5E5EA")
-      ?? Color(uiColor: .separator)
+      ?? Color.secondary.opacity(0.3)
     let bodyStack = ZStack(alignment: .topLeading) {
       Color.clear
         .frame(width: 1, height: 1)
@@ -1726,7 +1726,7 @@ extension View {
       ZStack(alignment: stackAlignment) {
       if !hasNoOverlay {
         Color.black.opacity(0.32)
-          .ignoresSafeArea(edges: .bottom)
+          .ignoresSafeArea(.container)
           .contentShape(Rectangle())
           .onTapGesture(perform: dismiss)
           .accessibilityIdentifier("ewe-modal-backdrop")

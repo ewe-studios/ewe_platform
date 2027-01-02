@@ -177,7 +177,6 @@
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
           .padding(pagePadding)
         }
-        .eweLayerHost()
         .navigationTitle(title?.text ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -233,6 +232,7 @@
           }
         }
       }
+      .eweLayerHost()
     }
   }
 
@@ -401,6 +401,36 @@
         (node.props[.utilityClasses]?.description ?? "")
           .split(whereSeparator: { $0.isWhitespace })
           .map(String.init))
+      let isNativeSegmented =
+        containerClasses.isEmpty
+        && items.allSatisfy { $0.classes.isEmpty && !$0.isRich }
+      if isNativeSegmented {
+        Picker(node.label, selection: Binding(
+          get: { options.first(where: \.isChecked)?.id },
+          set: { id in
+            if let action = options.first(where: { $0.id == id }), action.isEnabled {
+              screen.sendTap(action)
+            }
+          }
+        )) {
+          ForEach(options, id: \.identity) { option in
+            Text(option.text ?? "").accessibilityLabel(option.label)
+              .modifier(EweNodeStyle(theme: screen.theme, node: option))
+              .tag(Optional(option.id))
+              .disabled(!option.isEnabled)
+          }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .disabled(!node.isEnabled)
+        .accessibilityIdentifier(node.props[.id]?.description ?? "ewe-node-\(node.id)")
+      } else {
+        styledTabStrip(items: items, containerClasses: containerClasses)
+      }
+    }
+
+    @ViewBuilder
+    private func styledTabStrip(items: [TabItem], containerClasses: Set<String>) -> some View {
       let visualStyle = resolveVisualStyle(containerClasses: containerClasses, items: items)
       let scrollable = shouldUseScrollable(containerClasses: containerClasses, items: items)
       let selectedScrollId = items.first(where: \.isSelected)?.scrollId

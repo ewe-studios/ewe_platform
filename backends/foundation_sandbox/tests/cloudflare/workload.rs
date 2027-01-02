@@ -1041,3 +1041,240 @@ fn failed_transfer_keeps_the_receipt_identifier_reserved() {
             .is_err());
     });
 }
+
+#[test]
+fn worker_activation_rejects_mismatched_destination_and_reserved_prefixes() {
+    use foundation_sandbox::shared::cloudflare::workload::{
+        verify_worker_activation, WorkerCandidate,
+    };
+    use foundation_sandbox::shared::ids::SandboxId;
+    use foundation_sandbox::shared::personal_host::PersonalHostKey;
+    use foundation_sandbox::shared::worker_workload::{
+        WorkerPublication, WorkerPublicationDestination,
+    };
+
+    let host = PersonalHostKey::new(&"a".repeat(32), "owner@example.test", "dev").unwrap();
+    let plane = format!("ewe-ph-{}", &host.digest()[..56]);
+    let project = HostIdentity::new(
+        Sha256::new()
+            .chain_update(host.account())
+            .chain_update([0])
+            .chain_update(&plane)
+            .finalize()
+            .into(),
+    );
+    let endpoint = format!("https://{plane}.example.workers.dev");
+    let receipt: SandboxId = "0123456789ab".parse().unwrap();
+
+    // Reserved prefixes must be rejected when constructing destinations.
+    for reserved in [
+        format!("ewe-ph-{}", &host.digest()[..56]),
+        "ewe-wl-0123456789abcdef".to_string(),
+    ] {
+        assert!(
+            WorkerPublicationDestination::for_receipt_with_name(
+                &host,
+                &project,
+                &endpoint,
+                &receipt,
+                Some(&reserved),
+            )
+            .is_err(),
+            "expected reserved script prefix to be rejected: {reserved}"
+        );
+    }
+
+    let expected_named = WorkerPublicationDestination::for_receipt_with_name(
+        &host,
+        &project,
+        &endpoint,
+        &receipt,
+        Some("my-app"),
+    )
+    .unwrap();
+    let forged_other_name = WorkerPublicationDestination::for_receipt_with_name(
+        &host,
+        &project,
+        &endpoint,
+        &receipt,
+        Some("other-app"),
+    )
+    .unwrap();
+    let caller = WorkloadOwner::from_bearer(project.clone(), &Secret::new("caller"));
+    let candidate = WorkerCandidate {
+        project: project.clone(),
+        receipt: receipt.clone(),
+        name: "app".parse().unwrap(),
+        previous: None,
+        script_name: Some("my-app".into()),
+        publication: None,
+    };
+    let matching_pub = WorkerPublication {
+        deployment: "dep-1".into(),
+        address: expected_named.address.clone(),
+    };
+    let forged_pub = WorkerPublication {
+        deployment: "dep-1".into(),
+        address: forged_other_name.address.clone(),
+    };
+
+    // Exact match passes.
+    verify_worker_activation(
+        &candidate,
+        &caller,
+        &receipt,
+        &expected_named,
+        Some(&expected_named),
+        &matching_pub,
+    )
+    .expect("matching destination and publication pass");
+
+    // Tampered receipt destination (e.g. swapped script name) is rejected even when
+    // publication.address matches the tampered destination.
+    assert!(matches!(
+        verify_worker_activation(
+            &candidate,
+            &caller,
+            &receipt,
+            &expected_named,
+            Some(&forged_other_name),
+            &forged_pub,
+        ),
+        Err(error) if matches!(error.current_context(), SandboxError::Unauthorized)
+    ));
+
+    // Missing destination is rejected.
+    assert!(matches!(
+        verify_worker_activation(
+            &candidate,
+            &caller,
+            &receipt,
+            &expected_named,
+            None,
+            &matching_pub,
+        ),
+        Err(error) if matches!(error.current_context(), SandboxError::Unauthorized)
+    ));
+}
+
+#[test]
+fn in_place_name_redeploy_retires_superseded_row_without_deleting_live_script() {
+    use foundation_sandbox::shared::cloudflare::workload::{
+        classify_worker_cleanup_reservation, WorkerCleanupDisposition,
+    };
+    use foundation_sandbox::shared::ids::SandboxId;
+    use foundation_sandbox::shared::personal_host::PersonalHostKey;
+    use foundation_sandbox::shared::worker_workload::WorkerPublicationDestination;
+    use std::collections::BTreeSet;
+
+    let active_scripts = BTreeSet::from(["my-app".to_string()]);
+
+    // Selected generation is skipped.
+    assert_eq!(
+        classify_worker_cleanup_reservation(true, false, "my-app", &active_scripts),
+        WorkerCleanupDisposition::SkipSelected
+    );
+    // Superseded generation sharing the live NAME script must retire only its DO row.
+    assert_eq!(
+        classify_worker_cleanup_reservation(false, true, "my-app", &active_scripts),
+        WorkerCleanupDisposition::RetireSupersededInPlace
+    );
+    // Retired generation with a different script is a Cloudflare deletion candidate.
+    assert_eq!(
+        classify_worker_cleanup_reservation(false, true, "old-app", &active_scripts),
+        WorkerCleanupDisposition::Candidate
+    );
+    assert_eq!(
+        classify_worker_cleanup_reservation(false, true, "ewe-wl-abcdef", &active_scripts),
+        WorkerCleanupDisposition::Candidate
+    );
+    // Unretired generation stays pending.
+    assert_eq!(
+        classify_worker_cleanup_reservation(false, false, "my-app", &active_scripts),
+        WorkerCleanupDisposition::Pending
+    );
+
+    // Verify NAME-based address & cleanup destination helpers accept same-plane NAME workers
+    // and reject foreign planes or reserved prefixes.
+    let host = PersonalHostKey::new(&"a".repeat(32), "owner@example.test", "dev").unwrap();
+    let plane = format!("ewe-ph-{}", &host.digest()[..56]);
+    let project = HostIdentity::new(
+        Sha256::new()
+            .chain_update(host.account())
+            .chain_update([0])
+            .chain_update(&plane)
+            .finalize()
+            .into(),
+    );
+    let endpoint = format!("https://{plane}.example.workers.dev");
+    let receipt: SandboxId = "0123456789ab".parse().unwrap();
+
+    let named_dest = WorkerPublicationDestination::for_receipt_with_name(
+        &host,
+        &project,
+        &endpoint,
+        &receipt,
+        Some("my-app"),
+    )
+    .unwrap();
+    assert_eq!(
+        WorkerPublicationDestination::script_name_for_address(
+            &host,
+            &project,
+            &endpoint,
+            &receipt,
+            &named_dest.address,
+        )
+        .unwrap(),
+        Some("my-app".to_string())
+    );
+    assert_eq!(
+        WorkerPublicationDestination::verify_cleanup_destination(
+            &host,
+            &project,
+            &endpoint,
+            &receipt,
+            &named_dest,
+            Some("my-app"),
+        )
+        .unwrap(),
+        Some("my-app".to_string())
+    );
+    // Reserved control-plane address is rejected.
+    assert!(WorkerPublicationDestination::script_name_for_address(
+        &host,
+        &project,
+        &endpoint,
+        &receipt,
+        &endpoint,
+    )
+    .is_err());
+    // Foreign plane receipt-derived destination is rejected.
+    let foreign_host = PersonalHostKey::new(&"a".repeat(32), "other@example.test", "dev").unwrap();
+    let foreign_plane = format!("ewe-ph-{}", &foreign_host.digest()[..56]);
+    let foreign_project = HostIdentity::new(
+        Sha256::new()
+            .chain_update(foreign_host.account())
+            .chain_update([0])
+            .chain_update(&foreign_plane)
+            .finalize()
+            .into(),
+    );
+    let foreign_endpoint = format!("https://{foreign_plane}.example.workers.dev");
+    let foreign_dest = WorkerPublicationDestination::for_receipt(
+        &foreign_host,
+        &foreign_project,
+        &foreign_endpoint,
+        &receipt,
+    )
+    .unwrap();
+    assert!(WorkerPublicationDestination::verify_cleanup_destination(
+        &host,
+        &project,
+        &endpoint,
+        &receipt,
+        &foreign_dest,
+        None,
+    )
+    .is_err());
+}

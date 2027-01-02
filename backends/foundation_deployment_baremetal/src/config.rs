@@ -589,6 +589,10 @@ pub struct HostPrereqsConfig {
     /// Install the Kernel-based Virtual Machine (KVM) udev rule when `true`.
     /// Defaults to `true`.
     pub configure_kvm_udev: bool,
+    /// Persist system control (`sysctl`) settings for unprivileged user namespaces when `true`.
+    /// Defaults to `true`.
+    #[serde(default = "default_true")]
+    pub allow_unprivileged_userns: bool,
     /// Path to the managed KVM udev rules file.
     /// Defaults to `"/etc/udev/rules.d/99-kvm4all.rules"`.
     pub kvm_udev_rule_path: String,
@@ -650,6 +654,10 @@ pub const DEFAULT_BUILD_TOOLCHAIN_PACKAGES: &[&str] = &[
     "sccache",
 ];
 
+const fn default_true() -> bool {
+    true
+}
+
 const fn default_install_build_toolchain() -> bool {
     true
 }
@@ -669,6 +677,7 @@ impl Default for HostPrereqsConfig {
     fn default() -> Self {
         Self {
             configure_kvm_udev: true,
+            allow_unprivileged_userns: true,
             kvm_udev_rule_path: "/etc/udev/rules.d/99-kvm4all.rules".to_owned(),
             kvm_udev_mode: default_kvm_udev_mode(),
             require_kvm: true,
@@ -692,6 +701,13 @@ impl HostPrereqsConfig {
     #[must_use]
     pub fn with_configure_kvm_udev(mut self, enabled: bool) -> Self {
         self.configure_kvm_udev = enabled;
+        self
+    }
+
+    /// Enable or disable persistent unprivileged user namespace `sysctl` setup.
+    #[must_use]
+    pub fn with_allow_unprivileged_userns(mut self, enabled: bool) -> Self {
+        self.allow_unprivileged_userns = enabled;
         self
     }
 

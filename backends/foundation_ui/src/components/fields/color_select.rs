@@ -575,6 +575,12 @@ pub struct ColorSelectOptions {
     pub attach_state: bool,
     /// Enable trigger activation when true.
     pub enabled: bool,
+    /// Optional utility classes appended to the outer trigger wrapper.
+    pub wrap_class: Option<Cow<'static, str>>,
+    /// Optional utility classes appended to the trigger button.
+    pub trigger_class: Option<Cow<'static, str>>,
+    /// Optional utility classes appended to the trigger value text.
+    pub value_class: Option<Cow<'static, str>>,
 }
 
 impl Default for ColorSelectOptions {
@@ -585,6 +591,9 @@ impl Default for ColorSelectOptions {
             caret_asset: "/explorer-media/chevron-down.svg".into(),
             attach_state: false,
             enabled: true,
+            wrap_class: None,
+            trigger_class: None,
+            value_class: None,
         }
     }
 }
@@ -789,10 +798,18 @@ impl ColorSelect {
             || options.placeholder.clone(),
             |color| color.to_uppercase_hex_with_alpha(self.opacity()).into(),
         );
-        let value_class = if committed.is_some() {
+        let base_value_class = if committed.is_some() {
             "kit-combo-label picker-value"
         } else {
             "picker-help picker-value"
+        };
+        let value_class = match options
+            .value_class
+            .as_deref()
+            .filter(|extra| !extra.is_empty())
+        {
+            Some(extra) => format!("{base_value_class} {extra}"),
+            None => String::from(base_value_class),
         };
         let value_node = labeled_text(format!("{id}-value"), label.clone(), value_class);
         let side = options.size.swatch_side();
@@ -831,15 +848,46 @@ impl ColorSelect {
         );
         face.children.extend([swatch, value_node, caret]);
 
-        let mut trigger = Button::new(id, label.clone(), action)
-            .with_utility_classes(format!("picker-field picker-height-{height} center-face"));
+        let trigger_classes = match options
+            .trigger_class
+            .as_deref()
+            .filter(|extra| !extra.is_empty())
+        {
+            Some(extra) => format!("picker-field picker-height-{height} center-face {extra}"),
+            None => format!("picker-field picker-height-{height} center-face"),
+        };
+        let mut trigger =
+            Button::new(id, label.clone(), action).with_utility_classes(trigger_classes);
         if committed.is_some() {
             trigger = trigger.with_value(label);
         }
         if options.attach_state {
             trigger = trigger.with_action_state();
         }
-        trigger.render_with_content(face, options.enabled)
+        let mut rendered = trigger.render_with_content(face, options.enabled);
+        if let Some(extra) = options
+            .wrap_class
+            .as_deref()
+            .filter(|extra| !extra.is_empty())
+        {
+            if let Some((_, value)) = rendered
+                .attributes
+                .iter_mut()
+                .find(|(name, _)| name.name() == Some("class"))
+            {
+                let current = value.as_ref();
+                *value = if current.is_empty() {
+                    extra.to_owned().into()
+                } else {
+                    format!("{current} {extra}").into()
+                };
+            } else {
+                rendered
+                    .attributes
+                    .push(("class".into(), extra.to_owned().into()));
+            }
+        }
+        rendered
     }
 
     /// Render the swatch card with title, help text, square trigger, and color sample footer.
@@ -1228,12 +1276,15 @@ pub(super) fn render_color_panel(
         } else {
             String::from("picker-hex input-uppercase-ascii")
         };
-        let input = TextInput::new(format!("{}-hex", config.prefix), config.hex_label.clone())
+        let mut input = TextInput::new(format!("{}-hex", config.prefix), config.hex_label.clone())
             .with_local_selection()
             .with_change(config.action.clone())
             .with_submit(config.action.clone())
-            .with_utility_classes(hex_classes)
-            .render(draft.to_owned());
+            .with_utility_classes(hex_classes);
+        if config.attach_state {
+            input = input.with_action_state();
+        }
+        let input = input.render(draft.to_owned());
         let mut footer = Html::view_element(
             "Stack",
             vec![
@@ -1386,7 +1437,11 @@ fn parse_hex_six(digits: &str) -> Option<RgbColor> {
     RgbColor::parse(digits)
 }
 
-fn labeled_text(id: impl Into<HtmlText>, label: impl Into<HtmlText>, class: &'static str) -> Html {
+fn labeled_text(
+    id: impl Into<HtmlText>,
+    label: impl Into<HtmlText>,
+    class: impl Into<HtmlText>,
+) -> Html {
     let mut node = Html::view_element(
         "Text",
         vec![("id".into(), id.into()), ("class".into(), class.into())],

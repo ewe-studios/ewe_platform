@@ -24,7 +24,9 @@ use foundation_auth::manage_company_members::{EmailAddress, Invitation, Invitati
 use foundation_auth::ownership::{
     OwnershipConfig, OwnershipService, SetupState, SqlOwnershipService, UserId,
 };
-use foundation_auth::server::services::tenant_cedar::{is_super_admin, load_tenant_status};
+use foundation_auth::server::services::tenant_cedar::{
+    is_super_admin, is_tenant_action_allowed, load_tenant_status,
+};
 use foundation_db::{DataValue, QueryStore};
 use futures_lite::StreamExt;
 
@@ -3639,5 +3641,64 @@ async fn has_delegated_scope_for_returns_false_for_inactive_user_and_suspended_t
     assert!(
         !driver.has_scope_for(&sam, &beta).await,
         "inactive user must return false for has_delegated_scope_for"
+    );
+}
+
+#[valtron::test]
+async fn local_cedar_forbid_rules_survive_appoint_and_transfer_tenant_owner() {
+    let mut driver = DelegatedAdminProtocolDriver::setup(next_seed()).await;
+    let acme = driver.acme();
+    let sa = driver.super_admin_user();
+    let lee = driver.seed_lee_in_acme(Role::OrdinaryMember).await;
+    let alex = driver.seed_alex_in_acme(Role::OrdinaryMember).await;
+
+    let forbid_rule = format!(
+        "forbid(principal, action == Action::\"invite_member\", resource == Tenant::\"{}\");",
+        acme.as_str()
+    );
+    driver
+        .service()
+        .set_tenant_local_rules(&acme, &sa, &forbid_rule)
+        .await
+        .expect("set local Cedar forbid rule");
+
+    // Appoint Lee as TenantOwner and verify the local Cedar forbid rule survives.
+    driver
+        .inner
+        .appoint_owner(&driver.inner.super_admin, &acme, &lee)
+        .await
+        .expect("appoint lee as tenant owner");
+
+    assert!(
+        is_tenant_action_allowed(driver.inner.store.as_ref(), &acme, &lee, "tenant_owner")
+            .await
+            .expect("evaluate tenant_owner for lee"),
+        "appointed owner must hold tenant_owner permission"
+    );
+    assert!(
+        !is_tenant_action_allowed(driver.inner.store.as_ref(), &acme, &lee, "invite_member")
+            .await
+            .expect("evaluate invite_member for lee"),
+        "local Cedar forbid rule must survive appoint_tenant_owner"
+    );
+
+    // Transfer TenantOwner from Lee to Alex and verify the local Cedar forbid rule still survives.
+    driver
+        .inner
+        .transfer_owner(&driver.inner.super_admin, &acme, &lee, &alex)
+        .await
+        .expect("transfer tenant owner from lee to alex");
+
+    assert!(
+        is_tenant_action_allowed(driver.inner.store.as_ref(), &acme, &alex, "tenant_owner")
+            .await
+            .expect("evaluate tenant_owner for alex"),
+        "new owner must hold tenant_owner permission"
+    );
+    assert!(
+        !is_tenant_action_allowed(driver.inner.store.as_ref(), &acme, &alex, "invite_member")
+            .await
+            .expect("evaluate invite_member for alex"),
+        "local Cedar forbid rule must survive transfer_tenant_owner"
     );
 }

@@ -451,6 +451,7 @@ pub struct Select {
     plain_trigger_when_selected: bool,
     trigger_class: Cow<'static, str>,
     disabled_trigger_class: Cow<'static, str>,
+    trigger_face_class: Option<Cow<'static, str>>,
     clear_button: Option<SelectClearButton>,
     dismiss_button: Option<SelectDismissButton>,
     attach_state: bool,
@@ -494,6 +495,7 @@ impl Select {
             plain_trigger_when_selected: false,
             trigger_class: Cow::Borrowed("select-choice"),
             disabled_trigger_class: Cow::Borrowed("select-choice select-choice-muted"),
+            trigger_face_class: None,
             clear_button: None,
             dismiss_button: None,
             attach_state: false,
@@ -692,6 +694,13 @@ impl Select {
         self
     }
 
+    /// Append utility classes to the trigger content face container.
+    #[must_use]
+    pub fn with_trigger_face_class(mut self, class: impl Into<Cow<'static, str>>) -> Self {
+        self.trigger_face_class = Some(class.into());
+        self
+    }
+
     /// Render a clear button next to the select when an option is selected.
     #[must_use]
     pub fn with_clear_button(mut self, clear_button: SelectClearButton) -> Self {
@@ -877,13 +886,21 @@ impl Select {
             text: Some(face_title.into()),
             ..Html::new()
         });
+        let face_class = match self
+            .trigger_face_class
+            .as_deref()
+            .filter(|extra| !extra.is_empty())
+        {
+            Some(extra) => format!("kit-combo-face {extra}"),
+            None => String::from("kit-combo-face"),
+        };
         let mut face = Html::view_element(
             "Stack",
             vec![
                 ("axis".into(), "horizontal".into()),
                 ("align".into(), "center".into()),
                 ("spacing".into(), "4".into()),
-                ("class".into(), "kit-combo-face".into()),
+                ("class".into(), face_class.into()),
             ],
             false,
         );

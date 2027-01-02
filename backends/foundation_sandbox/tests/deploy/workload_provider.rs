@@ -366,6 +366,7 @@ fn named_publication_verifies_the_candidate_and_uses_scoped_cleanup() {
                     &endpoint,
                     &receipt,
                     &forged,
+                    None,
                     Secret::new(TOKEN)
                 )
                 .await,
@@ -402,6 +403,7 @@ fn named_publication_verifies_the_candidate_and_uses_scoped_cleanup() {
                     &endpoint,
                     &receipt,
                     &destination,
+                    None,
                     Secret::new(TOKEN)
                 )
                 .await,
@@ -498,6 +500,7 @@ fn named_publication_verifies_the_candidate_and_uses_scoped_cleanup() {
                     &endpoint,
                     &receipt,
                     &destination,
+                    None,
                     Secret::new(TOKEN),
                 )
                 .await
@@ -781,6 +784,7 @@ fn publish_with_options_binds_vars_secrets_and_scoped_cloudflare_access() {
                 &endpoint,
                 &receipt,
                 &destination,
+                None,
                 Secret::new(TOKEN),
             )
             .await
@@ -833,18 +837,28 @@ ENV EMAIL_FROM=auth@ewetumo.com\n"
         let receipt_destination =
             WorkerPublicationDestination::for_receipt(&host, &project, &endpoint, &receipt)
                 .unwrap();
+        let named_destination = WorkerPublicationDestination::for_receipt_with_name(
+            &host,
+            &project,
+            &endpoint,
+            &receipt,
+            Some("cf-multitenant-auth-app"),
+        )
+        .unwrap();
 
+        let target = WorkerPublicationTarget {
+            project: project.clone(),
+            tool: WorkerBase::Ewe(version.into()),
+            name: "auth".parse().unwrap(),
+        };
+        let limits = foundation_sandbox::shared::limits::SandboxLimits::default();
         let prepared = foundation_sandbox::project_deploy::workload_build::build_project_worker(
             &ctx,
             Arc::new(BuildFixture),
             &project_dir,
             &staging_dir,
-            WorkerPublicationTarget {
-                project: project.clone(),
-                tool: WorkerBase::Ewe(version.into()),
-                name: "auth".parse().unwrap(),
-            },
-            foundation_sandbox::shared::limits::SandboxLimits::default(),
+            target,
+            limits,
         )
         .await
         .expect("build_project_worker prepares explicit NAME recipe");
@@ -853,21 +867,23 @@ ENV EMAIL_FROM=auth@ewetumo.com\n"
             Some("cf-multitenant-auth-app")
         );
 
+        let opts = WorkerPublishOptions::default();
+        let mismatch = deployer
+            .publish_with_options(
+                &ctx, &host, &endpoint, &receipt, &receipt_destination,
+                &prepared.manifest, &prepared.modules, Secret::new(TOKEN), &opts,
+            )
+            .await;
+        assert!(matches!(mismatch, Err(DeployError::InvalidPlan { .. })));
+
         let account = format!("/client/v4/accounts/{ACCOUNT}/workers");
         let script = format!("{account}/scripts/cf-multitenant-auth-app");
         provider.expect_publication(&account, &script, "first");
 
         let publication = deployer
             .publish_with_options(
-                &ctx,
-                &host,
-                &endpoint,
-                &receipt,
-                &receipt_destination,
-                &prepared.manifest,
-                &prepared.modules,
-                Secret::new(TOKEN),
-                &WorkerPublishOptions::default(),
+                &ctx, &host, &endpoint, &receipt, &named_destination,
+                &prepared.manifest, &prepared.modules, Secret::new(TOKEN), &opts,
             )
             .await
             .expect("publish_with_options publishes to the explicit NAME script");
@@ -876,6 +892,102 @@ ENV EMAIL_FROM=auth@ewetumo.com\n"
             publication.address,
             "https://cf-multitenant-auth-app.example.workers.dev"
         );
+        provider.assert_idle();
+    });
+}
+
+#[test]
+fn resume_route_and_cleanup_support_explicit_name_worker() {
+    let _pool = foundation_core::valtron::initialize_pool(64, Some(2));
+    block_on_future(async {
+        let provider = Arc::new(Provider::default());
+        let deployer =
+            WorkerWorkloadDeployer::new(provider.clone(), WranglerOutputLimits::default());
+        let host = PersonalHostKey::new(ACCOUNT, "owner@example.com", "dev").unwrap();
+        let plane = format!("ewe-ph-{}", &host.digest()[..56]);
+        let project = HostIdentity::new(
+            Sha256::new()
+                .chain_update(ACCOUNT)
+                .chain_update([0])
+                .chain_update(&plane)
+                .finalize()
+                .into(),
+        );
+        let endpoint = format!("https://{plane}.example.workers.dev");
+        let receipt: SandboxId = "0123456789ef".parse().unwrap();
+        let named_destination = WorkerPublicationDestination::for_receipt_with_name(
+            &host,
+            &project,
+            &endpoint,
+            &receipt,
+            Some("cf-multitenant-auth-app"),
+        )
+        .unwrap();
+        let publication = foundation_sandbox::shared::worker_workload::WorkerPublication {
+            deployment: "first".into(),
+            address: named_destination.address.clone(),
+        };
+
+        let account = format!("/client/v4/accounts/{ACCOUNT}/workers");
+        let script = format!("{account}/scripts/cf-multitenant-auth-app");
+        let active = deployment_body("first");
+        for (method, path, body) in [
+            ("GET", format!("{account}/subdomain"), r#"{"subdomain":"example"}"#),
+            ("GET", format!("{account}/subdomain"), r#"{"subdomain":"example"}"#),
+            ("GET", format!("{script}/deployments"), active.as_str()),
+            ("GET", format!("{account}/subdomain"), r#"{"subdomain":"example"}"#),
+            (
+                "GET",
+                format!("{script}/subdomain"),
+                r#"{"enabled":false,"previews_enabled":false}"#,
+            ),
+            (
+                "POST",
+                format!("{script}/subdomain"),
+                r#"{"enabled":true,"previews_enabled":false}"#,
+            ),
+            ("GET", format!("{script}/deployments"), active.as_str()),
+        ] {
+            provider.expect(format!("{method} {path}"), Status::OK, body);
+        }
+        deployer
+            .resume_route(
+                &host,
+                &project,
+                &endpoint,
+                &receipt,
+                &named_destination,
+                Some("cf-multitenant-auth-app"),
+                &publication,
+                Secret::new(TOKEN),
+            )
+            .await
+            .expect("resume_route succeeds for explicit NAME Worker");
+
+        provider.expect(
+            format!("GET {account}/subdomain"),
+            Status::OK,
+            r#"{"subdomain":"example"}"#,
+        );
+        provider.expect(
+            format!("GET /client/v4/accounts/{ACCOUNT}/access/apps"),
+            Status::OK,
+            "[]",
+        );
+        provider.expect(format!("DELETE {script}"), Status::OK, "null");
+        deployer
+            .cleanup(
+                &host,
+                &project,
+                &endpoint,
+                &receipt,
+                &named_destination,
+                Some("cf-multitenant-auth-app"),
+                Secret::new(TOKEN),
+            )
+            .await
+            .expect("cleanup succeeds for explicit NAME Worker");
+
         provider.assert_idle();
     });
 }

@@ -293,6 +293,7 @@ const codeEditorWrappers = new WeakMap();
 const wiredRadioGroups = new WeakSet();
 const wiredTabStrips = new WeakSet();
 const wiredTimeFields = new WeakSet();
+const wiredToolbars = new WeakSet();
 const wiredCarouselViewports = new WeakSet();
 const carouselWheelState = new WeakMap();
 const CAROUSEL_WHEEL_QUIET_MS = 40;
@@ -1122,6 +1123,36 @@ function syncRadioGroups(doc) {
         next.click();
       });
     }
+  }
+}
+
+function syncToolbars(doc) {
+  if (!doc?.querySelectorAll) return;
+  for (const bar of doc.querySelectorAll('.ewe-toolbar[role="toolbar"]')) {
+    if (wiredToolbars.has(bar)) continue;
+    wiredToolbars.add(bar);
+    bar.addEventListener("keydown", event => {
+      if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target || !bar.contains(target) || target.closest(".popup-dropdown")) return;
+      if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") return;
+      const controls = Array.from(bar.querySelectorAll('button, input, [role="button"]')).filter(
+        el =>
+          !el.disabled &&
+          el.getAttribute("aria-disabled") !== "true" &&
+          !el.closest(".popup-dropdown"),
+      );
+      const index = controls.indexOf(target);
+      if (index < 0 || controls.length === 0) return;
+      event.preventDefault();
+      let nextIndex = index;
+      if (event.key === "ArrowRight") nextIndex = (index + 1) % controls.length;
+      else if (event.key === "ArrowLeft") nextIndex = (index - 1 + controls.length) % controls.length;
+      else if (event.key === "Home") nextIndex = 0;
+      else if (event.key === "End") nextIndex = controls.length - 1;
+      const next = controls[nextIndex];
+      if (next) next.focus({ preventScroll: true });
+    });
   }
 }
 
@@ -2971,6 +3002,7 @@ export class FrameApplicator {
       syncRadioGroups(this.document);
       syncTabStrips(this.document);
       syncTimeFields(this.document);
+      syncToolbars(this.document);
       syncCarouselViewports(this.document);
       syncAnchoredPopovers(this.document);
       syncCodeEditorsAndDiffs(this.document);

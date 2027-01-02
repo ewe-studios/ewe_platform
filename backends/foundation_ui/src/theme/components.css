@@ -820,9 +820,9 @@
   gap: 8px;
 }
 
-.gallery-shell .kit-combo-search,
-.gallery-shell .kit-combo-search:focus,
-.gallery-shell .kit-combo-search:focus-visible {
+.gallery-shell .kit-combo-search:not(.toolbar-combobox-search),
+.gallery-shell .kit-combo-search:not(.toolbar-combobox-search):focus,
+.gallery-shell .kit-combo-search:not(.toolbar-combobox-search):focus-visible {
   border: 0 !important;
   outline: none !important;
   box-shadow: none !important;
@@ -1481,10 +1481,66 @@ dialog.ewe-modal.sheet .sheet-body {
   overflow: hidden;
 }
 
-/* Form prefix trigger padding and XSmall input height overrides */
+/* Form prefix trigger, InputGroup popup overflow, color width, and Bio typography */
 .gallery-shell .select-size-md.kit-form-prefix-trigger,
 .gallery-shell .kit-form-prefix-trigger {
   padding-inline: 0;
+}
+
+.gallery-shell .kit-form-field-frame.input-group {
+  overflow: visible;
+}
+
+.gallery-shell .kit-form-field-frame .input-group-row {
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+.gallery-shell .kit-form-field-frame .input-group-control {
+  block-size: 100%;
+  min-block-size: 0;
+  height: 100%;
+  min-height: 0;
+}
+
+.gallery-shell .kit-form-field-frame .ewe-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  block-size: 100%;
+}
+
+.gallery-shell .kit-form-field-frame .ewe-select > .button-with-content {
+  display: inline-flex;
+  align-items: center;
+  block-size: 100%;
+}
+
+.gallery-shell .kit-form-field-frame .kit-form-picker-face {
+  align-items: center;
+  block-size: 100%;
+}
+
+.gallery-shell .kit-form-field-frame .select-popup {
+  z-index: 60;
+}
+
+.gallery-shell .kit-form-color-wrap,
+.gallery-shell .button-with-content:has(> .kit-form-color-trigger.button-with-content-trigger),
+.gallery-shell .picker-field.kit-form-color-trigger {
+  inline-size: 100%;
+  width: 100%;
+  max-width: 100%;
+}
+
+.gallery-shell .kit-form-input,
+.gallery-shell .kit-form-name-input,
+.gallery-shell .kit-form-bio {
+  font-family: inherit;
+}
+
+.gallery-shell .kit-form-bio {
+  line-height: 1.45;
 }
 
 .gallery-shell .kit-form-h-xs,
@@ -3323,4 +3379,103 @@ img.icon-tint[data-ewe-icon-mask] {
 :root[data-theme="light"] .gallery-shell.gallery-opposite .ewe-grid-placeholder {
   border-color: #71717a;
   background: rgb(63 63 70 / 0.19);
+}
+
+/* Toolbar container flex layout matching Desktop GPUI row axis. */
+.ewe-toolbar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.gallery-shell .toolbar-picker {
+  position: relative;
+}
+
+.gallery-shell .toolbar-picker-trigger,
+.gallery-shell .button-with-content:has(> .toolbar-picker-trigger.button-with-content-trigger) {
+  padding-top: 0;
+  padding-bottom: 0;
+  align-items: center;
+}
+
+.gallery-shell .toolbar-search-input {
+  padding-top: 0;
+  padding-bottom: 0;
+  height: 100%;
+  background: transparent;
+}
+
+.gallery-shell .toolbar-menu .toolbar-menu-option {
+  inline-size: 100%;
+  justify-content: flex-start;
+  text-align: start;
+}
+
+.gallery-shell .toolbar-menu-option.kit-combo-highlight {
+  background: #f5f5f5;
+}
+
+.gallery-shell .toolbar-combobox-search,
+.gallery-shell .toolbar-combobox-search:focus,
+.gallery-shell .toolbar-combobox-search:focus-visible {
+  border: 0;
+  border-bottom: 1px solid #e5e5e5;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  padding-inline: 8px;
+}
+
+.gallery-shell .toolbar-picker-label.kit-combo-muted {
+  color: #737373;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) .toolbar-combobox-search,
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) .toolbar-combobox-search:focus,
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) .toolbar-combobox-search:focus-visible {
+    border-bottom-color: #262626;
+  }
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) .toolbar-menu-option.kit-combo-highlight {
+    background: #262626;
+  }
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) .toolbar-picker-label.kit-combo-muted {
+    color: #a3a3a3;
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite .toolbar-combobox-search,
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite .toolbar-combobox-search:focus,
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite .toolbar-combobox-search:focus-visible {
+    border-bottom-color: #262626;
+  }
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite .toolbar-menu-option.kit-combo-highlight {
+    background: #262626;
+  }
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite .toolbar-picker-label.kit-combo-muted {
+    color: #a3a3a3;
+  }
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) .toolbar-combobox-search,
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) .toolbar-combobox-search:focus,
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) .toolbar-combobox-search:focus-visible,
+:root[data-theme="light"] .gallery-shell.gallery-opposite .toolbar-combobox-search,
+:root[data-theme="light"] .gallery-shell.gallery-opposite .toolbar-combobox-search:focus,
+:root[data-theme="light"] .gallery-shell.gallery-opposite .toolbar-combobox-search:focus-visible {
+  border-bottom-color: #262626;
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) .toolbar-menu-option.kit-combo-highlight,
+:root[data-theme="light"] .gallery-shell.gallery-opposite .toolbar-menu-option.kit-combo-highlight {
+  background: #262626;
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) .toolbar-picker-label.kit-combo-muted,
+:root[data-theme="light"] .gallery-shell.gallery-opposite .toolbar-picker-label.kit-combo-muted {
+  color: #a3a3a3;
 }

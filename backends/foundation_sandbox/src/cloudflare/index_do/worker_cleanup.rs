@@ -1,7 +1,10 @@
 //! Keeps publication cleanup authority in the same index as selection.
 
 use super::*;
-use crate::shared::cloudflare::workload::{WorkerCandidate, WorkloadOwner, WORKLOAD_OWNER_HEADER};
+use crate::shared::cloudflare::workload::{
+    classify_worker_cleanup_reservation, WorkerCandidate, WorkerCleanupDisposition, WorkloadOwner,
+    WORKLOAD_OWNER_HEADER,
+};
 use crate::shared::control::authorize;
 use crate::shared::control::history::{timestamp_ms, HistoryCall};
 use crate::shared::rpc::messages::Empty;
@@ -29,12 +32,16 @@ pub(super) enum Mutation {
 pub(super) struct Reservation {
     name: SlaveName,
     owner: WorkloadOwner,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    script_name: Option<String>,
     destination: WorkerPublicationDestination,
     retired: bool,
 }
 
+const RESERVATION_PREFIX: &str = "worker-publication:";
+
 fn prefix(name: &SlaveName) -> String {
-    format!("worker-publication:{name}:")
+    format!("{RESERVATION_PREFIX}{name}:")
 }
 
 pub(super) fn key(name: &SlaveName, id: &str) -> String {
@@ -87,16 +94,45 @@ impl SandboxIndexObject {
                     &self.env,
                     value.owner.project(),
                     &receipt,
-                    Some(value.destination.script.as_str())
-                        .filter(|script| !script.starts_with("ewe-wl-")),
+                    value.script_name.as_deref(),
                 )
                 .map_err(super::super::worker_error_from_sandbox)?;
                 let path = key(&value.name, receipt.as_str());
                 let rows = storage
                     .list_with_options(worker::ListOptions::new().prefix(&prefix(&value.name)))
                     .await?;
+                let script_conflict = if value.script_name.is_some() {
+                    let all_rows = storage
+                        .list_with_options(worker::ListOptions::new().prefix(RESERVATION_PREFIX))
+                        .await?;
+                    let mut conflict = false;
+                    let all_keys = all_rows.keys();
+                    loop {
+                        let entry = all_keys.next().map_err(|_| {
+                            worker::Error::RustError("cannot iterate worker reservations".into())
+                        })?;
+                        if entry.done() {
+                            break;
+                        }
+                        let row_key = entry.value().as_string().ok_or_else(|| {
+                            worker::Error::RustError("invalid worker reservation key".into())
+                        })?;
+                        let existing: Reservation =
+                            serde_wasm_bindgen::from_value(all_rows.get(&row_key.into()))?;
+                        if existing.destination.script == value.destination.script
+                            && (existing.name != value.name || existing.owner != value.owner)
+                        {
+                            conflict = true;
+                            break;
+                        }
+                    }
+                    conflict
+                } else {
+                    false
+                };
                 if value.retired
                     || value.destination != expected
+                    || script_conflict
                     || storage.get::<Reservation>(&path).await?.is_some()
                     || rows.size() as usize >= self.limits.max_workload_receipts
                 {
@@ -282,8 +318,7 @@ impl CleanupService {
             .await
             .map_err(|error| index_error(&error))?;
         let selected = records(&index).map_err(|error| index_error(&error))?;
-        let mut candidates = Vec::new();
-        let mut pending = Vec::new();
+        let mut entries = Vec::new();
         let keys = rows.keys();
         loop {
             let entry = keys.next().map_err(|_| SandboxError::StreamLost)?;
@@ -291,26 +326,55 @@ impl CleanupService {
                 break;
             }
             let path = entry.value().as_string().ok_or(SandboxError::StreamLost)?;
-            let id = path
+            let id: SandboxId = path
                 .strip_prefix(&prefix)
                 .ok_or(SandboxError::StreamLost)?
                 .parse()?;
-            let saved: Reservation = serde_wasm_bindgen::from_value(rows.get(&path.into()))
+            let saved: Reservation = serde_wasm_bindgen::from_value(rows.get(&path.clone().into()))
                 .map_err(|_| SandboxError::StreamLost)?;
-            if (canceled && input.abandon.as_ref() != Some(&id))
-                || saved.owner != self.owner
-                || is_selected(&selected, &input.name, &id)?
-            {
+            entries.push((path, id, saved));
+        }
+        let mut active_scripts = std::collections::BTreeSet::new();
+        for (_, id, saved) in &entries {
+            if is_selected(&selected, &input.name, id)? {
+                active_scripts.insert(saved.destination.script.clone());
+            }
+        }
+        let mut candidates = Vec::new();
+        let mut pending = Vec::new();
+        for (path, id, saved) in entries {
+            if (canceled && input.abandon.as_ref() != Some(&id)) || saved.owner != self.owner {
                 continue;
             }
-            let candidate = WorkerCleanupCandidate {
-                receipt: id,
-                destination: saved.destination,
-            };
-            if saved.retired {
-                candidates.push(candidate);
-            } else {
-                pending.push(candidate);
+            let is_active = is_selected(&selected, &input.name, &id)?;
+            match classify_worker_cleanup_reservation(
+                is_active,
+                saved.retired,
+                &saved.destination.script,
+                &active_scripts,
+            ) {
+                WorkerCleanupDisposition::SkipSelected => continue,
+                WorkerCleanupDisposition::RetireSupersededInPlace => {
+                    // Delete only the superseded DO reservation row; the live Cloudflare Worker
+                    // script is still served by the currently selected generation.
+                    self.storage
+                        .delete(&path)
+                        .await
+                        .map_err(|error| index_error(&error))?;
+                    continue;
+                }
+                WorkerCleanupDisposition::Candidate => {
+                    candidates.push(WorkerCleanupCandidate {
+                        receipt: id,
+                        destination: saved.destination,
+                    });
+                }
+                WorkerCleanupDisposition::Pending => {
+                    pending.push(WorkerCleanupCandidate {
+                        receipt: id,
+                        destination: saved.destination,
+                    });
+                }
             }
         }
         if !canceled {
@@ -431,6 +495,7 @@ impl WorkerSandboxIndex {
             Mutation::Reserve(Reservation {
                 name: candidate.name.clone(),
                 owner: owner.clone(),
+                script_name: candidate.script_name.clone(),
                 destination,
                 retired: false,
             }),
