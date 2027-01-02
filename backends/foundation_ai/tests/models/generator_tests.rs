@@ -455,12 +455,18 @@ fn parse_ai_gateway_falls_back_to_id_when_name_is_absent() {
 
 #[test]
 fn parse_ai_gateway_applies_context_and_token_defaults() {
-    // Missing limits must not become 0 — a 0 context window would make the
-    // model unusable rather than merely conservatively sized.
-    let body = r#"{"data":[{"id":"v/bare","tags":["tool-use"]}]}"#;
+    // Missing or zero limits must not become 0 — a 0 context window makes
+    // the model unusable rather than conservatively sized.
+    let body = r#"{"data":[
+        {"id":"v/bare","tags":["tool-use"]},
+        {"id":"v/zero","tags":["tool-use"],"context_window":0,"max_tokens":0}
+    ]}"#;
     let models = parse_ai_gateway_response(body, "test");
+    assert_eq!(models.len(), 2);
     assert_eq!(models[0].context_window, 4096);
     assert_eq!(models[0].max_tokens, 4096);
+    assert_eq!(models[1].context_window, 4096);
+    assert_eq!(models[1].max_tokens, 4096);
 }
 
 #[test]

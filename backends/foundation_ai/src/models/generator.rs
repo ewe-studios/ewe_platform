@@ -242,13 +242,19 @@ pub fn dev_cost(c: Option<&ModelsDevCost>) -> (f64, f64, f64, f64) {
 #[allow(clippy::cast_possible_truncation)]
 #[must_use]
 pub fn ctx(limit: Option<&ModelsDevLimit>, default: u32) -> u32 {
-    limit.and_then(|l| l.context).map_or(default, |v| v as u32)
+    limit
+        .and_then(|l| l.context)
+        .filter(|&v| v > 0)
+        .map_or(default, |v| v as u32)
 }
 
 #[allow(clippy::cast_possible_truncation)]
 #[must_use]
 pub fn max_tok(limit: Option<&ModelsDevLimit>, default: u32) -> u32 {
-    limit.and_then(|l| l.output).map_or(default, |v| v as u32)
+    limit
+        .and_then(|l| l.output)
+        .filter(|&v| v > 0)
+        .map_or(default, |v| v as u32)
 }
 
 #[must_use]
@@ -1356,10 +1362,11 @@ pub fn parse_openrouter_response(body: &str, _source: &'static str) -> Vec<Model
             reasoning,
             img,
             cost,
-            m.context_length.unwrap_or(4096) as u32,
+            m.context_length.filter(|&v| v > 0).unwrap_or(4096) as u32,
             m.top_provider
                 .as_ref()
                 .and_then(|t| t.max_completion_tokens)
+                .filter(|&v| v > 0)
                 .unwrap_or(4096) as u32,
         ));
     }
@@ -1403,8 +1410,8 @@ pub fn parse_ai_gateway_response(body: &str, _source: &'static str) -> Vec<Model
             tags.iter().any(|t| t == "reasoning"),
             tags.iter().any(|t| t == "vision"),
             cost,
-            m.context_window.unwrap_or(4096) as u32,
-            m.max_tokens.unwrap_or(4096) as u32,
+            m.context_window.filter(|&v| v > 0).unwrap_or(4096) as u32,
+            m.max_tokens.filter(|&v| v > 0).unwrap_or(4096) as u32,
         ));
     }
     models
