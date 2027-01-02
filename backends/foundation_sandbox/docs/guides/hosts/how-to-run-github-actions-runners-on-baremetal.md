@@ -164,6 +164,29 @@ sudo mkdir -p /var/cache/ewe-sccache
 sudo chmod 1777 /var/cache/ewe-sccache
 ```
 
+### Persist unprivileged user namespaces
+
+Ubuntu 24.04 restricts unprivileged user namespaces by default.
+Firecracker guest network setup (`sandbox-e2e`) requires unprivileged user namespaces (`unshare -Urn true`).
+`ewe_sandbox baremetal provision` writes `/etc/sysctl.d/99-ewe-userns.conf` and applies both system control (`sysctl`) keys by default.
+This file persists unprivileged user namespaces across host reboots.
+
+To apply and persist the settings manually on the **target host**, run these commands:
+
+```sh
+printf 'kernel.apparmor_restrict_unprivileged_userns = 0\nkernel.unprivileged_userns_clone = 1\n' \
+  | sudo tee /etc/sysctl.d/99-ewe-userns.conf >/dev/null
+sudo chmod 644 /etc/sysctl.d/99-ewe-userns.conf
+sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+sudo sysctl -w kernel.unprivileged_userns_clone=1 || true
+```
+
+Verify that unprivileged user namespaces work on the **target host**:
+
+```sh
+unshare -Urn true
+```
+
 ### Install `rustup` for the `ewe-runner` user
 
 Create the `ewe-runner` user (if absent) and install `rustup` into `/home/ewe-runner/.cargo/bin`:

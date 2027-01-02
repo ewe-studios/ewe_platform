@@ -19,6 +19,13 @@ pub const SCCACHE_CACHE_DIR: &str = "/var/cache/ewe-sccache";
 pub const KVM_UDEV_RULE: &str =
     r#"KERNEL=="kvm", GROUP="kvm", MODE="0660", OPTIONS+="static_node=kvm""#;
 
+/// Managed system control (`sysctl`) drop-in path that allows unprivileged user namespaces.
+pub const USERNS_SYSCTL_PATH: &str = "/etc/sysctl.d/99-ewe-userns.conf";
+
+/// Managed `sysctl` drop-in contents enabling unprivileged user namespaces on Ubuntu 24.04+.
+pub const USERNS_SYSCTL_CONTENT: &str =
+    "kernel.apparmor_restrict_unprivileged_userns = 0\nkernel.unprivileged_userns_clone = 1\n";
+
 /// Render the managed udev rule for `/dev/kvm` with `GROUP="kvm"` and `mode`.
 #[must_use]
 pub fn render_kvm_udev_rule(mode: &str) -> String {
@@ -77,6 +84,16 @@ pub async fn run(
         )?;
     }
 
+    if config.allow_unprivileged_userns {
+        configure_unprivileged_userns(
+            service.as_ref(),
+            target,
+            &host,
+            use_sudo,
+            cancellation,
+        )?;
+    }
+
     if config.require_kvm {
         check_cancelled(STEP_NAME, cancellation)?;
         service.execute_checked(
@@ -125,6 +142,49 @@ pub async fn run(
     }
 
     enable_host_services(service.as_ref(), target, &host, use_sudo, config, cancellation)?;
+
+    Ok(())
+}
+
+fn configure_unprivileged_userns(
+    service: &BaremetalSshService,
+    target: &BaremetalTarget,
+    host: &foundation_sshkit::Host,
+    use_sudo: bool,
+    cancellation: &Cancellation,
+) -> BaremetalResult<()> {
+    check_cancelled(STEP_NAME, cancellation)?;
+    info!(
+        host = %target.host,
+        path = USERNS_SYSCTL_PATH,
+        "configuring unprivileged user namespaces sysctl"
+    );
+    let parent_dir = parent_dir_of(USERNS_SYSCTL_PATH, "/etc/sysctl.d");
+    let path = shell_quote(USERNS_SYSCTL_PATH);
+    let write_script = format!(
+        "mkdir -p {} && printf '%s' {} > {path} && chmod 644 {path}",
+        shell_quote(parent_dir),
+        shell_quote(USERNS_SYSCTL_CONTENT)
+    );
+    service.execute_checked(
+        STEP_NAME,
+        host,
+        &privileged_command(use_sudo, &write_script),
+        target.max_error_stderr_bytes,
+    )?;
+
+    for cmd in [
+        "sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true",
+        "sysctl -w kernel.unprivileged_userns_clone=1 || true",
+    ] {
+        check_cancelled(STEP_NAME, cancellation)?;
+        service.execute_checked(
+            STEP_NAME,
+            host,
+            &privileged_command(use_sudo, cmd),
+            target.max_error_stderr_bytes,
+        )?;
+    }
 
     Ok(())
 }
