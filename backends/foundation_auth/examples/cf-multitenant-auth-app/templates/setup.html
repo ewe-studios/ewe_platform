@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Welcome, SuperAdmin — Foundation Auth</title>
+  <title>Platform Owner Setup — Foundation Auth</title>
   <style>
     :root {
       --surface-pure: #FFFFFF;
@@ -67,7 +67,6 @@
       background: var(--surface-pure);
     }
 
-    /* Left Pane */
     .auth-left {
       display: flex;
       flex-direction: column;
@@ -93,7 +92,7 @@
       flex-direction: column;
       align-items: center;
       text-align: center;
-      margin-bottom: 22px;
+      margin-bottom: 24px;
     }
 
     .brand-mark {
@@ -125,227 +124,6 @@
       max-width: 360px;
     }
 
-    .social-auth-section {
-      display: flex;
-      flex-direction: column;
-      margin-bottom: 4px;
-    }
-
-    .social-stack {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .btn-social {
-      position: relative;
-      width: 100%;
-      height: 42px;
-      padding: 0 42px;
-      border: 1px solid var(--border-control);
-      border-radius: 8px;
-      background: var(--surface-pure);
-      color: var(--ink-primary);
-      font-size: 13.5px;
-      font-weight: 500;
-      white-space: nowrap;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      text-decoration: none;
-      cursor: pointer;
-      transition: background-color 140ms ease, border-color 140ms ease;
-    }
-
-    .btn-social:hover {
-      background: var(--surface-showcase);
-      border-color: #D1D5DB;
-    }
-
-    .social-icon-badge {
-      position: absolute;
-      left: 12px;
-      width: 22px;
-      height: 22px;
-      border-radius: 5px;
-      background: var(--ink-cta);
-      color: var(--surface-pure);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .social-divider {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin: 18px 0 14px;
-      color: var(--ink-secondary);
-      font-size: 11px;
-      font-weight: 500;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-    }
-
-    .social-divider::before,
-    .social-divider::after {
-      content: "";
-      flex: 1;
-      height: 1px;
-      background: var(--border-subtle);
-    }
-
-    /* 3-Step Horizontal Stepper */
-    .stepper {
-      list-style: none;
-      margin: 0 0 20px;
-      padding: 4px;
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 4px;
-      border-radius: 10px;
-      background: var(--surface-showcase);
-      border: 1px solid var(--border-subtle);
-    }
-
-    .step-item {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      min-width: 0;
-      height: 34px;
-      padding: 0 8px;
-      border-radius: 7px;
-      font-size: 12.5px;
-      font-weight: 500;
-      color: var(--ink-secondary);
-      white-space: nowrap;
-      font-variant-numeric: tabular-nums;
-      transition: background-color 140ms ease, color 140ms ease;
-    }
-
-    .step-check {
-      width: 15px;
-      height: 15px;
-      border-radius: 9999px;
-      background: var(--badge-active-bg);
-      color: var(--badge-active-fg);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-
-    .step-item.active {
-      background: var(--surface-pure);
-      color: var(--ink-primary);
-      font-weight: 600;
-      border: 1px solid var(--border-control);
-    }
-
-    .step-item.done {
-      color: var(--ink-primary);
-    }
-
-    .step-label {
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    /* Signed-in Owner Pill */
-    .owner-pill {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 10px 12px;
-      margin-bottom: 16px;
-      border-radius: 8px;
-      background: var(--surface-showcase);
-      border: 1px solid var(--border-subtle);
-    }
-
-    .owner-pill-identity {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
-      font-size: 13px;
-      color: var(--ink-secondary);
-    }
-
-    .owner-pill-identity svg {
-      flex-shrink: 0;
-      color: var(--badge-active-fg);
-    }
-
-    .owner-pill-text {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .owner-pill-email {
-      color: var(--ink-primary);
-      font-weight: 600;
-    }
-
-    .owner-switch-btn {
-      flex-shrink: 0;
-      border: none;
-      background: transparent;
-      padding: 2px 4px;
-      color: var(--ink-primary);
-      font-size: 12.5px;
-      font-weight: 500;
-      white-space: nowrap;
-      cursor: pointer;
-      border-radius: 5px;
-    }
-
-    .owner-switch-btn:hover {
-      background: var(--surface-track);
-      text-decoration: underline;
-      text-underline-offset: 2px;
-    }
-
-    /* Account Mode Toggle (Create vs Sign in) */
-    .mode-toggle {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 4px;
-      padding: 4px;
-      border-radius: 10px;
-      background: var(--surface-track);
-      margin-bottom: 16px;
-    }
-
-    .mode-btn {
-      min-height: 36px;
-      padding: 6px 10px;
-      border: 1px solid transparent;
-      border-radius: 7px;
-      background: transparent;
-      color: var(--ink-secondary);
-      font-size: 13px;
-      font-weight: 500;
-      line-height: 1.25;
-      cursor: pointer;
-      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
-    }
-
-    .mode-btn:hover {
-      color: var(--ink-primary);
-    }
-
-    .mode-btn[aria-pressed="true"] {
-      background: var(--surface-pure);
-      border-color: var(--border-control);
-      color: var(--ink-primary);
-      font-weight: 600;
-    }
-
     .field {
       display: flex;
       flex-direction: column;
@@ -358,11 +136,6 @@
       font-weight: 500;
       color: var(--ink-label);
       line-height: 1.3;
-    }
-
-    .optional-tag {
-      font-weight: 400;
-      color: var(--ink-secondary);
     }
 
     .input-wrap {
@@ -394,26 +167,19 @@
       box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
     }
 
+    .text-input[readonly] {
+      background: var(--surface-showcase);
+      color: var(--ink-primary);
+      font-weight: 600;
+      cursor: default;
+    }
+
     .text-input.has-error {
       border-color: var(--error-inline);
     }
 
     .text-input.has-suffix {
       padding-right: 40px;
-    }
-
-    .text-input.mono-input {
-      font-family: var(--font-mono);
-      font-size: 13px;
-    }
-
-    .text-input.otp-input {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      letter-spacing: 0.22em;
-      text-align: center;
-      font-size: 16px;
-      font-weight: 600;
     }
 
     .icon-btn {
@@ -436,55 +202,8 @@
       color: var(--ink-primary);
     }
 
-    /* 4-Option Method Selector */
-    .method-selector {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 4px;
-      padding: 4px;
-      border-radius: 10px;
-      background: var(--surface-track);
-      margin-bottom: 16px;
-    }
-
-    .method-tab {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      height: 36px;
-      padding: 0 10px;
-      border: 1px solid transparent;
-      border-radius: 7px;
-      background: transparent;
-      color: var(--ink-secondary);
-      font-size: 13px;
-      font-weight: 500;
-      white-space: nowrap;
-      min-width: 0;
-      cursor: pointer;
-      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
-    }
-
-    .method-tab:hover {
-      color: var(--ink-primary);
-    }
-
-    .method-tab[aria-selected="true"] {
-      background: var(--surface-pure);
-      border-color: var(--border-control);
-      color: var(--ink-primary);
-      font-weight: 600;
-    }
-
-    .method-panel,
-    .step-panel {
-      display: flex;
-      flex-direction: column;
-    }
-
     .helper-copy {
-      margin: 0 0 14px;
+      margin: 0 0 16px;
       font-size: 13px;
       color: var(--ink-secondary);
       line-height: 1.5;
@@ -514,20 +233,20 @@
     }
 
     .btn-primary:disabled {
-      opacity: 0.65;
-      cursor: wait;
+      opacity: 0.6;
+      cursor: not-allowed;
     }
 
     .btn-secondary {
       width: 100%;
-      height: 38px;
+      height: 40px;
       padding: 0 14px;
       margin-top: 10px;
       border: 1px solid var(--border-control);
       border-radius: 8px;
       background: var(--surface-pure);
       color: var(--ink-primary);
-      font-size: 13px;
+      font-size: 13.5px;
       font-weight: 500;
       white-space: nowrap;
       display: inline-flex;
@@ -538,9 +257,14 @@
       transition: background-color 140ms ease, border-color 140ms ease;
     }
 
-    .btn-secondary:hover {
+    .btn-secondary:hover:not(:disabled) {
       background: var(--surface-showcase);
       border-color: #D1D5DB;
+    }
+
+    .btn-secondary:disabled {
+      opacity: 0.6;
+      cursor: wait;
     }
 
     .inline-error {
@@ -594,24 +318,6 @@
       margin-top: 1px;
     }
 
-    .subflow-panel {
-      margin-top: 14px;
-      padding: 14px;
-      border-radius: 10px;
-      background: var(--surface-showcase);
-      border: 1px solid var(--border-subtle);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .subflow-title {
-      margin: 0;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--ink-primary);
-    }
-
     .auth-footer {
       width: 100%;
       max-width: 420px;
@@ -625,7 +331,6 @@
       white-space: nowrap;
     }
 
-    /* Right Showcase Pane */
     .auth-right {
       padding: 16px;
       display: flex;
@@ -761,24 +466,6 @@
       .auth-left {
         padding: 24px 16px 20px;
       }
-      .step-item {
-        padding: 0 6px;
-        gap: 4px;
-        font-size: 12px;
-      }
-      .mode-btn {
-        padding: 0 8px;
-        font-size: 12px;
-      }
-      .method-tab {
-        padding: 0 8px;
-        gap: 5px;
-        font-size: 12.5px;
-      }
-      .method-tab span {
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
       .auth-footer {
         white-space: normal;
         text-align: center;
@@ -799,40 +486,8 @@
               <path d="M9.5 12l1.8 1.8L15 10"/>
             </svg>
           </div>
-          <h1>Welcome, SuperAdmin</h1>
-          <p>Verify your email and bootstrap secret to claim sole ownership of this platform.</p>
-        </div>
-
-        <ol class="stepper" role="list" aria-label="Setup progress" data-testid="setup-stepper">
-          <li id="step-ind-1" class="step-item active" aria-current="step" data-testid="step-indicator-1">
-            <span id="step-check-1" class="step-check" hidden>
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>
-            </span>
-            <span class="step-label">1. Account</span>
-          </li>
-          <li id="step-ind-2" class="step-item" data-testid="step-indicator-2">
-            <span id="step-check-2" class="step-check" hidden>
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>
-            </span>
-            <span class="step-label">2. Secret</span>
-          </li>
-          <li id="step-ind-3" class="step-item" data-testid="step-indicator-3">
-            <span id="step-check-3" class="step-check" hidden>
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>
-            </span>
-            <span class="step-label">3. Verify</span>
-          </li>
-        </ol>
-
-        <div id="signed-in-owner-pill" class="owner-pill" data-testid="signed-in-owner-pill" hidden>
-          <div class="owner-pill-identity">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="9"/>
-              <path d="M9 12l2 2 4-4"/>
-            </svg>
-            <span class="owner-pill-text">Signed in as <span id="signed-in-email" class="owner-pill-email"></span></span>
-          </div>
-          <button id="btn-switch-owner-email" type="button" class="owner-switch-btn" data-testid="btn-switch-owner-email">Use another email</button>
+          <h1>Platform Owner Setup</h1>
+          <p>Enter your setup secret to establish sole SuperAdmin ownership and unlock this platform.</p>
         </div>
 
         <div id="setup-secret-missing-banner" class="inline-warning" role="alert" data-testid="setup-secret-missing-banner" hidden>
@@ -841,7 +496,7 @@
             <path d="M12 8v5"/>
             <circle cx="12" cy="16.5" r="0.8" fill="currentColor"/>
           </svg>
-          <span id="setup-secret-missing-text">PLATFORM_SETUP_SECRET is not configured. Inject it via foundation-secrets or wrangler secret put before starting setup.</span>
+          <span id="setup-secret-missing-text">PLATFORM_SETUP_SECRET and PLATFORM_OWNER_EMAIL must be configured before starting setup.</span>
         </div>
 
         <div id="setup-notice" class="inline-notice" role="status" aria-live="polite" data-testid="setup-notice" hidden>
@@ -861,214 +516,62 @@
           <span id="setup-error-text"></span>
         </div>
 
-        <!-- STEP 1: SuperAdmin Account -->
-        <section id="step-panel-1" class="step-panel" data-testid="step-panel-1">
-          <div class="mode-toggle" role="group" aria-label="Account setup mode" data-testid="account-mode-toggle">
-            <button id="btn-mode-create" type="button" class="mode-btn" aria-pressed="true" data-mode="create" data-testid="mode-create">Create owner account</button>
-            <button id="btn-mode-signin" type="button" class="mode-btn" aria-pressed="false" data-mode="signin" data-testid="mode-signin">Sign in with existing account</button>
-          </div>
-
-          <div id="social-auth-section" class="social-auth-section" data-testid="social-auth-section" hidden>
-            <div class="social-stack">
-              <a id="btn-social-google" class="btn-social" href="#" data-social-provider="google" data-testid="btn-social-google" hidden>
-                <span class="social-icon-badge" aria-hidden="true">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M21.35 11.1h-9.18v2.92h5.27c-.23 1.38-1.45 4.05-5.27 4.05-3.17 0-5.76-2.63-5.76-5.87s2.59-5.87 5.76-5.87c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.79 3.81 14.69 2.9 12.17 2.9 7.15 2.9 3.08 6.97 3.08 12s4.07 9.1 9.09 9.1c5.25 0 8.73-3.69 8.73-8.89 0-.6-.07-1.05-.15-1.11z"/>
-                  </svg>
-                </span>
-                <span>Continue with Google</span>
-              </a>
-              <a id="btn-social-facebook" class="btn-social" href="#" data-social-provider="facebook" data-testid="btn-social-facebook" hidden>
-                <span class="social-icon-badge" aria-hidden="true">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.87.24-1.46 1.49-1.46h1.59V4.45c-.28-.04-1.22-.12-2.32-.12-2.3 0-3.87 1.4-3.87 3.98V10.5H7.8v3h2.59V21h3.11z"/>
-                  </svg>
-                </span>
-                <span>Continue with Facebook</span>
-              </a>
-              <a id="btn-social-x" class="btn-social" href="#" data-social-provider="x" data-testid="btn-social-x" hidden>
-                <span class="social-icon-badge" aria-hidden="true">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
-                  </svg>
-                </span>
-                <span>Continue with X</span>
-              </a>
-            </div>
-            <div id="social-divider" class="social-divider" data-testid="social-divider">OR</div>
+        <form id="form-setup-complete" novalidate data-testid="form-setup-complete">
+          <div class="field">
+            <label for="setup-owner-email">Accepted owner email</label>
+            <input
+              id="setup-owner-email"
+              name="email"
+              type="email"
+              class="text-input"
+              readonly
+              aria-readonly="true"
+              placeholder="Configured platform owner email"
+              data-testid="setup-owner-email"
+            >
           </div>
 
           <div class="field">
-            <label for="setup-email">Email</label>
-            <input id="setup-email" name="email" type="email" class="text-input" autocomplete="email" placeholder="owner@company.com" data-testid="setup-email">
-          </div>
-
-          <div class="method-selector" role="tablist" aria-label="SuperAdmin authentication methods">
-            <button id="tab-password" type="button" class="method-tab" role="tab" aria-selected="true" aria-controls="panel-password" data-method="password" data-testid="method-password">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="4" y="11" width="16" height="10" rx="2"/>
-                <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
-              </svg>
-              <span>Password</span>
-            </button>
-            <button id="tab-passkey" type="button" class="method-tab" role="tab" aria-selected="false" aria-controls="panel-passkey" data-method="passkey" data-testid="method-passkey">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="8.5" cy="10.5" r="4.5"/>
-                <path d="M12 14h8"/>
-                <path d="M17 14v3"/>
-                <path d="M20 14v2"/>
-              </svg>
-              <span>Passkeys</span>
-            </button>
-            <button id="tab-magic" type="button" class="method-tab" role="tab" aria-selected="false" aria-controls="panel-magic" data-method="magic" data-testid="method-magic">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M10 13a5 5 0 0 0 7.07 0l2.12-2.12a5 5 0 0 0-7.07-7.07L10.7 5.2"/>
-                <path d="M14 11a5 5 0 0 0-7.07 0L4.8 13.12a5 5 0 0 0 7.07 7.07l1.42-1.42"/>
-              </svg>
-              <span>Email magic link</span>
-            </button>
-            <button id="tab-otp" type="button" class="method-tab" role="tab" aria-selected="false" aria-controls="panel-otp" data-method="otp" data-testid="method-otp">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="3" y="5" width="18" height="14" rx="2"/>
-                <path d="M8 12h.01M12 12h.01M16 12h.01"/>
-              </svg>
-              <span>Email magic code</span>
-            </button>
-          </div>
-
-          <!-- Method 1: Password -->
-          <section id="panel-password" class="method-panel" role="tabpanel" aria-labelledby="tab-password">
-            <form id="form-setup-password" novalidate data-testid="form-setup-password">
-              <div id="setup-username-field" class="field">
-                <label for="setup-username">Username <span class="optional-tag">(optional)</span></label>
-                <input id="setup-username" name="username" type="text" class="text-input" autocomplete="username" placeholder="owner" data-testid="setup-username">
-              </div>
-
-              <div class="field">
-                <label for="setup-password">Password</label>
-                <div class="input-wrap">
-                  <input id="setup-password" name="password" type="password" class="text-input has-suffix" autocomplete="new-password" placeholder="At least 8 characters" data-testid="setup-password">
-                  <button id="btn-toggle-pw" type="button" class="icon-btn" aria-label="Show password">
-                    <svg id="eye-pw-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/>
-                      <circle cx="12" cy="12" r="2.5"/>
-                    </svg>
-                    <svg id="eye-pw-off" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
-                      <path d="M3 3l18 18"/>
-                      <path d="M10.6 10.6a2.5 2.5 0 0 0 3.5 3.5"/>
-                      <path d="M9.9 5.2A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17.4 17.4 0 0 1-3.2 4.3"/>
-                      <path d="M6.6 6.6C4 8.3 2 12 2 12s3.5 7 10 7c1.8 0 3.4-.5 4.8-1.2"/>
-                    </svg>
-                  </button>
-                </div>
-              </div>
-
-              <button id="btn-step1-password" type="submit" class="btn-primary" data-testid="btn-step1-password">Create owner account</button>
-            </form>
-
-            <form id="form-setup-mfa" class="subflow-panel" data-testid="form-setup-mfa" hidden>
-              <p class="subflow-title">Two-factor verification</p>
-              <p class="helper-copy" style="margin:0">Enter the 6-digit code from your authenticator app.</p>
-              <input id="setup-mfa-challenge-id" type="hidden">
-              <div class="field" style="margin:0">
-                <label for="setup-mfa-code">Authenticator code</label>
-                <input id="setup-mfa-code" type="text" inputmode="numeric" maxlength="6" class="text-input otp-input" placeholder="000000" data-testid="setup-mfa-code">
-              </div>
-              <button type="submit" class="btn-primary" data-testid="btn-setup-mfa-verify">Verify and continue</button>
-            </form>
-          </section>
-
-          <!-- Method 2: Passkeys -->
-          <section id="panel-passkey" class="method-panel" role="tabpanel" aria-labelledby="tab-passkey" hidden>
-            <form id="form-setup-passkey" novalidate data-testid="form-setup-passkey">
-              <p id="passkey-helper-copy" class="helper-copy">Create a passwordless owner account with a Web Authentication passkey.</p>
-              <button id="btn-step1-passkey" type="submit" class="btn-primary" data-testid="btn-step1-passkey">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <circle cx="8.5" cy="10.5" r="4.5"/>
-                  <path d="M12 14h8"/>
-                  <path d="M17 14v3"/>
-                  <path d="M20 14v2"/>
+            <label for="setup-secret-input">Setup secret</label>
+            <div class="input-wrap">
+              <input
+                id="setup-secret-input"
+                name="setup_secret"
+                type="password"
+                class="text-input has-suffix"
+                autocomplete="off"
+                placeholder="Enter your PLATFORM_SETUP_SECRET"
+                data-testid="setup-secret-input"
+              >
+              <button id="btn-toggle-secret" type="button" class="icon-btn" aria-label="Show setup secret">
+                <svg id="eye-secret-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/>
+                  <circle cx="12" cy="12" r="2.5"/>
                 </svg>
-                <span id="btn-step1-passkey-label">Register with Passkey</span>
+                <svg id="eye-secret-off" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                  <path d="M3 3l18 18"/>
+                  <path d="M10.6 10.6a2.5 2.5 0 0 0 3.5 3.5"/>
+                  <path d="M9.9 5.2A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17.4 17.4 0 0 1-3.2 4.3"/>
+                  <path d="M6.6 6.6C4 8.3 2 12 2 12s3.5 7 10 7c1.8 0 3.4-.5 4.8-1.2"/>
+                </svg>
               </button>
-            </form>
-          </section>
-
-          <!-- Method 3: Email magic link -->
-          <section id="panel-magic" class="method-panel" role="tabpanel" aria-labelledby="tab-magic" hidden>
-            <form id="form-setup-magic-request" novalidate data-testid="form-setup-magic-request">
-              <p class="helper-copy">Send a single-use sign-in link to verify your owner email.</p>
-              <button id="btn-magic-send" type="submit" class="btn-primary" data-testid="btn-magic-send">Send magic link</button>
-            </form>
-
-            <form id="form-setup-magic-verify" class="subflow-panel" data-testid="form-setup-magic-verify" hidden>
-              <p class="subflow-title">Verify magic link</p>
-              <p class="helper-copy" style="margin:0">Check your inbox for your sign-in link token.</p>
-              <div class="field" style="margin:0">
-                <label for="magic-token-input">Magic link token</label>
-                <input id="magic-token-input" type="text" class="text-input mono-input" placeholder="Paste token from your email" data-testid="magic-token-input">
-              </div>
-              <button type="submit" class="btn-primary" data-testid="btn-magic-verify">Verify magic link</button>
-            </form>
-          </section>
-
-          <!-- Method 4: Email magic code -->
-          <section id="panel-otp" class="method-panel" role="tabpanel" aria-labelledby="tab-otp" hidden>
-            <form id="form-setup-otp-request" novalidate data-testid="form-setup-otp-request">
-              <p class="helper-copy">Send a 6-digit verification code to verify your owner email.</p>
-              <button id="btn-otp-send" type="submit" class="btn-primary" data-testid="btn-otp-send">Send 6-digit code</button>
-            </form>
-
-            <form id="form-setup-otp-verify" class="subflow-panel" data-testid="form-setup-otp-verify" hidden>
-              <p class="subflow-title">Enter verification code</p>
-              <p class="helper-copy" style="margin:0">Enter the 6-digit code sent to your email.</p>
-              <div class="field" style="margin:0">
-                <label for="otp-code-input">6-digit code</label>
-                <input id="otp-code-input" type="text" inputmode="numeric" maxlength="6" class="text-input otp-input" placeholder="000000" data-testid="otp-code-input">
-              </div>
-              <button type="submit" class="btn-primary" data-testid="btn-otp-verify">Verify code</button>
-            </form>
-          </section>
-        </section>
-
-        <!-- STEP 2: Bootstrap Secret -->
-        <section id="step-panel-2" class="step-panel" data-testid="step-panel-2" hidden>
-          <form id="form-setup-secret" novalidate data-testid="form-setup-secret">
-            <div class="field">
-              <label for="setup-secret-input">Bootstrap secret</label>
-              <div class="input-wrap">
-                <input id="setup-secret-input" name="setup_secret" type="password" class="text-input has-suffix" autocomplete="off" placeholder="Enter your PLATFORM_SETUP_SECRET" data-testid="setup-secret-input">
-                <button id="btn-toggle-secret" type="button" class="icon-btn" aria-label="Show bootstrap secret">
-                  <svg id="eye-secret-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/>
-                    <circle cx="12" cy="12" r="2.5"/>
-                  </svg>
-                  <svg id="eye-secret-off" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
-                    <path d="M3 3l18 18"/>
-                    <path d="M10.6 10.6a2.5 2.5 0 0 0 3.5 3.5"/>
-                    <path d="M9.9 5.2A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17.4 17.4 0 0 1-3.2 4.3"/>
-                    <path d="M6.6 6.6C4 8.3 2 12 2 12s3.5 7 10 7c1.8 0 3.4-.5 4.8-1.2"/>
-                  </svg>
-                </button>
-              </div>
             </div>
-            <p class="helper-copy">Provide the startup-only setup secret configured on this instance to send a mailbox verification token to your email.</p>
-            <button id="btn-send-proof" type="submit" class="btn-primary" data-testid="btn-send-proof">Send mailbox proof</button>
-          </form>
-        </section>
+          </div>
 
-        <!-- STEP 3: Confirm Platform Ownership -->
-        <section id="step-panel-3" class="step-panel" data-testid="step-panel-3" hidden>
-          <form id="form-setup-claim" novalidate data-testid="form-setup-claim">
-            <div class="field">
-              <label for="setup-ownership-token">Mailbox proof token</label>
-              <input id="setup-ownership-token" name="token" type="text" class="text-input mono-input" autocomplete="off" placeholder="Paste verification token from email" data-testid="setup-ownership-token">
-            </div>
-            <p class="helper-copy">Confirming this token establishes sole SuperAdmin authority and permanently closes first-time setup.</p>
-            <button id="btn-claim-ownership" type="submit" class="btn-primary" data-testid="btn-claim-ownership">Claim SuperAdmin ownership</button>
-            <button id="btn-back-to-secret" type="button" class="btn-secondary" data-testid="btn-back-to-secret">Back to bootstrap secret</button>
-          </form>
-        </section>
+          <p class="helper-copy">All other pages and endpoints stay locked until you establish sole SuperAdmin ownership.</p>
+
+          <button id="btn-complete-setup" type="submit" class="btn-primary" data-testid="btn-complete-setup">
+            Establish SuperAdmin ownership
+          </button>
+
+          <button id="btn-resend-setup-email" type="button" class="btn-secondary" data-testid="btn-resend-setup-email">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2"/>
+              <path d="M3 7l9 6 9-6"/>
+            </svg>
+            <span>Resend Setup Email</span>
+          </button>
+        </form>
       </div>
 
       <footer class="auth-footer">
@@ -1080,7 +583,7 @@
       <div class="showcase-card">
         <div class="showcase-copy">
           <h2>Establish Sole Platform Ownership.</h2>
-          <p>Claim the single SuperAdmin role with mailbox verification before any tenant exists.</p>
+          <p>Verify your configured setup secret to unlock multi-tenant administration and sign in immediately.</p>
         </div>
 
         <div class="constellation" aria-hidden="true">
@@ -1197,13 +700,11 @@
       'use strict';
 
       const $ = (id) => document.getElementById(id);
-      const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
       const state = {
-        step: 1,
-        accountMode: 'create',
-        method: 'password',
-        signedInEmail: null,
-        pendingOwnershipToken: '',
+        configuredOwnerEmail: '',
+        queryEmail: '',
+        emailMismatch: false,
+        configMissing: false,
       };
 
       function showError(message) {
@@ -1226,90 +727,6 @@
         $('setup-notice-text').textContent = '';
       }
 
-      function setStep(step) {
-        state.step = step;
-        [1, 2, 3].forEach((n) => {
-          const panel = $('step-panel-' + n);
-          const ind = $('step-ind-' + n);
-          const chk = $('step-check-' + n);
-          if (panel) panel.hidden = n !== step;
-          if (!ind || !chk) return;
-          ind.classList.remove('active', 'done');
-          if (n < step) {
-            ind.classList.add('done');
-            ind.removeAttribute('aria-current');
-            chk.hidden = false;
-          } else if (n === step) {
-            ind.classList.add('active');
-            ind.setAttribute('aria-current', 'step');
-            chk.hidden = true;
-          } else {
-            ind.removeAttribute('aria-current');
-            chk.hidden = true;
-          }
-        });
-
-        const showOwnerPill = Boolean(state.signedInEmail) && step >= 2;
-        $('signed-in-owner-pill').hidden = !showOwnerPill;
-        if (state.signedInEmail) {
-          $('signed-in-email').textContent = state.signedInEmail;
-        }
-      }
-
-      function setAccountMode(mode) {
-        state.accountMode = mode;
-        clearError();
-        const isCreate = mode === 'create';
-        $('btn-mode-create').setAttribute('aria-pressed', isCreate ? 'true' : 'false');
-        $('btn-mode-signin').setAttribute('aria-pressed', isCreate ? 'false' : 'true');
-
-        $('setup-username-field').hidden = !isCreate;
-        $('setup-password').setAttribute('autocomplete', isCreate ? 'new-password' : 'current-password');
-        $('setup-password').setAttribute('placeholder', isCreate ? 'At least 8 characters' : 'Enter your password');
-        $('btn-step1-password').textContent = isCreate ? 'Create owner account' : 'Sign in and continue';
-        $('form-setup-mfa').hidden = true;
-
-        $('passkey-helper-copy').textContent = isCreate
-          ? 'Create a passwordless owner account with a Web Authentication passkey.'
-          : 'Verify with your existing device passkey for the email address above.';
-        $('btn-step1-passkey-label').textContent = isCreate ? 'Register with Passkey' : 'Sign in with Passkey';
-      }
-
-      function switchMethod(method) {
-        state.method = method;
-        clearError();
-        tabs.forEach((tab) => {
-          const active = tab.getAttribute('data-method') === method;
-          tab.setAttribute('aria-selected', active ? 'true' : 'false');
-          tab.tabIndex = active ? 0 : -1;
-          const panel = $(tab.getAttribute('aria-controls'));
-          if (panel) panel.hidden = !active;
-        });
-      }
-
-      function getEmail() {
-        const email = $('setup-email').value.trim();
-        if (!email || !email.includes('@')) {
-          $('setup-email').classList.add('has-error');
-          showError('Enter a valid email address first.');
-          $('setup-email').focus();
-          return null;
-        }
-        $('setup-email').classList.remove('has-error');
-        return email;
-      }
-
-      function bindPasswordToggle(btnId, inputId, openId, offId, showLabel, hideLabel) {
-        $(btnId).addEventListener('click', () => {
-          const input = $(inputId);
-          const showing = input.type === 'text';
-          input.type = showing ? 'password' : 'text';
-          $(openId).hidden = !showing;
-          $(offId).hidden = showing;
-          $(btnId).setAttribute('aria-label', showing ? showLabel : hideLabel);
-        });
-      }
-
       async function api(method, path, body) {
         const opts = { method, credentials: 'same-origin', headers: {} };
         if (body !== undefined) {
@@ -1323,554 +740,139 @@
         return { ok: res.ok, status: res.status, data };
       }
 
-      function b64urlToUint8(str) {
-        const pad = '='.repeat((4 - (str.length % 4)) % 4);
-        const b64 = (str + pad).replace(/-/g, '+').replace(/_/g, '/');
-        const bin = atob(b64);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        return bytes;
-      }
-
-      function bufToB64url(buf) {
-        const bytes = new Uint8Array(buf);
-        let bin = '';
-        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-      }
-
-      function detectPasskeyDeviceName() {
-        const uaData = navigator.userAgentData;
-        const ua = navigator.userAgent || '';
-        const rawPlatform = (uaData && uaData.platform) || navigator.platform || '';
-
-        let browser = '';
-        if (uaData && Array.isArray(uaData.brands)) {
-          const brandNames = uaData.brands
-            .map((entry) => (entry && entry.brand ? String(entry.brand) : ''))
-            .filter((brand) => brand && !/not.?a.?brand/i.test(brand));
-          if (brandNames.some((b) => /edge/i.test(b))) browser = 'Edge';
-          else if (brandNames.some((b) => /opera/i.test(b))) browser = 'Opera';
-          else if (brandNames.some((b) => /brave/i.test(b))) browser = 'Brave';
-          else if (brandNames.some((b) => /google chrome/i.test(b))) browser = 'Chrome';
-          else if (brandNames.some((b) => /chromium/i.test(b))) browser = 'Chromium';
-        }
-        if (!browser) {
-          if (/Edg(?:A|iOS)?\//i.test(ua)) browser = 'Edge';
-          else if (/OPR\/|Opera/i.test(ua)) browser = 'Opera';
-          else if (/FxiOS\/|Firefox\//i.test(ua)) browser = 'Firefox';
-          else if (/CriOS\/|Chrome\//i.test(ua)) browser = 'Chrome';
-          else if (/Safari\//i.test(ua)) browser = 'Safari';
-        }
-
-        let os = '';
-        if (/iPhone/i.test(ua) || /iPhone/i.test(rawPlatform)) os = 'iPhone';
-        else if (/iPad/i.test(ua) || /iPad/i.test(rawPlatform) || (/Mac/i.test(rawPlatform) && navigator.maxTouchPoints > 1)) os = 'iPad';
-        else if (/iOS/i.test(rawPlatform)) os = 'iOS';
-        else if (/Android/i.test(ua) || /Android/i.test(rawPlatform)) os = 'Android';
-        else if (/macOS|Mac/i.test(rawPlatform) || /Macintosh|Mac OS X/i.test(ua)) os = 'macOS';
-        else if (/Win/i.test(rawPlatform) || /Windows/i.test(ua)) os = 'Windows';
-        else if (/Chrome\s*OS|CrOS/i.test(rawPlatform) || /CrOS/i.test(ua)) os = 'ChromeOS';
-        else if (/Linux/i.test(rawPlatform) || /Linux|X11/i.test(ua)) os = 'Linux';
-
-        if (browser && os) return browser + ' on ' + os;
-        if (browser) return browser + ' Passkey';
-        if (os) return os + ' Passkey';
-        return 'Browser Passkey';
-      }
-
-      async function advanceAfterAuth() {
-        const me = await api('GET', '/api/demo/me');
-        if (!me.ok || !me.data.authenticated) {
-          showError('Could not confirm your session. Please sign in again.');
-          return;
-        }
-        if (me.data.is_super_admin) {
-          window.location.assign('/dashboard');
-          return;
-        }
-        state.signedInEmail = me.data.email || $('setup-email').value.trim();
-        clearError();
-        if (state.pendingOwnershipToken) {
-          $('setup-ownership-token').value = state.pendingOwnershipToken;
-          state.pendingOwnershipToken = '';
-          setStep(3);
-          showNotice('Verification token loaded from link. Confirm below to claim SuperAdmin ownership.');
-          $('setup-ownership-token').focus();
-          return;
-        }
-        setStep(2);
-        $('setup-secret-input').focus();
-      }
-
-      // Event wiring: account mode toggle
-      $('btn-mode-create').addEventListener('click', () => setAccountMode('create'));
-      $('btn-mode-signin').addEventListener('click', () => setAccountMode('signin'));
-
-      // Event wiring: 4-option method tabs
-      tabs.forEach((tab, idx) => {
-        tab.addEventListener('click', () => switchMethod(tab.getAttribute('data-method')));
-        tab.addEventListener('keydown', (e) => {
-          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-            e.preventDefault();
-            const next = e.key === 'ArrowRight'
-              ? (idx + 1) % tabs.length
-              : (idx - 1 + tabs.length) % tabs.length;
-            tabs[next].focus();
-            switchMethod(tabs[next].getAttribute('data-method'));
-          }
-        });
+      $('btn-toggle-secret').addEventListener('click', () => {
+        const input = $('setup-secret-input');
+        const showing = input.type === 'text';
+        input.type = showing ? 'password' : 'text';
+        $('eye-secret-open').hidden = !showing;
+        $('eye-secret-off').hidden = showing;
+        $('btn-toggle-secret').setAttribute('aria-label', showing ? 'Show setup secret' : 'Hide setup secret');
       });
 
-      $('setup-email').addEventListener('input', () => {
-        $('setup-email').classList.remove('has-error');
-      });
       $('setup-secret-input').addEventListener('input', () => {
         $('setup-secret-input').classList.remove('has-error');
       });
-      $('setup-ownership-token').addEventListener('input', () => {
-        $('setup-ownership-token').classList.remove('has-error');
-      });
 
-      bindPasswordToggle(
-        'btn-toggle-pw',
-        'setup-password',
-        'eye-pw-open',
-        'eye-pw-off',
-        'Show password',
-        'Hide password',
-      );
-      bindPasswordToggle(
-        'btn-toggle-secret',
-        'setup-secret-input',
-        'eye-secret-open',
-        'eye-secret-off',
-        'Show bootstrap secret',
-        'Hide bootstrap secret',
-      );
-
-      // Switch owner email (sign out and return to Step 1)
-      $('btn-switch-owner-email').addEventListener('click', async () => {
-        clearError();
-        clearNotice();
-        await api('POST', '/auth/v1/oidc/logout', {});
-        state.signedInEmail = null;
-        $('setup-secret-input').value = '';
-        $('setup-ownership-token').value = '';
-        setStep(1);
-        $('setup-email').focus();
-      });
-
-      // Back from Step 3 to Step 2
-      $('btn-back-to-secret').addEventListener('click', () => {
-        clearError();
-        clearNotice();
-        setStep(2);
-        $('setup-secret-input').focus();
-      });
-
-      // Step 1A: Password create or sign-in
-      $('form-setup-password').addEventListener('submit', async (e) => {
+      $('form-setup-complete').addEventListener('submit', async (e) => {
         e.preventDefault();
         clearError();
         clearNotice();
-        const email = getEmail();
-        if (!email) return;
-        const password = $('setup-password').value;
-        if (!password) {
-          showError('Enter your password.');
-          $('setup-password').focus();
+
+        if (state.configMissing) {
+          showError('Platform setup secrets are not configured on this instance.');
           return;
         }
-        const btn = $('btn-step1-password');
-        btn.disabled = true;
-        try {
-          if (state.accountMode === 'create') {
-            const payload = { email, password };
-            const username = $('setup-username').value.trim();
-            if (username) payload.preferred_username = username;
-            const reg = await api('POST', '/auth/v1/users/register', payload);
-            if (!reg.ok) {
-              if (reg.status === 409) {
-                showError('An account with this email already exists. Switch to "Sign in with existing account".');
-              } else {
-                showError(reg.data.error_description || 'Could not create owner account.');
-              }
-              return;
-            }
-          }
-          const login = await api('POST', '/auth/v1/oidc/authorize', { email, password });
-          if (login.ok && login.data.status === 'authenticated') {
-            await advanceAfterAuth();
-            return;
-          }
-          if (login.ok && login.data.status === 'mfa_required') {
-            $('setup-mfa-challenge-id').value = login.data.challenge_id || '';
-            $('form-setup-mfa').hidden = false;
-            $('setup-mfa-code').focus();
-            showNotice('Multi-factor verification required. Enter your 6-digit code.');
-            return;
-          }
-          showError(login.data.error_description || 'Invalid email or password.');
-        } finally {
-          btn.disabled = false;
-        }
-      });
-
-      $('form-setup-mfa').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        clearError();
-        const challengeId = $('setup-mfa-challenge-id').value.trim();
-        const code = $('setup-mfa-code').value.trim();
-        if (!code) {
-          showError('Enter your 6-digit authenticator code.');
+        if (state.emailMismatch) {
+          showError('The email in this setup link does not match the configured platform owner email.');
           return;
         }
-        const r = await api('POST', '/auth/v1/mfa', { challenge_id: challengeId, code });
-        if (r.ok && r.data.status === 'authenticated') {
-          await advanceAfterAuth();
-          return;
-        }
-        showError(r.data.error_description || 'Invalid verification code.');
-      });
 
-      // Step 1B: Passkey create or sign-in
-      $('form-setup-passkey').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        clearError();
-        clearNotice();
-        const email = getEmail();
-        if (!email) return;
-        if (!window.PublicKeyCredential || !navigator.credentials) {
-          showError('This browser does not support WebAuthn passkeys.');
-          return;
-        }
-        const btn = $('btn-step1-passkey');
-        btn.disabled = true;
-        try {
-          if (state.accountMode === 'create') {
-            const name = detectPasskeyDeviceName();
-            const start = await api('POST', '/api/demo/passkey-register/start', { email, name });
-            if (!start.ok) {
-              showError(start.data.error_description || 'Could not start passkey registration.');
-              return;
-            }
-            const pk = start.data.publicKey;
-            pk.challenge = b64urlToUint8(pk.challenge);
-            pk.user.id = b64urlToUint8(pk.user.id);
-            if (Array.isArray(pk.excludeCredentials)) {
-              pk.excludeCredentials = pk.excludeCredentials.map((c) => ({ ...c, id: b64urlToUint8(c.id) }));
-            }
-            const cred = await navigator.credentials.create({ publicKey: pk });
-            const fin = await api('POST', '/api/demo/passkey-register/finish', {
-              session: start.data.session,
-              id: cred.id,
-              name,
-              response: {
-                clientDataJSON: bufToB64url(cred.response.clientDataJSON),
-                attestationObject: bufToB64url(cred.response.attestationObject),
-              },
-            });
-            if (fin.ok) {
-              await advanceAfterAuth();
-              return;
-            }
-            showError(fin.data.error_description || 'Passkey registration failed.');
-          } else {
-            const start = await api('POST', '/auth/v1/passkey/login/start', { email });
-            if (!start.ok) {
-              showError(start.data.error_description || 'No passkey found for this email.');
-              return;
-            }
-            const pk = start.data.publicKey;
-            pk.challenge = b64urlToUint8(pk.challenge);
-            if (Array.isArray(pk.allowCredentials)) {
-              pk.allowCredentials = pk.allowCredentials.map((c) => ({ ...c, id: b64urlToUint8(c.id) }));
-            }
-            const assertion = await navigator.credentials.get({ publicKey: pk });
-            const fin = await api('POST', '/auth/v1/passkey/login/finish', {
-              session: start.data.session,
-              id: assertion.id,
-              response: {
-                clientDataJSON: bufToB64url(assertion.response.clientDataJSON),
-                authenticatorData: bufToB64url(assertion.response.authenticatorData),
-                signature: bufToB64url(assertion.response.signature),
-                userHandle: assertion.response.userHandle ? bufToB64url(assertion.response.userHandle) : null,
-              },
-            });
-            if (fin.ok) {
-              await advanceAfterAuth();
-              return;
-            }
-            showError(fin.data.error_description || 'Passkey verification failed.');
-          }
-        } catch (err) {
-          showError(err && err.message ? err.message : 'Passkey operation was cancelled.');
-        } finally {
-          btn.disabled = false;
-        }
-      });
-
-      // Step 1C: Email magic link
-      $('form-setup-magic-request').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        clearError();
-        clearNotice();
-        const email = getEmail();
-        if (!email) return;
-        const btn = $('btn-magic-send');
-        btn.disabled = true;
-        try {
-          if (state.accountMode === 'create') {
-            const ensure = await api('POST', '/api/demo/email-register', { email });
-            if (!ensure.ok) {
-              showError(ensure.data.error_description || 'Could not register email.');
-              return;
-            }
-          }
-          const r = await api('POST', '/auth/v1/magic-link/request', { email });
-          if (r.ok) {
-            $('form-setup-magic-verify').hidden = false;
-            $('magic-token-input').focus();
-            showNotice('Check your inbox for your sign-in link.');
-          } else {
-            showError(r.data.error_description || 'Could not send magic link.');
-          }
-        } finally {
-          btn.disabled = false;
-        }
-      });
-
-      async function verifyMagicToken(token) {
-        clearError();
-        if (!token) {
-          showError('Enter the magic link token from your email.');
-          return;
-        }
-        const r = await api('POST', '/auth/v1/magic-link/verify', { token });
-        if (r.ok) {
-          await advanceAfterAuth();
-          return;
-        }
-        showError(r.data.error_description || 'Magic link is invalid or expired.');
-      }
-
-      $('form-setup-magic-verify').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        await verifyMagicToken($('magic-token-input').value.trim());
-      });
-
-      // Step 1D: Email magic code (OTP)
-      $('form-setup-otp-request').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        clearError();
-        clearNotice();
-        const email = getEmail();
-        if (!email) return;
-        const btn = $('btn-otp-send');
-        btn.disabled = true;
-        try {
-          if (state.accountMode === 'create') {
-            const ensure = await api('POST', '/api/demo/email-register', { email });
-            if (!ensure.ok) {
-              showError(ensure.data.error_description || 'Could not register email.');
-              return;
-            }
-          }
-          const r = await api('POST', '/auth/v1/email-otp/request', { email });
-          if (r.ok) {
-            $('form-setup-otp-verify').hidden = false;
-            $('otp-code-input').focus();
-            showNotice('Enter the 6-digit code sent to your email.');
-          } else {
-            showError(r.data.error_description || 'Could not send verification code.');
-          }
-        } finally {
-          btn.disabled = false;
-        }
-      });
-
-      $('form-setup-otp-verify').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        clearError();
-        const email = getEmail();
-        if (!email) return;
-        const code = $('otp-code-input').value.trim();
-        if (!code) {
-          showError('Enter the 6-digit verification code.');
-          return;
-        }
-        const r = await api('POST', '/auth/v1/email-otp/verify', { email, code });
-        if (r.ok) {
-          await advanceAfterAuth();
-          return;
-        }
-        showError(r.data.error_description || 'Invalid or expired verification code.');
-      });
-
-      // Step 2: Bootstrap Secret -> POST /auth/v1/platform/ownership/start
-      $('form-setup-secret').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        clearError();
-        clearNotice();
         const secret = $('setup-secret-input').value;
         if (!secret) {
           $('setup-secret-input').classList.add('has-error');
-          showError('Enter your bootstrap secret.');
+          showError('Enter your setup secret.');
           $('setup-secret-input').focus();
           return;
         }
-        $('setup-secret-input').classList.remove('has-error');
-        const btn = $('btn-send-proof');
+
+        const btn = $('btn-complete-setup');
         btn.disabled = true;
         try {
-          const r = await api('POST', '/auth/v1/platform/ownership/start', { secret });
+          const payload = { secret };
+          if (state.queryEmail) {
+            payload.email = state.queryEmail;
+          } else if (state.configuredOwnerEmail) {
+            payload.email = state.configuredOwnerEmail;
+          }
+          const r = await api('POST', '/auth/v1/platform/ownership/complete', payload);
           if (r.ok) {
             $('setup-secret-input').value = '';
-            const recipient = r.data.recipient || state.signedInEmail || 'your inbox';
-            setStep(3);
-            showNotice('Verification token sent to ' + recipient + '. Check your inbox to complete ownership setup.');
-            $('setup-ownership-token').focus();
-            return;
-          }
-          if (r.status === 401) {
-            state.signedInEmail = null;
-            setStep(1);
-            showError('Your session expired. Sign in again to continue setup.');
-            return;
-          }
-          if (r.status === 409) {
             window.location.assign('/dashboard');
             return;
           }
-          showError(r.data.error_description || 'Bootstrap secret is incorrect. Setup remains open.');
+          if (r.status === 409) {
+            window.location.assign('/login');
+            return;
+          }
+          showError(r.data.error_description || 'Setup secret is incorrect. Platform setup remains open.');
         } finally {
-          btn.disabled = false;
+          if (!state.emailMismatch && !state.configMissing) {
+            btn.disabled = false;
+          }
         }
       });
 
-      // Step 3: Confirm Platform Ownership -> POST /auth/v1/platform/ownership/claim
-      $('form-setup-claim').addEventListener('submit', async (e) => {
-        e.preventDefault();
+      $('btn-resend-setup-email').addEventListener('click', async () => {
         clearError();
         clearNotice();
-        const token = $('setup-ownership-token').value.trim();
-        if (!token) {
-          $('setup-ownership-token').classList.add('has-error');
-          showError('Paste the verification token from your email.');
-          $('setup-ownership-token').focus();
-          return;
-        }
-        $('setup-ownership-token').classList.remove('has-error');
-        const btn = $('btn-claim-ownership');
+        const btn = $('btn-resend-setup-email');
         btn.disabled = true;
         try {
-          const r = await api('POST', '/auth/v1/platform/ownership/claim', { token });
+          const r = await api('POST', '/auth/v1/platform/ownership/resend-setup-email', {});
           if (r.ok) {
-            window.location.assign('/dashboard');
-            return;
-          }
-          if (r.status === 401) {
-            state.signedInEmail = null;
-            setStep(1);
-            showError('Your session expired. Sign in again to complete ownership claim.');
+            const recipient = r.data.recipient || state.configuredOwnerEmail || 'the platform owner';
+            showNotice('Setup email sent to ' + recipient + '. Check your inbox for the setup link.');
             return;
           }
           if (r.status === 409) {
-            window.location.assign('/dashboard');
+            window.location.assign('/login');
             return;
           }
-          showError(r.data.error_description || 'Verification token is invalid or expired.');
+          showError(r.data.error_description || 'Could not resend the setup email.');
         } finally {
           btn.disabled = false;
         }
       });
 
-      async function loadSocialProviders() {
-        const section = $('social-auth-section');
-        if (!section) return;
-        try {
-          const r = await api('GET', '/auth/v1/social/providers');
-          if (!r.ok) return;
-          const list = Array.isArray(r.data)
-            ? r.data
-            : (Array.isArray(r.data.providers) ? r.data.providers : []);
-          let visibleCount = 0;
-          list.forEach((provider) => {
-            if (!provider || !provider.id || !provider.authorize_url_path) return;
-            const id = String(provider.id).toLowerCase() === 'twitter' ? 'x' : String(provider.id).toLowerCase();
-            const btn = $('btn-social-' + id);
-            if (!btn) return;
-            const sep = provider.authorize_url_path.includes('?') ? '&' : '?';
-            btn.href = provider.authorize_url_path + sep + 'return_to=%2Fsetup';
-            btn.hidden = false;
-            visibleCount += 1;
-          });
-          section.hidden = visibleCount === 0;
-        } catch {
-          section.hidden = true;
-        }
-      }
-
-      // Boot sequence: check ownership state, existing session, and URL tokens
       async function boot() {
-        loadSocialProviders();
         const params = new URLSearchParams(window.location.search);
-        const urlOwnershipToken = params.get('ownership_token') || '';
-        const urlMagicToken = params.get('magic_token') || params.get('token') || '';
+        const queryEmail = (params.get('email') || '').trim();
+        state.queryEmail = queryEmail;
 
-        if (urlOwnershipToken) {
-          state.pendingOwnershipToken = urlOwnershipToken;
-        }
-
-        const [ownRes, meRes, healthRes] = await Promise.all([
+        const [ownRes, healthRes] = await Promise.all([
           api('GET', '/auth/v1/platform/ownership'),
-          api('GET', '/api/demo/me'),
           api('GET', '/api/demo/health'),
         ]);
 
+        if (ownRes.ok && ownRes.data.state === 'closed') {
+          window.location.assign('/login');
+          return;
+        }
+
+        const missing = [];
         if (healthRes.ok) {
-          const missing = [];
           if (healthRes.data.setup_secret_configured === false) missing.push('PLATFORM_SETUP_SECRET');
           if (healthRes.data.owner_email_configured === false) missing.push('PLATFORM_OWNER_EMAIL');
-          if (missing.length > 0) {
-            $('setup-secret-missing-text').textContent =
-              missing.join(' and ') +
-              ' must be configured before starting setup. Inject them via foundation-secrets or wrangler secret put.';
-            $('setup-secret-missing-banner').hidden = false;
-          }
+        }
+        if (missing.length > 0) {
+          state.configMissing = true;
+          $('setup-secret-missing-text').textContent =
+            missing.join(' and ') +
+            ' must be configured before starting setup. Inject them via foundation-secrets or wrangler secret put.';
+          $('setup-secret-missing-banner').hidden = false;
+          $('btn-complete-setup').disabled = true;
         }
 
-        if (ownRes.ok && ownRes.data.state === 'closed') {
-          window.location.assign(meRes.ok && meRes.data.authenticated ? '/dashboard' : '/login');
+        const configuredEmail =
+          (ownRes.ok && typeof ownRes.data.owner_email === 'string' && ownRes.data.owner_email.trim()) || '';
+        state.configuredOwnerEmail = configuredEmail;
+
+        if (configuredEmail) {
+          $('setup-owner-email').value = configuredEmail;
+        } else if (queryEmail) {
+          $('setup-owner-email').value = queryEmail;
+        }
+
+        if (queryEmail && configuredEmail && queryEmail.toLowerCase() !== configuredEmail.toLowerCase()) {
+          state.emailMismatch = true;
+          $('setup-owner-email').classList.add('has-error');
+          $('btn-complete-setup').disabled = true;
+          showError('The email in this setup link does not match the configured platform owner email.');
           return;
         }
 
-        if (meRes.ok && meRes.data.authenticated) {
-          if (meRes.data.is_super_admin) {
-            window.location.assign('/dashboard');
-            return;
-          }
-          state.signedInEmail = meRes.data.email || '';
-          if (state.pendingOwnershipToken) {
-            $('setup-ownership-token').value = state.pendingOwnershipToken;
-            state.pendingOwnershipToken = '';
-            setStep(3);
-            showNotice('Verification token loaded from link. Confirm below to claim SuperAdmin ownership.');
-          } else {
-            setStep(2);
-          }
-          return;
-        }
-
-        setStep(1);
-        setAccountMode('create');
-
-        if (urlMagicToken) {
-          switchMethod('magic');
-          $('form-setup-magic-verify').hidden = false;
-          $('magic-token-input').value = urlMagicToken;
-          await verifyMagicToken(urlMagicToken);
+        if (!state.configMissing) {
+          $('setup-secret-input').focus();
         }
       }
 

@@ -19,8 +19,9 @@ use foundation_auth::server::services::tenant_cedar::{
     grant_report_permission, is_super_admin, is_tenant_action_allowed,
 };
 use foundation_auth::server::services::{
-    hash_password, validate_password, verify_password, ProviderCrypto, ProviderService,
-    SessionService, SqlAuditSink, WebAuthnRegisterFinishRequest, WebAuthnService,
+    hash_password, validate_password, verify_password, AuditOutcome, AuditRecord, AuditSink,
+    ProviderCrypto, ProviderService, SessionService, SqlAuditSink, WebAuthnRegisterFinishRequest,
+    WebAuthnService,
 };
 use foundation_auth::server::storage::{self, HandlerStorage};
 use foundation_auth::server::{IdpConfig, IdpServer};
@@ -35,7 +36,8 @@ use foundation_db::core::storage_provider::{
 };
 use foundation_db::{D1Database, D1WasmStorage};
 use foundation_email::{
-    CloudflareBindingEmailSender, EmailError, EmailLimits, EmailMessage, EmailReceipt, EmailSender,
+    CloudflareBindingEmailSender, EmailAddress, EmailError, EmailLimits, EmailMessage,
+    EmailReceipt, EmailSender,
 };
 use foundation_http::{SimpleIncomingRequest, SimpleMethod};
 use foundation_netio::netcap::ConnectionContext;
@@ -59,6 +61,7 @@ const DEFAULT_SETUP_SECRET_KEY: &str = "bootstrap/PLATFORM_SETUP_SECRET";
 const DEFAULT_OWNER_EMAIL_KEY: &str = "bootstrap/PLATFORM_OWNER_EMAIL";
 const MISSING_SETUP_SECRET_MSG: &str = "PLATFORM_SETUP_SECRET is not configured. Inject it via foundation-secrets or wrangler secret put.";
 const MISSING_OWNER_EMAIL_MSG: &str = "PLATFORM_OWNER_EMAIL is not configured. Inject it via foundation-secrets or wrangler secret put.";
+const SETUP_EMAIL_SENT_KEY: &str = "platform:setup_email_sent";
 
 // ===========================================================================
 // D1-backed KeyValueStore over DB_CORE's `kv_store` table
@@ -350,11 +353,16 @@ impl EmailSender for D1CapturedEmailSender {
 struct LazyApp {
     core: IdpHandlerCore<D1KvStore>,
     storage: Arc<D1WasmStorage>,
+    kv_store: D1KvStore,
+    email_sender: Arc<dyn EmailSender>,
+    audit_sink: Arc<dyn AuditSink>,
     session_service: SessionService<KvCredentialStore<D1KvStore>>,
     webauthn_service: WebAuthnService<HandlerStorage<D1KvStore>, D1KvStore>,
     ctx: Ctx,
     issuer_url: String,
     email_from: String,
+    setup_secret: Option<String>,
+    owner_email: Option<String>,
     setup_secret_configured: bool,
     owner_email_configured: bool,
     migrations_applied: usize,
@@ -718,7 +726,9 @@ async fn get_or_init_app(env: &worker::Env, req_url: &Url) -> Result<Arc<LazyApp
     let owner_email = vault_secrets
         .owner_email
         .clone()
-        .or_else(|| env_string(env, "PLATFORM_OWNER_EMAIL"));
+        .or_else(|| env_string(env, "PLATFORM_OWNER_EMAIL"))
+        .map(|v| v.trim().to_ascii_lowercase())
+        .filter(|v| !v.is_empty());
     let setup_secret_configured = setup_secret.is_some();
     let owner_email_configured = owner_email.is_some();
     let email_from =
@@ -747,11 +757,11 @@ async fn get_or_init_app(env: &worker::Env, req_url: &Url) -> Result<Arc<LazyApp
         .with_strict_csrf_headers(false)
         .with_allowed_origins(allowed_origins.clone());
 
-    if let Some(secret) = setup_secret {
-        config = config.with_platform_setup_secret(secret);
+    if let Some(ref secret) = setup_secret {
+        config = config.with_platform_setup_secret(secret.clone());
     }
-    if let Some(configured_owner_email) = owner_email {
-        config = config.with_platform_owner_email(configured_owner_email);
+    if let Some(ref configured_owner_email) = owner_email {
+        config = config.with_platform_owner_email(configured_owner_email.clone());
     }
 
     let webauthn_idp_config = IdpConfig::new(issuer_url.clone(), &ctx)
@@ -765,7 +775,8 @@ async fn get_or_init_app(env: &worker::Env, req_url: &Url) -> Result<Arc<LazyApp
         kv_store.clone(),
         ctx.clone(),
     ));
-    let audit_sink = Arc::new(SqlAuditSink::new(Arc::clone(&query_store), ctx.clone()));
+    let audit_sink: Arc<dyn AuditSink> =
+        Arc::new(SqlAuditSink::new(Arc::clone(&query_store), ctx.clone()));
     let email_sender: Arc<dyn EmailSender> =
         Arc::new(D1CapturedEmailSender::new(Arc::clone(&storage)));
     let webauthn_service = WebAuthnService::new(
@@ -791,12 +802,12 @@ async fn get_or_init_app(env: &worker::Env, req_url: &Url) -> Result<Arc<LazyApp
         .with_route_prefix("/oidc")
         .with_social_login_enabled(true)
         .with_provider_service(provider_service)
-        .with_audit_sink(audit_sink)
-        .with_email_sender(email_sender);
+        .with_audit_sink(Arc::clone(&audit_sink))
+        .with_email_sender(Arc::clone(&email_sender));
 
     let core = server.into_handler_core();
     let session_service = SessionService::over_store(
-        KvCredentialStore::new(kv_store),
+        KvCredentialStore::new(kv_store.clone()),
         SessionConfig {
             secure_cookies,
             ..Default::default()
@@ -809,11 +820,16 @@ async fn get_or_init_app(env: &worker::Env, req_url: &Url) -> Result<Arc<LazyApp
     let app = Arc::new(LazyApp {
         core,
         storage,
+        kv_store,
+        email_sender,
+        audit_sink,
         session_service,
         webauthn_service,
         ctx,
         issuer_url,
         email_from,
+        setup_secret,
+        owner_email,
         setup_secret_configured,
         owner_email_configured,
         migrations_applied,
@@ -2416,6 +2432,460 @@ async fn handle_demo_tenant_invitations(
 }
 
 // ===========================================================================
+// Platform Owner Setup: Initial Email, Resend, Direct Claim, and Lockdown
+// ===========================================================================
+
+fn is_api_path(path: &str) -> bool {
+    path.starts_with("/api/")
+        || path.starts_with("/auth/")
+        || path.starts_with("/oidc/")
+        || path.starts_with("/idp/")
+        || path.starts_with("/.well-known/")
+}
+
+fn is_ownership_path(path: &str) -> bool {
+    path == "/auth/v1/platform/ownership" || path.starts_with("/auth/v1/platform/ownership/")
+}
+
+/// Compares two secrets in fixed time by comparing their SHA-256 digests.
+fn constant_time_secret_eq(expected: &str, provided: &str) -> bool {
+    if expected.is_empty() || provided.is_empty() {
+        return false;
+    }
+    let expected_hash = Sha256::digest(expected.as_bytes());
+    let provided_hash = Sha256::digest(provided.as_bytes());
+    let mut diff = 0u8;
+    for (a, b) in expected_hash.iter().zip(provided_hash.iter()) {
+        diff |= a ^ b;
+    }
+    diff == 0
+}
+
+fn build_setup_link(issuer_url: &str, owner_email: &str) -> String {
+    let encoded_email: String =
+        url::form_urlencoded::byte_serialize(owner_email.as_bytes()).collect();
+    format!(
+        "{}/setup?email={encoded_email}",
+        issuer_url.trim_end_matches('/')
+    )
+}
+
+fn escape_html_attr(raw: &str) -> String {
+    raw.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+/// Sends the platform setup link email without any secret value.
+async fn send_platform_setup_email(app: &LazyApp, owner_email: &str) -> Result<(), String> {
+    let setup_url = build_setup_link(&app.issuer_url, owner_email);
+    let safe_email = escape_html_attr(owner_email);
+    let safe_url = escape_html_attr(&setup_url);
+
+    let text_body = format!(
+        "Your platform is ready for initial owner setup.\n\n\
+         Accepted owner email: {owner_email}\n\n\
+         Open this link and enter your setup secret to establish sole SuperAdmin ownership:\n\
+         {setup_url}\n\n\
+         For security, this email does not include your setup secret.\n"
+    );
+    let html_body = format!(
+        "<p>Your platform is ready for initial owner setup.</p>\
+         <p><strong>Accepted owner email:</strong> {safe_email}</p>\
+         <p>Open the link below and enter your setup secret to establish sole SuperAdmin ownership:</p>\
+         <p><a href=\"{safe_url}\">{safe_url}</a></p>\
+         <p>For security, this email does not include your setup secret.</p>"
+    );
+
+    let message = EmailMessage::new(
+        EmailAddress::new(app.email_from.clone()),
+        [EmailAddress::new(owner_email.to_string())],
+        "Complete Platform Owner Setup",
+    )
+    .with_text(text_body)
+    .with_html(html_body);
+
+    app.email_sender
+        .send(&message, &app.ctx)
+        .await
+        .map_err(|err| format!("failed to send setup email: {err}"))?;
+    Ok(())
+}
+
+/// Sends the initial platform setup email once on a fresh deployment.
+async fn ensure_initial_setup_email_sent(app: &LazyApp) {
+    let Some(owner_email) = app.owner_email.as_deref() else {
+        return;
+    };
+    let marker = serde_json::json!({
+        "recipient": owner_email,
+        "sent_at": now_millis(&app.ctx),
+    });
+    match app
+        .kv_store
+        .insert_if_absent_async(SETUP_EMAIL_SENT_KEY, marker)
+        .await
+    {
+        Ok(true) => {
+            if let Err(err) = send_platform_setup_email(app, owner_email).await {
+                log::warn!("Initial platform setup email send failed: {err}");
+                let _ = app.kv_store.delete(SETUP_EMAIL_SENT_KEY).await;
+            }
+        }
+        Ok(false) => {}
+        Err(err) => {
+            log::warn!("Failed to check initial setup email marker: {err}");
+        }
+    }
+}
+
+async fn handle_ownership_status(
+    app: &LazyApp,
+    req: &web_sys::Request,
+    req_url: &Url,
+) -> web_sys::Response {
+    let max_bytes = app.core.config().max_request_body_bytes;
+    let simple_req = match to_simple_request(req, req_url, max_bytes).await {
+        Ok(r) => r,
+        Err(err) => return idp_error_to_response(err),
+    };
+    match app.core.dispatch(&app.ctx, &simple_req).await {
+        Ok(mut resp) => {
+            if resp.status == 200 {
+                let is_open = resp
+                    .body
+                    .get("state")
+                    .and_then(serde_json::Value::as_str)
+                    == Some("open");
+                if is_open {
+                    if let Some(obj) = resp.body.as_object_mut() {
+                        obj.insert(
+                            "owner_email".to_string(),
+                            app.owner_email
+                                .as_deref()
+                                .map(|v| serde_json::Value::String(v.to_string()))
+                                .unwrap_or(serde_json::Value::Null),
+                        );
+                        obj.insert(
+                            "setup_secret_configured".to_string(),
+                            serde_json::Value::Bool(app.setup_secret_configured),
+                        );
+                        obj.insert(
+                            "owner_email_configured".to_string(),
+                            serde_json::Value::Bool(app.owner_email_configured),
+                        );
+                    }
+                }
+            }
+            handler_response_to_web(resp)
+        }
+        Err(err) => idp_error_to_response(err),
+    }
+}
+
+async fn handle_resend_setup_email(app: &LazyApp, has_owner: bool) -> web_sys::Response {
+    if has_owner {
+        return json_response(
+            &serde_json::json!({
+                "error": "conflict",
+                "error_description": "Platform ownership is already established.",
+            }),
+            409,
+        );
+    }
+
+    let Some(owner_email) = app.owner_email.as_deref() else {
+        return json_response(
+            &serde_json::json!({
+                "error": "service_unavailable",
+                "error_description": MISSING_OWNER_EMAIL_MSG,
+            }),
+            503,
+        );
+    };
+
+    if let Err(err) = send_platform_setup_email(app, owner_email).await {
+        log::error!("Resend platform setup email failed: {err}");
+        return json_response(
+            &serde_json::json!({
+                "error": "service_unavailable",
+                "error_description": "Could not send setup email.",
+            }),
+            503,
+        );
+    }
+
+    let marker = serde_json::json!({
+        "recipient": owner_email,
+        "sent_at": now_millis(&app.ctx),
+    });
+    let _ = app
+        .kv_store
+        .insert_if_absent_async(SETUP_EMAIL_SENT_KEY, marker)
+        .await;
+
+    json_response(
+        &serde_json::json!({
+            "status": "setup_email_sent",
+            "recipient": owner_email,
+        }),
+        202,
+    )
+}
+
+#[derive(Debug, Deserialize)]
+struct DirectOwnershipSetupRequest {
+    secret: String,
+    #[serde(default)]
+    email: Option<String>,
+}
+
+async fn handle_direct_ownership_setup(
+    app: &LazyApp,
+    has_owner: bool,
+    body_text: &str,
+) -> web_sys::Response {
+    if has_owner {
+        return json_response(
+            &serde_json::json!({
+                "error": "conflict",
+                "error_description": "Platform ownership is already established.",
+            }),
+            409,
+        );
+    }
+
+    let Some(configured_secret) = app.setup_secret.as_deref() else {
+        return json_response(
+            &serde_json::json!({
+                "error": "service_unavailable",
+                "error_description": MISSING_SETUP_SECRET_MSG,
+            }),
+            503,
+        );
+    };
+
+    let Some(owner_email) = app.owner_email.as_deref() else {
+        return json_response(
+            &serde_json::json!({
+                "error": "service_unavailable",
+                "error_description": MISSING_OWNER_EMAIL_MSG,
+            }),
+            503,
+        );
+    };
+
+    let payload: DirectOwnershipSetupRequest = match serde_json::from_str(body_text) {
+        Ok(p) => p,
+        Err(e) => {
+            return json_response(
+                &serde_json::json!({
+                    "error": "bad_request",
+                    "error_description": format!("Invalid JSON: {e}"),
+                }),
+                400,
+            );
+        }
+    };
+
+    if payload.secret.is_empty() {
+        return json_response(
+            &serde_json::json!({
+                "error": "bad_request",
+                "error_description": "Enter your setup secret.",
+            }),
+            400,
+        );
+    }
+
+    if let Some(provided_email) = payload
+        .email
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        if !provided_email.eq_ignore_ascii_case(owner_email) {
+            return json_response(
+                &serde_json::json!({
+                    "error": "forbidden",
+                    "error_description": "Email does not match the configured platform owner email.",
+                }),
+                403,
+            );
+        }
+    }
+
+    if !constant_time_secret_eq(configured_secret, &payload.secret) {
+        return json_response(
+            &serde_json::json!({
+                "error": "forbidden",
+                "error_description": "Setup secret is incorrect. Platform setup remains open.",
+            }),
+            403,
+        );
+    }
+
+    let now = now_millis(&app.ctx);
+    let owner_user_id = match storage::find_user_by_email(app.storage.as_ref(), owner_email).await {
+        Ok(Some(existing)) => existing.id,
+        Ok(None) => {
+            let mut user = match new_passwordless_user(&app.ctx, owner_email) {
+                Ok(u) => u,
+                Err(e) => {
+                    return json_response(
+                        &serde_json::json!({
+                            "error": "server_error",
+                            "error_description": e,
+                        }),
+                        500,
+                    );
+                }
+            };
+            user.email_verified = true;
+            user.email_verified_at = Some(now);
+            if let Err(e) = storage::create_user(app.storage.as_ref(), &user, &app.ctx).await {
+                return json_response(
+                    &serde_json::json!({
+                        "error": "server_error",
+                        "error_description": format!("Failed to create owner user: {e}"),
+                    }),
+                    500,
+                );
+            }
+            user.id
+        }
+        Err(e) => {
+            return json_response(
+                &serde_json::json!({
+                    "error": "server_error",
+                    "error_description": format!("Owner user lookup failed: {e}"),
+                }),
+                500,
+            );
+        }
+    };
+
+    let audit_id = match app.ctx.require_env() {
+        Ok(env) => env.ids().next_id().to_string(),
+        Err(e) => {
+            return json_response(
+                &serde_json::json!({
+                    "error": "server_error",
+                    "error_description": format!("Missing host context: {e}"),
+                }),
+                500,
+            );
+        }
+    };
+
+    let audit_record = AuditRecord {
+        id: audit_id.clone(),
+        actor_id: Some(owner_user_id.clone()),
+        action: "platform.ownership_claim".to_string(),
+        resource_type: "platform".to_string(),
+        resource_id: Some("singleton".to_string()),
+        ip_address: None,
+        user_agent: None,
+        metadata: serde_json::json!({
+            "email": owner_email,
+            "mode": "direct_secret",
+        }),
+        created_at: now,
+        outcome: AuditOutcome::Pending,
+        detail: None,
+    };
+
+    if let Err(err) = app.audit_sink.record_pending(&audit_record).await {
+        return json_response(
+            &serde_json::json!({
+                "error": "audit_unavailable",
+                "error_description": format!("Audit log unavailable: {err}"),
+            }),
+            503,
+        );
+    }
+
+    let claimed = match app
+        .storage
+        .execute(
+            "INSERT INTO super_admin (singleton, main_user_id, email, established_at) \
+             VALUES (1, ?, ?, ?) ON CONFLICT(singleton) DO NOTHING",
+            &[
+                DataValue::Text(owner_user_id.clone()),
+                DataValue::Text(owner_email.to_string()),
+                DataValue::Integer(now),
+            ],
+        )
+        .await
+    {
+        Ok(rows) => rows,
+        Err(err) => {
+            let _ = app
+                .audit_sink
+                .mark_failed(&audit_id, &err.to_string())
+                .await;
+            return json_response(
+                &serde_json::json!({
+                    "error": "server_error",
+                    "error_description": format!("Failed to establish SuperAdmin: {err}"),
+                }),
+                500,
+            );
+        }
+    };
+
+    if claimed != 1 {
+        let _ = app
+            .audit_sink
+            .mark_failed(&audit_id, "ownership already closed")
+            .await;
+        return json_response(
+            &serde_json::json!({
+                "error": "conflict",
+                "error_description": "Platform ownership is already established.",
+            }),
+            409,
+        );
+    }
+
+    let _ = app.audit_sink.mark_succeeded(&audit_id, None).await;
+
+    let (_session, cookies) = match app
+        .session_service
+        .create_session(&owner_user_id, None, None)
+        .await
+    {
+        Ok(pair) => pair,
+        Err(e) => {
+            return json_response(
+                &serde_json::json!({
+                    "error": "server_error",
+                    "error_description": format!("Session creation failed: {e}"),
+                }),
+                500,
+            );
+        }
+    };
+
+    let extra_headers: Vec<(String, String)> = cookies
+        .iter()
+        .map(|cookie| ("Set-Cookie".to_string(), cookie.to_set_cookie_string()))
+        .collect();
+
+    json_response_with_headers(
+        &serde_json::json!({
+            "status": "established",
+            "owner": owner_user_id,
+            "email": owner_email,
+            "authenticated": true,
+        }),
+        200,
+        &extra_headers,
+    )
+}
+
+// ===========================================================================
 // Worker Fetch Entry Point
 // ===========================================================================
 
@@ -2449,29 +2919,93 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
     let path = req_url.path();
     let method = req.method();
 
-    if method == "GET" && matches!(path, "/" | "/setup" | "/login" | "/register" | "/dashboard") {
-        let has_owner = match platform_has_owner(app.storage.as_ref()).await {
-            Ok(flag) => flag,
-            Err(err) => {
-                log::error!("Ownership state check failed: {err}");
+    let has_owner = match platform_has_owner(app.storage.as_ref()).await {
+        Ok(flag) => flag,
+        Err(err) => {
+            log::error!("Ownership state check failed: {err}");
+            return json_response(
+                &serde_json::json!({
+                    "error": "service_unavailable",
+                    "error_description": "Cannot confirm platform ownership state.",
+                }),
+                503,
+            );
+        }
+    };
+
+    if !has_owner {
+        ensure_initial_setup_email_sent(&app).await;
+
+        if method == "GET" && matches!(path, "/api/demo/health" | "/health") {
+            return handle_demo_health(&app, email_binding_configured);
+        }
+        if method == "GET" && path == "/setup" {
+            return html_response(SETUP_HTML, 200);
+        }
+        if is_ownership_path(path) {
+            if method == "GET" && path == "/auth/v1/platform/ownership" {
+                return handle_ownership_status(&app, &req, &req_url).await;
+            }
+            if method == "POST" && path == "/auth/v1/platform/ownership/resend-setup-email" {
+                return handle_resend_setup_email(&app, false).await;
+            }
+            if method == "POST" && path == "/auth/v1/platform/ownership/complete" {
+                let body_text = read_body_text(&req).await;
+                return handle_direct_ownership_setup(&app, false, &body_text).await;
+            }
+            if method == "POST" && path == "/auth/v1/platform/ownership/claim" {
+                let body_text = read_body_text(&req).await;
+                if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&body_text) {
+                    if parsed.get("secret").is_some() && parsed.get("token").is_none() {
+                        return handle_direct_ownership_setup(&app, false, &body_text).await;
+                    }
+                }
+            }
+            if method == "POST"
+                && matches!(
+                    path,
+                    "/auth/v1/platform/ownership/start" | "/auth/v1/platform/ownership/claim"
+                )
+                && (!app.setup_secret_configured || !app.owner_email_configured)
+            {
+                let reason = if !app.setup_secret_configured {
+                    MISSING_SETUP_SECRET_MSG
+                } else {
+                    MISSING_OWNER_EMAIL_MSG
+                };
                 return json_response(
                     &serde_json::json!({
                         "error": "service_unavailable",
-                        "error_description": "Cannot confirm platform ownership state.",
+                        "error_description": reason,
                     }),
                     503,
                 );
             }
-        };
-
-        if !has_owner {
-            return if path == "/setup" {
-                html_response(SETUP_HTML, 200)
-            } else {
-                redirect_response("/setup")
+            let max_bytes = app.core.config().max_request_body_bytes;
+            let simple_req = match to_simple_request(&req, &req_url, max_bytes).await {
+                Ok(r) => r,
+                Err(err) => return idp_error_to_response(err),
+            };
+            return match app.core.dispatch(&app.ctx, &simple_req).await {
+                Ok(resp) => handler_response_to_web(resp),
+                Err(err) => idp_error_to_response(err),
             };
         }
 
+        if method == "GET" && !is_api_path(path) {
+            return redirect_response("/setup");
+        }
+
+        return json_response(
+            &serde_json::json!({
+                "error": "platform_setup_required",
+                "error_description": "Platform owner setup must be completed before accessing this endpoint.",
+            }),
+            403,
+        );
+    }
+
+    if method == "GET" && matches!(path, "/" | "/setup" | "/login" | "/register" | "/dashboard") {
         if path == "/setup" {
             return if current_session_user(&app, &req).await.is_some() {
                 redirect_response("/dashboard")
@@ -2500,8 +3034,14 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
             };
         }
     }
-    if method == "GET" && path == "/api/demo/health" {
+    if method == "GET" && matches!(path, "/api/demo/health" | "/health") {
         return handle_demo_health(&app, email_binding_configured);
+    }
+    if method == "POST" && path == "/auth/v1/platform/ownership/resend-setup-email" {
+        return handle_resend_setup_email(&app, true).await;
+    }
+    if method == "POST" && path == "/auth/v1/platform/ownership/complete" {
+        return handle_direct_ownership_setup(&app, true, "").await;
     }
     if method == "GET" && path == "/api/demo/outbox" {
         return handle_demo_outbox(&app, &req).await;
@@ -2541,42 +3081,6 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
         return handle_demo_grant_report(&app, &req, path).await;
     }
 
-    if method == "POST"
-        && matches!(
-            path,
-            "/auth/v1/platform/ownership/start" | "/auth/v1/platform/ownership/claim"
-        )
-        && (!app.setup_secret_configured || !app.owner_email_configured)
-    {
-        let has_owner = match platform_has_owner(app.storage.as_ref()).await {
-            Ok(flag) => flag,
-            Err(err) => {
-                log::error!("Ownership state check failed: {err}");
-                return json_response(
-                    &serde_json::json!({
-                        "error": "service_unavailable",
-                        "error_description": "Cannot confirm platform ownership state.",
-                    }),
-                    503,
-                );
-            }
-        };
-        if !has_owner {
-            let reason = if !app.setup_secret_configured {
-                MISSING_SETUP_SECRET_MSG
-            } else {
-                MISSING_OWNER_EMAIL_MSG
-            };
-            return json_response(
-                &serde_json::json!({
-                    "error": "service_unavailable",
-                    "error_description": reason,
-                }),
-                503,
-            );
-        }
-    }
-
     if method == "GET" && path == "/auth/v1/magic-link/verify" {
         if let Some(raw_token) = req_url
             .query_pairs()
@@ -2584,23 +3088,9 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
             .map(|(_, v)| v.into_owned())
             .filter(|t| !t.trim().is_empty())
         {
-            let has_owner = match platform_has_owner(app.storage.as_ref()).await {
-                Ok(flag) => flag,
-                Err(err) => {
-                    log::error!("Ownership check failed on magic link redirect: {err}");
-                    return json_response(
-                        &serde_json::json!({
-                            "error": "service_unavailable",
-                            "error_description": "Cannot confirm platform ownership state.",
-                        }),
-                        503,
-                    );
-                }
-            };
-            let target_path = if has_owner { "/login" } else { "/setup" };
             let encoded =
                 url::form_urlencoded::byte_serialize(raw_token.as_bytes()).collect::<String>();
-            return redirect_response(&format!("{target_path}?magic_token={encoded}"));
+            return redirect_response(&format!("/login?magic_token={encoded}"));
         }
     }
 
