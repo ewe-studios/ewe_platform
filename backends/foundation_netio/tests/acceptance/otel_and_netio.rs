@@ -251,8 +251,10 @@ fn multipart_stream_parser_parses_chunked_body() {
     let mut parser = MultipartStreamParser::from_content_type(&content_type, MultipartLimits::default())
         .expect("parser created from content-type");
 
-    let mut parts: Vec<(String, Option<String>, Option<String>, Vec<u8>)> = Vec::new();
-    let mut current: Option<(String, Option<String>, Option<String>, Vec<u8>)> = None;
+    type ParsedMultipartPart = (String, Option<String>, Option<String>, Vec<u8>);
+
+    let mut parts: Vec<ParsedMultipartPart> = Vec::new();
+    let mut current: Option<ParsedMultipartPart> = None;
 
     for chunk in wire.chunks(7) {
         for event in parser.push_chunk(chunk).expect("chunk parses") {

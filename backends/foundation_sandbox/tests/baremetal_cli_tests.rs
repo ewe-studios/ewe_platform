@@ -3,13 +3,13 @@
 #![cfg(all(not(target_family = "wasm"), feature = "baremetal"))]
 
 use std::path::Path;
-use std::process::Command as ProcessCommand;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use foundation_context::Ctx;
 use foundation_deployment_baremetal::BaremetalSshService;
 use foundation_sandbox::cli::baremetal::{install_ssh_service, task_set};
+use foundation_sandbox::cli::entry::render_help_from;
 use foundation_sshkit::{Backend, Command, CommandResult, Host, SshKitResult};
 use foundation_tasks::TaskRunner;
 
@@ -178,14 +178,9 @@ fn install_ssh_service_installs_default_cli_backend_when_absent() {
 
 #[test]
 fn ewe_sandbox_help_lists_baremetal_and_subcommands() {
-    let binary = env!("CARGO_BIN_EXE_ewe_sandbox");
-
-    let top = ProcessCommand::new(binary)
-        .arg("--help")
-        .output()
-        .expect("ewe_sandbox --help starts");
-    assert!(top.status.success(), "{top:?}");
-    let top_stdout = String::from_utf8(top.stdout).expect("top help is UTF-8");
+    let top_stdout = render_help_from(["ewe_sandbox", "--help"])
+        .expect("ewe_sandbox --help parses")
+        .expect("ewe_sandbox --help renders help text");
     assert!(
         top_stdout
             .lines()
@@ -193,12 +188,9 @@ fn ewe_sandbox_help_lists_baremetal_and_subcommands() {
         "expected baremetal in top-level help:\n{top_stdout}"
     );
 
-    let sub = ProcessCommand::new(binary)
-        .args(["baremetal", "--help"])
-        .output()
-        .expect("ewe_sandbox baremetal --help starts");
-    assert!(sub.status.success(), "{sub:?}");
-    let sub_stdout = String::from_utf8(sub.stdout).expect("baremetal help is UTF-8");
+    let sub_stdout = render_help_from(["ewe_sandbox", "baremetal", "--help"])
+        .expect("ewe_sandbox baremetal --help parses")
+        .expect("ewe_sandbox baremetal --help renders help text");
     for name in ["provision", "harden-ssh", "firewall", "prereqs", "verify"] {
         assert!(
             sub_stdout
@@ -215,12 +207,9 @@ fn ewe_sandbox_help_lists_baremetal_and_subcommands() {
     }
 
     for subcommand in ["verify", "provision"] {
-        let help = ProcessCommand::new(binary)
-            .args(["baremetal", subcommand, "--help"])
-            .output()
-            .expect("ewe_sandbox baremetal subcommand --help starts");
-        assert!(help.status.success(), "{help:?}");
-        let stdout = String::from_utf8(help.stdout).expect("subcommand help is UTF-8");
+        let stdout = render_help_from(["ewe_sandbox", "baremetal", subcommand, "--help"])
+            .expect("ewe_sandbox baremetal subcommand --help parses")
+            .expect("ewe_sandbox baremetal subcommand --help renders help text");
         assert!(
             stdout.contains("--detailed"),
             "expected --detailed in baremetal {subcommand} --help:\n{stdout}"
@@ -238,11 +227,19 @@ fn ewe_sandbox_help_lists_baremetal_and_subcommands() {
     }
 
     // Global flags placed before `baremetal` must parse cleanly through the unified CLI.
-    let with_global = ProcessCommand::new(binary)
-        .args(["--host-owner", "owner@example.com", "baremetal", "verify", "--help"])
-        .output()
-        .expect("ewe_sandbox --host-owner ... baremetal verify --help starts");
-    assert!(with_global.status.success(), "{with_global:?}");
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    {
+        let with_global = render_help_from([
+            "ewe_sandbox",
+            "--host-owner",
+            "owner@example.com",
+            "baremetal",
+            "verify",
+            "--help",
+        ])
+        .expect("ewe_sandbox --host-owner ... baremetal verify --help parses");
+        assert!(with_global.is_some());
+    }
 }
 
 #[test]

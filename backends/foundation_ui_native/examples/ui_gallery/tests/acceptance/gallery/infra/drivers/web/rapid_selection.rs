@@ -6,8 +6,9 @@ use foundation_browser::{web, Page};
 use serde_json::json;
 
 use super::{
-    current_image_identity, open_gallery, startup::capture, wait_for_named_image,
-    wait_for_server_order, wait_for_sync, with_gallery_runtime_page, DriverError, NamedImage,
+    click_thumbnail_overlay, current_image_identity, open_gallery, startup::capture,
+    wait_for_named_image, wait_for_server_order, wait_for_sync, with_gallery_runtime_page,
+    DriverError, NamedImage,
 };
 
 pub(super) fn observe<const REMOTE: bool>() -> Result<(), DriverError> {
@@ -43,11 +44,13 @@ fn click_sequence(page: &Page<'_>, clicks: &[&str], expected: &str) -> Result<()
     let start = Instant::now();
     for (index, name) in clicks.iter().enumerate() {
         let target = if index == 1 { ".source-tag" } else { "img" };
-        let selector = format!(
-            "#thumbnails .thumbnail:has(.thumbnail-select[aria-label={}]) > {target}",
+        let thumbnail = format!(
+            "#thumbnails .thumbnail:has(.thumbnail-select[aria-label={}])",
             json!(format!("Show {name}"))
         );
-        page.locator(&selector).click()?;
+        let button = page.locator(&format!("{thumbnail} > .thumbnail-select"));
+        let part = page.locator(&format!("{thumbnail} > {target}"));
+        click_thumbnail_overlay(&button, &part, (0.5, 0.5))?;
     }
     let dispatch = start.elapsed();
     // A return to the old selection must observe the replacement, not the initial image.

@@ -14,7 +14,7 @@ name = "ewe_sandbox_slave"
 path = "src/main.rs"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-foundation_sandbox = { path = "../../backends/foundation_sandbox", default-features = false, features = ["slave-cli"] }
+foundation_sandbox = { path = "../../backends/foundation_sandbox", version = "0.0.10", default-features = false, features = ["slave-cli"] }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 foundation_connectrpc = { workspace = true, features = ["netio-core"] }

@@ -33,23 +33,26 @@ fn request() -> WindowRequest {
         selector("panel-description", ElementRole::Text),
         selector(SIZE, ElementRole::Button),
     ];
-    // The light Kit theme uses darker contrast borders on filled tags and bright
-    // status borders on outline tags. Accept both standard Red Green Blue (sRGB)
-    // and macOS Display-P3 color captures.
+    // Solid filled tags use matching fill and border colors in native-theme.json.
+    // Outline tags use bright status borders. Accept light and dark tokens in
+    // standard Red Green Blue (sRGB) and macOS Display-P3 captures.
     let filled_colors: &[(&str, &[[u8; 3]])] = &[
-        ("primary", &[[23, 23, 23]]),
-        ("secondary", &[[225, 225, 225], [229, 229, 229]]),
+        ("primary", &[[23, 23, 23], [250, 250, 250]]),
+        (
+            "secondary",
+            &[[225, 225, 225], [229, 229, 229], [39, 39, 42]],
+        ),
         (
             "danger",
-            &[[153, 27, 27], [140, 35, 31], [140, 40, 34], [254, 226, 226]],
+            &[[198, 40, 40], [182, 56, 49], [185, 28, 28], [170, 46, 38]],
         ),
         (
             "success",
-            &[[22, 101, 52], [38, 100, 56], [48, 99, 57], [220, 252, 231]],
+            &[[21, 128, 61], [60, 126, 68], [22, 101, 52], [48, 99, 57]],
         ),
         (
             "warning",
-            &[[146, 64, 14], [137, 66, 24], [136, 69, 29], [254, 243, 199]],
+            &[[154, 91, 0], [145, 94, 30], [133, 77, 14], [125, 80, 31]],
         ),
         (
             "info",
@@ -57,7 +60,8 @@ fn request() -> WindowRequest {
                 [14, 116, 144],
                 [38, 114, 141],
                 [52, 114, 141],
-                [207, 250, 254],
+                [3, 105, 161],
+                [45, 103, 156],
             ],
         ),
         ("custom", &[[81, 89, 233], [99, 102, 241]]),

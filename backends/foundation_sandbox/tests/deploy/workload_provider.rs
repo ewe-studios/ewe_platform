@@ -793,6 +793,7 @@ fn publish_with_options_binds_vars_secrets_and_scoped_cloudflare_access() {
     });
 }
 
+#[cfg(feature = "workload-client")]
 #[test]
 fn publish_with_options_uses_explicit_sandboxfile_name_when_declared() {
     let _pool = foundation_core::valtron::initialize_pool(63, Some(2));

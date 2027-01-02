@@ -13,6 +13,21 @@ fn cases() -> Vec<(SimpleMethod, &'static str, Route)> {
     vec![
         (
             GET,
+            "/auth/v1/social/providers",
+            Route::SocialProviders,
+        ),
+        (
+            GET,
+            "/auth/v1/social/google/authorize",
+            Route::SocialAuthorize,
+        ),
+        (
+            GET,
+            "/auth/v1/social/google/callback",
+            Route::SocialCallback,
+        ),
+        (
+            GET,
             "/idp/.well-known/openid-configuration",
             Route::Discovery,
         ),
@@ -97,6 +112,7 @@ fn cases() -> Vec<(SimpleMethod, &'static str, Route)> {
         (GET, "/auth/v1/tos/latest", Route::TosLatest),
         (POST, "/auth/v1/tos/accept", Route::TosAccept),
         (POST, "/auth/v1/magic-link/request", Route::MagicLinkRequest),
+        (GET, "/auth/v1/magic-link/verify", Route::MagicLinkVerify),
         (POST, "/auth/v1/magic-link/verify", Route::MagicLinkVerify),
         (POST, "/auth/v1/email-otp/request", Route::EmailOtpRequest),
         (POST, "/auth/v1/email-otp/verify", Route::EmailOtpVerify),
@@ -139,7 +155,14 @@ fn cases() -> Vec<(SimpleMethod, &'static str, Route)> {
         ),
         (GET, "/auth/v1/tenants", Route::TenantsList),
         (POST, "/auth/v1/tenants", Route::TenantsCreate),
+        (PUT, "/auth/v1/tenants/acme", Route::TenantRename),
+        (DELETE, "/auth/v1/tenants/acme", Route::TenantDelete),
         (POST, "/auth/v1/tenants/acme/suspend", Route::TenantSuspend),
+        (
+            POST,
+            "/auth/v1/tenants/acme/reactivate",
+            Route::TenantReactivate,
+        ),
         (POST, "/auth/v1/tenants/acme/owner", Route::TenantOwner),
         (POST, "/auth/v1/tenants/acme/roles", Route::TenantRoles),
         (
@@ -166,6 +189,58 @@ fn cases() -> Vec<(SimpleMethod, &'static str, Route)> {
             POST,
             "/auth/v1/tenants/acme/authorize",
             Route::TenantAuthorize,
+        ),
+        (GET, "/auth/v1/tenants/acme/apps", Route::TenantAppsList),
+        (POST, "/auth/v1/tenants/acme/apps", Route::TenantAppsCreate),
+        (
+            GET,
+            "/auth/v1/tenants/acme/apps/app-1",
+            Route::TenantAppsRead,
+        ),
+        (
+            PUT,
+            "/auth/v1/tenants/acme/apps/app-1",
+            Route::TenantAppsUpdate,
+        ),
+        (
+            DELETE,
+            "/auth/v1/tenants/acme/apps/app-1",
+            Route::TenantAppsDelete,
+        ),
+        (
+            GET,
+            "/auth/v1/tenants/acme/local-rules",
+            Route::TenantLocalRulesGet,
+        ),
+        (
+            PUT,
+            "/auth/v1/tenants/acme/local-rules",
+            Route::TenantLocalRulesSet,
+        ),
+        (
+            GET,
+            "/auth/v1/admin/delegated-admins",
+            Route::AdminDelegatedAdminsList,
+        ),
+        (
+            POST,
+            "/auth/v1/admin/delegated-admins",
+            Route::AdminDelegatedAdminsGrant,
+        ),
+        (
+            GET,
+            "/auth/v1/admin/delegated-admins/u-1",
+            Route::AdminDelegatedAdminsGet,
+        ),
+        (
+            PUT,
+            "/auth/v1/admin/delegated-admins/u-1",
+            Route::AdminDelegatedAdminsUpdate,
+        ),
+        (
+            DELETE,
+            "/auth/v1/admin/delegated-admins/u-1",
+            Route::AdminDelegatedAdminsRevoke,
         ),
     ]
 }

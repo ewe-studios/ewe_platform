@@ -92,7 +92,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let transport = log_config
             .otlp_transport()
             .ok_or("OtlpTransport missing from LogConfig")?;
-        try_init_with_config(log_config)?;
+        try_init_with_config(&log_config)?;
 
         let metrics_config = MetricsConfig::default()
             .with_max_series(512)

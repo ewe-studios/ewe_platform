@@ -143,7 +143,7 @@ public struct ApplicationObservation {
                       let bounds = element.bounds, !bounds.isEmpty else {
                     throw ObservationError.deadlineExceeded(pid, window.id)
                 }
-                click(at: CGPoint(x: bounds.midX, y: bounds.midY))
+                press(element, bounds: bounds)
             case .typeText:
                 guard let text = step.text else { continue }
                 type(text)
@@ -154,12 +154,35 @@ public struct ApplicationObservation {
         Thread.sleep(forTimeInterval: 0.3)
     }
 
+    private func press(_ element: ElementObservation, bounds: CGRect) {
+        if isTextInput(element.element),
+           AXUIElementSetAttributeValue(element.element, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success {
+            return
+        }
+        if AXUIElementPerformAction(element.element, kAXPressAction as CFString) == .success {
+            return
+        }
+        click(at: CGPoint(x: bounds.midX, y: bounds.midY))
+    }
+
+    private func isTextInput(_ element: AXUIElement) -> Bool {
+        guard let role = attribute(element, kAXRoleAttribute) as? String else { return false }
+        return role == kAXTextFieldRole || role == kAXTextAreaRole || role == kAXComboBoxRole
+    }
+
     private func click(at point: CGPoint) {
+        let move = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved,
+                           mouseCursorPosition: point, mouseButton: .left)
         let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown,
                            mouseCursorPosition: point, mouseButton: .left)
         let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp,
                          mouseCursorPosition: point, mouseButton: .left)
+        down?.setIntegerValueField(.mouseEventClickState, value: 1)
+        up?.setIntegerValueField(.mouseEventClickState, value: 1)
+        move?.post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.02)
         down?.post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.02)
         up?.post(tap: .cghidEventTap)
     }
 

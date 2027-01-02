@@ -1,14 +1,17 @@
 //! Integration tests for serialized mobile test planning and device locking.
 
+#[cfg(unix)]
 use foundation_ci::mobile_test::{
-    check_lock_owner_liveness, compute_step_latency, device_lock_path, evaluate_speedgate,
-    filter_plan_to_failed_steps, inspect_lock_file, load_failed_steps, load_timing_history,
-    order_steps_longest_first, parse_adb_devices_output, parse_booted_simctl_devices_json,
-    parse_test_executable_from_cargo_json, summarize_report_latencies, validate_adb_state_output,
-    validate_simctl_devices_json, DeviceLockRecord, FailureBundle, LockLiveness, MobilePlatform,
-    MobileRunReport, MobileSuite, MobileTestConfig, MobileTestsConfig, PlanRequest,
-    PlatformRunReport, SpeedgateConfig, StepLatency, StepReport, SuiteSelection,
-    DEFAULT_TIMING_HISTORY_MAX_BYTES,
+    check_lock_owner_liveness, inspect_lock_file, parse_test_executable_from_cargo_json,
+    DeviceLockRecord, FailureBundle, LockLiveness,
+};
+use foundation_ci::mobile_test::{
+    compute_step_latency, device_lock_path, evaluate_speedgate, filter_plan_to_failed_steps,
+    load_failed_steps, load_timing_history, order_steps_longest_first, parse_adb_devices_output,
+    parse_booted_simctl_devices_json, summarize_report_latencies, validate_adb_state_output,
+    validate_simctl_devices_json, MobilePlatform, MobileRunReport, MobileSuite, MobileTestConfig,
+    MobileTestsConfig, PlanRequest, PlatformRunReport, SpeedgateConfig, StepLatency, StepReport,
+    SuiteSelection, DEFAULT_TIMING_HISTORY_MAX_BYTES,
 };
 use std::{
     fs,

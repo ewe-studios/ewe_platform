@@ -23,9 +23,10 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use clap::Args;
-use foundation_tasks::{
-    OutputStream, ProcessCommand, TaskContext, TaskEnv, TaskError, TaskOutput, TaskResult, TaskSet,
-};
+#[cfg(unix)]
+use foundation_tasks::{OutputStream, TaskOutput};
+use foundation_tasks::{ProcessCommand, TaskContext, TaskEnv, TaskError, TaskResult, TaskSet};
+#[cfg(unix)]
 use futures_util::future::BoxFuture;
 use sha2::Digest as _;
 
@@ -205,8 +206,10 @@ async fn install(ctx: &TaskContext, dir: &Path, version: &str) -> Result<PathBuf
 
 /// A sink that discards a probe's output. A process check exits with an error
 /// when the process is gone, and that error is the answer, not a task failure.
+#[cfg(unix)]
 struct Silent;
 
+#[cfg(unix)]
 impl TaskOutput for Silent {
     fn write<'a>(&'a self, _: OutputStream, _: &'a [u8]) -> BoxFuture<'a, std::io::Result<()>> {
         Box::pin(async { Ok(()) })
@@ -217,6 +220,7 @@ impl TaskOutput for Silent {
 }
 
 /// Run a process check and discard its output.
+#[cfg(unix)]
 async fn run_probe(ctx: &TaskContext, command: ProcessCommand) -> TaskResult {
     ctx.exec_with_output(command, std::sync::Arc::new(Silent))
         .await
