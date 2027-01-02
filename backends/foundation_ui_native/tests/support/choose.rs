@@ -24,9 +24,17 @@ pub(crate) type SettingFixture = Mutex<Setting>;
 
 impl Setting {
     fn switch<const SERVER: bool>(&self) -> Html {
-        html! {
-            <Toggle id={NAME} a11y_label={LABEL} enabled={self.enabled}
-                    checked={self.checked} on:change={SettingsView::<SERVER>} />
+        if SERVER {
+            html! {
+                <Toggle id={NAME} a11y_label={LABEL} class="switch-bare"
+                        enabled={self.enabled} checked={self.checked}
+                        on:change={SettingsView::<SERVER>} />
+            }
+        } else {
+            html! {
+                <Toggle id={NAME} a11y_label={LABEL} enabled={self.enabled}
+                        checked={self.checked} on:change={SettingsView::<SERVER>} />
+            }
         }
     }
 }
