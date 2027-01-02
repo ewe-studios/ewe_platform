@@ -7,8 +7,8 @@ Wants=network-online.target
 Type=simple
 User={{ user }}
 {% if supplementary_groups %}SupplementaryGroups={{ supplementary_groups }}
-{% endif %}{% if working_dir %}WorkingDirectory={{ working_dir }}
-{% endif %}{% if environment_file %}EnvironmentFile=-{{ environment_file }}
+{% endif %}{% if working_dir %}WorkingDirectory="{{ working_dir }}"
+{% endif %}{% if environment_file %}EnvironmentFile=-"{{ environment_file }}"
 {% endif %}{% for pair in env %}Environment={{ pair }}
 {% endfor %}Environment="EWE_ENTRY={{ name }}"
 Environment="EWE_VERSION={{ version }}"

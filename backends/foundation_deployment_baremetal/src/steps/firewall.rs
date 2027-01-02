@@ -157,7 +157,12 @@ pub fn render_nftables_ruleset_with_extra_ssh_port(
 
     let _ = writeln!(out, "    }}");
     let _ = writeln!(out, "    chain forward {{");
-    let _ = writeln!(out, "        type filter hook forward priority 0; policy drop;");
+    let _ = writeln!(
+        out,
+        "        type filter hook forward priority 0; policy {};",
+        config.forward_policy.as_nft_policy()
+    );
+    let _ = writeln!(out, "        ct state established,related accept");
     let _ = writeln!(out, "    }}");
     let _ = writeln!(out, "    chain output {{");
     let _ = writeln!(
@@ -239,14 +244,30 @@ pub async fn run_with_extra_ssh_port(
         FirewallBackend::Nftables => {
             let ruleset = render_nftables_ruleset_with_extra_ssh_port(config, extra_ssh_port);
             let path = shell_quote(&config.nftables_config_path);
+            let tmp_path_raw = format!("{}.tmp", config.nftables_config_path);
+            let tmp_path = shell_quote(&tmp_path_raw);
             info!(host = %target.host, path = %config.nftables_config_path, "applying nftables ruleset");
 
-            let write_script = format!("printf '%s' {} > {path}", shell_quote(&ruleset));
+            let write_script = format!("printf '%s' {} > {tmp_path}", shell_quote(&ruleset));
             run_firewall_cmd(service.as_ref(), target, config, &host, &write_script)?;
 
             check_cancelled(STEP_NAME, cancellation)?;
-            let check_script = format!("nft -c -f {path}");
-            run_firewall_cmd(service.as_ref(), target, config, &host, &check_script)?;
+            let check_script = format!("nft -c -f {tmp_path}");
+            if let Err(err) =
+                run_firewall_cmd(service.as_ref(), target, config, &host, &check_script)
+            {
+                let cleanup_script = format!("rm -f {tmp_path}");
+                let _ = service.execute(
+                    STEP_NAME,
+                    &host,
+                    &privileged_command(target.should_use_sudo(), &cleanup_script),
+                );
+                return Err(err);
+            }
+
+            check_cancelled(STEP_NAME, cancellation)?;
+            let mv_script = format!("mv -f {tmp_path} {path}");
+            run_firewall_cmd(service.as_ref(), target, config, &host, &mv_script)?;
 
             check_cancelled(STEP_NAME, cancellation)?;
             let apply_script = format!("nft -f {path}");

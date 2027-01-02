@@ -243,10 +243,10 @@ fn assert_runner_unit_and_commands(config: &InstallerConfig, runner: &FakeComman
     let unit_path = config.systemd_unit_dir.join("ewe-ewe-kvm-1.service");
     let unit_text = fs::read_to_string(&unit_path).expect("rendered unit file exists");
     for expected in [
-        "WorkingDirectory=/opt/actions-runner-kvm",
+        "WorkingDirectory=\"/opt/actions-runner-kvm\"",
         "SupplementaryGroups=docker kvm",
         "KillMode=process",
-        "EnvironmentFile=-/etc/ewe/ewe-kvm-1.env",
+        "EnvironmentFile=-\"/etc/ewe/ewe-kvm-1.env\"",
         "User=runner",
         "Restart=always",
     ] {
@@ -309,6 +309,188 @@ fn systemd_archive_unpack_rejects_path_traversal_and_absolute_paths() {
     assert!(
         err.to_string().contains("unsafe path"),
         "unexpected error for absolute path: {err}"
+    );
+}
+
+#[test]
+fn systemd_archive_unpack_handles_pax_long_paths_over_100_bytes() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let archive_path = temp.path().join("long-path.tar.gz");
+    let long_rel_path = "very/deep/nested/directory/structure/for/testing/posix/pax/extension/headers/longer/than/one/hundred/bytes/payload.txt";
+    assert!(long_rel_path.len() > 100);
+
+    {
+        let file = fs::File::create(&archive_path).expect("create tar.gz");
+        let encoder = GzEncoder::new(file, Compression::default());
+        let mut builder = tar::Builder::new(encoder);
+        let data = b"long-path-content";
+        let mut header = tar::Header::new_gnu();
+        header.set_size(data.len() as u64);
+        header.set_mode(0o644);
+        header.set_entry_type(tar::EntryType::Regular);
+        builder
+            .append_data(&mut header, long_rel_path, &data[..])
+            .expect("append long path entry");
+        let encoder = builder.into_inner().expect("finish tar builder");
+        encoder.finish().expect("finish gzip stream");
+    }
+
+    let dest = temp.path().join("unpacked");
+    unpack_archive(&archive_path, &dest, &ArtifactLimits::default())
+        .expect("long-path tarball unpacks cleanly");
+    let unpacked_file = dest.join(long_rel_path);
+    assert_eq!(
+        fs::read(&unpacked_file).expect("read unpacked long-path file"),
+        b"long-path-content"
+    );
+
+    // Symlinks must still be rejected.
+    let symlink_archive = temp.path().join("symlink.tar.gz");
+    {
+        let file = fs::File::create(&symlink_archive).expect("create symlink tar.gz");
+        let encoder = GzEncoder::new(file, Compression::default());
+        let mut builder = tar::Builder::new(encoder);
+        let mut header = tar::Header::new_gnu();
+        header.set_entry_type(tar::EntryType::Symlink);
+        header.set_size(0);
+        header.set_mode(0o777);
+        builder
+            .append_link(&mut header, "bin/link", "/etc/passwd")
+            .expect("append symlink");
+        let encoder = builder.into_inner().expect("finish symlink builder");
+        encoder.finish().expect("finish symlink gzip");
+    }
+    let symlink_dest = temp.path().join("symlink-dest");
+    let err = unpack_archive(&symlink_archive, &symlink_dest, &ArtifactLimits::default())
+        .expect_err("symlink entry must be rejected");
+    assert!(
+        err.to_string().contains("unsupported entry type"),
+        "unexpected error for symlink: {err}"
+    );
+}
+
+struct FailingRestartRunner {
+    fail_restart: std::sync::atomic::AtomicBool,
+}
+
+#[async_trait]
+impl CommandRunner for FailingRestartRunner {
+    async fn run(&self, program: &str, args: &[String]) -> Result<CommandOutput, CommandError> {
+        if program == "systemctl" && args.first().map(String::as_str) == Some("is-active") {
+            return Ok(CommandOutput {
+                status: 0,
+                stdout: "active\n".to_string(),
+                stderr: String::new(),
+            });
+        }
+        if program == "systemctl"
+            && args.first().map(String::as_str) == Some("restart")
+            && self
+                .fail_restart
+                .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            return Ok(CommandOutput {
+                status: 1,
+                stdout: String::new(),
+                stderr: "simulated restart failure".to_string(),
+            });
+        }
+        Ok(CommandOutput {
+            status: 0,
+            stdout: String::new(),
+            stderr: String::new(),
+        })
+    }
+}
+
+#[test]
+fn systemd_same_version_redeploy_rollback_preserves_previous_version_files() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let ctx = Ctx::host();
+    let config = test_installer_config(temp.path());
+    let runner = Arc::new(FailingRestartRunner {
+        fail_restart: std::sync::atomic::AtomicBool::new(false),
+    });
+    let runtime = SystemdDeployRuntime::new(config.clone(), runner.clone());
+
+    let spec = SystemdServiceSpec {
+        name: "svc-rollback".to_string(),
+        version: "1.0.0".to_string(),
+        exec_path: "bin/app".to_string(),
+        args: Vec::new(),
+        env: BTreeMap::new(),
+        user: Some("root".to_string()),
+        restart: Some(SystemdRestartPolicy::OnFailure),
+        working_dir: None,
+        supplementary_groups: Vec::new(),
+        kill_mode: Some("process".to_string()),
+        create_home: false,
+        environment_file: None,
+    };
+
+    let archive_v1 = temp.path().join("v1-good.tar.gz");
+    write_raw_tar_gz(&archive_v1, "bin/app", b"#!/bin/sh\necho good-v1\n");
+    futures::executor::block_on(unpack_and_apply(
+        &ctx,
+        &archive_v1,
+        &spec,
+        &ArtifactLimits::default(),
+        &runtime,
+    ))
+    .expect("initial v1 deploy succeeds");
+
+    let app_path = config.install_root.join("svc-rollback/1.0.0/bin/app");
+    let unit_path = config.systemd_unit_dir.join("ewe-svc-rollback.service");
+    let initial_unit = fs::read_to_string(&unit_path).expect("initial unit file");
+    assert_eq!(
+        fs::read(&app_path).expect("read initial binary"),
+        b"#!/bin/sh\necho good-v1\n"
+    );
+
+    // Redeploy the same version with a broken payload and a failing restart.
+    runner
+        .fail_restart
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let mut broken_spec = spec.clone();
+    broken_spec.kill_mode = Some("mixed".to_string());
+    let archive_v1_broken = temp.path().join("v1-broken.tar.gz");
+    write_raw_tar_gz(&archive_v1_broken, "bin/app", b"#!/bin/sh\necho broken\n");
+
+    let err = futures::executor::block_on(unpack_and_apply(
+        &ctx,
+        &archive_v1_broken,
+        &broken_spec,
+        &ArtifactLimits::default(),
+        &runtime,
+    ))
+    .expect_err("redeploy with failing systemctl restart must fail");
+    assert!(
+        err.to_string().contains("simulated restart failure"),
+        "unexpected error: {err}"
+    );
+
+    // Previous version files, symlink, and unit file must all be restored intact.
+    assert_eq!(
+        fs::read(&app_path).expect("restored binary"),
+        b"#!/bin/sh\necho good-v1\n"
+    );
+    assert_eq!(
+        fs::read_link(config.install_root.join("svc-rollback/current"))
+            .expect("current symlink"),
+        config.install_root.join("svc-rollback/1.0.0")
+    );
+    assert_eq!(
+        fs::read_to_string(&unit_path).expect("restored unit file"),
+        initial_unit
+    );
+    let remaining_backups: Vec<_> = fs::read_dir(config.install_root.join("svc-rollback"))
+        .expect("read service root")
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_name().to_string_lossy().starts_with(".backup-"))
+        .collect();
+    assert!(
+        remaining_backups.is_empty(),
+        "backup directory should be restored and gone: {remaining_backups:?}"
     );
 }
 

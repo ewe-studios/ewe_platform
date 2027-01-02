@@ -959,7 +959,7 @@ async fn dispatch(ctx: Ctx, command: SandboxCommand) -> i32 {
             crate::cli::task_history::dispatch(&ctx, args, &limits).await
         }
         SandboxCommand::Run(args) => run_command(ctx, args, limits).await,
-        SandboxCommand::Serve(args) => serve_command(ctx, args, limits).await,
+        SandboxCommand::Serve(args) => Box::pin(serve_command(ctx, args, limits)).await,
         #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
         SandboxCommand::Invite(args) => invite_command(ctx, args, limits).await,
         SandboxCommand::Create(args) => create_command(ctx, args, limits).await,

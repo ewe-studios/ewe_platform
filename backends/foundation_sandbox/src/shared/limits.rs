@@ -634,6 +634,12 @@ pub struct ArtifactLimits {
     ///
     /// Default 1 000 000. The Alpine minirootfs has about 500 entries.
     pub max_entries: usize,
+    /// The byte allowance for tar headers per entry and the end-of-archive trailer.
+    ///
+    /// Default 1024 bytes: two 512-byte POSIX tar blocks per entry for a header
+    /// plus a PAX or GNU long-path extension, and a 1024-byte zero trailer.
+    #[serde(default = "default_tar_header_overhead_bytes")]
+    pub tar_header_overhead_bytes: u64,
     /// The most bytes of an error body that the store reads.
     ///
     /// Default 64 KiB: `BodyLimits::max_error_body` in this repository, the
@@ -678,6 +684,10 @@ fn default_artifact_progress_interval() -> Duration {
     Duration::from_millis(250)
 }
 
+fn default_tar_header_overhead_bytes() -> u64 {
+    1024
+}
+
 impl Default for ArtifactLimits {
     fn default() -> Self {
         Self {
@@ -686,6 +696,7 @@ impl Default for ArtifactLimits {
             max_download_bytes: 1024 * 1024 * 1024,
             max_unpacked_bytes: 4 * 1024 * 1024 * 1024,
             max_entries: 1_000_000,
+            tar_header_overhead_bytes: default_tar_header_overhead_bytes(),
             max_error_message: 64 * 1024,
             chunk_bytes: 64 * 1024,
             connect_timeout: Duration::from_secs(10),
@@ -737,6 +748,22 @@ impl ArtifactLimits {
         self
     }
 
+    /// Replaces [`Self::tar_header_overhead_bytes`].
+    #[must_use]
+    pub fn with_tar_header_overhead_bytes(mut self, value: u64) -> Self {
+        self.tar_header_overhead_bytes = value;
+        self
+    }
+
+    /// Returns the total byte limit for a tar stream including header overhead.
+    #[must_use]
+    pub fn max_tar_stream_bytes(&self) -> u64 {
+        let overhead = (self.max_entries as u64)
+            .saturating_mul(self.tar_header_overhead_bytes)
+            .saturating_add(self.tar_header_overhead_bytes);
+        self.max_unpacked_bytes.saturating_add(overhead)
+    }
+
     /// Replaces [`Self::max_error_message`].
     #[must_use]
     pub fn with_max_error_message(mut self, value: usize) -> Self {
@@ -780,6 +807,7 @@ impl ArtifactLimits {
             && self.max_download_bytes > 0
             && self.max_unpacked_bytes > 0
             && self.max_entries > 0
+            && self.tar_header_overhead_bytes > 0
             && self.max_error_message > 0
             && self.chunk_bytes > 0
             && !self.connect_timeout.is_zero()

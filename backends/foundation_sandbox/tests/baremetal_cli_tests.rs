@@ -154,7 +154,7 @@ fn task_runner_runs_baremetal_provision_with_injected_mock_ssh_service() {
     assert!(calls.iter().any(|call| call.command == "id -un"));
     assert!(calls
         .iter()
-        .any(|call| call.command.contains("99-ewe-hardening.conf")));
+        .any(|call| call.command.contains("00-ewe-hardening.conf")));
     assert!(calls.iter().any(|call| call.command.contains("sshd -t")));
     assert!(calls
         .iter()
@@ -236,6 +236,13 @@ fn ewe_sandbox_help_lists_baremetal_and_subcommands() {
             );
         }
     }
+
+    // Global flags placed before `baremetal` must parse cleanly through the unified CLI.
+    let with_global = ProcessCommand::new(binary)
+        .args(["--host-owner", "owner@example.com", "baremetal", "verify", "--help"])
+        .output()
+        .expect("ewe_sandbox --host-owner ... baremetal verify --help starts");
+    assert!(with_global.status.success(), "{with_global:?}");
 }
 
 #[test]

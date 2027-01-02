@@ -59,7 +59,13 @@ impl DeployTargetAdapter for SystemdDeploy {
             });
         };
 
-        validate_unit_options(entry, kill_mode.as_deref(), supplementary_groups)?;
+        validate_unit_options(
+            entry,
+            working_dir.as_deref(),
+            environment_file.as_deref(),
+            kill_mode.as_deref(),
+            supplementary_groups,
+        )?;
 
         let (program, exec_path) = match artifact {
             Artifact::File { path, .. } => install_file(entry, path, ctx)?,
@@ -89,6 +95,16 @@ impl DeployTargetAdapter for SystemdDeploy {
                 ),
             }
         })?;
+        let previous_unit_text = match std::fs::read_to_string(&unit_path) {
+            Ok(text) => Some(text),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
+            Err(err) => {
+                return Err(InstallError::Apply {
+                    entry: entry.name.to_string(),
+                    reason: format!("cannot read existing unit {}: {err}", unit_path.display()),
+                });
+            }
+        };
         let options = UnitOptions {
             exec_start: &exec_start,
             user: &user,
@@ -101,7 +117,10 @@ impl DeployTargetAdapter for SystemdDeploy {
         };
         render_unit(entry, &unit_path, &options, ctx)?;
 
-        run_systemctl(entry, ctx, &["daemon-reload"]).await?;
+        if let Err(err) = run_systemctl(entry, ctx, &["daemon-reload"]).await {
+            rollback(entry, previous, previous_unit_text.as_deref(), ctx).await;
+            return Err(err);
+        }
 
         let start = if previous.is_some() {
             run_systemctl(entry, ctx, &["restart", &unit]).await
@@ -109,12 +128,12 @@ impl DeployTargetAdapter for SystemdDeploy {
             run_systemctl(entry, ctx, &["enable", "--now", &unit]).await
         };
         if let Err(err) = start {
-            rollback(entry, previous, &options, ctx).await;
+            rollback(entry, previous, previous_unit_text.as_deref(), ctx).await;
             return Err(err);
         }
 
         if !wait_active(entry, &unit, ctx).await? {
-            rollback(entry, previous, &options, ctx).await;
+            rollback(entry, previous, previous_unit_text.as_deref(), ctx).await;
             return Err(InstallError::StartTimeout {
                 entry: entry.name.to_string(),
                 timeout: ctx.config().start_timeout,
@@ -252,14 +271,34 @@ struct UnitOptions<'a> {
 
 fn validate_unit_options(
     entry: &Entry,
+    working_dir: Option<&Path>,
+    environment_file: Option<&Path>,
     kill_mode: Option<&str>,
     supplementary_groups: &[String],
 ) -> Result<(), InstallError> {
-    if let Some(mode) = kill_mode {
-        if mode.trim().is_empty() || mode.contains(['\n', '\r']) {
+    if let Some(dir) = working_dir {
+        let text = dir.to_string_lossy();
+        if !text.starts_with('/') || text.contains(['\0', '\n', '\r']) {
             return Err(InstallError::Apply {
                 entry: entry.name.to_string(),
-                reason: "kill_mode must be non-empty and contain no newlines".to_string(),
+                reason: "working_dir must be an absolute path without newlines".to_string(),
+            });
+        }
+    }
+    if let Some(path) = environment_file {
+        let text = path.to_string_lossy();
+        if !text.starts_with('/') || text.contains(['\0', '\n', '\r']) {
+            return Err(InstallError::Apply {
+                entry: entry.name.to_string(),
+                reason: "environment_file must be an absolute path without newlines".to_string(),
+            });
+        }
+    }
+    if let Some(mode) = kill_mode {
+        if !matches!(mode, "control-group" | "mixed" | "process" | "none") {
+            return Err(InstallError::Apply {
+                entry: entry.name.to_string(),
+                reason: "kill_mode must be control-group, mixed, process or none".to_string(),
             });
         }
     }
@@ -424,14 +463,33 @@ async fn run_systemctl(
     ctx: &InstallContext,
     args: &[&str],
 ) -> Result<CommandOutput, InstallError> {
-    let args: Vec<String> = args.iter().map(|value| (*value).to_string()).collect();
-    ctx.commands()?
-        .run("systemctl", &args)
+    let is_probe = args.first().copied() == Some("is-active");
+    let owned_args: Vec<String> = args.iter().map(|value| (*value).to_string()).collect();
+    let output = ctx
+        .commands()?
+        .run("systemctl", &owned_args)
         .await
         .map_err(|err| InstallError::Apply {
             entry: entry.name.to_string(),
             reason: err.to_string(),
-        })
+        })?;
+    if !is_probe && !output.success() {
+        let stderr = output.stderr.trim();
+        let detail = if stderr.is_empty() {
+            format!("systemctl {} exited with status {}", args.join(" "), output.status)
+        } else {
+            format!(
+                "systemctl {} exited with status {}: {stderr}",
+                args.join(" "),
+                output.status
+            )
+        };
+        return Err(InstallError::Apply {
+            entry: entry.name.to_string(),
+            reason: detail,
+        });
+    }
+    Ok(output)
 }
 
 async fn wait_active(
@@ -457,17 +515,26 @@ async fn wait_active(
 async fn rollback(
     entry: &Entry,
     previous: Option<&Deployed>,
-    options: &UnitOptions<'_>,
+    previous_unit_text: Option<&str>,
     ctx: &InstallContext,
 ) {
+    let unit_path = ctx.config().systemd_unit_dir.join(unit_name(entry));
     let Some(Deployed::Systemd {
         unit,
         exec_path,
-        version,
+        ..
     }) = previous
     else {
         let _ = run_systemctl(entry, ctx, &["disable", "--now", &unit_name(entry)]).await;
-        let _ = std::fs::remove_file(ctx.config().systemd_unit_dir.join(unit_name(entry)));
+        if let Some(old_text) = previous_unit_text {
+            if let Err(err) = std::fs::write(&unit_path, old_text) {
+                tracing::error!(entry = %entry.name, error = %err, "cannot restore the old unit file");
+            }
+        } else if let Err(err) = std::fs::remove_file(&unit_path) {
+            if err.kind() != std::io::ErrorKind::NotFound {
+                tracing::error!(entry = %entry.name, error = %err, "cannot remove the new unit file");
+            }
+        }
         return;
     };
 
@@ -485,17 +552,20 @@ async fn rollback(
         }
     }
 
-    let previous_entry = Entry {
-        version: version.clone(),
-        ..entry.clone()
-    };
-    if let Err(err) = render_unit(
-        &previous_entry,
-        &ctx.config().systemd_unit_dir.join(unit),
-        options,
-        ctx,
-    ) {
-        tracing::error!(entry = %entry.name, error = %err, "cannot restore the old unit file");
+    let previous_unit_path = ctx.config().systemd_unit_dir.join(unit);
+    match previous_unit_text {
+        Some(old_text) => {
+            if let Err(err) = std::fs::write(&previous_unit_path, old_text) {
+                tracing::error!(entry = %entry.name, error = %err, "cannot restore the old unit file");
+            }
+        }
+        None => {
+            if let Err(err) = std::fs::remove_file(&previous_unit_path) {
+                if err.kind() != std::io::ErrorKind::NotFound {
+                    tracing::error!(entry = %entry.name, error = %err, "cannot remove the new unit file");
+                }
+            }
+        }
     }
     let _ = run_systemctl(entry, ctx, &["daemon-reload"]).await;
     if let Err(err) = run_systemctl(entry, ctx, &["restart", unit.as_str()]).await {

@@ -32,9 +32,15 @@ ewe_sandbox deploy systemd \
 The host verifies the archive, unpacks it under `/opt/ewe/<name>/<version>/`, and updates the `/opt/ewe/<name>/current` symbolic link atomically.
 The host then renders `/etc/systemd/system/ewe-<name>.service`, runs `systemctl daemon-reload`, starts the unit, and waits until the unit reports `active`.
 
-## Deploy GitHub Actions runners (`ewe-linux-1` and `ewe-kvm-1`)
+## Deploy GitHub Actions runners (`linux-runner-1` and `kvm-runner-1`)
 
 Use `ewe_sandbox deploy systemd` to deploy self-hosted GitHub Actions runners on a bare-metal Linux host.
+Use short service names without an `ewe-` prefix (`linux-runner-1` and `kvm-runner-1`).
+`ewe_sandbox` adds the `ewe-` prefix automatically and renders `ewe-linux-runner-1.service` and `ewe-kvm-runner-1.service`.
+
+`ewe_sandbox deploy systemd` starts each unit immediately and waits until `systemd` reports `active`.
+GitHub Actions `run.sh` exits with an error if the `.runner` registration file is absent.
+Package a small `start-runner.sh` wrapper with the runner files so the unit configures `.runner` on first start before it runs `run.sh`.
 
 ### Prepare private runner environment files
 
@@ -42,50 +48,76 @@ On the **target host**, create private `0600` environment files for each runner:
 
 ```sh
 sudo install -d -m 0700 /etc/ewe
-sudo install -m 0600 /dev/null /etc/ewe/ewe-linux-1.env
-sudo install -m 0600 /dev/null /etc/ewe/ewe-kvm-1.env
+sudo install -m 0600 /dev/null /etc/ewe/linux-runner-1.env
+sudo install -m 0600 /dev/null /etc/ewe/kvm-runner-1.env
 ```
 
-Write runner tokens or private variables into those files on the host so secrets never appear in `systemd` unit files.
+Write `RUNNER_URL`, `RUNNER_TOKEN`, `RUNNER_NAME`, and `RUNNER_LABELS` into each file on the host so secrets never appear in `systemd` unit files.
 
-### Deploy the standard Linux runner (`ewe-linux-1`)
+### Create the runner bundle with a `start-runner.sh` wrapper
+
+On the **operator machine**, unpack the GitHub Actions runner archive into `./runner-bundle` and add `start-runner.sh`:
+
+```sh
+mkdir -p ./runner-bundle
+tar -xzf ./actions-runner-linux-x64.tar.gz -C ./runner-bundle
+cat <<'EOF' > ./runner-bundle/start-runner.sh
+#!/usr/bin/env bash
+set -euo pipefail
+if [ ! -f .runner ]; then
+  ./config.sh --unattended --replace \
+    --url "$RUNNER_URL" \
+    --token "$RUNNER_TOKEN" \
+    --name "$RUNNER_NAME" \
+    --labels "$RUNNER_LABELS"
+fi
+exec ./run.sh
+EOF
+chmod +x ./runner-bundle/start-runner.sh
+```
+
+If you prefer manual registration, run `./config.sh` on the target host in the unpacked directory before you deploy and start the unit.
+
+### Deploy the standard Linux runner (`linux-runner-1`)
 
 Run this command from the **operator machine**:
 
 ```sh
 ewe_sandbox deploy systemd \
   --host dark-tower \
-  --name ewe-linux-1 \
-  --source ./actions-runner-linux-x64.tar.gz \
-  --exec run.sh \
+  --name linux-runner-1 \
+  --source ./runner-bundle \
+  --exec start-runner.sh \
   --version 2.323.0 \
-  --user runner \
+  --user ewe-runner \
   --group docker \
-  --working-dir /opt/ewe/ewe-linux-1/current \
+  --working-dir /opt/ewe/linux-runner-1/current \
   --kill-mode process \
   --create-home \
-  --env-file /etc/ewe/ewe-linux-1.env \
+  --env "PATH=/home/ewe-runner/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+  --env-file /etc/ewe/linux-runner-1.env \
   --restart always
 ```
 
-### Deploy the Kernel-based Virtual Machine (KVM) runner (`ewe-kvm-1`)
+### Deploy the Kernel-based Virtual Machine (KVM) runner (`kvm-runner-1`)
 
 Run this command from the **operator machine**:
 
 ```sh
 ewe_sandbox deploy systemd \
   --host dark-tower \
-  --name ewe-kvm-1 \
-  --source ./actions-runner-linux-x64.tar.gz \
-  --exec run.sh \
+  --name kvm-runner-1 \
+  --source ./runner-bundle \
+  --exec start-runner.sh \
   --version 2.323.0 \
-  --user runner \
+  --user ewe-runner \
   --group docker \
   --group kvm \
-  --working-dir /opt/ewe/ewe-kvm-1/current \
+  --working-dir /opt/ewe/kvm-runner-1/current \
   --kill-mode process \
   --create-home \
-  --env-file /etc/ewe/ewe-kvm-1.env \
+  --env "PATH=/home/ewe-runner/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+  --env-file /etc/ewe/kvm-runner-1.env \
   --restart always
 ```
 
@@ -95,24 +127,24 @@ Each command prints the deployment identifier and the rendered unit address:
 
 ```text
 <sandbox-id>
-systemd://ewe-ewe-kvm-1.service
+systemd://ewe-kvm-runner-1.service
 ```
 
-On the **target host**, confirm that the unit is active:
+On the **target host**, confirm that both units are active:
 
 ```sh
-systemctl status ewe-ewe-linux-1.service ewe-ewe-kvm-1.service
+systemctl status ewe-linux-runner-1.service ewe-kvm-runner-1.service
 ```
 
 ## Cleanup
 
-To stop and remove a deployed service on the **target host**:
+To stop and remove both deployed services on the **target host**:
 
 ```sh
-sudo systemctl disable --now ewe-ewe-linux-1.service ewe-ewe-kvm-1.service
-sudo rm -f /etc/systemd/system/ewe-ewe-linux-1.service /etc/systemd/system/ewe-ewe-kvm-1.service
+sudo systemctl disable --now ewe-linux-runner-1.service ewe-kvm-runner-1.service
+sudo rm -f /etc/systemd/system/ewe-linux-runner-1.service /etc/systemd/system/ewe-kvm-runner-1.service
 sudo systemctl daemon-reload
-sudo rm -rf /opt/ewe/ewe-linux-1 /opt/ewe/ewe-kvm-1 /etc/ewe/ewe-linux-1.env /etc/ewe/ewe-kvm-1.env
+sudo rm -rf /opt/ewe/linux-runner-1 /opt/ewe/kvm-runner-1 /etc/ewe/linux-runner-1.env /etc/ewe/kvm-runner-1.env
 ```
 
 ## Verification record
