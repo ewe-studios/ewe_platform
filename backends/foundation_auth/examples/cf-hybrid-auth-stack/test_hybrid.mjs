@@ -1,7 +1,7 @@
 // Live multi-Worker Miniflare end-to-end test for cf-hybrid-auth-stack.
 // Proves:
 // 1. Fail-closed secret loading (no hardcoded defaults) and /setup owner bootstrap + login via web-ui -> auth-core.
-// 2. Cross-origin OIDC Authorization Code + PKCE flow from acme-app -> auth-core -> acme-app/callback with JWKS verification.
+// 2. Cross-origin OIDC Authorization Code + PKCE flow from tenantapp-one -> auth-core -> tenantapp-one/callback with JWKS verification.
 // 3. Authorization code replay rejection via AuthStateDo atomic single-use take.
 // 4. AuthStateDo SQLite persistence across full Miniflare eviction and restart.
 // 5. Cross-tenant isolation (tenant A token rejected on tenant B endpoint and central admin).
@@ -36,7 +36,7 @@ const { Miniflare, convertV4MiniflareOptions } = loadMiniflare();
 
 const AUTH_CORE_BUILD = path.join(__dirname, 'auth-core', 'build');
 const WEB_UI_BUILD = path.join(__dirname, 'web-ui', 'build');
-const ACME_APP_BUILD = path.join(__dirname, 'acme-app', 'build');
+const TENANT_ONE_BUILD = path.join(__dirname, 'tenantapp-one', 'build');
 
 const CORE_PORT = 18801;
 const ACME_PORT = 18803;
@@ -127,8 +127,8 @@ function startTenantApp({ name, port, baseUrl, clientId, tenantId, tenantName, s
     workers: [
       {
         name,
-        modulesRoot: ACME_APP_BUILD,
-        modules: workerModules(ACME_APP_BUILD),
+        modulesRoot: TENANT_ONE_BUILD,
+        modules: workerModules(TENANT_ONE_BUILD),
         compatibilityDate: '2026-05-12',
         // ZERO platform bindings: no D1, no DO, no SEND_EMAIL, no SECRETS_VAULT, no AUTH_CORE.
         bindings: {
@@ -138,6 +138,8 @@ function startTenantApp({ name, port, baseUrl, clientId, tenantId, tenantName, s
           TENANT_ID: tenantId,
           TENANT_NAME: tenantName,
           APP_STATE_SECRET: stateSecret,
+          LOCAL_ADMIN_EMAILS: OWNER_EMAIL,
+          LOCAL_DEFAULT_ROLE: 'viewer',
         },
       },
     ],
@@ -188,7 +190,7 @@ function pass(label) {
 async function run() {
   assertBuildExists(AUTH_CORE_BUILD, 'auth-core');
   assertBuildExists(WEB_UI_BUILD, 'web-ui');
-  assertBuildExists(ACME_APP_BUILD, 'acme-app');
+  assertBuildExists(TENANT_ONE_BUILD, 'tenantapp-one');
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cf-hybrid-auth-stack-'));
   console.log(`Using persistence directory: ${tmpDir}`);
@@ -444,12 +446,12 @@ async function run() {
 
     // Boot independent tenant product Workers with zero platform bindings
     mfAcme = startTenantApp({
-      name: 'acme-app',
+      name: 'tenantapp-one',
       port: ACME_PORT,
       baseUrl: ACME_ORIGIN,
       clientId: 'acme-app-client',
       tenantId: acmeTenantId,
-      tenantName: 'Acme Corp',
+      tenantName: 'TenantApp One',
       stateSecret: 'acme-local-state-secret-2026',
     });
     mfBeta = startTenantApp({
@@ -487,7 +489,7 @@ async function run() {
     const authorizeUrl = acmeLogin.headers.get('location');
     assert.ok(authorizeUrl.startsWith(`${CORE_ORIGIN}/oauth/authorize?`), `unexpected authorize URL: ${authorizeUrl}`);
     const acmeTxCookies = extractCookies(acmeLogin);
-    assert.ok(acmeTxCookies.acme_oidc_tx, 'expected acme_oidc_tx signed cookie');
+    assert.ok(acmeTxCookies.tenantapp_one_oidc_tx, 'expected tenantapp_one_oidc_tx signed cookie');
 
     // Browser follows redirect to auth-core with auth-core session cookie
     const authzRes = await fetch(authorizeUrl, {
@@ -710,8 +712,8 @@ async function run() {
     assert.equal(memberCbData.email, MEMBER_EMAIL);
     assert.equal(memberCbData.tenant_id, acmeTenantId);
     assert.ok(
-      Array.isArray(memberCbData.roles) && memberCbData.roles.includes('ordinary_member'),
-      `expected ordinary_member role, got ${JSON.stringify(memberCbData.roles)}`,
+      Array.isArray(memberCbData.issuer_roles) && memberCbData.issuer_roles.includes('ordinary_member'),
+      `expected ordinary_member issuer role, got ${JSON.stringify(memberCbData.issuer_roles)}`,
     );
     const memberDataRes = await fetch(`${ACME_ORIGIN}/api/tenant/data`, {
       headers: { Authorization: `Bearer ${memberCbData.access_token}` },

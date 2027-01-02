@@ -72,8 +72,10 @@ workspace = true
 foundation_compact = { workspace = true, features = ["std"] }
 async-fs = "2.3.0"
 futures-lite = { workspace = true }
+libc = { workspace = true, optional = true }
 multer = "3.1.0"
 sha2 = { workspace = true }
+tempfile = { workspace = true, optional = true }
 foundation_cloudflare_access = { path = "../access", version = "0.3.0", optional = true }
 foundation_cloudflare_accounts = { path = "../accounts", version = "0.3.0", optional = true }
 foundation_cloudflare_ai = { path = "../ai", version = "0.3.0", optional = true }
@@ -360,6 +362,8 @@ cloudflare_zones = [
 ]
 default = ["cloudflare"]
 full = ["cloudflare"]
+# Local Miniflare Worker test harness (native-only).
+local-harness = ["dep:libc", "dep:tempfile"]
 workers = ["dep:worker", "dep:js-sys", "dep:wasm-bindgen", "dep:serde", "dep:serde_json"]
 # Keep native DNS and deployment APIs while excluding unrelated generated groups.
 zones = ["cloudflare_shared", "cloudflare_dns", "cloudflare_zones", "cloudflare_workers"]

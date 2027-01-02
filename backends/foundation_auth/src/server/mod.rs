@@ -13,13 +13,19 @@ pub use handlers::{
     OidcDiscoveryDocument, RouteAccessPolicy,
 };
 pub use idp_server::IdpServer;
-pub use models::{AuthorizationCode, DeviceCode, OAuthClient, RefreshToken, User};
+pub use models::{
+    AuthorizationCode, DeviceCode, DiscoverySignInMethod, InstanceSignInMethodStatus,
+    InstanceSignInPolicy, OAuthClient, RefreshToken, RegistrationMode, SignInMethod,
+    SignInMethodsDiscovery, SignInPolicyError, TenantBrandingSummary, TenantSignInMethodStatus,
+    TenantSignInPolicy, UpdateSignInPolicyRequest, User,
+};
 pub use services::{
     create_client_record, hash_password, validate_password, verify_password, AuditError,
     AuditOutcome, AuditRecord, AuditSink, ClientServiceError, EmailLoginError, EmailLoginService,
     InMemorySecurityEventPublisher, MemoryAuditSink, NoopAuditSink, NoopSecurityEventPublisher,
     PendingSignInStore, SecurityEventError, SecurityEventPublisher, SecurityEventsService,
-    SessionService, SessionServiceError, SqlAuditSink, TokenPair, TokenService, TokenServiceError,
+    SessionService, SessionServiceError, SignInPolicyService, SqlAuditSink, TokenPair,
+    TokenService, TokenServiceError,
     UserServiceError,
 };
 pub use storage::{

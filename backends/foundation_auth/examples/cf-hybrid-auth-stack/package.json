@@ -5,8 +5,9 @@
   "scripts": {
     "build:auth-core": "cd auth-core && worker-build --release",
     "build:web-ui": "cd web-ui && worker-build --release",
-    "build:acme-app": "cd acme-app && worker-build --release",
-    "build": "npm run build:auth-core && npm run build:web-ui && npm run build:acme-app",
+    "build:tenantapp-one": "cd tenantapp-one && worker-build --release",
+    "build:tenantapp-two": "cd tenantapp-two && worker-build --release",
+    "build": "npm run build:auth-core && npm run build:web-ui && npm run build:tenantapp-one && npm run build:tenantapp-two",
     "test": "node test_hybrid.mjs"
   },
   "devDependencies": {

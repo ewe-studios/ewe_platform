@@ -9,6 +9,7 @@ use super::multitenancy;
 use super::policy::{CallerIdentity, CredentialKind, RouteAccessPolicy};
 use super::provider_admin::{self, CreateProviderRequest, SetSecretRequest};
 use super::routes::{route_for, Route};
+use super::sign_in_policy;
 use crate::shared::credential_store::KvCredentialStore;
 use foundation_email::{EmailAddress, EmailMessage, EmailSender};
 use foundation_netio::shared::http::SendSafeBody;
@@ -16,14 +17,14 @@ use serde::{Deserialize, Serialize};
 use tracing::{debug, error, info, warn};
 
 use super::super::config::{normalize_origin, IdpConfig};
-use super::super::models::{DeviceCode, PendingLogin, User};
+use super::super::models::{DeviceCode, PendingLogin, RegistrationMode, SignInMethod, User};
 use super::super::services::provisioning_service::ProvisioningService;
 use super::super::services::user_service;
 use super::super::services::{
     AuditOutcome, AuditRecord, AuditSink, EmailLoginError, EmailLoginService, MfaService,
     NoopSecurityEventPublisher, PendingSignInStore, ProviderService, SecurityEventPublisher,
-    SecurityEventsService, SessionService, SqlAuditSink, TosAcceptError, TosService,
-    WebAuthnService,
+    SecurityEventsService, SessionService, SignInPolicyService, SqlAuditSink, TosAcceptError,
+    TosService, WebAuthnService,
 };
 use super::super::services::{
     PasskeyLoginFinishRequest, PasskeyLoginStartRequest, WebAuthnAuthFinishRequest,
@@ -76,6 +77,18 @@ impl HandlerResponse {
             status: 302,
             body: serde_json::json!({}),
             headers: vec![("Location".to_string(), url.to_string())],
+        }
+    }
+    /// Build a structured JSON error response with an HTTP status and machine-readable code.
+    #[must_use]
+    pub fn error(status: u16, code: &str, description: impl Into<String>) -> Self {
+        Self {
+            status,
+            body: serde_json::json!({
+                "error": code,
+                "error_description": description.into(),
+            }),
+            headers: vec![],
         }
     }
 }
@@ -156,6 +169,10 @@ pub struct LoginRequest {
     pub password: Option<String>,
     pub client_id: Option<String>,
     pub redirect_uri: Option<String>,
+    #[serde(default)]
+    pub tenant_id: Option<String>,
+    #[serde(default)]
+    pub tenant: Option<String>,
     /// Ignored. A user with a TOTP secret gets a `mfa_required` challenge and
     /// sends the code to `POST /auth/v1/mfa`. A code in the login body would
     /// let a caller guess codes with no per-challenge limit.
@@ -180,6 +197,12 @@ pub struct RegisterRequest {
     pub user_values: Option<serde_json::Value>,
     pub redirect_uri: Option<String>,
     pub pow: Option<String>,
+    #[serde(default)]
+    pub client_id: Option<String>,
+    #[serde(default)]
+    pub tenant_id: Option<String>,
+    #[serde(default)]
+    pub tenant: Option<String>,
 }
 
 /// Password reset request body for POST `/auth/v1/users/request_reset`
@@ -980,6 +1003,94 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
 
     // ─── F02: Login + MFA + Logout ─────────────────────────────────────────────
 
+    fn sign_in_policy_service(&self) -> SignInPolicyService {
+        SignInPolicyService::new(Arc::clone(&self.storage.query_store), self.ctx.clone())
+    }
+
+    async fn resolve_request_tenant_id(
+        &self,
+        req: &SimpleIncomingRequest,
+        body_tenant: Option<&str>,
+        body_client_id: Option<&str>,
+    ) -> Result<Option<String>, IdpError> {
+        let query = extract_query(&req.request_url.url);
+        let explicit_tenant = body_tenant
+            .or_else(|| query_param(&query, "tenant"))
+            .or_else(|| query_param(&query, "tenant_id"))
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(String::from)
+            .or_else(|| {
+                request_header(req, "x-tenant-id")
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+            });
+
+        let policy_svc = self.sign_in_policy_service();
+        if let Some(raw_tenant) = explicit_tenant {
+            let tenant = policy_svc
+                .resolve_tenant_ref(&raw_tenant)
+                .await
+                .map_err(|e| IdpError::Internal(e.to_string()))?
+                .ok_or_else(|| IdpError::NotFound(format!("tenant not found: {raw_tenant}")))?;
+            return Ok(Some(tenant.id));
+        }
+
+        let client_id = body_client_id
+            .or_else(|| query_param(&query, "client_id"))
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        if let Some(cid) = client_id {
+            return policy_svc
+                .find_tenant_id_for_client_app(cid)
+                .await
+                .map_err(|e| IdpError::Internal(e.to_string()));
+        }
+
+        Ok(None)
+    }
+
+    async fn enforce_sign_in_method(
+        &self,
+        tenant_id: Option<&str>,
+        method: SignInMethod,
+    ) -> Result<Option<HandlerResponse>, IdpError> {
+        let enabled = self
+            .sign_in_policy_service()
+            .is_method_enabled(tenant_id, method)
+            .await
+            .map_err(|e| IdpError::Internal(e.to_string()))?;
+        if enabled {
+            Ok(None)
+        } else {
+            Ok(Some(HandlerResponse::error(
+                403,
+                "sign_in_method_disabled",
+                format!("Sign-in method '{}' is disabled", method.as_str()),
+            )))
+        }
+    }
+
+    async fn enforce_registration_allowed(
+        &self,
+        tenant_id: Option<&str>,
+    ) -> Result<Option<HandlerResponse>, IdpError> {
+        let mode = self
+            .sign_in_policy_service()
+            .effective_registration_mode(tenant_id)
+            .await
+            .map_err(|e| IdpError::Internal(e.to_string()))?;
+        if mode == RegistrationMode::Open {
+            Ok(None)
+        } else {
+            Ok(Some(HandlerResponse::error(
+                403,
+                "registration_invite_only",
+                "Self-registration is disabled; an invitation is required",
+            )))
+        }
+    }
+
     /// Unified multi-step login: POST /auth/v1/oidc/authorize
     /// Step 1 (email only): check if user exists, return "`password_required`" if no password
     /// Step 2 (email + password): verify credentials, create session or MFA challenge
@@ -995,6 +1106,17 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         let body = extract_body_text(req.body.as_ref());
         let login_req: LoginRequest = serde_json::from_str(&body)
             .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
+
+        let body_tenant = login_req.tenant_id.as_deref().or(login_req.tenant.as_deref());
+        let tenant_id = self
+            .resolve_request_tenant_id(req, body_tenant, login_req.client_id.as_deref())
+            .await?;
+        if let Some(denied) = self
+            .enforce_sign_in_method(tenant_id.as_deref(), SignInMethod::Password)
+            .await?
+        {
+            return Ok(denied);
+        }
 
         let email = login_req
             .email
@@ -1497,6 +1619,17 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         let body = extract_body_text(req.body.as_ref());
         let reg: RegisterRequest = serde_json::from_str(&body)
             .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
+
+        let body_tenant = reg.tenant_id.as_deref().or(reg.tenant.as_deref());
+        let tenant_id = self
+            .resolve_request_tenant_id(req, body_tenant, reg.client_id.as_deref())
+            .await?;
+        if let Some(denied) = self
+            .enforce_registration_allowed(tenant_id.as_deref())
+            .await?
+        {
+            return Ok(denied);
+        }
 
         let email = reg
             .email
@@ -2155,6 +2288,19 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         let body = extract_body_text(req.body.as_ref());
         let start_req: serde_json::Value = serde_json::from_str(&body)
             .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
+        let tenant_id = self
+            .resolve_request_tenant_id(
+                req,
+                json_tenant_field(&start_req),
+                start_req.get("client_id").and_then(|v| v.as_str()),
+            )
+            .await?;
+        if let Some(denied) = self
+            .enforce_sign_in_method(tenant_id.as_deref(), SignInMethod::Passkey)
+            .await?
+        {
+            return Ok(denied);
+        }
         let user_id = start_req
             .get("user_id")
             .and_then(|v| v.as_str())
@@ -2180,6 +2326,15 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
         let body = extract_body_text(req.body.as_ref());
+        let tenant_id = self
+            .resolve_request_tenant_id(req, None, None)
+            .await?;
+        if let Some(denied) = self
+            .enforce_sign_in_method(tenant_id.as_deref(), SignInMethod::Passkey)
+            .await?
+        {
+            return Ok(denied);
+        }
         let finish_req: WebAuthnAuthFinishRequest = serde_json::from_str(&body)
             .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
 
@@ -2203,6 +2358,15 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
         let body = extract_body_text(req.body.as_ref());
+        let tenant_id = self
+            .resolve_request_tenant_id(req, None, None)
+            .await?;
+        if let Some(denied) = self
+            .enforce_sign_in_method(tenant_id.as_deref(), SignInMethod::Passkey)
+            .await?
+        {
+            return Ok(denied);
+        }
         let start_req: PasskeyLoginStartRequest = serde_json::from_str(&body)
             .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
         let email = start_req
@@ -2229,6 +2393,15 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
         let body = extract_body_text(req.body.as_ref());
+        let tenant_id = self
+            .resolve_request_tenant_id(req, None, None)
+            .await?;
+        if let Some(denied) = self
+            .enforce_sign_in_method(tenant_id.as_deref(), SignInMethod::Passkey)
+            .await?
+        {
+            return Ok(denied);
+        }
         let finish_req: PasskeyLoginFinishRequest = serde_json::from_str(&body)
             .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
 
@@ -2454,11 +2627,13 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
     pub async fn social_providers(
         &self,
         _ctx: &Ctx,
-        _req: &SimpleIncomingRequest,
+        req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
         if !self.social_login_enabled {
             return Ok(HandlerResponse::ok(serde_json::json!({ "providers": [] })));
         }
+        let tenant_id = self.resolve_request_tenant_id(req, None, None).await?;
+        let policy_svc = self.sign_in_policy_service();
         let mut stream = self
             .storage
             .query_store
@@ -2469,7 +2644,7 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             .await
             .map_err(|e| IdpError::Internal(format!("provider list: {e}")))?;
 
-        let mut providers = Vec::new();
+        let mut raw_providers = Vec::new();
         while let Some(item) = stream.next().await {
             let row = item.map_err(|e| IdpError::Internal(format!("provider row: {e}")))?;
             let id: String = row
@@ -2478,6 +2653,21 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             let name: String = row
                 .get_by_name("name")
                 .map_err(|e| IdpError::Internal(format!("provider name: {e}")))?;
+            raw_providers.push((id, name));
+        }
+        drop(stream);
+
+        let mut providers = Vec::new();
+        for (id, name) in raw_providers {
+            if let Some(method) = SignInMethod::from_social_provider(&id) {
+                let allowed = policy_svc
+                    .is_method_enabled(tenant_id.as_deref(), method)
+                    .await
+                    .map_err(|e| IdpError::Internal(e.to_string()))?;
+                if !allowed {
+                    continue;
+                }
+            }
             let encoded_id = urlencoding::encode(&id);
             providers.push(serde_json::json!({
                 "id": id,
@@ -2512,6 +2702,15 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         }
         let requested_id = extract_social_provider_param(&req.request_url.url)
             .ok_or_else(|| IdpError::BadRequest("Missing provider ID".into()))?;
+        let tenant_id = self.resolve_request_tenant_id(req, None, None).await?;
+        if let Some(method) = SignInMethod::from_social_provider(&requested_id) {
+            if let Some(denied) = self
+                .enforce_sign_in_method(tenant_id.as_deref(), method)
+                .await?
+            {
+                return Ok(denied);
+            }
+        }
         let provider = lookup_upstream_provider(self.storage.query_store.as_ref(), &requested_id)
             .await
             .map_err(|e| IdpError::Internal(format!("provider lookup: {e}")))?
@@ -2565,16 +2764,20 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             .authorize_url_with_nonce(&upstream_state, nonce.as_deref())
             .map_err(|e| IdpError::Internal(format!("authorize url: {e}")))?;
 
+        let mut auth_session = UpstreamAuthSession::new(
+            upstream_state,
+            provider.id.clone(),
+            Some(pkce.code_verifier),
+            nonce,
+            Some(return_to),
+            self.config.social_auth_ttl.as_secs(),
+            &self.ctx,
+        );
+        if let Some(tid) = tenant_id {
+            auth_session = auth_session.with_tenant_id(tid);
+        }
         self.pending_sign_in_store
-            .insert(&UpstreamAuthSession::new(
-                upstream_state,
-                provider.id.clone(),
-                Some(pkce.code_verifier),
-                nonce,
-                Some(return_to),
-                self.config.social_auth_ttl.as_secs(),
-                &self.ctx,
-            ))
+            .insert(&auth_session)
             .await
             .map_err(|e| IdpError::Internal(format!("session store: {e}")))?;
 
@@ -2708,6 +2911,19 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             ));
         }
 
+        if let Some(method) = SignInMethod::from_social_provider(&session.provider_id) {
+            let effective_tenant = match session.tenant_id.as_deref() {
+                Some(tid) => Some(tid.to_string()),
+                None => self.resolve_request_tenant_id(req, None, None).await?,
+            };
+            if let Some(denied) = self
+                .enforce_sign_in_method(effective_tenant.as_deref(), method)
+                .await?
+            {
+                return Ok(denied);
+            }
+        }
+
         let provider =
             lookup_upstream_provider(self.storage.query_store.as_ref(), &session.provider_id)
                 .await
@@ -2812,6 +3028,17 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         // it must be one the client registered (exact match), like in `login`.
         let client_id = query_param(&query, "client_id")
             .ok_or_else(|| IdpError::BadRequest("Missing 'client_id' query param".into()))?;
+        let tenant_id = self
+            .resolve_request_tenant_id(req, None, Some(client_id))
+            .await?;
+        if let Some(method) = SignInMethod::from_social_provider(provider_id) {
+            if let Some(denied) = self
+                .enforce_sign_in_method(tenant_id.as_deref(), method)
+                .await?
+            {
+                return Ok(denied);
+            }
+        }
         let app_client = find_client_by_id(self.storage.query_store.as_ref(), client_id)
             .await?
             .ok_or_else(|| IdpError::BadRequest("Unknown client_id".into()))?;
@@ -2869,24 +3096,26 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             .authorize_url_with_nonce(&upstream_state, nonce.as_deref())
             .map_err(|e| IdpError::Internal(format!("authorize url: {e}")))?;
 
+        let mut auth_session = UpstreamAuthSession::with_app_state(
+            upstream_state,
+            provider_id.to_string(),
+            Some(pkce.code_verifier),
+            nonce,
+            Some(app_redirect_uri.to_string()),
+            self.config.social_auth_ttl.as_secs(),
+            if app_state.is_empty() {
+                None
+            } else {
+                Some(app_state)
+            },
+            &self.ctx,
+        )
+        .with_client_id(client_id);
+        if let Some(tid) = tenant_id {
+            auth_session = auth_session.with_tenant_id(tid);
+        }
         self.pending_sign_in_store
-            .insert(
-                &UpstreamAuthSession::with_app_state(
-                    upstream_state,
-                    provider_id.to_string(),
-                    Some(pkce.code_verifier),
-                    nonce,
-                    Some(app_redirect_uri.to_string()),
-                    self.config.social_auth_ttl.as_secs(),
-                    if app_state.is_empty() {
-                        None
-                    } else {
-                        Some(app_state)
-                    },
-                    &self.ctx,
-                )
-                .with_client_id(client_id),
-            )
+            .insert(&auth_session)
             .await
             .map_err(|e| IdpError::Internal(format!("session store: {e}")))?;
 
@@ -2924,6 +3153,22 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
                 return Err(IdpError::BadRequest(
                     "callback provider does not match login session".into(),
                 ));
+            }
+        }
+
+        if let Some(method) = SignInMethod::from_social_provider(&session.provider_id) {
+            let effective_tenant = match session.tenant_id.as_deref() {
+                Some(tid) => Some(tid.to_string()),
+                None => {
+                    self.resolve_request_tenant_id(req, None, session.client_id.as_deref())
+                        .await?
+                }
+            };
+            if let Some(denied) = self
+                .enforce_sign_in_method(effective_tenant.as_deref(), method)
+                .await?
+            {
+                return Ok(denied);
             }
         }
 
@@ -2982,6 +3227,19 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         let body = extract_body_text(req.body.as_ref());
         let payload: serde_json::Value = serde_json::from_str(&body)
             .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
+        let tenant_id = self
+            .resolve_request_tenant_id(
+                req,
+                json_tenant_field(&payload),
+                payload.get("client_id").and_then(|v| v.as_str()),
+            )
+            .await?;
+        if let Some(denied) = self
+            .enforce_sign_in_method(tenant_id.as_deref(), SignInMethod::EmailMagicLink)
+            .await?
+        {
+            return Ok(denied);
+        }
         let email = payload
             .get("email")
             .and_then(|v| v.as_str())
@@ -3013,18 +3271,38 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
         let body = extract_body_text(req.body.as_ref());
-        let token = if body.trim().is_empty() {
+        let (token, body_tenant, body_client_id) = if body.trim().is_empty() {
             let query = extract_query(&req.request_url.url);
-            query_param(&query, "token").map(String::from)
+            (
+                query_param(&query, "token").map(String::from),
+                None,
+                None,
+            )
         } else {
             let payload: serde_json::Value = serde_json::from_str(&body)
                 .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
-            payload
-                .get("token")
-                .and_then(|v| v.as_str())
-                .map(String::from)
+            (
+                payload
+                    .get("token")
+                    .and_then(|v| v.as_str())
+                    .map(String::from),
+                json_tenant_field(&payload).map(String::from),
+                payload
+                    .get("client_id")
+                    .and_then(|v| v.as_str())
+                    .map(String::from),
+            )
+        };
+        let tenant_id = self
+            .resolve_request_tenant_id(req, body_tenant.as_deref(), body_client_id.as_deref())
+            .await?;
+        if let Some(denied) = self
+            .enforce_sign_in_method(tenant_id.as_deref(), SignInMethod::EmailMagicLink)
+            .await?
+        {
+            return Ok(denied);
         }
-        .ok_or_else(|| IdpError::BadRequest("Missing token".into()))?;
+        let token = token.ok_or_else(|| IdpError::BadRequest("Missing token".into()))?;
 
         let user = self.email_login_service().verify_magic_link(&token).await?;
 
@@ -3047,6 +3325,19 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         let body = extract_body_text(req.body.as_ref());
         let payload: serde_json::Value = serde_json::from_str(&body)
             .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
+        let tenant_id = self
+            .resolve_request_tenant_id(
+                req,
+                json_tenant_field(&payload),
+                payload.get("client_id").and_then(|v| v.as_str()),
+            )
+            .await?;
+        if let Some(denied) = self
+            .enforce_sign_in_method(tenant_id.as_deref(), SignInMethod::EmailOtp)
+            .await?
+        {
+            return Ok(denied);
+        }
         let email = payload
             .get("email")
             .and_then(|v| v.as_str())
@@ -3075,6 +3366,19 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         let body = extract_body_text(req.body.as_ref());
         let payload: serde_json::Value = serde_json::from_str(&body)
             .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
+        let tenant_id = self
+            .resolve_request_tenant_id(
+                req,
+                json_tenant_field(&payload),
+                payload.get("client_id").and_then(|v| v.as_str()),
+            )
+            .await?;
+        if let Some(denied) = self
+            .enforce_sign_in_method(tenant_id.as_deref(), SignInMethod::EmailOtp)
+            .await?
+        {
+            return Ok(denied);
+        }
         let email = payload
             .get("email")
             .and_then(|v| v.as_str())
@@ -3970,6 +4274,47 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
                 }))
                 .await
             }
+            Route::AdminSignInMethodsGet => {
+                sign_in_policy::admin_get_sign_in_methods(&self.storage, &caller, &self.ctx).await
+            }
+            Route::AdminSignInMethodsPut => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    sign_in_policy::admin_put_sign_in_methods(
+                        &self.storage,
+                        &caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::TenantSignInMethodsGet => {
+                sign_in_policy::tenant_get_sign_in_methods(
+                    &self.config,
+                    &self.storage,
+                    self.email_sender.as_ref(),
+                    &caller,
+                    &self.ctx,
+                    req,
+                )
+                .await
+            }
+            Route::TenantSignInMethodsPut => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    sign_in_policy::tenant_put_sign_in_methods(
+                        &self.config,
+                        &self.storage,
+                        self.email_sender.as_ref(),
+                        &caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::SignInMethodsDiscover => {
+                sign_in_policy::discover_sign_in_methods(&self.storage, &self.ctx, req).await
+            }
         }
     }
 }
@@ -4051,6 +4396,9 @@ fn audit_resource_id(
         Route::AdminDelegatedAdminsUpdate | Route::AdminDelegatedAdminsRevoke => {
             extract_path_param(&req.request_url.url, "/auth/v1/admin/delegated-admins/")
         }
+        Route::TenantSignInMethodsPut => {
+            extract_path_param(&req.request_url.url, "/api/auth/tenants/")
+        }
         Route::Logout => caller
             .session_id
             .clone()
@@ -4061,6 +4409,13 @@ fn audit_resource_id(
 
 fn truncate_error(message: &str, max_chars: usize) -> String {
     message.chars().take(max_chars).collect()
+}
+
+fn json_tenant_field(payload: &serde_json::Value) -> Option<&str> {
+    payload
+        .get("tenant_id")
+        .or_else(|| payload.get("tenant"))
+        .and_then(serde_json::Value::as_str)
 }
 
 fn extract_query(url: &str) -> Vec<(String, String)> {

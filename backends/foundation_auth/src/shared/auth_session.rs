@@ -46,6 +46,9 @@ pub struct UpstreamAuthSession {
     /// at the end of the flow is bound to it.
     #[serde(default)]
     pub client_id: Option<String>,
+    /// Optional tenant identifier bound to this upstream social sign-in flow.
+    #[serde(default)]
+    pub tenant_id: Option<String>,
 }
 
 impl UpstreamAuthSession {
@@ -78,6 +81,13 @@ impl UpstreamAuthSession {
         self
     }
 
+    /// Bind the session to the tenant that started the social sign-in flow.
+    #[must_use]
+    pub fn with_tenant_id(mut self, tenant_id: impl Into<String>) -> Self {
+        self.tenant_id = Some(tenant_id.into());
+        self
+    }
+
     #[must_use]
     #[allow(clippy::too_many_arguments)]
     pub fn with_app_state(
@@ -102,6 +112,7 @@ impl UpstreamAuthSession {
             ttl_seconds,
             consumed: false,
             client_id: None,
+            tenant_id: None,
         }
     }
 

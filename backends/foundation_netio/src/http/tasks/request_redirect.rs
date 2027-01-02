@@ -356,6 +356,9 @@ fn redirect_decision(
     if !is_redirect {
         return RedirectDecision::NotRedirect;
     }
+    if !config.redirect.follow_other_redirects_response {
+        return RedirectDecision::NotRedirect;
+    }
     if remaining_redirects == 0 {
         tracing::error!("Redirect limit exceeded");
         return RedirectDecision::Fail(HttpClientError::TooManyRedirects);

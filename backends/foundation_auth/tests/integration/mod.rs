@@ -7,6 +7,7 @@ mod e2e;
 mod idp_server;
 mod provider_admin;
 mod provider_service;
+mod sign_in_policy;
 #[cfg(feature = "social-integration-tests")]
 mod social_upstream;
 mod tos_login_gate;

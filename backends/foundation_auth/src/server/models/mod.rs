@@ -3,6 +3,7 @@
 pub mod client;
 pub mod code;
 pub mod passkey;
+pub mod sign_in_policy;
 pub mod token;
 pub mod tos;
 pub mod user;
@@ -16,6 +17,11 @@ pub use client::OAuthClient;
 pub use code::{AuthorizationCode, DeviceCode};
 pub use passkey::Passkey;
 pub use provider::{ProviderMapping, ProviderType, ProviderUpdate, UpstreamProvider};
+pub use sign_in_policy::{
+    DiscoverySignInMethod, InstanceSignInMethodStatus, InstanceSignInPolicy, RegistrationMode,
+    SignInMethod, SignInMethodsDiscovery, SignInPolicyError, TenantBrandingSummary,
+    TenantSignInMethodStatus, TenantSignInPolicy, UpdateSignInPolicyRequest,
+};
 pub use token::RefreshToken;
 pub use tos::{PendingLogin, TosAcceptance, TosCodeRecord, TosVersion};
 pub use user::User;

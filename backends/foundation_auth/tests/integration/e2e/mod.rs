@@ -44,6 +44,10 @@ impl TestIdpServer {
         let cache = MemoryStorage::new();
         let ctx: Ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
         ctx.store(foundation_testing::dst::simulated_env(&ctx, 1));
+        crate::integration::tos_login_gate::enable_all_methods_and_open_registration(
+            &query_store,
+            &ctx,
+        );
         let storage = Arc::new(HandlerStorage::new(query_store, cache, ctx.clone()));
 
         let config = IdpConfig::new("https://auth.example.com".into(), &ctx).expect("env");

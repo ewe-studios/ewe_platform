@@ -95,6 +95,102 @@ fn async_request_can_refuse_redirects_without_changing_the_client() {
     });
 }
 
+#[test]
+#[serial(valtron_pool)]
+fn follow_other_redirects_response_false_preserves_302_headers() {
+    use foundation_netio::shared::client::request_builder::PreparedRequestBuilder;
+    use foundation_netio::HttpClientBuilder;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
+    let _pool_guard = valtron::initialize_pool(42, None);
+    let hits = Arc::new(AtomicUsize::new(0));
+    let hits_clone = Arc::clone(&hits);
+    let server = TestHttpServer::with_response(move |req| {
+        hits_clone.fetch_add(1, Ordering::SeqCst);
+        if req.path.url.as_str() == "/target" {
+            return HttpResponse::ok(b"followed");
+        }
+        let mut response = HttpResponse::redirect("/target");
+        response.headers.push((
+            "Set-Cookie".to_string(),
+            "session=abc123; Path=/; HttpOnly".to_string(),
+        ));
+        response
+    });
+
+    let client_with_limit = HttpClientBuilder::new()
+        .follow_other_redirects_response(false)
+        .expect_continue(false)
+        .max_redirects(5)
+        .build();
+    let client_zero_limit = HttpClientBuilder::new()
+        .follow_other_redirects_response(false)
+        .expect_continue(false)
+        .max_redirects(0)
+        .build();
+
+    let get_url = server.url("/start");
+    let post_url = server.url("/submit");
+
+    valtron::block_on_future(async move {
+        let get_req = PreparedRequestBuilder::get(&get_url).unwrap().build();
+        let get_res = client_with_limit.send_async(get_req).await.unwrap();
+        assert_eq!(get_res.get_status().into_usize(), 302);
+        let get_headers = get_res.get_headers_ref();
+        assert_eq!(
+            get_headers
+                .get(&SimpleHeader::LOCATION)
+                .and_then(|v| v.first())
+                .map(String::as_str),
+            Some("/target")
+        );
+        assert_eq!(
+            get_headers
+                .get(&SimpleHeader::SET_COOKIE)
+                .and_then(|v| v.first())
+                .map(String::as_str),
+            Some("session=abc123; Path=/; HttpOnly")
+        );
+
+        let zero_req = PreparedRequestBuilder::get(&get_url).unwrap().build();
+        let zero_res = client_zero_limit.send_async(zero_req).await.unwrap();
+        assert_eq!(zero_res.get_status().into_usize(), 302);
+        assert_eq!(
+            zero_res
+                .get_headers_ref()
+                .get(&SimpleHeader::LOCATION)
+                .and_then(|v| v.first())
+                .map(String::as_str),
+            Some("/target")
+        );
+
+        let post_req = PreparedRequestBuilder::post(&post_url)
+            .unwrap()
+            .body_text("hello")
+            .build();
+        let post_res = client_with_limit.send_async(post_req).await.unwrap();
+        assert_eq!(post_res.get_status().into_usize(), 302);
+        let post_headers = post_res.get_headers_ref();
+        assert_eq!(
+            post_headers
+                .get(&SimpleHeader::LOCATION)
+                .and_then(|v| v.first())
+                .map(String::as_str),
+            Some("/target")
+        );
+        assert_eq!(
+            post_headers
+                .get(&SimpleHeader::SET_COOKIE)
+                .and_then(|v| v.first())
+                .map(String::as_str),
+            Some("session=abc123; Path=/; HttpOnly")
+        );
+    });
+
+    assert_eq!(hits.load(Ordering::SeqCst), 3);
+}
+
 /// WHAT: Tests POST→GET redirect configuration and builder logic using the public API.
 /// WHY: Ensures the client can build a POST request with redirect settings, and that execution
 ///      does not panic even when no real server is present. Validates public API usage and

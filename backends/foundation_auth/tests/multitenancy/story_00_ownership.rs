@@ -170,6 +170,21 @@ impl OwnershipProtocolDriver {
     }
 
     async fn register_and_sign_in_http(&mut self, email: &str, username: &str) -> (UserId, String) {
+        let mut methods = BTreeMap::new();
+        methods.insert("password".to_string(), true);
+        foundation_auth::server::SignInPolicyService::new(
+            Arc::clone(&self.inner.store),
+            self.inner.ctx.clone(),
+        )
+        .update_instance_policy(
+            "test-setup",
+            &foundation_auth::server::UpdateSignInPolicyRequest {
+                methods: Some(methods),
+                registration_mode: Some(foundation_auth::server::RegistrationMode::Open),
+            },
+        )
+        .await
+        .expect("enable password and open registration for ownership HTTP test");
         self.ensure_http_core();
         let core = self.http_core.as_ref().expect("http core");
         let reg = core

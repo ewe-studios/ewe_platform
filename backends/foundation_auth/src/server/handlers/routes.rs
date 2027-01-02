@@ -95,6 +95,11 @@ pub enum Route {
     AdminDelegatedAdminsGet,
     AdminDelegatedAdminsUpdate,
     AdminDelegatedAdminsRevoke,
+    AdminSignInMethodsGet,
+    AdminSignInMethodsPut,
+    TenantSignInMethodsGet,
+    TenantSignInMethodsPut,
+    SignInMethodsDiscover,
 }
 
 impl Route {
@@ -135,7 +140,8 @@ impl Route {
             | Self::PlatformOwnershipStart
             | Self::PlatformOwnershipClaim
             | Self::TenantInvitationsAccept
-            | Self::TenantInvitationsActivate => RouteAccessPolicy::Public,
+            | Self::TenantInvitationsActivate
+            | Self::SignInMethodsDiscover => RouteAccessPolicy::Public,
             Self::Token | Self::Introspect | Self::DeviceAuthorize => RouteAccessPolicy::ClientAuth,
             Self::Userinfo => RouteAccessPolicy::Authenticated {
                 allow_bearer: true,
@@ -179,7 +185,9 @@ impl Route {
             | Self::TenantAppsUpdate
             | Self::TenantAppsDelete
             | Self::TenantLocalRulesGet
-            | Self::TenantLocalRulesSet => RouteAccessPolicy::Authenticated {
+            | Self::TenantLocalRulesSet
+            | Self::TenantSignInMethodsGet
+            | Self::TenantSignInMethodsPut => RouteAccessPolicy::Authenticated {
                 allow_bearer: false,
                 required_scope: None,
                 require_self_or_admin: false,
@@ -202,7 +210,9 @@ impl Route {
             | Self::AdminDelegatedAdminsGrant
             | Self::AdminDelegatedAdminsGet
             | Self::AdminDelegatedAdminsUpdate
-            | Self::AdminDelegatedAdminsRevoke => RouteAccessPolicy::Admin {
+            | Self::AdminDelegatedAdminsRevoke
+            | Self::AdminSignInMethodsGet
+            | Self::AdminSignInMethodsPut => RouteAccessPolicy::Admin {
                 allow_bearer: false,
             },
         }
@@ -252,6 +262,8 @@ impl Route {
                 Some(("delegated_admin.update_scope", "delegated_admin"))
             }
             Self::AdminDelegatedAdminsRevoke => Some(("delegated_admin.revoke", "delegated_admin")),
+            Self::AdminSignInMethodsPut => Some(("security.sign_in_methods_update", "instance")),
+            Self::TenantSignInMethodsPut => Some(("tenant.sign_in_methods_update", "tenant")),
             _ => None,
         }
     }
@@ -531,6 +543,32 @@ pub static ROUTES: &[RouteDef] = &[
         Delete,
         "/auth/v1/admin/delegated-admins/{id}",
         Route::AdminDelegatedAdminsRevoke,
+    ),
+    // Sign-in method and registration policy endpoints
+    def(
+        Get,
+        "/api/auth/sign-in-methods",
+        Route::SignInMethodsDiscover,
+    ),
+    def(
+        Get,
+        "/api/auth/admin/security/sign-in-methods",
+        Route::AdminSignInMethodsGet,
+    ),
+    def(
+        Put,
+        "/api/auth/admin/security/sign-in-methods",
+        Route::AdminSignInMethodsPut,
+    ),
+    def(
+        Get,
+        "/api/auth/tenants/{id}/sign-in-methods",
+        Route::TenantSignInMethodsGet,
+    ),
+    def(
+        Put,
+        "/api/auth/tenants/{id}/sign-in-methods",
+        Route::TenantSignInMethodsPut,
     ),
 ];
 

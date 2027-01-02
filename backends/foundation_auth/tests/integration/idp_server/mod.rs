@@ -43,7 +43,12 @@ fn start_idp(
     let bind_addr = format!("127.0.0.1:{}", addr.port());
     let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
     ctx.store(foundation_testing::dst::simulated_env(&ctx, 1));
-    let idp = IdpServer::new(config, make_storage(ctx.clone()), ctx);
+    let storage = make_storage(ctx.clone());
+    crate::integration::tos_login_gate::enable_all_methods_and_open_registration(
+        &storage.query_store,
+        &ctx,
+    );
+    let idp = IdpServer::new(config, storage, ctx);
     let app = idp.http_app();
     let server = HttpServer::with_config(app, &bind_addr, server_config);
 

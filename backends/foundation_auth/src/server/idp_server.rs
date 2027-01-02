@@ -234,6 +234,8 @@ impl<KV: KeyValueStore + Clone + 'static> IdpServer<KV> {
         core
     }
 
+    // One flat route table keeps every registered path visible together.
+    #[allow(clippy::too_many_lines)]
     #[cfg(not(target_family = "wasm"))]
     pub fn register_routes(app: &mut HttpApp<Arc<dyn Serve>>, prefix: &str) {
         let p = prefix.trim_end_matches('/');
@@ -338,6 +340,24 @@ impl<KV: KeyValueStore + Clone + 'static> IdpServer<KV> {
         app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/admin/delegated-admins/:id");
         app.route::<ServeAdapter<KV>>(SimpleMethod::PUT, "/auth/v1/admin/delegated-admins/:id");
         app.route::<ServeAdapter<KV>>(SimpleMethod::DELETE, "/auth/v1/admin/delegated-admins/:id");
+        // Sign-in method and registration policy endpoints
+        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/api/auth/sign-in-methods");
+        app.route::<ServeAdapter<KV>>(
+            SimpleMethod::GET,
+            "/api/auth/admin/security/sign-in-methods",
+        );
+        app.route::<ServeAdapter<KV>>(
+            SimpleMethod::PUT,
+            "/api/auth/admin/security/sign-in-methods",
+        );
+        app.route::<ServeAdapter<KV>>(
+            SimpleMethod::GET,
+            "/api/auth/tenants/:id/sign-in-methods",
+        );
+        app.route::<ServeAdapter<KV>>(
+            SimpleMethod::PUT,
+            "/api/auth/tenants/:id/sign-in-methods",
+        );
     }
 
     /// Register the routes that exist only in development mode
