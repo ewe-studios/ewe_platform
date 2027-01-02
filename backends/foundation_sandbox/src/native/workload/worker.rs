@@ -91,42 +91,55 @@ impl<'a> PublicationScope<'a> {
         })
     }
 
-    fn check_destination(
-        &self,
-        receipt: &SandboxId,
-        supplied: &WorkerPublicationDestination,
-    ) -> Result<(), NamedHostError> {
-        self.check_destination_for_script(receipt, supplied, None)
-    }
-
     fn check_destination_for_script(
         &self,
         receipt: &SandboxId,
         supplied: &WorkerPublicationDestination,
         script_name: Option<&str>,
     ) -> Result<(), NamedHostError> {
-        let expected = WorkerPublicationDestination::for_receipt(
+        let expected = WorkerPublicationDestination::for_receipt_with_name(
             self.host,
             self.project,
             self.endpoint,
             receipt,
+            script_name,
         )?;
         if supplied == &expected {
             return Ok(());
         }
-        if let Some(script) = script_name {
-            let named = WorkerPublicationDestination::for_receipt_with_name(
-                self.host,
-                self.project,
-                self.endpoint,
-                receipt,
-                Some(script),
-            )?;
-            if supplied == &named {
-                return Ok(());
-            }
-        }
         Err(NamedHostError::Sandbox(SandboxError::Unauthorized))
+    }
+
+    fn verified_script_name_for_address(
+        &self,
+        receipt: &SandboxId,
+        address: &str,
+    ) -> Result<Option<String>, NamedHostError> {
+        WorkerPublicationDestination::script_name_for_address(
+            self.host,
+            self.project,
+            self.endpoint,
+            receipt,
+            address,
+        )
+        .map_err(NamedHostError::from)
+    }
+
+    fn verified_cleanup_script_name(
+        &self,
+        receipt: &SandboxId,
+        supplied: &WorkerPublicationDestination,
+        expected_script: Option<&str>,
+    ) -> Result<Option<String>, NamedHostError> {
+        WorkerPublicationDestination::verify_cleanup_destination(
+            self.host,
+            self.project,
+            self.endpoint,
+            receipt,
+            supplied,
+            expected_script,
+        )
+        .map_err(NamedHostError::from)
     }
 }
 
@@ -298,6 +311,7 @@ pub(super) async fn deploy_worker(
                     &request.name,
                     Some(id),
                     previous.as_ref(),
+                    prepared.modules.script_name(),
                 )
                 .await,
             ));
@@ -357,6 +371,7 @@ pub(super) async fn deploy_worker(
         &receipt,
         &id,
         previous.as_ref(),
+        prepared.modules.script_name(),
         deadline,
         limits,
         progress,
@@ -383,6 +398,7 @@ pub(super) async fn deploy_worker(
         &request.name,
         None,
         Some(&result.id),
+        prepared.modules.script_name(),
     )
     .await?;
     Ok(result)
@@ -397,6 +413,7 @@ async fn complete(
     receipt: &WorkloadReceipt,
     id: &SandboxId,
     previous: Option<&SandboxId>,
+    script_name: Option<&str>,
     deadline: Option<foundation_compact::Instant>,
     limits: &SandboxLimits,
     progress: Arc<dyn Fn(DeployProgress) + Send + Sync>,
@@ -443,8 +460,16 @@ async fn complete(
             match status {
                 WorkloadStatus::Ready(result) => result,
                 WorkloadStatus::Pending | WorkloadStatus::Expired | WorkloadStatus::Failed => {
-                    let cleanup =
-                        claim_cleanup(ctx, provider, scope, name, Some(id.clone()), previous).await;
+                    let cleanup = claim_cleanup(
+                        ctx,
+                        provider,
+                        scope,
+                        name,
+                        Some(id.clone()),
+                        previous,
+                        script_name,
+                    )
+                    .await;
                     return Err(with_cleanup(error, cleanup));
                 }
                 _ => return Err(error),
@@ -508,7 +533,7 @@ pub async fn cleanup_worker(
         }
     }
     let protected = route.saved.as_ref().map(|saved| &saved.id);
-    claim_cleanup(ctx, provider, &scope, name, abandon, protected).await
+    claim_cleanup(ctx, provider, &scope, name, abandon, protected, None).await
 }
 
 /// Stop a named sandbox and remove any inactive Worker resources.
@@ -539,7 +564,7 @@ pub async fn stop_workload(
         let scope = PublicationScope::new(&route)?;
         is_worker_stop(provider, &scope, &saved.id)
             .await?
-            .then_some(scope)
+            .map(|script_name| (scope, script_name))
     } else {
         None
     };
@@ -566,8 +591,18 @@ pub async fn stop_workload(
         None,
     )
     .await?;
-    if let Some(scope) = worker_scope {
-        match claim_cleanup(ctx, provider, &scope, name, None, None).await {
+    if let Some((scope, script_name)) = worker_scope {
+        match claim_cleanup(
+            ctx,
+            provider,
+            &scope,
+            name,
+            None,
+            None,
+            script_name.as_deref(),
+        )
+        .await
+        {
             Ok(_) | Err(NamedHostError::Sandbox(SandboxError::UnsupportedCapability { .. })) => {}
             Err(NamedHostError::Sandbox(SandboxError::Rpc { code, .. }))
                 if code == foundation_connectrpc::Code::Unimplemented.as_str() => {}
@@ -582,14 +617,21 @@ async fn is_worker_stop(
     provider: &dyn SandboxProvider,
     scope: &PublicationScope<'_>,
     id: &SandboxId,
-) -> Result<bool, NamedHostError> {
+) -> Result<Option<Option<String>>, NamedHostError> {
     match provider.get(id.clone()).await {
         Ok(handle) => {
             let info = handle.info();
             if info.id != id.as_str() {
                 return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
             }
-            return Ok(info.driver == DriverId::CloudflareWorker);
+            if info.driver != DriverId::CloudflareWorker {
+                return Ok(None);
+            }
+            let script_name = match info.labels.get("ewe.worker-address") {
+                Some(address) => scope.verified_script_name_for_address(id, address)?,
+                None => None,
+            };
+            return Ok(Some(script_name));
         }
         Err(error) if matches!(error.current_context(), SandboxError::NotFound { .. }) => {}
         Err(error) => return Err(error.into()),
@@ -600,26 +642,76 @@ async fn is_worker_stop(
         .await;
     match status {
         Ok(WorkloadStatus::Inactive(result)) => {
-            let destination = WorkerPublicationDestination::for_receipt(
-                scope.host,
-                scope.project,
-                scope.endpoint,
-                id,
-            )?;
-            Ok(result.id == *id
-                && result.service_address.as_deref() == Some(destination.address.as_str()))
+            if result.id != *id {
+                return Ok(None);
+            }
+            let Some(address) = result.service_address.as_deref() else {
+                return Ok(None);
+            };
+            match scope.verified_script_name_for_address(id, address) {
+                Ok(script_name) => Ok(Some(script_name)),
+                Err(_) => Ok(None),
+            }
         }
-        Ok(_) => Ok(false),
+        Ok(_) => Ok(None),
         Err(error)
             if matches!(
                 error.current_context(),
                 SandboxError::Unauthorized | SandboxError::NotFound { .. }
             ) =>
         {
-            Ok(false)
+            Ok(None)
         }
         Err(error) => Err(error.into()),
     }
+}
+
+struct VerifiedCleanupBatch {
+    candidates: Vec<(
+        crate::shared::worker_workload::WorkerCleanupCandidate,
+        Option<String>,
+    )>,
+    pending: Vec<SandboxId>,
+}
+
+fn verify_cleanup_batch(
+    scope: &PublicationScope<'_>,
+    batch: crate::shared::worker_workload::WorkerCleanupBatch,
+    protected: Option<&SandboxId>,
+    script_name: Option<&str>,
+) -> Result<VerifiedCleanupBatch, NamedHostError> {
+    let mut verified = BTreeSet::new();
+    let mut candidates = Vec::with_capacity(batch.candidates.len());
+    for candidate in batch.candidates {
+        if Some(&candidate.receipt) == protected || !verified.insert(candidate.receipt.clone()) {
+            return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
+        }
+        let candidate_script = scope.verified_cleanup_script_name(
+            &candidate.receipt,
+            &candidate.destination,
+            script_name,
+        )?;
+        candidates.push((candidate, candidate_script));
+    }
+    for candidate in &batch.pending {
+        if !verified.insert(candidate.receipt.clone()) {
+            return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
+        }
+        scope.verified_cleanup_script_name(
+            &candidate.receipt,
+            &candidate.destination,
+            script_name,
+        )?;
+    }
+    let pending = batch
+        .pending
+        .into_iter()
+        .map(|candidate| candidate.receipt)
+        .collect();
+    Ok(VerifiedCleanupBatch {
+        candidates,
+        pending,
+    })
 }
 
 async fn claim_cleanup(
@@ -629,6 +721,7 @@ async fn claim_cleanup(
     name: &SlaveName,
     abandon: Option<SandboxId>,
     protected: Option<&SandboxId>,
+    script_name: Option<&str>,
 ) -> Result<Vec<SandboxId>, NamedHostError> {
     record_cleanup(
         ctx,
@@ -643,32 +736,18 @@ async fn claim_cleanup(
             abandon,
         })
         .await?;
-    let mut verified = BTreeSet::new();
-    for candidate in &batch.candidates {
-        if Some(&candidate.receipt) == protected || !verified.insert(&candidate.receipt) {
-            return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
-        }
-        scope.check_destination(&candidate.receipt, &candidate.destination)?;
-    }
-    for candidate in &batch.pending {
-        if !verified.insert(&candidate.receipt) {
-            return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
-        }
-        scope.check_destination(&candidate.receipt, &candidate.destination)?;
-    }
-    let pending = batch
-        .pending
-        .into_iter()
-        .map(|candidate| candidate.receipt)
-        .collect();
-    if batch.candidates.is_empty() {
+    let VerifiedCleanupBatch {
+        candidates: verified_candidates,
+        pending,
+    } = verify_cleanup_batch(scope, batch, protected, script_name)?;
+    if verified_candidates.is_empty() {
         return Ok(pending);
     }
     let local = ctx
         .get::<WorkerLocalDeployment>()
         .ok_or(NamedHostError::ServicesMissing)?;
     let token = (local.credential)(scope.host)?;
-    for candidate in batch.candidates {
+    for (candidate, candidate_script) in verified_candidates {
         record_cleanup(
             ctx,
             Some(TaskEvidence::Provider {
@@ -687,6 +766,7 @@ async fn claim_cleanup(
                     scope.endpoint,
                     &candidate.receipt,
                     &candidate.destination,
+                    candidate_script.as_deref(),
                     token.clone(),
                 )
                 .await

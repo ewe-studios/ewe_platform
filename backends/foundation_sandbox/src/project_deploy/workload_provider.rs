@@ -129,18 +129,6 @@ impl WorkerWorkloadDeployer {
             destination,
             modules.script_name(),
         )?;
-        let effective_destination = if let Some(script) = modules.script_name() {
-            WorkerPublicationDestination::for_receipt_with_name(
-                host,
-                &workload.project,
-                endpoint,
-                receipt,
-                Some(script),
-            )
-            .map_err(|_| invalid_destination("the declared Worker script name is invalid"))?
-        } else {
-            destination.clone()
-        };
         let (secret_refs, allowed_emails) = validate_publish_options(host, modules, options)?;
         if modules.tool != workload.tool {
             return Err(invalid_bundle(
@@ -162,7 +150,7 @@ impl WorkerWorkloadDeployer {
         verify_modules(&files, workload, &modules.bundle).await?;
         let plan = DeploymentPlan {
             worker: WorkerDeployment {
-                name: effective_destination.script.clone(),
+                name: destination.script.clone(),
                 main: workload.main_module.clone().into(),
                 compatibility_date: modules.compatibility_date.clone(),
                 cpu_ms: None,
@@ -174,7 +162,7 @@ impl WorkerWorkloadDeployer {
             secrets: secret_refs,
         };
         validate(&plan)?;
-        let api = Arc::new(self.provider(&effective_destination, token).await?);
+        let api = Arc::new(self.provider(destination, token).await?);
         let mut deploy_host = CloudflareDeployHost::new().with_api(api.clone());
         if let Some(store) = &options.secret_store {
             deploy_host = deploy_host.with_secrets(Arc::clone(store));
@@ -184,24 +172,22 @@ impl WorkerWorkloadDeployer {
         let outcome = FoundationCloudflareDeployer::new()
             .deploy_prepared(ctx, plan, modules.bundle.clone())
             .await?;
-        if outcome.worker_url != effective_destination.address
-            || outcome.id.as_str().trim().is_empty()
-        {
+        if outcome.worker_url != destination.address || outcome.id.as_str().trim().is_empty() {
             return Err(invalid_destination(
                 "the provider returned a different Worker or no deployment",
             ));
         }
-        api.verify_recorded_deployment(&effective_destination.script, &outcome.id)
+        api.verify_recorded_deployment(&destination.script, &outcome.id)
             .await?;
         if let Some(emails) = allowed_emails {
             let worker_tag = api
-                .worker_tag(&effective_destination.script)
+                .worker_tag(&destination.script)
                 .await?
                 .ok_or_else(|| DeployError::Conflict {
                     message: "the published Worker has no immutable tag for Cloudflare Access"
                         .into(),
                 })?;
-            api.ensure_worker_access(&effective_destination.script, &worker_tag, &emails)
+            api.ensure_worker_access(&destination.script, &worker_tag, &emails)
                 .await?;
         }
         Ok(WorkerPublication {
@@ -214,6 +200,7 @@ impl WorkerWorkloadDeployer {
     ///
     /// # Errors
     /// Returns a destination or provider error.
+    #[allow(clippy::too_many_arguments)]
     pub async fn cleanup(
         &self,
         host: &PersonalHostKey,
@@ -221,9 +208,10 @@ impl WorkerWorkloadDeployer {
         endpoint: &str,
         receipt: &SandboxId,
         destination: &WorkerPublicationDestination,
+        script_name: Option<&str>,
         token: Secret,
     ) -> Result<(), DeployError> {
-        check_destination(host, project, endpoint, receipt, destination, None)?;
+        check_destination(host, project, endpoint, receipt, destination, script_name)?;
         let api = self.provider(destination, token).await?;
         api.delete_worker_access_applications(&destination.script)
             .await?;
@@ -302,12 +290,13 @@ impl WorkerWorkloadDeployer {
         endpoint: &str,
         receipt: &SandboxId,
         destination: &WorkerPublicationDestination,
+        script_name: Option<&str>,
         publication: &WorkerPublication,
         token: Secret,
     ) -> Result<(), DeployError> {
         use foundation_deployment_cloudflare::deploy::DeploymentId;
 
-        check_destination(host, project, endpoint, receipt, destination, None)?;
+        check_destination(host, project, endpoint, receipt, destination, script_name)?;
         if publication.address != destination.address || publication.deployment.is_empty() {
             return Err(invalid_destination(
                 "the recovered publication differs from its route",
@@ -432,27 +421,16 @@ fn check_destination(
     destination: &WorkerPublicationDestination,
     script_name: Option<&str>,
 ) -> Result<(), DeployError> {
-    let expected = WorkerPublicationDestination::for_receipt(host, project, endpoint, receipt)
-        .map_err(|_| {
-            invalid_destination("the receipt does not name this registered control plane")
-        })?;
+    let expected = WorkerPublicationDestination::for_receipt_with_name(
+        host,
+        project,
+        endpoint,
+        receipt,
+        script_name,
+    )
+    .map_err(|_| invalid_destination("the receipt does not name this registered control plane"))?;
     if &expected == destination {
         return Ok(());
-    }
-    if let Some(script) = script_name {
-        let named = WorkerPublicationDestination::for_receipt_with_name(
-            host,
-            project,
-            endpoint,
-            receipt,
-            Some(script),
-        )
-        .map_err(|_| {
-            invalid_destination("the receipt does not name this registered control plane")
-        })?;
-        if &named == destination {
-            return Ok(());
-        }
     }
     Err(invalid_destination(
         "the reserved account, script, or address differs",

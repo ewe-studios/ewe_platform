@@ -7,8 +7,6 @@
 //! executes an atomic `DELETE ... RETURNING` statement so entries survive
 //! Durable Object eviction and reject concurrent or replayed consumption.
 
-use std::cell::RefCell;
-use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -397,54 +395,15 @@ impl DurableObject for AuthStateDo {
 }
 
 // ===========================================================================
-// Per-request Durable Object stub scope + KeyValueStore implementation
+// Per-request Durable Object stub KeyValueStore implementation
 // ===========================================================================
 
-thread_local! {
-    static CURRENT_AUTH_STATE_STUB: RefCell<Option<Rc<worker::Stub>>> = const { RefCell::new(None) };
-}
-
-/// Guard that binds the active [`AuthStateDo`] stub for one Worker request.
-pub struct AuthStateBindingGuard {
-    previous: Option<Rc<worker::Stub>>,
-}
-
-impl AuthStateBindingGuard {
-    /// Bind the [`AuthStateDo`] stub from `env` for the current request.
-    pub fn enter(env: &Env) -> Result<Self, String> {
-        let ns = env
-            .durable_object(AUTH_STATE_BINDING)
-            .map_err(|err| format!("AUTH_STATE Durable Object binding missing: {err}"))?;
-        let stub = ns
-            .id_from_name(AUTH_STATE_INSTANCE)
-            .map_err(|err| format!("AUTH_STATE id_from_name failed: {err}"))?
-            .get_stub()
-            .map_err(|err| format!("AUTH_STATE get_stub failed: {err}"))?;
-        let previous = CURRENT_AUTH_STATE_STUB.with(|slot| slot.replace(Some(Rc::new(stub))));
-        Ok(Self { previous })
-    }
-}
-
-impl Drop for AuthStateBindingGuard {
-    fn drop(&mut self) {
-        let previous = self.previous.take();
-        CURRENT_AUTH_STATE_STUB.with(|slot| {
-            *slot.borrow_mut() = previous;
-        });
-    }
-}
-
 async fn stub_rpc(
+    stub: &worker::Stub,
     method: Method,
     path: &str,
     body: Option<String>,
 ) -> StorageResult<(u16, String)> {
-    let stub = CURRENT_AUTH_STATE_STUB.with(|slot| slot.borrow().clone());
-    let Some(stub) = stub else {
-        return Err(StorageError::Backend(
-            "AuthStateDo binding is not active for this request".to_string(),
-        ));
-    };
     let headers = Headers::new();
     let mut init = RequestInit::new();
     init.with_method(method);
@@ -471,14 +430,18 @@ async fn stub_rpc(
 }
 
 /// [`KeyValueStore`] client that persists ephemeral auth state in [`AuthStateDo`].
-#[derive(Clone, Default)]
-pub struct DoAuthStateKvStore;
+#[derive(Clone)]
+pub struct DoAuthStateKvStore {
+    stub: Arc<SendWrapper<worker::Stub>>,
+}
 
 impl DoAuthStateKvStore {
-    /// Create a new [`AuthStateDo`]-backed key-value store handle.
+    /// Create a new [`AuthStateDo`]-backed key-value store handle for one request stub.
     #[must_use]
-    pub fn new() -> Self {
-        Self
+    pub fn new(stub: worker::Stub) -> Self {
+        Self {
+            stub: Arc::new(SendWrapper::new(stub)),
+        }
     }
 
     /// Store one JSON-serializable value with an explicit time to live (TTL) in milliseconds.
@@ -492,9 +455,10 @@ impl DoAuthStateKvStore {
             .map_err(|err| StorageError::Serialization(err.to_string()))?;
         let key_enc = urlencoding::encode(key).into_owned();
         let body = serde_json::json!({ "value": encoded, "ttl_ms": ttl_ms }).to_string();
+        let stub = Arc::clone(&self.stub);
         SendWrapper::new(async move {
             let (status, text) =
-                stub_rpc(Method::Put, &format!("/kv/{key_enc}"), Some(body)).await?;
+                stub_rpc(&stub, Method::Put, &format!("/kv/{key_enc}"), Some(body)).await?;
             if status != 200 {
                 warn!(status, "AuthStateDo set_with_ttl failed");
                 return Err(StorageError::Backend(format!(
@@ -514,8 +478,9 @@ impl KeyValueStore for DoAuthStateKvStore {
         key: &str,
     ) -> StorageResult<Option<V>> {
         let key_enc = urlencoding::encode(key).into_owned();
+        let stub = Arc::clone(&self.stub);
         let raw_opt = SendWrapper::new(async move {
-            let (status, text) = stub_rpc(Method::Get, &format!("/kv/{key_enc}"), None).await?;
+            let (status, text) = stub_rpc(&stub, Method::Get, &format!("/kv/{key_enc}"), None).await?;
             if status == 404 {
                 return Ok(None);
             }
@@ -548,9 +513,10 @@ impl KeyValueStore for DoAuthStateKvStore {
             .map_err(|err| StorageError::Serialization(err.to_string()))?;
         let key_enc = urlencoding::encode(key).into_owned();
         let body = serde_json::json!({ "value": encoded }).to_string();
+        let stub = Arc::clone(&self.stub);
         SendWrapper::new(async move {
             let (status, text) =
-                stub_rpc(Method::Put, &format!("/kv/{key_enc}"), Some(body)).await?;
+                stub_rpc(&stub, Method::Put, &format!("/kv/{key_enc}"), Some(body)).await?;
             if status != 200 {
                 return Err(StorageError::Backend(format!(
                     "AuthStateDo set returned HTTP {status}: {text}"
@@ -563,8 +529,10 @@ impl KeyValueStore for DoAuthStateKvStore {
 
     async fn delete(&self, key: &str) -> StorageResult<()> {
         let key_enc = urlencoding::encode(key).into_owned();
+        let stub = Arc::clone(&self.stub);
         SendWrapper::new(async move {
-            let (status, text) = stub_rpc(Method::Delete, &format!("/kv/{key_enc}"), None).await?;
+            let (status, text) =
+                stub_rpc(&stub, Method::Delete, &format!("/kv/{key_enc}"), None).await?;
             if status != 200 {
                 return Err(StorageError::Backend(format!(
                     "AuthStateDo delete returned HTTP {status}: {text}"
@@ -584,9 +552,10 @@ impl KeyValueStore for DoAuthStateKvStore {
         key: &str,
     ) -> StorageResult<Option<V>> {
         let key_enc = urlencoding::encode(key).into_owned();
+        let stub = Arc::clone(&self.stub);
         let raw_opt = SendWrapper::new(async move {
             let (status, text) =
-                stub_rpc(Method::Post, &format!("/kv/{key_enc}/take"), None).await?;
+                stub_rpc(&stub, Method::Post, &format!("/kv/{key_enc}/take"), None).await?;
             if status == 404 {
                 return Ok(None);
             }
@@ -616,9 +585,10 @@ impl KeyValueStore for DoAuthStateKvStore {
 
     async fn exists(&self, key: &str) -> StorageResult<bool> {
         let key_enc = urlencoding::encode(key).into_owned();
+        let stub = Arc::clone(&self.stub);
         SendWrapper::new(async move {
             let (status, text) =
-                stub_rpc(Method::Get, &format!("/kv/{key_enc}/exists"), None).await?;
+                stub_rpc(&stub, Method::Get, &format!("/kv/{key_enc}/exists"), None).await?;
             if status != 200 {
                 return Err(StorageError::Backend(format!(
                     "AuthStateDo exists returned HTTP {status}: {text}"
@@ -639,8 +609,9 @@ impl KeyValueStore for DoAuthStateKvStore {
             Some(p) if !p.is_empty() => format!("/kv?prefix={}", urlencoding::encode(p)),
             _ => "/kv".to_string(),
         };
+        let stub = Arc::clone(&self.stub);
         let keys: Vec<String> = SendWrapper::new(async move {
-            let (status, text) = stub_rpc(Method::Get, &path, None).await?;
+            let (status, text) = stub_rpc(&stub, Method::Get, &path, None).await?;
             if status != 200 {
                 return Err(StorageError::Backend(format!(
                     "AuthStateDo list_keys returned HTTP {status}: {text}"
@@ -673,8 +644,10 @@ impl KeyValueStore for DoAuthStateKvStore {
             .map_err(|err| StorageError::Serialization(err.to_string()))?;
         let key_enc = urlencoding::encode(key).into_owned();
         let body = serde_json::json!({ "value": encoded }).to_string();
+        let stub = Arc::clone(&self.stub);
         SendWrapper::new(async move {
             let (status, text) = stub_rpc(
+                &stub,
                 Method::Post,
                 &format!("/kv/{key_enc}/insert-if-absent"),
                 Some(body),

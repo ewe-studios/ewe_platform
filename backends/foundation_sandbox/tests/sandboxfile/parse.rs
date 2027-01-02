@@ -476,6 +476,7 @@ fn rejects_mixing_config_and_inline_ewe_cloudflare_directives() {
         "BIND DO PROMISE_SERVER PromiseServerDo",
         "MIGRATE v1 sqlite PromiseServerDo",
         "VAR APP_ENV=production",
+        "ENV APP_ENV=production",
     ];
     for directive in inline_lines {
         let config_first =
@@ -685,6 +686,8 @@ MAIN build/index.js
         "NAME -leading",
         "NAME trailing-",
         "NAME bad_underscore",
+        "NAME ewe-ph-0123456789abcdef",
+        "NAME ewe-wl-0123456789abcdef",
         &format!("NAME {}", "a".repeat(64)),
     ] {
         assert!(
@@ -692,4 +695,46 @@ MAIN build/index.js
             "expected invalid NAME to fail: {invalid}"
         );
     }
+    assert!(
+        reason("FROM ewe/Cloudflare:0.5.0\nNAME ewe-ph-control-plane\n")
+            .contains("reserved platform prefixes")
+    );
+    assert!(
+        reason("FROM ewe/Cloudflare:0.5.0\nNAME ewe-wl-receipt-worker\n")
+            .contains("reserved platform prefixes")
+    );
+}
+
+#[test]
+fn rejects_unmatched_quotes_and_line_breaks_in_env_and_var() {
+    for invalid in [
+        "FROM alpine:3.22\nENV FOO=\"unterminated\n",
+        "FROM alpine:3.22\nENV FOO=\"\n",
+        "FROM alpine:3.22\nENV FOO=\"escaped\\\"\n",
+        "FROM alpine:3.22\nENV FOO=\"a\"trailing\n",
+        "FROM alpine:3.22\nENV FOO=bad\rvalue\n",
+        "FROM ewe/Cloudflare:0.5.0\nVAR FOO=\"unterminated\n",
+        "FROM ewe/Cloudflare:0.5.0\nVAR FOO \"unterminated\n",
+        "FROM ewe/Cloudflare:0.5.0\nVAR FOO=\"escaped\\\"\n",
+        "FROM ewe/Cloudflare:0.5.0\nVAR FOO \"a\"trailing\n",
+        "FROM ewe/Cloudflare:0.5.0\nVAR FOO=bad\rvalue\n",
+    ] {
+        assert!(
+            Sandboxfile::parse(invalid).is_err(),
+            "expected malformed ENV/VAR to fail: {invalid:?}"
+        );
+    }
+
+    // Valid quoted values with escaped quotes and backslashes round-trip cleanly.
+    let valid = "\
+FROM ewe/Cloudflare:0.5.0
+COMPATIBILITY_DATE 2026-05-12
+MAIN build/index.js
+ENV QUOTED=\"hello \\\"world\\\" \\\\ path\"
+VAR ESCAPED=\"line \\\"two\\\"\"
+";
+    let parsed = Sandboxfile::parse(valid).expect("valid escaped ENV and VAR parse");
+    let printed = parsed.print();
+    assert_eq!(printed, valid);
+    assert_eq!(Sandboxfile::parse(&printed).unwrap(), parsed);
 }

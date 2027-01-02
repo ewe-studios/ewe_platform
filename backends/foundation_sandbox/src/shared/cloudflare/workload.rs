@@ -19,7 +19,7 @@ use crate::shared::guest_deploy::{
 use crate::shared::ids::{SandboxId, SlaveName};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::release_catalog::valid_digest;
-use crate::shared::worker_workload::WorkerPublication;
+use crate::shared::worker_workload::{WorkerPublication, WorkerPublicationDestination};
 use crate::shared::{BoxByteStream, Secret};
 use sha2::{Digest, Sha256};
 
@@ -149,8 +149,71 @@ pub struct WorkerCandidate {
     /// The replaced identifier awaiting confirmed cleanup.
     #[serde(default)]
     pub previous: Option<SandboxId>,
+    /// The optional explicit Worker script name verified at stage time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub script_name: Option<String>,
     /// The confirmed provider result, when available.
     pub publication: Option<WorkerPublication>,
+}
+
+/// Verify an activation receipt strictly against the staged candidate and expected destination.
+///
+/// # Errors
+/// Returns [`SandboxError::Unauthorized`] when the receipt destination or publication mismatches.
+pub fn verify_worker_activation(
+    candidate: &WorkerCandidate,
+    owner: &WorkloadOwner,
+    receipt_id: &SandboxId,
+    expected_destination: &WorkerPublicationDestination,
+    supplied_destination: Option<&WorkerPublicationDestination>,
+    publication: &WorkerPublication,
+) -> SandboxResult<()> {
+    if candidate.receipt != *receipt_id
+        || candidate.project != *owner.project()
+        || supplied_destination != Some(expected_destination)
+        || publication.address != expected_destination.address
+        || publication.deployment.is_empty()
+        || candidate
+            .publication
+            .as_ref()
+            .is_some_and(|saved| saved != publication)
+    {
+        return Err(SandboxError::Unauthorized.into());
+    }
+    Ok(())
+}
+
+/// How cleanup handles one stored Worker publication reservation row.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum WorkerCleanupDisposition {
+    /// The reservation belongs to the currently selected generation.
+    SkipSelected,
+    /// The reservation is retired, but its script name is still live on the active generation.
+    /// Delete only the superseded Durable Object row without deleting the Cloudflare Worker script.
+    RetireSupersededInPlace,
+    /// The reservation is retired and its Cloudflare Worker script is safe to delete.
+    Candidate,
+    /// The reservation is not retired yet and requires an explicit abandon decision.
+    Pending,
+}
+
+/// Classify a stored reservation row during cleanup claim.
+#[must_use]
+pub fn classify_worker_cleanup_reservation(
+    is_selected: bool,
+    retired: bool,
+    script: &str,
+    active_scripts: &std::collections::BTreeSet<String>,
+) -> WorkerCleanupDisposition {
+    if is_selected {
+        WorkerCleanupDisposition::SkipSelected
+    } else if retired && active_scripts.contains(script) {
+        WorkerCleanupDisposition::RetireSupersededInPlace
+    } else if retired {
+        WorkerCleanupDisposition::Candidate
+    } else {
+        WorkerCleanupDisposition::Pending
+    }
 }
 
 /// The activation input of an authenticated workload claim.
