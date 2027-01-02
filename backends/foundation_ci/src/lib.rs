@@ -21,7 +21,7 @@ mod workspace;
 
 pub use config::{ExpectedError, GateRecipe, GroupRecipe, Settings};
 use foundation_tasks::{TaskError, TaskSet};
-pub use workspace::{Package, Workspace};
+pub use workspace::{strip_windows_verbatim_prefix, Package, Workspace};
 
 /// Register planning and execution commands for both command hosts.
 ///

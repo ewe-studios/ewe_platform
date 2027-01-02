@@ -878,7 +878,8 @@ esac
 #[cfg(windows)]
 #[test]
 fn vm_exec_refreshes_the_machine_path_and_keeps_process_paths() {
-    let setup = include_str!("../src/images/vm/windows-build-environment.ps1");
+    let setup =
+        include_str!("../../../backends/foundation_ci/src/images/vm/windows-build-environment.ps1");
     let probe = format!(
         r#"$env:Path = 'C:\process-only'
 {setup}

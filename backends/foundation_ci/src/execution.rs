@@ -477,7 +477,7 @@ impl PackageRun<'_> {
                 continue;
             }
             let commands = recipes::commands(
-                &self.ws.root,
+                &self.ws.command_root,
                 &self.ws.packages[self.name],
                 self.settings,
                 self.profile,
@@ -597,7 +597,7 @@ impl PackageRun<'_> {
         }
         let output = std::process::Command::new("rustup")
             .args(["which", "rustdoc"])
-            .current_dir(&self.ws.root)
+            .current_dir(&self.ws.command_root)
             .output();
         if let Ok(output) = output {
             if output.status.success() {
