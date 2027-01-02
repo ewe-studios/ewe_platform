@@ -50,6 +50,7 @@ impl StatusBarPanel for DesktopStatusBar {
                     false
                 }
             }
+            Input::ToggleTheme => self.app.invoke_named("catalog-theme"),
             Input::Redraw => {
                 self.app.redraw();
                 true

@@ -185,6 +185,9 @@ mod slider;
 #[path = "controls/spinner/live.rs"]
 mod spinner;
 #[cfg(feature = "server")]
+#[path = "controls/status_bar/live.rs"]
+mod status_bar;
+#[cfg(feature = "server")]
 #[path = "controls/stepper/live.rs"]
 mod stepper;
 #[cfg(feature = "server")]

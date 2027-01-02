@@ -25,6 +25,7 @@ pub(super) enum Input {
     OpenStatusBar,
     Click(&'static str),
     Hover(&'static str),
+    ToggleTheme,
     Redraw,
 }
 

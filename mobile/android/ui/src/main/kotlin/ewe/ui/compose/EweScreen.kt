@@ -580,7 +580,14 @@ private fun RenderContent(
                                 "editor-toolbar" in classes
                             )
                         val isFlexibleTabsTrack = "kit-tabs-segmented-track" in classes
-                        m = if (isListRow) {
+                        val isMaterialStatusBarTarget = isMaterial && (
+                            "status-bar" in classes ||
+                                "kit-status-bar" in classes ||
+                                "kit-status-cmd" in classes
+                            )
+                        m = if (isMaterialStatusBarTarget) {
+                            m.heightIn(min = maxOf(h.dp, 48.dp))
+                        } else if (isListRow) {
                             m.heightIn(min = maxOf(h.dp, 36.dp))
                         } else if (isFlexibleCombo) {
                             val minH = if ("kit-combo-search-bar" in classes || "kit-combo-search" in classes) {

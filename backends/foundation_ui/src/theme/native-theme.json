@@ -12298,6 +12298,30 @@
       "8"
     ]
   },
+  "status-bar-both-ends": {
+    "justify-content": [
+      "space-between",
+      "space-between"
+    ]
+  },
+  "status-bar-center": {
+    "justify-content": [
+      "start",
+      "start"
+    ]
+  },
+  "status-bar-end": {
+    "justify-content": [
+      "space-between",
+      "space-between"
+    ]
+  },
+  "status-bar-start": {
+    "justify-content": [
+      "space-between",
+      "space-between"
+    ]
+  },
   "kit-dp-page": {
     "fill-width": [
       "true",

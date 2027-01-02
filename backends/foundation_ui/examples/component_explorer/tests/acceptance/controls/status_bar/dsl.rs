@@ -23,6 +23,13 @@ impl<'a, P: StatusBarPanel> StatusBarSteps<'a, P> {
         assert!(self.panel.act(Input::Hover(name)).await, "Hover {name}");
     }
 
+    pub(super) async fn toggle_theme(&mut self) {
+        assert!(
+            self.panel.act(Input::ToggleTheme).await,
+            "Toggle Explorer theme"
+        );
+    }
+
     pub(super) async fn redraw(&mut self) {
         assert!(self.panel.act(Input::Redraw).await, "Redraw StatusBar");
     }

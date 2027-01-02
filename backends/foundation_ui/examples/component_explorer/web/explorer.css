@@ -5276,6 +5276,10 @@ body .static-table-header{background:#E3EBFA;border-radius:5px;font-weight:650;p
 body .button-with-content:has(>.static-table-header.button-with-content-trigger){padding:8px}
 body .static-table-row{inline-size:100%}
 body .button-with-content:has(>.static-table-row.button-with-content-trigger){inline-size:100%}
+body .status-bar-both-ends{justify-content:space-between}
+body .status-bar-center{justify-content:start}
+body .status-bar-end{justify-content:space-between}
+body .status-bar-start{justify-content:space-between}
 body .stepper{inline-size:100%;min-width:0}
 body .button-with-content:has(>.stepper.button-with-content-trigger){inline-size:100%;min-width:0}
 body .stepper-centered{gap:0}
@@ -19661,6 +19665,70 @@ img.icon-tint[data-ewe-icon-mask] {
 :root[data-theme="light"] .gallery-shell.gallery-opposite .ewe-grid-placeholder {
   border-color: #71717a;
   background: rgb(63 63 70 / 0.19);
+}
+
+.ewe-stack.status-bar {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.ewe-stack.status-bar > * {
+  min-width: 0;
+}
+
+.ewe-stack.status-bar.status-bar-both-ends {
+  justify-content: space-between;
+}
+
+.ewe-stack.status-bar.status-bar-both-ends > :nth-child(2):not(:last-child) {
+  display: flex;
+  flex: 1 1 0%;
+  align-items: center;
+  justify-content: center;
+}
+
+.ewe-stack.status-bar.status-bar-start {
+  justify-content: space-between;
+}
+
+.ewe-stack.status-bar.status-bar-end {
+  justify-content: space-between;
+}
+
+.ewe-stack.status-bar.status-bar-end > :only-child {
+  margin-inline-start: auto;
+}
+
+.ewe-stack.status-bar.status-bar-center {
+  justify-content: flex-start;
+}
+
+.progress-track.progress-radial.kit-status-ring {
+  --ewe-drawing-color: #171717;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) .progress-track.progress-radial.kit-status-ring {
+    --ewe-drawing-color: #fafafa;
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite .progress-track.progress-radial.kit-status-ring {
+    --ewe-drawing-color: #fafafa;
+  }
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) .progress-track.progress-radial.kit-status-ring,
+:root[data-theme="light"] .gallery-shell.gallery-opposite .progress-track.progress-radial.kit-status-ring {
+  --ewe-drawing-color: #fafafa;
+}
+
+.gallery-shell .hover-group:hover .notification-close-icon,
+.gallery-shell .hover-group:focus-within .notification-close-icon {
+  pointer-events: none;
 }
 
 /* Toolbar container flex layout matching Desktop GPUI row axis. */

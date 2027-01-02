@@ -57,6 +57,7 @@ mod sidebar;
 mod skeleton;
 mod slider;
 mod spinner;
+mod status_bar;
 mod stepper;
 mod switch;
 mod table;
