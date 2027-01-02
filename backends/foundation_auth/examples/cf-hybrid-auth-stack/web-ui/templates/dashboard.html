@@ -1,13 +1,1554 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <title>Auth Dashboard</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Auth Core Dashboard — Foundation Auth</title>
+  <style>
+    :root {
+      --surface-pure: #FFFFFF;
+      --canvas-workspace: #F7F8FA;
+      --surface-showcase: #F8F9FB;
+      --surface-nav-active: #F3F4F6;
+      --border-subtle: #ECEEF2;
+      --border-control: #E5E7EB;
+      --divider-row: #F3F4F6;
+      --ink-primary: #111827;
+      --ink-cta: #0F172A;
+      --ink-label: #374151;
+      --ink-accessible: #4B5563;
+      --ink-secondary: #525B6B;
+      --accent-teal: #0D9488;
+      --accent-teal-hover: #0F766E;
+      --tile-amber: #F59E0B;
+      --tile-indigo: #6366F1;
+      --tile-coral: #F97316;
+      --tile-green: #65A30D;
+      --badge-active-bg: #DCFCE7;
+      --badge-active-fg: #15803D;
+      --badge-pending-bg: #FEF3C7;
+      --badge-pending-fg: #B45309;
+      --badge-danger-bg: #FEE2E2;
+      --badge-danger-fg: #B91C1C;
+      --badge-neutral-bg: #F3F4F6;
+      --badge-neutral-fg: #374151;
+      --badge-teal-bg: #CCFBF1;
+      --badge-teal-fg: #0F766E;
+      --error-inline: #DC2626;
+      --font-sans: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    [hidden] { display: none !important; }
+
+    ::selection {
+      background: #CCFBF1;
+      color: var(--ink-primary);
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      overflow-x: clip;
+      background: var(--canvas-workspace);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      caret-color: var(--accent-teal);
+    }
+
+    button, input, select {
+      font-family: inherit;
+      font-size: 14px;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--ink-cta);
+      outline-offset: 2px;
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 232px 1fr;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      background: var(--surface-pure);
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      z-index: 30;
+    }
+
+    .sidebar-brand {
+      height: 64px;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .brand-square {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--ink-cta);
+      color: var(--surface-pure);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink-primary);
+    }
+
+    .sidebar-nav {
+      flex: 1;
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      overflow-y: auto;
+    }
+
+    .nav-item {
+      width: 100%;
+      height: 38px;
+      padding: 0 12px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--ink-accessible);
+      font-size: 13.5px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+
+    .nav-item-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .nav-item:hover {
+      background: #F9FAFB;
+      color: var(--ink-primary);
+    }
+
+    .nav-item[aria-current="page"] {
+      background: var(--surface-nav-active);
+      color: var(--ink-primary);
+      font-weight: 600;
+    }
+
+    .nav-badge {
+      min-width: 20px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 9999px;
+      background: var(--surface-nav-active);
+      color: var(--ink-label);
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sidebar-user {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .sidebar-user-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .sidebar-user-email {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .sidebar-user-role {
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .sidebar-foot {
+      padding: 14px 16px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--ink-secondary);
+    }
+
+    .sidebar-foot a {
+      color: var(--ink-accessible);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .sidebar-foot a:hover {
+      color: var(--ink-primary);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .main-column {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .topbar {
+      min-height: 64px;
+      padding: 0 24px;
+      background: var(--surface-pure);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+      min-width: 0;
+      max-width: 380px;
+    }
+
+    .mobile-menu-btn {
+      display: none;
+      width: 36px;
+      height: 36px;
+      flex-shrink: 0;
+      border: 1px solid var(--border-control);
+      border-radius: 8px;
+      background: var(--surface-pure);
+      color: var(--ink-primary);
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 11px;
+      color: var(--ink-accessible);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 36px;
+      padding: 0 12px 0 34px;
+      border: 1px solid var(--border-control);
+      border-radius: 8px;
+      background: var(--surface-showcase);
+      color: var(--ink-primary);
+      font-size: 13.5px;
+    }
+
+    .search-input::placeholder {
+      color: var(--ink-secondary);
+    }
+
+    .search-input:focus {
+      outline: none;
+      background: var(--surface-pure);
+      border-color: var(--accent-teal);
+      box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.12);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .user-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 3px 10px 3px 4px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 9999px;
+      background: var(--surface-pure);
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .avatar-circle {
+      width: 28px;
+      height: 28px;
+      flex-shrink: 0;
+      border-radius: 9999px;
+      background: var(--ink-cta);
+      color: var(--surface-pure);
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      letter-spacing: 0.02em;
+    }
+
+    .user-email {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-primary);
+      max-width: 190px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.3;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pill.active {
+      background: var(--badge-active-bg);
+      color: var(--badge-active-fg);
+    }
+
+    .pill.pending {
+      background: var(--badge-pending-bg);
+      color: var(--badge-pending-fg);
+    }
+
+    .pill.danger {
+      background: var(--badge-danger-bg);
+      color: var(--badge-danger-fg);
+    }
+
+    .pill.teal {
+      background: var(--badge-teal-bg);
+      color: var(--badge-teal-fg);
+    }
+
+    .pill.neutral {
+      background: var(--badge-neutral-bg);
+      color: var(--badge-neutral-fg);
+    }
+
+    .workspace {
+      flex: 1;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      max-width: 1360px;
+      width: 100%;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .section-header h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+      color: var(--ink-primary);
+    }
+
+    .section-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .toast-bar {
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-pure);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13.5px;
+      font-weight: 500;
+    }
+
+    .toast-bar.ok {
+      background: var(--badge-active-bg);
+      border-color: #BBF7D0;
+      color: var(--badge-active-fg);
+    }
+
+    .toast-bar.err {
+      background: var(--badge-danger-bg);
+      border-color: #FECACA;
+      color: var(--badge-danger-fg);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .kpi-card {
+      background: var(--surface-pure);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .kpi-tile {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      color: var(--surface-pure);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .kpi-tile.amber { background: var(--tile-amber); }
+    .kpi-tile.indigo { background: var(--tile-indigo); }
+    .kpi-tile.coral { background: var(--tile-coral); }
+    .kpi-tile.green { background: var(--tile-green); }
+
+    .kpi-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-accessible);
+    }
+
+    .kpi-bottom {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .kpi-value {
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      color: var(--ink-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .card {
+      background: var(--surface-pure);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .card-flush {
+      background: var(--surface-pure);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .card-title {
+      margin: 0 0 4px;
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.4;
+      letter-spacing: -0.01em;
+      color: var(--ink-primary);
+    }
+
+    .card-desc {
+      margin: 0 0 16px;
+      font-size: 13px;
+      color: var(--ink-secondary);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .cap-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .cap-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--divider-row);
+      font-size: 13.5px;
+    }
+
+    .cap-row:last-child {
+      border-bottom: none;
+    }
+
+    .cap-name {
+      color: var(--ink-primary);
+      font-weight: 500;
+    }
+
+    .table-toolbar {
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .toolbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th {
+      padding: 11px 20px;
+      text-align: left;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-accessible);
+      border-bottom: 1px solid var(--border-subtle);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 13px 20px;
+      font-size: 13.5px;
+      color: var(--ink-primary);
+      border-bottom: 1px solid var(--divider-row);
+      vertical-align: middle;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .inline-drawer {
+      padding: 16px 20px;
+      background: var(--surface-showcase);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .inline-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-label);
+    }
+
+    .input, .select {
+      width: 100%;
+      height: 36px;
+      padding: 0 11px;
+      border: 1px solid var(--border-control);
+      border-radius: 8px;
+      background: var(--surface-pure);
+      color: var(--ink-primary);
+      font-size: 13.5px;
+    }
+
+    .input:focus, .select:focus {
+      outline: none;
+      border-color: var(--accent-teal);
+      box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.12);
+    }
+
+    .btn-teal {
+      height: 36px;
+      padding: 0 14px;
+      border: none;
+      border-radius: 8px;
+      background: var(--accent-teal);
+      color: var(--surface-pure);
+      font-size: 13.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background-color 140ms ease;
+    }
+
+    .btn-teal:hover:not(:disabled) {
+      background: var(--accent-teal-hover);
+    }
+
+    .btn-secondary {
+      height: 36px;
+      padding: 0 12px;
+      border: 1px solid var(--border-control);
+      border-radius: 8px;
+      background: var(--surface-pure);
+      color: var(--ink-primary);
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background-color 140ms ease;
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-showcase);
+    }
+
+    .btn-danger-outline {
+      height: 30px;
+      padding: 0 10px;
+      border: 1px solid #FECACA;
+      border-radius: 7px;
+      background: var(--surface-pure);
+      color: var(--badge-danger-fg);
+      font-size: 12px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .btn-danger-outline:hover {
+      background: var(--badge-danger-bg);
+    }
+
+    .btn-sm {
+      height: 30px;
+      padding: 0 10px;
+      font-size: 12px;
+      border-radius: 7px;
+    }
+
+    .btn-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .json-pre {
+      margin: 12px 0 0;
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: var(--surface-showcase);
+      border: 1px solid var(--border-subtle);
+      color: var(--ink-label);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.5;
+      overflow-x: auto;
+      max-height: 260px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .empty-state {
+      padding: 28px 20px;
+      text-align: center;
+      color: var(--ink-secondary);
+      font-size: 13.5px;
+    }
+
+    .sidebar-backdrop {
+      display: none;
+    }
+
+    @media (max-width: 1120px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .grid-2, .inline-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 960px) {
+      .app-shell {
+        grid-template-columns: 1fr;
+      }
+      .sidebar {
+        position: fixed;
+        left: -240px;
+        width: 232px;
+        transition: left 180ms ease;
+      }
+      .sidebar.open {
+        left: 0;
+      }
+      .sidebar-backdrop.open {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.28);
+        z-index: 25;
+      }
+      .mobile-menu-btn {
+        display: inline-flex;
+      }
+      .workspace {
+        padding: 16px;
+      }
+      .topbar {
+        padding: 0 16px;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .topbar-left {
+        flex: 0 0 auto;
+      }
+      .topbar-left .search-box,
+      #health-badge {
+        display: none;
+      }
+      .user-chip {
+        max-width: 170px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+      .toolbar-controls {
+        width: 100%;
+      }
+      .toolbar-controls .search-box {
+        width: 100% !important;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .user-chip {
+        padding: 3px;
+        max-width: none;
+      }
+      .user-chip .user-email,
+      .user-chip #superadmin-badge {
+        display: none;
+      }
+    }
+  </style>
 </head>
 <body>
-  <main>
-    <h1>Auth Core Dashboard</h1>
-    <p>Authenticated session verified through Auth Core.</p>
-  </main>
+  <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar" aria-label="Workspace navigation">
+      <div class="sidebar-brand">
+        <div class="brand-square" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"/>
+            <path d="M9.5 12l1.8 1.8L15 10"/>
+          </svg>
+        </div>
+        <span class="brand-title">Foundation Auth</span>
+      </div>
+
+      <nav class="sidebar-nav" role="navigation">
+        <button id="nav-overview" type="button" class="nav-item" data-section="overview" aria-current="page">
+          <span class="nav-item-left">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+              <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+              <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+              <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+            </svg>
+            <span>Overview</span>
+          </span>
+        </button>
+
+        <button id="nav-tenants" type="button" class="nav-item" data-section="tenants">
+          <span class="nav-item-left">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="7" height="16" rx="1.5"/>
+              <rect x="14" y="8" width="7" height="12" rx="1.5"/>
+              <path d="M6.5 8h.01M6.5 12h.01M17.5 12h.01"/>
+            </svg>
+            <span>Tenants</span>
+          </span>
+        </button>
+
+        <button id="nav-clients" type="button" class="nav-item" data-section="clients">
+          <span class="nav-item-left">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M3.6 9h16.8M3.6 15h16.8"/>
+              <path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>
+            </svg>
+            <span>OAuth Clients</span>
+          </span>
+        </button>
+
+        <button id="nav-inbox" type="button" class="nav-item" data-section="inbox" hidden>
+          <span class="nav-item-left">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2"/>
+              <path d="M3 7l9 6 9-6"/>
+            </svg>
+            <span>Email Inbox</span>
+          </span>
+          <span id="sidebar-inbox-count" class="nav-badge" hidden>0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-user">
+        <span id="sidebar-user-avatar" class="avatar-circle" aria-hidden="true">--</span>
+        <div class="sidebar-user-meta">
+          <span id="sidebar-user-email" class="sidebar-user-email">—</span>
+          <span id="sidebar-user-role" class="sidebar-user-role">—</span>
+        </div>
+      </div>
+
+      <div class="sidebar-foot">
+        <a href="/login">Switch account</a>
+        <a href="/register">New user</a>
+      </div>
+    </aside>
+
+    <div class="main-column">
+      <header class="topbar" data-testid="top-status-bar">
+        <div class="topbar-left">
+          <button id="btn-mobile-menu" type="button" class="mobile-menu-btn" aria-label="Open navigation">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+              <path d="M4 7h16M4 12h16M4 17h16"/>
+            </svg>
+          </button>
+          <div class="search-box">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"/>
+              <path d="M20 20l-3.5-3.5"/>
+            </svg>
+            <input id="global-search" type="search" class="search-input" placeholder="Search tenants..." aria-label="Search tenants">
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <span id="health-badge" class="pill neutral" data-testid="health-badge">Checking...</span>
+          <div id="user-chip" class="user-chip" title="">
+            <span id="user-avatar" class="avatar-circle" aria-hidden="true">--</span>
+            <span id="identity-badge" class="user-email" data-testid="identity-badge">—</span>
+            <span id="superadmin-badge" class="pill teal" data-testid="superadmin-badge" hidden>SuperAdmin</span>
+          </div>
+          <button id="btn-sign-out" type="button" class="btn-secondary" data-testid="btn-sign-out">Sign out</button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <div id="global-toast" class="toast-bar" role="status" aria-live="polite" hidden>
+          <span id="global-toast-text"></span>
+          <button id="btn-toast-close" type="button" class="btn-secondary btn-sm">Dismiss</button>
+        </div>
+
+        <!-- SECTION: OVERVIEW -->
+        <section id="section-overview" class="section-stack" data-testid="section-overview">
+          <div class="section-header">
+            <h1>Auth Core Dashboard</h1>
+            <button id="btn-refresh-all" type="button" class="btn-secondary" data-testid="btn-refresh-all">Refresh data</button>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-top">
+                <div class="kpi-tile amber" aria-hidden="true">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"/>
+                  </svg>
+                </div>
+                <span class="kpi-label">Auth Core</span>
+              </div>
+              <div class="kpi-bottom">
+                <span id="kpi-core-value" class="kpi-value">—</span>
+                <span id="kpi-core-pill" class="pill neutral">—</span>
+              </div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-top">
+                <div class="kpi-tile indigo" aria-hidden="true">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="7" height="16" rx="1.5"/>
+                    <rect x="14" y="8" width="7" height="12" rx="1.5"/>
+                  </svg>
+                </div>
+                <span class="kpi-label">Tenants</span>
+              </div>
+              <div class="kpi-bottom">
+                <span id="kpi-tenants-value" class="kpi-value">—</span>
+                <span id="kpi-tenants-pill" class="pill neutral">—</span>
+              </div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-top">
+                <div class="kpi-tile coral" aria-hidden="true">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="8" r="3.5"/>
+                    <path d="M5 19a7 7 0 0 1 14 0"/>
+                  </svg>
+                </div>
+                <span class="kpi-label">Session Role</span>
+              </div>
+              <div class="kpi-bottom">
+                <span id="kpi-role-value" class="kpi-value">—</span>
+                <span id="kpi-role-pill" class="pill neutral">—</span>
+              </div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-top">
+                <div class="kpi-tile green" aria-hidden="true">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="5" width="18" height="14" rx="2"/>
+                    <path d="M3 7l9 6 9-6"/>
+                  </svg>
+                </div>
+                <span class="kpi-label">Captured Emails</span>
+              </div>
+              <div class="kpi-bottom">
+                <span id="kpi-outbox-value" class="kpi-value">—</span>
+                <span id="kpi-outbox-pill" class="pill neutral">—</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <h2 class="card-title">Auth Core Runtime</h2>
+              <p class="card-desc">Authenticated session verified through Auth Core over Service Binding.</p>
+              <div class="cap-list">
+                <div class="cap-row">
+                  <span class="cap-name">Issuer URL</span>
+                  <span id="runtime-issuer" class="mono">—</span>
+                </div>
+                <div class="cap-row">
+                  <span class="cap-name">AuthStateDo SQLite</span>
+                  <span id="runtime-do" class="pill neutral">—</span>
+                </div>
+                <div class="cap-row">
+                  <span class="cap-name">Secrets Source</span>
+                  <span id="runtime-secrets" class="mono">—</span>
+                </div>
+                <div class="cap-row">
+                  <span class="cap-name">Owner Bootstrap</span>
+                  <span id="runtime-owner" class="pill neutral">—</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2 class="card-title">OIDC Discovery &amp; EdDSA JWKS</h2>
+              <p class="card-desc">Inspect live OpenID Connect metadata and public signing keys.</p>
+              <div class="btn-row">
+                <button id="btn-fetch-discovery" type="button" class="btn-secondary btn-sm">OIDC Discovery</button>
+                <button id="btn-fetch-jwks" type="button" class="btn-secondary btn-sm">JWKS Keys</button>
+              </div>
+              <pre id="oidc-output" class="json-pre" hidden></pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION: TENANTS -->
+        <section id="section-tenants" class="section-stack" hidden>
+          <div class="section-header">
+            <h1>Tenants</h1>
+            <button id="btn-toggle-tenant-drawer" type="button" class="btn-teal">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14"/>
+              </svg>
+              <span>Add tenant</span>
+            </button>
+          </div>
+
+          <div class="card-flush">
+            <div class="table-toolbar">
+              <h2 class="card-title" style="margin:0">Registered Tenants</h2>
+              <div class="toolbar-controls">
+                <div class="search-box" style="width:210px">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7"/>
+                    <path d="M20 20l-3.5-3.5"/>
+                  </svg>
+                  <input id="tenant-search" type="search" class="search-input" placeholder="Search tenants...">
+                </div>
+                <select id="tenant-filter" class="select" style="width:auto" aria-label="Filter tenant status">
+                  <option value="all">All statuses</option>
+                  <option value="active">Active</option>
+                  <option value="suspended">Suspended</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="tenant-drawer" class="inline-drawer" hidden>
+              <form id="form-tenant-create" class="inline-grid">
+                <div class="field" style="margin:0">
+                  <label for="tenant-name">Display name</label>
+                  <input id="tenant-name" type="text" class="input" required placeholder="Acme Corp">
+                </div>
+                <div class="field" style="margin:0">
+                  <label for="tenant-subdomain">Subdomain</label>
+                  <input id="tenant-subdomain" type="text" class="input" required placeholder="acme">
+                </div>
+                <div>
+                  <button type="submit" class="btn-teal" style="width:100%">Create tenant</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tenant</th>
+                    <th>Subdomain</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="tenants-tbody">
+                  <tr><td colspan="4" class="empty-state">Loading tenants...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION: OAUTH CLIENTS -->
+        <section id="section-clients" class="section-stack" hidden>
+          <div class="section-header">
+            <h1>OAuth Clients</h1>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">Register OIDC Client</h2>
+            <p class="card-desc">Bind a tenant product Worker client ID and callback URL to Auth Core.</p>
+            <form id="form-client-register">
+              <div class="grid-2">
+                <div class="field">
+                  <label for="client-id">Client ID</label>
+                  <input id="client-id" type="text" class="input mono" required placeholder="acme-app-client">
+                </div>
+                <div class="field">
+                  <label for="client-name">Client name</label>
+                  <input id="client-name" type="text" class="input" required placeholder="Acme Corp App">
+                </div>
+                <div class="field">
+                  <label for="client-tenant-id">Tenant ID</label>
+                  <input id="client-tenant-id" type="text" class="input mono" required placeholder="tenant-uuid">
+                </div>
+                <div class="field">
+                  <label for="client-redirect-uri">Redirect URI</label>
+                  <input id="client-redirect-uri" type="url" class="input mono" required placeholder="https://acme.example.com/callback">
+                </div>
+              </div>
+              <button type="submit" class="btn-teal">Register client</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- SECTION: EMAIL INBOX -->
+        <section id="section-inbox" class="section-stack" hidden>
+          <div class="section-header">
+            <h1>Email Inbox</h1>
+            <button id="btn-refresh-outbox" type="button" class="btn-secondary">Refresh inbox</button>
+          </div>
+
+          <div class="card-flush">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Recipient</th>
+                    <th>Subject</th>
+                    <th>Status</th>
+                    <th>Body Preview</th>
+                  </tr>
+                </thead>
+                <tbody id="outbox-tbody">
+                  <tr><td colspan="4" class="empty-state">No captured emails yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const $ = (id) => document.getElementById(id);
+      const navButtons = Array.from(document.querySelectorAll('.nav-item[data-section]'));
+      const state = {
+        me: null,
+        health: null,
+        tenants: [],
+        outbox: [],
+      };
+
+      function showToast(message, ok) {
+        const bar = $('global-toast');
+        bar.className = 'toast-bar ' + (ok ? 'ok' : 'err');
+        $('global-toast-text').textContent = message;
+        bar.hidden = false;
+      }
+
+      $('btn-toast-close').addEventListener('click', () => {
+        $('global-toast').hidden = true;
+      });
+
+      function closeMobileMenu() {
+        $('sidebar').classList.remove('open');
+        $('sidebar-backdrop').classList.remove('open');
+      }
+
+      $('btn-mobile-menu').addEventListener('click', () => {
+        $('sidebar').classList.toggle('open');
+        $('sidebar-backdrop').classList.toggle('open');
+      });
+      $('sidebar-backdrop').addEventListener('click', closeMobileMenu);
+
+      function switchSection(sectionName) {
+        ['overview', 'tenants', 'clients', 'inbox'].forEach((name) => {
+          const el = $('section-' + name);
+          if (el) el.hidden = name !== sectionName;
+        });
+        navButtons.forEach((btn) => {
+          if (btn.getAttribute('data-section') === sectionName) {
+            btn.setAttribute('aria-current', 'page');
+          } else {
+            btn.removeAttribute('aria-current');
+          }
+        });
+        closeMobileMenu();
+      }
+
+      navButtons.forEach((btn) => {
+        btn.addEventListener('click', () => switchSection(btn.getAttribute('data-section')));
+      });
+
+      async function api(method, path, body) {
+        const opts = {
+          method,
+          credentials: 'same-origin',
+          headers: { 'X-Requested-With': 'fetch' },
+        };
+        if (body !== undefined) {
+          opts.headers['Content-Type'] = 'application/json';
+          opts.body = JSON.stringify(body);
+        }
+        const res = await fetch(path, opts);
+        const text = await res.text();
+        let data = {};
+        try { data = text ? JSON.parse(text) : {}; } catch { data = { raw: text }; }
+        return { ok: res.ok, status: res.status, data };
+      }
+
+      function initials(email) {
+        if (!email) return '--';
+        const part = email.split('@')[0] || email;
+        return part.slice(0, 2).toUpperCase();
+      }
+
+      function renderTenants() {
+        const tbody = $('tenants-tbody');
+        while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+
+        const q = ($('tenant-search').value || $('global-search').value || '').trim().toLowerCase();
+        const statusFilter = $('tenant-filter').value;
+        const filtered = state.tenants.filter((t) => {
+          const name = String(t.name || '').toLowerCase();
+          const sub = String(t.subdomain || '').toLowerCase();
+          const id = String(t.id || '').toLowerCase();
+          const status = String(t.status || 'active').toLowerCase();
+          if (q && !name.includes(q) && !sub.includes(q) && !id.includes(q)) return false;
+          if (statusFilter !== 'all' && status !== statusFilter) return false;
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          const tr = document.createElement('tr');
+          const td = document.createElement('td');
+          td.colSpan = 4;
+          td.className = 'empty-state';
+          td.textContent = 'No tenants match the current filter.';
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+          return;
+        }
+
+        filtered.forEach((t) => {
+          const tr = document.createElement('tr');
+
+          const tdName = document.createElement('td');
+          const nameStrong = document.createElement('div');
+          nameStrong.style.fontWeight = '600';
+          nameStrong.textContent = t.name || t.id || 'Unnamed';
+          const idSub = document.createElement('div');
+          idSub.className = 'mono';
+          idSub.style.color = 'var(--ink-secondary)';
+          idSub.textContent = t.id || '';
+          tdName.appendChild(nameStrong);
+          tdName.appendChild(idSub);
+
+          const tdSub = document.createElement('td');
+          tdSub.className = 'mono';
+          tdSub.textContent = t.subdomain || '—';
+
+          const tdStatus = document.createElement('td');
+          const status = String(t.status || 'active').toLowerCase();
+          const pill = document.createElement('span');
+          pill.className = 'pill ' + (status === 'active' ? 'active' : 'danger');
+          pill.textContent = status === 'active' ? 'Active' : 'Suspended';
+          tdStatus.appendChild(pill);
+
+          const tdActions = document.createElement('td');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          if (status === 'active') {
+            btn.className = 'btn-danger-outline';
+            btn.textContent = 'Suspend';
+            btn.addEventListener('click', async () => {
+              const r = await api('POST', '/auth/v1/tenants/' + encodeURIComponent(t.id) + '/suspend', {});
+              if (r.ok) {
+                showToast('Tenant suspended.', true);
+                await refreshAll();
+              } else {
+                showToast(r.data.error_description || 'Could not suspend tenant.', false);
+              }
+            });
+          } else {
+            btn.className = 'btn-secondary btn-sm';
+            btn.textContent = 'Reactivate';
+            btn.addEventListener('click', async () => {
+              const r = await api('POST', '/auth/v1/tenants/' + encodeURIComponent(t.id) + '/reactivate', {});
+              if (r.ok) {
+                showToast('Tenant reactivated.', true);
+                await refreshAll();
+              } else {
+                showToast(r.data.error_description || 'Could not reactivate tenant.', false);
+              }
+            });
+          }
+          tdActions.appendChild(btn);
+
+          tr.appendChild(tdName);
+          tr.appendChild(tdSub);
+          tr.appendChild(tdStatus);
+          tr.appendChild(tdActions);
+          tbody.appendChild(tr);
+        });
+      }
+
+      function renderOutbox() {
+        const tbody = $('outbox-tbody');
+        while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+
+        if (!state.outbox.length) {
+          const tr = document.createElement('tr');
+          const td = document.createElement('td');
+          td.colSpan = 4;
+          td.className = 'empty-state';
+          td.textContent = 'No captured emails yet.';
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+          return;
+        }
+
+        state.outbox.forEach((msg) => {
+          const tr = document.createElement('tr');
+
+          const tdRecip = document.createElement('td');
+          tdRecip.textContent = msg.recipient || '—';
+
+          const tdSubj = document.createElement('td');
+          tdSubj.style.fontWeight = '500';
+          tdSubj.textContent = msg.subject || '—';
+
+          const tdStat = document.createElement('td');
+          const pill = document.createElement('span');
+          const st = String(msg.delivery_status || 'captured').toLowerCase();
+          pill.className = 'pill ' + (st === 'sent' ? 'active' : st === 'failed' ? 'danger' : 'pending');
+          pill.textContent = st;
+          tdStat.appendChild(pill);
+
+          const tdBody = document.createElement('td');
+          tdBody.className = 'mono';
+          tdBody.textContent = String(msg.text_body || '').slice(0, 120);
+
+          tr.appendChild(tdRecip);
+          tr.appendChild(tdSubj);
+          tr.appendChild(tdStat);
+          tr.appendChild(tdBody);
+          tbody.appendChild(tr);
+        });
+      }
+
+      async function refreshAll() {
+        const [meRes, healthRes, tenantsRes] = await Promise.all([
+          api('GET', '/api/auth/me'),
+          api('GET', '/health'),
+          api('GET', '/auth/v1/tenants').catch(() => ({ ok: false, data: {} })),
+        ]);
+
+        if (!meRes.ok || !meRes.data.authenticated) {
+          window.location.assign('/login');
+          return;
+        }
+
+        state.me = meRes.data;
+        const email = state.me.email || 'Unknown user';
+        const isSuper = Boolean(state.me.is_super_admin);
+
+        $('user-avatar').textContent = initials(email);
+        $('sidebar-user-avatar').textContent = initials(email);
+        $('identity-badge').textContent = email;
+        $('sidebar-user-email').textContent = email;
+        $('sidebar-user-role').textContent = isSuper ? 'Platform SuperAdmin' : 'Authenticated Member';
+        $('user-chip').title = email;
+        $('superadmin-badge').hidden = !isSuper;
+
+        $('kpi-role-value').textContent = isSuper ? 'SuperAdmin' : 'Member';
+        $('kpi-role-pill').className = 'pill ' + (isSuper ? 'teal' : 'neutral');
+        $('kpi-role-pill').textContent = isSuper ? 'Full Control' : 'Scoped';
+
+        if (healthRes.ok) {
+          state.health = healthRes.data;
+          $('health-badge').className = 'pill active';
+          $('health-badge').textContent = 'Auth Core Healthy';
+          $('kpi-core-value').textContent = 'Online';
+          $('kpi-core-pill').className = 'pill active';
+          $('kpi-core-pill').textContent = state.health.auth_state_do ? 'AuthStateDo' : 'Ready';
+          $('runtime-issuer').textContent = state.health.issuer_url || '—';
+          $('runtime-do').className = 'pill ' + (state.health.auth_state_do ? 'active' : 'neutral');
+          $('runtime-do').textContent = state.health.auth_state_do ? 'Active' : 'Disabled';
+          $('runtime-secrets').textContent = state.health.secrets_source || '—';
+          $('runtime-owner').className = 'pill ' + (state.health.owner_bootstrapped ? 'active' : 'pending');
+          $('runtime-owner').textContent = state.health.owner_bootstrapped ? 'Claimed' : 'Pending';
+        }
+
+        const rawTenants = tenantsRes.ok
+          ? (Array.isArray(tenantsRes.data) ? tenantsRes.data : (tenantsRes.data.tenants || []))
+          : [];
+        state.tenants = rawTenants;
+        const activeCount = state.tenants.filter((t) => String(t.status || 'active').toLowerCase() === 'active').length;
+        $('kpi-tenants-value').textContent = String(state.tenants.length);
+        $('kpi-tenants-pill').className = 'pill active';
+        $('kpi-tenants-pill').textContent = activeCount + ' active';
+        renderTenants();
+
+        if (isSuper) {
+          $('nav-inbox').hidden = false;
+          const outRes = await api('GET', '/api/auth/outbox');
+          if (outRes.ok && Array.isArray(outRes.data.messages)) {
+            state.outbox = outRes.data.messages;
+            $('kpi-outbox-value').textContent = String(state.outbox.length);
+            $('kpi-outbox-pill').className = 'pill teal';
+            $('kpi-outbox-pill').textContent = 'D1 Outbox';
+            $('sidebar-inbox-count').textContent = String(state.outbox.length);
+            $('sidebar-inbox-count').hidden = state.outbox.length === 0;
+            renderOutbox();
+          }
+        } else {
+          $('kpi-outbox-value').textContent = '—';
+          $('kpi-outbox-pill').className = 'pill neutral';
+          $('kpi-outbox-pill').textContent = 'Admin only';
+        }
+      }
+
+      $('btn-refresh-all').addEventListener('click', refreshAll);
+      $('btn-refresh-outbox').addEventListener('click', refreshAll);
+      $('tenant-search').addEventListener('input', renderTenants);
+      $('global-search').addEventListener('input', () => {
+        $('tenant-search').value = $('global-search').value;
+        renderTenants();
+      });
+      $('tenant-filter').addEventListener('change', renderTenants);
+
+      $('btn-toggle-tenant-drawer').addEventListener('click', () => {
+        $('tenant-drawer').hidden = !$('tenant-drawer').hidden;
+      });
+
+      $('form-tenant-create').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = $('tenant-name').value.trim();
+        const subdomain = $('tenant-subdomain').value.trim();
+        if (!name || !subdomain) return;
+        const r = await api('POST', '/auth/v1/tenants', { name, subdomain });
+        if (r.ok) {
+          $('tenant-name').value = '';
+          $('tenant-subdomain').value = '';
+          $('tenant-drawer').hidden = true;
+          showToast('Tenant created.', true);
+          await refreshAll();
+        } else {
+          showToast(r.data.error_description || r.data.error || 'Could not create tenant.', false);
+        }
+      });
+
+      $('form-client-register').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const client_id = $('client-id').value.trim();
+        const name = $('client-name').value.trim();
+        const tenant_id = $('client-tenant-id').value.trim();
+        const redirect_uri = $('client-redirect-uri').value.trim();
+        const r = await api('POST', '/oauth/clients', {
+          client_id,
+          name,
+          tenant_id,
+          redirect_uris: [redirect_uri],
+        });
+        if (r.ok) {
+          $('client-id').value = '';
+          $('client-name').value = '';
+          $('client-redirect-uri').value = '';
+          showToast('OAuth client registered.', true);
+        } else {
+          showToast(r.data.error_description || r.data.error || 'Could not register OAuth client.', false);
+        }
+      });
+
+      $('btn-fetch-discovery').addEventListener('click', async () => {
+        const r = await api('GET', '/.well-known/openid-configuration');
+        $('oidc-output').textContent = JSON.stringify(r.data, null, 2);
+        $('oidc-output').hidden = false;
+      });
+
+      $('btn-fetch-jwks').addEventListener('click', async () => {
+        const r = await api('GET', '/.well-known/jwks.json');
+        $('oidc-output').textContent = JSON.stringify(r.data, null, 2);
+        $('oidc-output').hidden = false;
+      });
+
+      $('btn-sign-out').addEventListener('click', async () => {
+        await api('POST', '/auth/v1/oidc/logout').catch(() => {});
+        window.location.assign('/login');
+      });
+
+      refreshAll();
+    })();
+  </script>
 </body>
 </html>
