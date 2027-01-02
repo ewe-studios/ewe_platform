@@ -39,6 +39,8 @@ can't hold up your PR.
 `master` pushes and the nightly run also do a macOS build and a
 `cargo publish --dry-run`.
 
+See [Continuous Integration Workflow Runs](../docs/ci-workflow-runs.md) for steps to start, watch, and cancel manual runs.
+
 ## Per-package settings
 
 The native runner builds, lints and tests each package with `--all-features`.
