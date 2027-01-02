@@ -28,6 +28,7 @@ use crate::stories::explorer::{
     collection,
     document::{
         input_error, open_view, origin, render_context, uses_mounted_updates, with_state, Document,
+        NavRoute, StoryRoute,
     },
     interrupt, language, message, order, panels, settings, visuals, workspace,
 };
@@ -260,7 +261,7 @@ impl<const SERVER: bool> RenderPlatform for SelectSection<SERVER> {
             }
             let mounted = state.mount.is_some();
             desktop::close_drawer::<SERVER>(ctx, state)?;
-            state.section = section;
+            state.set_catalog_section(section);
             live::refresh(ctx, state)?;
             if !mounted {
                 return show_catalog::<SERVER>(ctx, state);
@@ -1599,6 +1600,81 @@ pub(super) fn refresh_panel<const SERVER: bool>(
         .refresh(&render, ctx.receiver(), &content, names)
 }
 
+fn handle_panel_back<const SERVER: bool>(
+    ctx: &Context,
+    state: &mut Document,
+) -> Result<bool, ErrorTrace<ActionError>> {
+    if state.selected_panel == Some("Tree") {
+        state.panel_state.dismiss_tree_menu();
+    }
+    let prev_section = state.section;
+    let prev_selected = state.selected_panel;
+    let prev_open = state.panel_open;
+    let prev_route = state.current_route;
+    let target_route = state.peek_previous_route();
+    match target_route {
+        Some(NavRoute::Component(prev_key)) => {
+            if let Some(key) = prev_selected {
+                refresh_gallery_preview::<SERVER>(ctx, state, key)?;
+            }
+            state.section = Section::Components;
+            state.selected_panel = Some(prev_key);
+            state.panel_open = true;
+            state.current_route = NavRoute::Component(prev_key);
+            let result = (|| -> ActionResult {
+                if let Some(panel) = explorer_panel_by_key(prev_key) {
+                    state.panel_state.prepare_calendar(panel.key, ctx.inner())?;
+                    if native_desktop(ctx) {
+                        if let Some(prev) = prev_selected {
+                            if prev != panel.key {
+                                return switch_desktop_detail::<SERVER>(ctx, state, prev, panel);
+                            }
+                        }
+                    }
+                }
+                show_panel::<SERVER>(ctx, state)
+            })();
+            match result {
+                Ok(()) => {
+                    state.commit_pop_route();
+                    Ok(true)
+                }
+                Err(error) => {
+                    state.section = prev_section;
+                    state.selected_panel = prev_selected;
+                    state.panel_open = prev_open;
+                    state.current_route = prev_route;
+                    Err(error)
+                }
+            }
+        }
+        Some(NavRoute::Story(story)) => {
+            state.current_route = NavRoute::Story(story);
+            match open_story_route::<SERVER>(ctx, state, story) {
+                Ok(()) => {
+                    state.commit_pop_route();
+                    Ok(true)
+                }
+                Err(error) => {
+                    state.current_route = prev_route;
+                    Err(error)
+                }
+            }
+        }
+        Some(NavRoute::Catalog(section)) => {
+            state.section = section;
+            state.panel_open = false;
+            state.current_route = NavRoute::Catalog(section);
+            Ok(false)
+        }
+        None => {
+            state.panel_open = false;
+            state.current_route = NavRoute::Catalog(state.section);
+            Ok(false)
+        }
+    }
+}
+
 struct SelectPanel<const SERVER: bool>;
 
 #[foundation_ui_runtime::view_defaults(name = "select_explorer_panel")]
@@ -1621,65 +1697,103 @@ impl<const SERVER: bool> RenderPlatform for SelectPanel<SERVER> {
             }
             desktop::close_drawer::<SERVER>(ctx, state)?;
             if target == "panel-back" {
-                if state.selected_panel == Some("Tree") {
-                    state.panel_state.dismiss_tree_menu();
-                }
-                state.panel_open = false;
-            } else {
-                let drawer_key = target.strip_prefix("drawer-side-");
-                let side_key = target
-                    .strip_prefix("panel-side-")
-                    .or_else(|| target.strip_prefix("panel-cat-item-"))
-                    .or(drawer_key.filter(|_| state.panel_open));
-                if side_key.is_some() && !(state.panel_open && native_desktop(ctx)) {
-                    return Err(input_error("Open the desktop component list"));
-                }
-                let gallery_key = target
-                    .strip_prefix("gallery-side-")
-                    .or_else(|| target.strip_prefix("gallery-cat-item-"))
-                    .or(drawer_key.filter(|_| !state.panel_open));
-                if gallery_key.is_some() && (state.panel_open || !native_desktop(ctx)) {
-                    return Err(input_error("Open the component gallery"));
-                }
-                let panel = explorer_panel_by_key(side_key.or(gallery_key).unwrap_or(target))
-                    .ok_or_else(|| input_error("Choose a registered demonstration"))?;
-                if !panel_supported::<SERVER>(panel, state, ctx, client_vocabulary(ctx)) {
-                    return Err(input_error("Update this client to open the component"));
-                }
-                state.panel_state.prepare_calendar(panel.key, ctx.inner())?;
-                if !state.panel_open && ctx.surface() == MountSurface::Web {
-                    state.mounted_view()?.save_web_scroll_named(
-                        ctx,
-                        ctx.receiver(),
-                        "component-results-scroll",
-                    )?;
-                }
-                if let Some(previous) = state.selected_panel.filter(|_| side_key.is_some()) {
-                    if previous != panel.key {
-                        refresh_gallery_preview::<SERVER>(ctx, state, previous)?;
-                        state.selected_panel = Some(panel.key);
-                        return switch_desktop_detail::<SERVER>(ctx, state, previous, panel);
-                    }
+                let prev_section = state.section;
+                let prev_open = state.panel_open;
+                let prev_route = state.current_route;
+                let had_history = state.peek_previous_route().is_some();
+                if handle_panel_back::<SERVER>(ctx, state)? {
                     return Ok(());
                 }
-                state.panel_search.clear();
-                state.selected_panel = Some(panel.key);
-                state.panel_open = true;
+                let result = (|| -> ActionResult {
+                    if let Some(key) = state.selected_panel {
+                        refresh_gallery_preview::<SERVER>(ctx, state, key)?;
+                    }
+                    show_panel::<SERVER>(ctx, state)?;
+                    if ctx.surface() == MountSurface::Web {
+                        let mount = state.mounted_view()?;
+                        let focus = state
+                            .selected_panel
+                            .filter(|key| mount.contains(key))
+                            .unwrap_or("component-search");
+                        mount.restore_web_scroll_named(
+                            ctx,
+                            ctx.receiver(),
+                            "component-results-scroll",
+                        )?;
+                        mount.focus_web_named(ctx, ctx.receiver(), focus)?;
+                    }
+                    Ok(())
+                })();
+                return match result {
+                    Ok(()) => {
+                        if had_history {
+                            state.commit_pop_route();
+                        }
+                        Ok(())
+                    }
+                    Err(error) => {
+                        state.section = prev_section;
+                        state.panel_open = prev_open;
+                        state.current_route = prev_route;
+                        Err(error)
+                    }
+                };
             }
-            if target == "panel-back" {
-                if let Some(key) = state.selected_panel {
-                    refresh_gallery_preview::<SERVER>(ctx, state, key)?;
+            let drawer_key = target.strip_prefix("drawer-side-");
+            let side_key = target
+                .strip_prefix("panel-side-")
+                .or_else(|| target.strip_prefix("panel-cat-item-"))
+                .or(drawer_key.filter(|_| state.panel_open));
+            if side_key.is_some() && !(state.panel_open && native_desktop(ctx)) {
+                return Err(input_error("Open the desktop component list"));
+            }
+            let gallery_key = target
+                .strip_prefix("gallery-side-")
+                .or_else(|| target.strip_prefix("gallery-cat-item-"))
+                .or(drawer_key.filter(|_| !state.panel_open));
+            if gallery_key.is_some() && (state.panel_open || !native_desktop(ctx)) {
+                return Err(input_error("Open the component gallery"));
+            }
+            let panel = explorer_panel_by_key(side_key.or(gallery_key).unwrap_or(target))
+                .ok_or_else(|| input_error("Choose a registered demonstration"))?;
+            if !panel_supported::<SERVER>(panel, state, ctx, client_vocabulary(ctx)) {
+                return Err(input_error("Update this client to open the component"));
+            }
+            state.panel_state.prepare_calendar(panel.key, ctx.inner())?;
+            if !state.panel_open && ctx.surface() == MountSurface::Web {
+                state.mounted_view()?.save_web_scroll_named(
+                    ctx,
+                    ctx.receiver(),
+                    "component-results-scroll",
+                )?;
+            }
+            if let Some(previous) = state.selected_panel.filter(|_| side_key.is_some()) {
+                if previous != panel.key {
+                    refresh_gallery_preview::<SERVER>(ctx, state, previous)?;
+                    let guard = state.enter_route(NavRoute::Component(panel.key));
+                    state.selected_panel = Some(panel.key);
+                    if let Err(error) = switch_desktop_detail::<SERVER>(ctx, state, previous, panel)
+                    {
+                        state.selected_panel = Some(previous);
+                        state.rollback_route(guard);
+                        return Err(error);
+                    }
                 }
+                return Ok(());
             }
-            show_panel::<SERVER>(ctx, state)?;
-            if target == "panel-back" && ctx.surface() == MountSurface::Web {
-                let mount = state.mounted_view()?;
-                let focus = state
-                    .selected_panel
-                    .filter(|key| mount.contains(key))
-                    .unwrap_or("component-search");
-                mount.restore_web_scroll_named(ctx, ctx.receiver(), "component-results-scroll")?;
-                mount.focus_web_named(ctx, ctx.receiver(), focus)?;
+            let prev_selected = state.selected_panel;
+            let prev_open = state.panel_open;
+            let prev_search = state.panel_search.clone();
+            let guard = state.enter_route(NavRoute::Component(panel.key));
+            state.panel_search.clear();
+            state.selected_panel = Some(panel.key);
+            state.panel_open = true;
+            if let Err(error) = show_panel::<SERVER>(ctx, state) {
+                state.panel_search = prev_search;
+                state.selected_panel = prev_selected;
+                state.panel_open = prev_open;
+                state.rollback_route(guard);
+                return Err(error);
             }
             Ok(())
         })?
@@ -1868,6 +1982,79 @@ pub(super) fn register<const SERVER: bool>(
     }
 }
 
+fn open_story_route<const SERVER: bool>(
+    ctx: &Context,
+    state: &mut Document,
+    route: StoryRoute,
+) -> ActionResult {
+    match route {
+        StoryRoute::Language(name) => {
+            let case = language::CASES
+                .iter()
+                .copied()
+                .find(|case| case.name == name)
+                .ok_or_else(|| input_error("Choose a registered story"))?;
+            language::open::<SERVER>(ctx, state, case)
+        }
+        StoryRoute::Settings(name) => {
+            let case = settings::CASES
+                .iter()
+                .copied()
+                .find(|case| case.name == name)
+                .ok_or_else(|| input_error("Choose a registered story"))?;
+            settings::open::<SERVER>(ctx, state, case)
+        }
+        StoryRoute::Order(name) => {
+            let case = order::CASES
+                .iter()
+                .copied()
+                .find(|case| case.name == name)
+                .ok_or_else(|| input_error("Choose a registered story"))?;
+            order::open::<SERVER>(ctx, state, case)
+        }
+        StoryRoute::Workspace(name) => {
+            let case = workspace::CASES
+                .iter()
+                .copied()
+                .find(|case| case.name == name)
+                .ok_or_else(|| input_error("Choose a registered story"))?;
+            workspace::open::<SERVER>(ctx, state, case)
+        }
+        StoryRoute::Collection(name) => {
+            let case = collection::CASES
+                .iter()
+                .copied()
+                .find(|case| case.name == name)
+                .ok_or_else(|| input_error("Choose a registered story"))?;
+            collection::open::<SERVER>(ctx, state, case)
+        }
+        StoryRoute::Visuals(name) => {
+            let case = visuals::CASES
+                .iter()
+                .copied()
+                .find(|case| case.name == name)
+                .ok_or_else(|| input_error("Choose a registered story"))?;
+            visuals::open::<SERVER>(ctx, state, case)
+        }
+        StoryRoute::Interruption(name) => {
+            let case = interrupt::CASES
+                .iter()
+                .copied()
+                .find(|case| case.name == name)
+                .ok_or_else(|| input_error("Choose a registered story"))?;
+            interrupt::open::<SERVER>(ctx, state, case)
+        }
+        StoryRoute::Message(name) => {
+            let case = message::CASES
+                .iter()
+                .copied()
+                .find(|case| case.name == name)
+                .ok_or_else(|| input_error("Choose a registered story"))?;
+            message::open::<SERVER>(ctx, state, case)
+        }
+    }
+}
+
 fn show_catalog<const SERVER: bool>(ctx: &Context, state: &mut Document) -> ActionResult {
     let render = render_context(ctx, state);
     let view = catalog::<SERVER>(state, &render, true);
@@ -1912,6 +2099,57 @@ impl<const SERVER: bool> RenderPlatform for Catalog<SERVER> {
         with_state::<SERVER, _>(ctx, &event.input_value, |state, _| {
             if uses_mounted_updates::<SERVER>(ctx) && !event.event_name.is_empty() {
                 state.check_event("show-catalog", &event)?;
+            }
+            if !event.event_name.is_empty() {
+                let prev_section = state.section;
+                let prev_selected = state.selected_panel;
+                let prev_open = state.panel_open;
+                let prev_route = state.current_route;
+                let target_route = state.peek_previous_route();
+                let result = match target_route {
+                    Some(NavRoute::Component(key)) => {
+                        state.section = Section::Components;
+                        state.selected_panel = Some(key);
+                        state.panel_open = true;
+                        state.current_route = NavRoute::Component(key);
+                        (|| -> ActionResult {
+                            if let Some(panel) = explorer_panel_by_key(key) {
+                                state.panel_state.prepare_calendar(panel.key, ctx.inner())?;
+                            }
+                            show_catalog::<SERVER>(ctx, state)
+                        })()
+                    }
+                    Some(NavRoute::Story(story)) => {
+                        state.current_route = NavRoute::Story(story);
+                        open_story_route::<SERVER>(ctx, state, story)
+                    }
+                    Some(NavRoute::Catalog(section)) => {
+                        state.section = section;
+                        state.panel_open = false;
+                        state.current_route = NavRoute::Catalog(section);
+                        show_catalog::<SERVER>(ctx, state)
+                    }
+                    None => {
+                        state.panel_open = false;
+                        state.current_route = NavRoute::Catalog(state.section);
+                        show_catalog::<SERVER>(ctx, state)
+                    }
+                };
+                return match result {
+                    Ok(()) => {
+                        if target_route.is_some() {
+                            state.commit_pop_route();
+                        }
+                        Ok(())
+                    }
+                    Err(error) => {
+                        state.section = prev_section;
+                        state.selected_panel = prev_selected;
+                        state.panel_open = prev_open;
+                        state.current_route = prev_route;
+                        Err(error)
+                    }
+                };
             }
             show_catalog::<SERVER>(ctx, state)
         })?
@@ -1978,6 +2216,7 @@ pub fn initial_panel_frame(ctx: &Context, key: &str) -> ActionResult {
         state.panel_state.prepare_calendar(panel.key, ctx.inner())?;
         state.selected_panel = Some(panel.key);
         state.panel_open = true;
+        state.current_route = NavRoute::Component(panel.key);
         show_catalog::<true>(ctx, state)
     })?
 }

@@ -7,8 +7,6 @@
 
 use std::borrow::Cow;
 
-use foundation_context::Ctx;
-use foundation_errstacks::ErrorTrace;
 use crate::{
     components::{
         navigation::{NavigationTab, Tabs},
@@ -16,6 +14,8 @@ use crate::{
     },
     shared::tabs::TabState,
 };
+use foundation_context::Ctx;
+use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
@@ -365,9 +365,20 @@ pub(super) fn open<const SERVER: bool>(
     state: &mut Document,
     case: WorkspaceCase,
 ) -> ActionResult {
+    let guard = state.enter_route(document::NavRoute::Story(document::StoryRoute::Workspace(
+        case.name,
+    )));
     let previous = std::mem::replace(&mut state.case, CaseState::Workspace(Workspace::new(case)));
     let render = document::render_context(ctx, state);
-    let view = screen::<SERVER>(state, workspace(state)?, &render);
+    let current = match workspace(state) {
+        Ok(current) => current,
+        Err(error) => {
+            state.case = previous;
+            state.rollback_route(guard);
+            return Err(error);
+        }
+    };
+    let view = screen::<SERVER>(state, current, &render);
     match full_view_with_mount(&render, ctx.receiver(), &view, None::<&()>) {
         Ok(mount) => {
             state.mount = mount;
@@ -375,6 +386,7 @@ pub(super) fn open<const SERVER: bool>(
         }
         Err(error) => {
             state.case = previous;
+            state.rollback_route(guard);
             Err(error)
         }
     }

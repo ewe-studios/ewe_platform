@@ -2009,6 +2009,263 @@ function installNamedFormWiring(doc) {
   });
 }
 
+function gridRectOverlaps(a, b) {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+function gridSortedIndices(items, compact) {
+  const order = items.map((_, ix) => ix);
+  if (compact === "horizontal") {
+    order.sort((a, b) => (items[a].x - items[b].x) || (items[a].y - items[b].y));
+  } else {
+    order.sort((a, b) => (items[a].y - items[b].y) || (items[a].x - items[b].x));
+  }
+  return order;
+}
+
+function gridFirstCollision(items, among, rect, skip) {
+  for (const other of among) {
+    if (other !== skip && gridRectOverlaps(rect, items[other])) return other;
+  }
+  return -1;
+}
+
+function gridAnyCollision(items, rect, skip) {
+  for (let other = 0; other < items.length; other += 1) {
+    if (other !== skip && gridRectOverlaps(rect, items[other])) return true;
+  }
+  return false;
+}
+
+function gridCollisions(items, order, ix) {
+  const rect = items[ix];
+  const hits = [];
+  for (const other of order) {
+    if (other !== ix && gridRectOverlaps(rect, items[other])) hits.push(other);
+  }
+  return hits;
+}
+
+function gridCompactItem(items, placed, ix, compact, columns) {
+  if (compact === "vertical") {
+    let floor = 0;
+    for (const p of placed) {
+      const end = items[p].y + items[p].h;
+      if (end > floor) floor = end;
+    }
+    items[ix].y = Math.min(items[ix].y, floor);
+    for (;;) {
+      while (items[ix].y > 0) {
+        const probe = { x: items[ix].x, y: items[ix].y - 1, w: items[ix].w, h: items[ix].h };
+        if (gridFirstCollision(items, placed, probe, ix) !== -1) break;
+        items[ix].y -= 1;
+      }
+      const other = gridFirstCollision(items, placed, items[ix], ix);
+      if (other !== -1) items[ix].y = items[other].y + items[other].h;
+      else break;
+    }
+  } else if (compact === "horizontal") {
+    for (;;) {
+      while (items[ix].x > 0) {
+        const probe = { x: items[ix].x - 1, y: items[ix].y, w: items[ix].w, h: items[ix].h };
+        if (gridFirstCollision(items, placed, probe, ix) !== -1) break;
+        items[ix].x -= 1;
+      }
+      if (items[ix].x + items[ix].w > columns) {
+        items[ix].x = 0;
+        items[ix].y += 1;
+        continue;
+      }
+      const other = gridFirstCollision(items, placed, items[ix], ix);
+      if (other !== -1) {
+        items[ix].x = items[other].x + items[other].w;
+        if (items[ix].x + items[ix].w > columns) {
+          items[ix].x = 0;
+          items[ix].y += 1;
+        }
+      } else {
+        break;
+      }
+    }
+  }
+}
+
+function gridSettle(items, columns, compact, priority) {
+  const cols = Math.max(1, columns);
+  if (compact !== "free") {
+    const placed = [];
+    for (let ix = 0; ix < items.length; ix += 1) {
+      if (items[ix].pinned) placed.push(ix);
+    }
+    for (const ix of gridSortedIndices(items, compact)) {
+      if (items[ix].pinned) continue;
+      gridCompactItem(items, placed, ix, compact, cols);
+      placed.push(ix);
+    }
+    return;
+  }
+  const placed = [];
+  for (let ix = 0; ix < items.length; ix += 1) {
+    if (items[ix].pinned) placed.push(ix);
+  }
+  if (priority !== null && priority >= 0 && !items[priority].pinned) {
+    placed.push(priority);
+  }
+  for (const ix of gridSortedIndices(items, "free")) {
+    if (placed.includes(ix)) continue;
+    let other = gridFirstCollision(items, placed, items[ix], ix);
+    while (other !== -1) {
+      items[ix].y = items[other].y + items[other].h;
+      other = gridFirstCollision(items, placed, items[ix], ix);
+    }
+    placed.push(ix);
+  }
+}
+
+function createGridPush(compact, len) {
+  const moved = new Array(len).fill(false);
+  const moveElement = (items, ix, x, y, userAction) => {
+    if (items[ix].pinned) return;
+    const oldX = items[ix].x;
+    const oldY = items[ix].y;
+    const nextX = x === null ? oldX : x;
+    const nextY = y === null ? oldY : y;
+    if (nextX === oldX && nextY === oldY) return;
+    items[ix].x = nextX;
+    items[ix].y = nextY;
+    moved[ix] = true;
+    const order = gridSortedIndices(items, compact);
+    const movingBack = compact === "horizontal" ? oldX >= nextX : oldY >= nextY;
+    if (movingBack) order.reverse();
+    for (const other of gridCollisions(items, order, ix)) {
+      if (moved[other]) continue;
+      if (items[other].pinned) away(items, other, ix, userAction);
+      else away(items, ix, other, userAction);
+    }
+  };
+  const away = (items, obstacle, mover, userAction) => {
+    const horizontal = compact === "horizontal";
+    if (userAction) {
+      const o = items[obstacle];
+      const m = items[mover];
+      const probe = {
+        x: horizontal ? Math.max(0, o.x - m.w) : m.x,
+        y: horizontal ? m.y : Math.max(0, o.y - m.h),
+        w: m.w,
+        h: m.h,
+      };
+      let blocked = false;
+      for (let other = 0; other < items.length; other += 1) {
+        if (other !== mover && other !== obstacle && gridRectOverlaps(probe, items[other])) {
+          blocked = true;
+          break;
+        }
+      }
+      if (!blocked && !gridRectOverlaps(probe, o)) {
+        moveElement(items, mover, horizontal ? probe.x : null, horizontal ? null : probe.y, false);
+        return;
+      }
+    }
+    const o = items[obstacle];
+    moveElement(items, mover, horizontal ? o.x + o.w : null, horizontal ? null : o.y + o.h, false);
+  };
+  return { moved, moveElement };
+}
+
+function cloneGridItems(origItems) {
+  return origItems.map(item => ({
+    x: item.x,
+    y: item.y,
+    w: item.w,
+    h: item.h,
+    minW: item.minW,
+    minH: item.minH,
+    maxW: item.maxW,
+    maxH: item.maxH,
+    pinned: item.pinned,
+  }));
+}
+
+function simulateGridMove(origItems, idx, col, row, cols, compact, preventCollision) {
+  const next = cloneGridItems(origItems);
+  const clampedCol = Math.max(0, Math.min(Math.max(0, cols - next[idx].w), col));
+  const clampedRow = Math.max(0, row);
+  if (preventCollision) {
+    const probe = { x: clampedCol, y: clampedRow, w: next[idx].w, h: next[idx].h };
+    if (gridAnyCollision(next, probe, idx)) return cloneGridItems(origItems);
+  }
+  createGridPush(compact, next.length).moveElement(next, idx, clampedCol, clampedRow, true);
+  gridSettle(next, cols, compact, idx);
+  return next;
+}
+
+function simulateGridResize(origItems, idx, rawW, rawH, cols, compact, preventCollision) {
+  const next = cloneGridItems(origItems);
+  const item = next[idx];
+  const maxW = Math.max(1, Math.min(item.maxW, Math.max(0, cols - item.x)));
+  const maxH = Math.max(1, item.maxH);
+  const minW = Math.min(item.minW, maxW);
+  const minH = Math.min(item.minH, maxH);
+  const clampedW = Math.max(minW, Math.min(maxW, rawW));
+  const clampedH = Math.max(minH, Math.min(maxH, rawH));
+  const startW = item.w;
+  const startH = item.h;
+  const fitsPinned = (w, h) => {
+    const probe = { x: item.x, y: item.y, w, h };
+    for (let other = 0; other < next.length; other += 1) {
+      if (other !== idx && next[other].pinned && gridRectOverlaps(probe, next[other])) {
+        return false;
+      }
+    }
+    return true;
+  };
+  let chosen = null;
+  for (const [w, h] of [[clampedW, clampedH], [clampedW, startH], [startW, clampedH]]) {
+    if (fitsPinned(w, h)) {
+      chosen = [w, h];
+      break;
+    }
+  }
+  if (!chosen) return cloneGridItems(origItems);
+  item.w = chosen[0];
+  item.h = chosen[1];
+  if (preventCollision && gridAnyCollision(next, item, idx)) {
+    return cloneGridItems(origItems);
+  }
+  const push = createGridPush(compact, next.length);
+  push.moved[idx] = true;
+  for (const other of gridCollisions(next, gridSortedIndices(next, compact), idx)) {
+    push.moveElement(next, other, null, item.y + item.h, false);
+  }
+  gridSettle(next, cols, compact, idx);
+  return next;
+}
+
+function clearGridPendingCommit(canvas) {
+  const pending = canvas?.__eweGridPendingCommit;
+  if (!pending) return;
+  canvas.__eweGridPendingCommit = null;
+  if (pending.timer) clearTimeout(pending.timer);
+  canvas.classList.add("grid-settling");
+  canvas.classList.remove("grid-dragging");
+  canvas.style.minHeight = "";
+  for (const tile of canvas.querySelectorAll(".grid-layout-tile")) {
+    tile.style.transform = "";
+    for (const cls of tile.classList) {
+      if (cls.startsWith("grid-w-")) {
+        const w = Number.parseInt(cls.slice("grid-w-".length), 10);
+        if (Number.isFinite(w)) tile.style.setProperty("--ewe-grid-w", String(Math.max(1, w)));
+      } else if (cls.startsWith("grid-h-")) {
+        const h = Number.parseInt(cls.slice("grid-h-".length), 10);
+        if (Number.isFinite(h)) tile.style.setProperty("--ewe-grid-h", String(Math.max(1, h)));
+      }
+    }
+  }
+  // Force style flush while transitions are disabled so tiles hand off with 0px jump.
+  void canvas.offsetHeight;
+  canvas.classList.remove("grid-settling");
+}
+
 function installGridLayoutWiring(doc) {
   if (!doc?.addEventListener || doc.__eweGridLayoutWiring) return;
   doc.__eweGridLayoutWiring = true;
@@ -2028,35 +2285,127 @@ function installGridLayoutWiring(doc) {
     }
     return "";
   };
+  const parsePx = value => {
+    const parsed = Number.parseFloat(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
   let activeDrag = null;
-  const clearDragVisuals = drag => {
+  const releaseCapture = drag => {
+    if (!drag?.captureEl || drag.pointerId === null) return;
+    try {
+      if (drag.captureEl.hasPointerCapture?.(drag.pointerId)) {
+        drag.captureEl.releasePointerCapture(drag.pointerId);
+      }
+    } catch {
+      // Synthetic or CDP events may not hold native pointer capture.
+    }
+  };
+  const restoreDragVisuals = drag => {
     if (!drag) return;
+    releaseCapture(drag);
+    drag.canvas.classList.remove("grid-dragging");
+    drag.canvas.style.minHeight = "";
     drag.tile.classList.remove("grid-tile-dragging");
-    drag.tile.style.transform = "";
+    for (const item of drag.origItems) {
+      item.el.style.transform = "";
+    }
     if (drag.mode === "resize") {
       drag.tile.style.setProperty("--ewe-grid-w", String(drag.origW));
       drag.tile.style.setProperty("--ewe-grid-h", String(drag.origH));
     }
     drag.placeholder?.remove();
   };
-  const computeTarget = (drag, clientX, clientY) => {
-    const dx = clientX - drag.originX;
-    const dy = clientY - drag.originY;
-    const stepX = Math.max(1, drag.colWidth + drag.gap);
-    const stepY = Math.max(1, drag.rowHeight + drag.gap);
+  const evaluateDrag = (drag, clientX, clientY) => {
+    const canvasRect = drag.canvas.getBoundingClientRect();
+    const contentLeft = canvasRect.left + drag.contentOffsetX;
+    const contentTop = canvasRect.top + drag.contentOffsetY;
     if (drag.mode === "resize") {
-      const dw = Math.round(dx / stepX);
-      const dh = Math.round(dy / stepY);
-      const maxW = Math.min(drag.maxW, drag.cols - drag.origX);
-      const w = Math.max(drag.minW, Math.min(maxW, drag.origW + dw));
-      const h = Math.max(drag.minH, Math.min(drag.maxH, drag.origH + dh));
-      return { x: drag.origX, y: drag.origY, w, h };
+      const visualRight = clientX + drag.resizeOffsetX - contentLeft;
+      const visualBottom = clientY + drag.resizeOffsetY - contentTop;
+      const visualWidth = visualRight - drag.origX * drag.stepX;
+      const visualHeight = visualBottom - drag.origY * drag.stepY;
+      const rawW = Math.max(1, Math.round((visualWidth + drag.gap) / drag.stepX));
+      const rawH = Math.max(1, Math.round((visualHeight + drag.gap) / drag.stepY));
+      const preview = simulateGridResize(
+        drag.origItems,
+        drag.dragIdx,
+        rawW,
+        rawH,
+        drag.cols,
+        drag.compact,
+        drag.preventCollision
+      );
+      return {
+        target: { x: drag.origX, y: drag.origY, w: rawW, h: rawH },
+        preview,
+        moveDx: 0,
+        moveDy: 0,
+      };
     }
-    const dxCols = Math.round(dx / stepX);
-    const dyRows = Math.round(dy / stepY);
-    const x = Math.max(0, Math.min(drag.cols - drag.origW, drag.origX + dxCols));
-    const y = Math.max(0, drag.origY + dyRows);
-    return { x, y, w: drag.origW, h: drag.origH };
+    const visualLeft = clientX - contentLeft - drag.grabOffsetX;
+    const visualTop = clientY - contentTop - drag.grabOffsetY;
+    const targetX = Math.max(0, Math.min(drag.cols - drag.origW, Math.round(visualLeft / drag.stepX)));
+    const targetY = Math.max(0, Math.round(visualTop / drag.stepY));
+    const preview = simulateGridMove(
+      drag.origItems,
+      drag.dragIdx,
+      targetX,
+      targetY,
+      drag.cols,
+      drag.compact,
+      drag.preventCollision
+    );
+    return {
+      target: { x: targetX, y: targetY, w: drag.origW, h: drag.origH },
+      preview,
+      moveDx: visualLeft - drag.origX * drag.stepX,
+      moveDy: visualTop - drag.origY * drag.stepY,
+    };
+  };
+  const applyPreviewVisuals = (drag, state, settleActive) => {
+    const preview = state.preview;
+    const pDrag = preview[drag.dragIdx];
+    let maxRow = 0;
+    for (let i = 0; i < preview.length; i += 1) {
+      const endRow = preview[i].y + preview[i].h;
+      if (endRow > maxRow) maxRow = endRow;
+    }
+    drag.canvas.style.minHeight = maxRow > 0
+      ? `${maxRow * drag.rowHeight + Math.max(0, maxRow - 1) * drag.gap}px`
+      : "";
+    if (drag.placeholder) {
+      drag.placeholder.style.setProperty("--ewe-grid-col-start", String(pDrag.x + 1));
+      drag.placeholder.style.setProperty("--ewe-grid-row-start", String(pDrag.y + 1));
+      drag.placeholder.style.setProperty("--ewe-grid-w", String(pDrag.w));
+      drag.placeholder.style.setProperty("--ewe-grid-h", String(pDrag.h));
+    }
+    for (let i = 0; i < drag.origItems.length; i += 1) {
+      if (i === drag.dragIdx) continue;
+      const orig = drag.origItems[i];
+      const next = preview[i];
+      const tx = (next.x - orig.x) * drag.stepX;
+      const ty = (next.y - orig.y) * drag.stepY;
+      orig.el.style.transform = tx === 0 && ty === 0
+        ? ""
+        : `translate3d(${Math.round(tx)}px, ${Math.round(ty)}px, 0)`;
+    }
+    if (drag.mode === "resize") {
+      drag.tile.style.setProperty("--ewe-grid-w", String(pDrag.w));
+      drag.tile.style.setProperty("--ewe-grid-h", String(pDrag.h));
+      const tx = (pDrag.x - drag.origX) * drag.stepX;
+      const ty = (pDrag.y - drag.origY) * drag.stepY;
+      drag.tile.style.transform = tx === 0 && ty === 0
+        ? ""
+        : `translate3d(${Math.round(tx)}px, ${Math.round(ty)}px, 0)`;
+    } else if (settleActive) {
+      const tx = (pDrag.x - drag.origX) * drag.stepX;
+      const ty = (pDrag.y - drag.origY) * drag.stepY;
+      drag.tile.style.transform = tx === 0 && ty === 0
+        ? ""
+        : `translate3d(${Math.round(tx)}px, ${Math.round(ty)}px, 0)`;
+    } else {
+      drag.tile.style.transform = `translate3d(${Math.round(state.moveDx)}px, ${Math.round(state.moveDy)}px, 0)`;
+    }
   };
   const emitCanvasCommand = (canvas, command) => {
     if (!canvas?.hasAttribute("primal:onchange")) return;
@@ -2077,36 +2426,92 @@ function installGridLayoutWiring(doc) {
     }
     const canvas = tile.parentElement?.classList?.contains("grid-layout-canvas") ? tile.parentElement : null;
     if (!canvas || !canvas.hasAttribute("primal:onchange")) return;
+    clearGridPendingCommit(canvas);
     const tileId = classStr(tile, "grid-item-");
     if (!tileId) return;
     const cols = Math.max(1, classInt(canvas, "grid-cols-", 12));
     const rowHeight = Math.max(1, classInt(canvas, "grid-rowh-", 40));
     const gap = Math.max(0, classInt(canvas, "grid-gap-", 12));
+    const compact = canvas.classList.contains("grid-compact-horizontal")
+      ? "horizontal"
+      : canvas.classList.contains("grid-compact-free")
+        ? "free"
+        : "vertical";
+    const preventCollision = canvas.classList.contains("grid-prevent-collision");
     const editable = canvas.classList.contains("grid-editable");
     const oneColumn = canvas.classList.contains("grid-one-column");
     const pinned = tile.classList.contains("grid-pinned");
     const canvasRect = canvas.getBoundingClientRect();
-    const colWidth = Math.max(1, (canvasRect.width - gap * Math.max(0, cols - 1)) / cols);
+    const canvasStyle = win.getComputedStyle?.(canvas);
+    const borderLeft = parsePx(canvasStyle?.borderLeftWidth);
+    const borderRight = parsePx(canvasStyle?.borderRightWidth);
+    const borderTop = parsePx(canvasStyle?.borderTopWidth);
+    const padLeft = parsePx(canvasStyle?.paddingLeft);
+    const padRight = parsePx(canvasStyle?.paddingRight);
+    const padTop = parsePx(canvasStyle?.paddingTop);
+    const contentOffsetX = borderLeft + padLeft;
+    const contentOffsetY = borderTop + padTop;
+    const contentWidth = Math.max(1, canvasRect.width - borderLeft - borderRight - padLeft - padRight);
+    const colWidth = Math.max(1, (contentWidth - gap * Math.max(0, cols - 1)) / cols);
+    const stepX = Math.max(1, colWidth + gap);
+    const stepY = Math.max(1, rowHeight + gap);
+    const origItems = Array.from(canvas.children)
+      .filter(el => el.classList?.contains("grid-layout-tile"))
+      .map(el => ({
+        el,
+        id: classStr(el, "grid-item-"),
+        x: classInt(el, "grid-x-", 0),
+        y: classInt(el, "grid-y-", 0),
+        w: Math.max(1, classInt(el, "grid-w-", 1)),
+        h: Math.max(1, classInt(el, "grid-h-", 1)),
+        minW: Math.max(1, classInt(el, "grid-minw-", 1)),
+        minH: Math.max(1, classInt(el, "grid-minh-", 1)),
+        maxW: classInt(el, "grid-maxw-", Number.POSITIVE_INFINITY),
+        maxH: classInt(el, "grid-maxh-", Number.POSITIVE_INFINITY),
+        pinned: el.classList.contains("grid-pinned"),
+      }));
+    const dragIdx = origItems.findIndex(item => item.el === tile);
+    if (dragIdx < 0) return;
+    const tileRect = tile.getBoundingClientRect();
+    const captureEl = resizeEl ?? handleEl ?? tile;
+    const pointerId = typeof event.pointerId === "number" ? event.pointerId : null;
+    if (pointerId !== null) {
+      try {
+        captureEl.setPointerCapture?.(pointerId);
+      } catch {
+        // Synthetic or CDP pointerdown may not have an active pointer ID.
+      }
+    }
+    const orig = origItems[dragIdx];
     activeDrag = {
       canvas,
       tile,
       tileId,
+      dragIdx,
+      origItems,
+      captureEl,
+      pointerId,
       mode: resizeEl ? "resize" : "move",
       originX: event.clientX,
       originY: event.clientY,
+      grabOffsetX: event.clientX - tileRect.left,
+      grabOffsetY: event.clientY - tileRect.top,
+      resizeOffsetX: tileRect.right - event.clientX,
+      resizeOffsetY: tileRect.bottom - event.clientY,
+      contentOffsetX,
+      contentOffsetY,
       moved: false,
       cols,
       rowHeight,
       gap,
-      colWidth,
-      origX: classInt(tile, "grid-x-", 0),
-      origY: classInt(tile, "grid-y-", 0),
-      origW: Math.max(1, classInt(tile, "grid-w-", 1)),
-      origH: Math.max(1, classInt(tile, "grid-h-", 1)),
-      minW: Math.max(1, classInt(tile, "grid-minw-", 1)),
-      minH: Math.max(1, classInt(tile, "grid-minh-", 1)),
-      maxW: classInt(tile, "grid-maxw-", cols),
-      maxH: classInt(tile, "grid-maxh-", 999),
+      stepX,
+      stepY,
+      compact,
+      preventCollision,
+      origX: orig.x,
+      origY: orig.y,
+      origW: orig.w,
+      origH: orig.h,
       canModify: editable && !oneColumn && !pinned,
       placeholder: null,
     };
@@ -2120,6 +2525,7 @@ function installGridLayoutWiring(doc) {
     if (!drag.moved && Math.hypot(dx, dy) >= 3) {
       drag.moved = true;
       if (drag.canModify) {
+        drag.canvas.classList.add("grid-dragging");
         drag.tile.classList.add("grid-tile-dragging");
         const ghost = doc.createElement("div");
         ghost.className = "ewe-grid-placeholder";
@@ -2128,45 +2534,50 @@ function installGridLayoutWiring(doc) {
       }
     }
     if (!drag.moved || !drag.canModify) return;
-    const next = computeTarget(drag, event.clientX, event.clientY);
-    if (drag.placeholder) {
-      drag.placeholder.style.setProperty("--ewe-grid-col-start", String(next.x + 1));
-      drag.placeholder.style.setProperty("--ewe-grid-row-start", String(next.y + 1));
-      drag.placeholder.style.setProperty("--ewe-grid-w", String(next.w));
-      drag.placeholder.style.setProperty("--ewe-grid-h", String(next.h));
-    }
-    if (drag.mode === "resize") {
-      drag.tile.style.setProperty("--ewe-grid-w", String(next.w));
-      drag.tile.style.setProperty("--ewe-grid-h", String(next.h));
-    } else {
-      drag.tile.style.transform = `translate(${Math.round(dx)}px, ${Math.round(dy)}px)`;
-    }
+    const state = evaluateDrag(drag, event.clientX, event.clientY);
+    applyPreviewVisuals(drag, state, false);
   });
   const finishDrag = event => {
     const drag = activeDrag;
     if (!drag) return;
     activeDrag = null;
-    clearDragVisuals(drag);
+    releaseCapture(drag);
     if (!drag.moved || !drag.canModify) {
+      restoreDragVisuals(drag);
       if (!drag.moved) drag.tile.focus?.({ preventScroll: true });
       emitCanvasCommand(drag.canvas, `select:${drag.tileId}`);
       return;
     }
-    const next = computeTarget(drag, event.clientX, event.clientY);
+    const state = evaluateDrag(drag, event.clientX, event.clientY);
+    const changed = state.preview.some((p, i) => {
+      const o = drag.origItems[i];
+      return p.x !== o.x || p.y !== o.y || p.w !== o.w || p.h !== o.h;
+    });
+    drag.placeholder?.remove();
+    drag.tile.classList.remove("grid-tile-dragging");
+    if (!changed) {
+      restoreDragVisuals(drag);
+    } else {
+      // Hold the exact resolved preview layout until the server frame commits it.
+      applyPreviewVisuals(drag, state, true);
+      const canvas = drag.canvas;
+      const timer = setTimeout(() => clearGridPendingCommit(canvas), 600);
+      canvas.__eweGridPendingCommit = { timer };
+    }
     const command = drag.mode === "resize"
-      ? `resize:${drag.tileId}:${next.w}:${next.h}`
-      : `move:${drag.tileId}:${next.x}:${next.y}`;
+      ? `resize:${drag.tileId}:${state.target.w}:${state.target.h}`
+      : `move:${drag.tileId}:${state.target.x}:${state.target.y}`;
     emitCanvasCommand(drag.canvas, command);
   };
   win.addEventListener("pointerup", finishDrag);
   win.addEventListener("pointercancel", () => {
     if (!activeDrag) return;
-    clearDragVisuals(activeDrag);
+    restoreDragVisuals(activeDrag);
     activeDrag = null;
   });
   doc.addEventListener("keydown", event => {
     if (event.key === "Escape" && activeDrag) {
-      clearDragVisuals(activeDrag);
+      restoreDragVisuals(activeDrag);
       activeDrag = null;
       event.preventDefault();
       event.stopPropagation();
@@ -2190,6 +2601,9 @@ function installGridLayoutWiring(doc) {
 
 function syncGridLayouts(doc) {
   if (!doc?.querySelectorAll) return;
+  for (const canvas of doc.querySelectorAll(".grid-layout-canvas")) {
+    clearGridPendingCommit(canvas);
+  }
   const tiles = doc.querySelectorAll(".grid-layout-tile");
   if (tiles.length === 0) return;
   installGridLayoutWiring(doc);

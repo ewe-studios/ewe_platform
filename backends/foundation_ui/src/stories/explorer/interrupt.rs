@@ -7,12 +7,12 @@
 
 use std::borrow::Cow;
 
-use foundation_context::Ctx;
-use foundation_errstacks::ErrorTrace;
 use crate::components::{
     language::{AnnouncementPriority, LiveRegion},
     Button, CancelButton, Dialog, NavigationTitle, SheetTitle, TextInput,
 };
+use foundation_context::Ctx;
+use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
@@ -235,6 +235,9 @@ pub(super) fn open<const SERVER: bool>(
     state: &mut Document,
     case: InterruptCase,
 ) -> ActionResult {
+    let guard = state.enter_route(document::NavRoute::Story(
+        document::StoryRoute::Interruption(case.name),
+    ));
     let next = Interruption::new(case);
     let previous = std::mem::replace(&mut state.case, CaseState::Interruption(next));
     let render = document::render_context(ctx, state);
@@ -246,6 +249,7 @@ pub(super) fn open<const SERVER: bool>(
         }
         Err(error) => {
             state.case = previous;
+            state.rollback_route(guard);
             Err(error)
         }
     }

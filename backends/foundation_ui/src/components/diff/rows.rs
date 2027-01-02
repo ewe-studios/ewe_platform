@@ -13,11 +13,11 @@ use foundation_ui_traits::Html;
 
 use super::{
     dom::{filler, sized_icon, spacer, stack, text_node, DiffWarning},
-    options::{DiffChangeIndicator, DiffViewState},
+    options::{DiffChangeIndicator, DiffCommentComposer, DiffViewState},
     view::DiffView,
     Choice, Document, Pair, Position, Side,
 };
-use crate::components::messages::DIFF_CURRENT_CLASS;
+use crate::components::{messages::DIFF_CURRENT_CLASS, Textarea};
 
 impl DiffView {
     pub(super) fn render_rows(
@@ -981,7 +981,7 @@ impl DiffView {
         side: Side,
         line: usize,
     ) -> Vec<Html> {
-        state
+        let mut cards: Vec<Html> = state
             .doc
             .notes
             .iter()
@@ -1056,6 +1056,72 @@ impl DiffView {
                 }
                 card
             })
-            .collect()
+            .collect();
+        if let Some(composer) = state.comment_composer.as_ref().filter(|composer| {
+            composer.span.file == file_idx
+                && composer.span.side == side
+                && composer.span.end == line
+        }) {
+            cards.push(self.render_comment_composer(composer));
+        }
+        cards
+    }
+
+    fn render_comment_composer(&self, composer: &DiffCommentComposer) -> Html {
+        let heading = if composer.span.anchor == composer.span.end {
+            format!("Comment on line {}", composer.span.end)
+        } else {
+            format!(
+                "Comment on lines {}–{}",
+                composer.span.anchor, composer.span.end
+            )
+        };
+        let mut textarea = Textarea::new(self.actions.id("comment-input"), "Add a comment")
+            .with_placeholder("Add a comment...")
+            .with_rows(3)
+            .with_change(self.actions.field_action.clone())
+            .with_local_selection()
+            .with_utility_classes("diff-comment-textarea");
+        if self.actions.attach_state {
+            textarea = textarea.with_action_state();
+        }
+        let cancel_btn = self
+            .actions
+            .button("comment-cancel", "Cancel")
+            .with_utility_classes("button-demo-small diff-comment-cancel")
+            .render(true);
+        let submit_btn = self
+            .actions
+            .button("comment-submit", "Submit")
+            .with_utility_classes("button-demo-small diff-comment-submit")
+            .render(true);
+        let actions_row = stack(
+            [
+                ("id", self.actions.id("comment-actions").into()),
+                ("axis", "horizontal".into()),
+                ("align", "center".into()),
+                ("spacing", "8".into()),
+                ("width", "100%".into()),
+            ],
+            vec![filler(), cancel_btn, submit_btn],
+        );
+        stack(
+            [
+                ("id", self.actions.id("comment-composer").into()),
+                ("class", "diff-review-card diff-comment-composer".into()),
+                ("padding", "12".into()),
+                ("spacing", "10".into()),
+                ("width", "100%".into()),
+            ],
+            vec![
+                text_node(
+                    Some(self.actions.id("comment-composer-title")),
+                    Some("kit-menu-muted kit-menu-small".into()),
+                    heading,
+                ),
+                textarea.render(composer.draft.clone(), true),
+                actions_row,
+            ],
+        )
     }
 }

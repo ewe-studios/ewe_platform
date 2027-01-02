@@ -144,6 +144,7 @@ import SwiftUI
     @Environment(\.eweInsideMenuSurface) private var insideMenuSurface
     @Environment(\.eweMenuHasCheckable) private var menuHasCheckable
     @Environment(\.eweServerBaseURL) private var serverBaseURL
+    @Environment(\.eweNavigationScope) private var navigationScope
     var body: some View {
       rendered.modifier(NodeLanguage(node: n))
     }
@@ -1031,6 +1032,10 @@ import SwiftUI
           EweSheetChildren(nodes: screen.records(n)) { RecordView(screen: screen, n: $0) }
         })
       case .scroll:
+        let scrollKey = EweScrollPositionStore.storageKey(
+          scrollId: n.props[.id]?.description,
+          navigationScope: navigationScope
+        )
         let scrollTokens = classes.split(whereSeparator: { $0.isWhitespace })
         let bothAxes = scrollTokens.contains("scrollbar-both")
         let horizontalScroll =
@@ -1039,12 +1044,22 @@ import SwiftUI
           content = AnyView(
             ScrollView([.horizontal, .vertical]) {
               VStack(alignment: .leading, spacing: 0) { screen.children(n) }
+                #if os(iOS)
+                  .background(
+                    EweScrollOffsetPersistence(key: scrollKey, store: screen.store.scrollPositions)
+                  )
+                #endif
             }
               .environment(\.eweInsideHorizontalScroll, true))
         } else if horizontalScroll {
           let strip = ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .center, spacing: 0) { screen.children(n) }
               .frame(minWidth: 0, alignment: .leading)
+              #if os(iOS)
+                .background(
+                  EweScrollOffsetPersistence(key: scrollKey, store: screen.store.scrollPositions)
+                )
+              #endif
           }
           .frame(maxWidth: .infinity, alignment: .leading)
           .clipped()
@@ -1058,6 +1073,11 @@ import SwiftUI
           content = AnyView(
             ScrollView {
               VStack(alignment: .leading, spacing: 0) { screen.children(n) }
+                #if os(iOS)
+                  .background(
+                    EweScrollOffsetPersistence(key: scrollKey, store: screen.store.scrollPositions)
+                  )
+                #endif
             })
         }
       case .list:

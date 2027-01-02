@@ -121,13 +121,10 @@ fn render_editor_start(act: &str, attach_state: bool) -> Html {
         "kit-status-cmd-text",
         attach_state,
     );
-    let editor_sep_left = Separator::new(
-        "status-bar-editor-sep-left",
-        SeparatorAxis::Vertical,
-        false,
-    )
-    .with_utility_classes("kit-status-sep")
-    .render(None);
+    let editor_sep_left =
+        Separator::new("status-bar-editor-sep-left", SeparatorAxis::Vertical, false)
+            .with_utility_classes("kit-status-sep")
+            .render(None);
     let errors_metric = StatusBar::passive_item(
         "status-bar-ok-metric",
         Some((
@@ -264,7 +261,10 @@ fn render_app_bar(act: &str, attach_state: bool) -> Html {
         )),
         act.to_owned(),
         "notifications",
-        Some(("status-bar-notifications-tip".into(), "3 notifications".into())),
+        Some((
+            "status-bar-notifications-tip".into(),
+            "3 notifications".into(),
+        )),
         "kit-status-cmd",
         "kit-status-cmd-face",
         "kit-status-cmd-text",
@@ -304,32 +304,72 @@ fn render_align_bars() -> Vec<Html> {
         (
             "status-bar-align-1",
             None,
-            Some(("status-bar-align-1-center-wrap", "status-bar-align-1-center", "Center only → start-aligned")),
+            Some((
+                "status-bar-align-1-center-wrap",
+                "status-bar-align-1-center",
+                "Center only → start-aligned",
+            )),
             None,
         ),
         (
             "status-bar-align-2",
-            Some(("status-bar-align-2-start-wrap", "status-bar-align-2-start", "Left")),
-            Some(("status-bar-align-2-center-wrap", "status-bar-align-2-center", "Center → end (only left)")),
+            Some((
+                "status-bar-align-2-start-wrap",
+                "status-bar-align-2-start",
+                "Left",
+            )),
+            Some((
+                "status-bar-align-2-center-wrap",
+                "status-bar-align-2-center",
+                "Center → end (only left)",
+            )),
             None,
         ),
         (
             "status-bar-align-3",
             None,
-            Some(("status-bar-align-3-center-wrap", "status-bar-align-3-center", "Center → start (only right)")),
-            Some(("status-bar-align-3-end-wrap", "status-bar-align-3-end", "Right")),
+            Some((
+                "status-bar-align-3-center-wrap",
+                "status-bar-align-3-center",
+                "Center → start (only right)",
+            )),
+            Some((
+                "status-bar-align-3-end-wrap",
+                "status-bar-align-3-end",
+                "Right",
+            )),
         ),
         (
             "status-bar-align-4",
-            Some(("status-bar-align-4-start-wrap", "status-bar-align-4-start", "Left")),
-            Some(("status-bar-align-4-center-wrap", "status-bar-align-4-center", "Center → centered (left + right)")),
-            Some(("status-bar-align-4-end-wrap", "status-bar-align-4-end", "Right")),
+            Some((
+                "status-bar-align-4-start-wrap",
+                "status-bar-align-4-start",
+                "Left",
+            )),
+            Some((
+                "status-bar-align-4-center-wrap",
+                "status-bar-align-4-center",
+                "Center → centered (left + right)",
+            )),
+            Some((
+                "status-bar-align-4-end-wrap",
+                "status-bar-align-4-end",
+                "Right",
+            )),
         ),
         (
             "status-bar-align-5",
-            Some(("status-bar-align-5-start-wrap", "status-bar-align-5-start", "Left")),
+            Some((
+                "status-bar-align-5-start-wrap",
+                "status-bar-align-5-start",
+                "Left",
+            )),
             None,
-            Some(("status-bar-align-5-end-wrap", "status-bar-align-5-end", "Right")),
+            Some((
+                "status-bar-align-5-end-wrap",
+                "status-bar-align-5-end",
+                "Right",
+            )),
         ),
     ];
     specs
@@ -354,7 +394,7 @@ impl Gallery {
         let align_bars = render_align_bars();
         let toast = self.notice.map(|message| {
             let mut stack = Notification::new("status-bar-notice-stack")
-                .with_placement(NotificationPlacement::TopRight);
+                .with_placement(NotificationPlacement::TopCenter);
             let item = NotificationItem::new("status-bar-notice", NotificationKind::Info)
                 .with_title(message)
                 .with_close_action(act.clone(), "dismiss");

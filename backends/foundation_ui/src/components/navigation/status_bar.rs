@@ -3,7 +3,7 @@
 use alloc::{
     borrow::{Cow, ToOwned},
     format,
-    string::ToString,
+    string::{String, ToString},
     vec,
     vec::Vec,
 };
@@ -16,6 +16,16 @@ use crate::components::{
     visuals::Icon,
     Button,
 };
+
+fn with_icon_tint(classes: &str) -> String {
+    if classes.split_whitespace().any(|token| token == "icon-tint") {
+        classes.to_owned()
+    } else if classes.is_empty() {
+        "icon-tint".to_owned()
+    } else {
+        format!("icon-tint {classes}")
+    }
+}
 
 impl StatusBar {
     /// Wrap items in a named horizontal status bar region.
@@ -41,7 +51,10 @@ impl StatusBar {
 
     /// Build a status bar text-and-icon command button with optional desktop tooltip.
     #[must_use]
-    #[allow(clippy::too_many_arguments, reason = "Status command configures label, icon, action, tooltip, and classes")]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "Status command configures label, icon, action, tooltip, and classes"
+    )]
     pub fn command(
         name: impl Into<Cow<'static, str>>,
         label: impl Into<HtmlText>,
@@ -64,11 +77,12 @@ impl StatusBar {
         }
         let rendered = if let Some((icon_id, asset, icon_classes)) = icon {
             let mut icon_node = Icon::new(icon_id, "")
-                .with_utility_classes(icon_classes)
+                .with_utility_classes(with_icon_tint(icon_classes))
                 .render(asset);
-            icon_node
-                .attributes
-                .extend([("width".into(), "12".into()), ("height".into(), "12".into())]);
+            icon_node.attributes.extend([
+                ("width".into(), "12".into()),
+                ("height".into(), "12".into()),
+            ]);
             let mut text_node = Html::view_element(
                 "Text",
                 vec![
@@ -106,7 +120,10 @@ impl StatusBar {
 
     /// Build a passive icon-and-count or icon-and-text status readout with no action.
     #[must_use]
-    #[allow(clippy::too_many_arguments, reason = "Passive metric configures row, icon, value label, and classes")]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "Passive metric configures row, icon, value label, and classes"
+    )]
     pub fn passive_item(
         row_id: impl Into<HtmlText>,
         icon: Option<(&'static str, &'static str, &'static str)>,
@@ -118,11 +135,12 @@ impl StatusBar {
         let mut children = Vec::with_capacity(2);
         if let Some((icon_id, asset, icon_classes)) = icon {
             let mut icon_node = Icon::new(icon_id, "")
-                .with_utility_classes(icon_classes)
+                .with_utility_classes(with_icon_tint(icon_classes))
                 .render(asset);
-            icon_node
-                .attributes
-                .extend([("width".into(), "12".into()), ("height".into(), "12".into())]);
+            icon_node.attributes.extend([
+                ("width".into(), "12".into()),
+                ("height".into(), "12".into()),
+            ]);
             children.push(icon_node);
         }
         let mut text_node = Html::view_element(
@@ -143,7 +161,10 @@ impl StatusBar {
 
     /// Build a radial progress ring beside a passive status label.
     #[must_use]
-    #[allow(clippy::too_many_arguments, reason = "Progress status configures ring, value, label, and classes")]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "Progress status configures ring, value, label, and classes"
+    )]
     pub fn progress_item(
         row_id: impl Into<HtmlText>,
         ring_id: impl Into<Cow<'static, str>>,
@@ -159,7 +180,17 @@ impl StatusBar {
         let mut ring = Progress::new(ring_id.clone(), "")
             .with_value(u64::from(clamped_percent), 100)
             .render_track(ring_id, ProgressFormat::Radial);
-        let ring_classes = format!("progress-ring {}", ring_classes.into());
+        let extra_classes = ring_classes.into();
+        let existing_classes = ring
+            .attributes
+            .iter()
+            .find(|(key, _)| key.name() == Some("class"))
+            .map_or_else(String::new, |(_, value)| value.as_ref().to_owned());
+        let ring_classes = if existing_classes.is_empty() {
+            format!("progress-track progress-radial progress-ring {extra_classes}")
+        } else {
+            format!("{existing_classes} progress-ring {extra_classes}")
+        };
         for (attr_name, attr_value) in [
             ("width", "16"),
             ("height", "16"),

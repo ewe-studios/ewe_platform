@@ -45,4 +45,6 @@ register_delivery_modes!(
     activate_rust,
     activate_the_bell_beside_3,
     read_the_alignment_captions,
+    dismiss_notice_after_command,
+    toggle_light_and_dark_theme,
 );

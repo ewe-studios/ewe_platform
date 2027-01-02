@@ -12,8 +12,8 @@ mod view;
 
 pub use dom::{DiffActionConfig, DiffLineIdOverride, DiffWarning};
 pub use options::{
-    char_diff, word_diff, DiffChangeIndicator, DiffCommandError, DiffHunkSeparator, DiffInlineMode,
-    DiffSubmenu, DiffViewOptions, DiffViewState,
+    char_diff, word_diff, DiffChangeIndicator, DiffCommandError, DiffCommentComposer,
+    DiffHunkSeparator, DiffInlineMode, DiffSubmenu, DiffViewOptions, DiffViewState,
 };
 pub use toolbar::{DiffCustomSubmenu, DiffToolbar, DiffToolbarLabels};
 pub use view::DiffView;

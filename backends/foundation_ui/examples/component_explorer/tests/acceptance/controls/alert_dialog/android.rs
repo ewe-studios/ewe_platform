@@ -128,10 +128,13 @@ impl AlertDialogPanel for AndroidAlertDialog {
                     self.bounds_of(Target::Cancel),
                 ) {
                     (Some(f), Some(c), Some(x)) => {
-                        c.top >= f.top - 32
+                        let vertical = c.top >= f.top - 32
                             && x.top >= c.bottom - 4
                             && (c.width() - f.width()).abs() <= 8
-                            && (x.width() - f.width()).abs() <= 8
+                            && (x.width() - f.width()).abs() <= 8;
+                        let material_horizontal =
+                            (c.top - x.top).abs() <= 8 && c.left >= x.right - 4;
+                        vertical || material_horizontal
                     }
                     _ => false,
                 }
@@ -156,7 +159,11 @@ impl AlertDialogPanel for AndroidAlertDialog {
             }
             Layout::HeaderIconLeading => {
                 match (self.bounds_of(Target::Icon), self.bounds_of(Target::Title)) {
-                    (Some(i), Some(t)) => i.right <= t.left + 4 && (i.top - t.top).abs() <= 12,
+                    (Some(i), Some(t)) => {
+                        let leading = i.right <= t.left + 4 && (i.top - t.top).abs() <= 12;
+                        let material_top_centered = i.bottom <= t.top + 4;
+                        leading || material_top_centered
+                    }
                     _ => false,
                 }
             }

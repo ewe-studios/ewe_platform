@@ -51,12 +51,15 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -1138,18 +1141,26 @@ internal fun RadioControl(
         val starSemantics = semanticsModifier.semantics(mergeDescendants = true) {
             if (!enabled) disabled()
         }
-        Box(
-            modifier = modifier
-                .then(starSemantics)
-                .selectable(
-                    selected = selected,
-                    enabled = enabled,
-                    role = Role.RadioButton,
-                    onClick = onSelect,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            children()
+        val baseViewConfig = LocalViewConfiguration.current
+        val exactTouchViewConfig = remember(baseViewConfig) {
+            object : ViewConfiguration by baseViewConfig {
+                override val minimumTouchTargetSize: DpSize = DpSize.Zero
+            }
+        }
+        CompositionLocalProvider(LocalViewConfiguration provides exactTouchViewConfig) {
+            Box(
+                modifier = modifier
+                    .then(starSemantics)
+                    .selectable(
+                        selected = selected,
+                        enabled = enabled,
+                        role = Role.RadioButton,
+                        onClick = onSelect,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                children()
+            }
         }
         return
     }

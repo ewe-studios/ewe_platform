@@ -7,12 +7,12 @@
 
 use std::borrow::Cow;
 
-use foundation_context::Ctx;
-use foundation_errstacks::ErrorTrace;
 use crate::{
     components::{language::Label, Button, NavigationTitle, SheetTitle, Switch},
     shared::ui_base::SwitchState,
 };
+use foundation_context::Ctx;
+use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
@@ -194,9 +194,20 @@ pub(super) fn open<const SERVER: bool>(
     state: &mut Document,
     case: SettingCase,
 ) -> ActionResult {
+    let guard = state.enter_route(document::NavRoute::Story(document::StoryRoute::Settings(
+        case.name,
+    )));
     let previous = std::mem::replace(&mut state.case, CaseState::Settings(Settings::new(case)));
     let render = document::render_context(ctx, state);
-    let view = screen::<SERVER>(state, settings(state)?, &render);
+    let current = match settings(state) {
+        Ok(current) => current,
+        Err(error) => {
+            state.case = previous;
+            state.rollback_route(guard);
+            return Err(error);
+        }
+    };
+    let view = screen::<SERVER>(state, current, &render);
     let document = SERVER.then(|| state.action_value(case.name));
     match full_view_with_mount(&render, ctx.receiver(), &view, document.as_ref()) {
         Ok(mount) => {
@@ -205,6 +216,7 @@ pub(super) fn open<const SERVER: bool>(
         }
         Err(error) => {
             state.case = previous;
+            state.rollback_route(guard);
             Err(error)
         }
     }

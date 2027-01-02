@@ -7,12 +7,12 @@
 
 use std::borrow::Cow;
 
-use foundation_context::Ctx;
-use foundation_errstacks::ErrorTrace;
 use crate::{
     components::{Button, NavigationTitle, Picture, SheetTitle},
     shared::carousel::CarouselState,
 };
+use foundation_context::Ctx;
+use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
@@ -160,13 +160,9 @@ fn controls<const SERVER: bool>(state: &Document, visuals: Visuals, ctx: &Ctx) -
     )
     .with_value(state.action_value("previous"))
     .render(current > 1);
-    let next = Button::new(
-        NEXT,
-        foundation_i18n::text!(ctx, "Next image"),
-        move_action,
-    )
-    .with_value(state.action_value("next"))
-    .render(current < total);
+    let next = Button::new(NEXT, foundation_i18n::text!(ctx, "Next image"), move_action)
+        .with_value(state.action_value("next"))
+        .render(current < total);
     foundation_ui_runtime::html! {
         <Stack id={CONTROLS} axis="horizontal" spacing="12">
             {previous}
@@ -251,6 +247,9 @@ pub(super) fn open<const SERVER: bool>(
     state: &mut Document,
     case: VisualCase,
 ) -> ActionResult {
+    let guard = state.enter_route(document::NavRoute::Story(document::StoryRoute::Visuals(
+        case.name,
+    )));
     let next = Visuals::new(case);
     let previous = std::mem::replace(&mut state.case, CaseState::Visuals(next));
     let render = document::render_context(ctx, state);
@@ -262,6 +261,7 @@ pub(super) fn open<const SERVER: bool>(
         }
         Err(error) => {
             state.case = previous;
+            state.rollback_route(guard);
             Err(error)
         }
     }

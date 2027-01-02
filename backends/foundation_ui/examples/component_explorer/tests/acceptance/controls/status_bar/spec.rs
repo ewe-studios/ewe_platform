@@ -306,4 +306,40 @@ impl<'a, P: StatusBarPanel> StatusBarSpec<'a, P> {
             )
             .await;
     }
+
+    pub(super) async fn dismiss_notice_after_command(&mut self) {
+        self.steps.open().await;
+        self.steps.click("status-bar-branch").await;
+        self.steps
+            .expect_text("status-bar-notice-title", "Switch branch")
+            .await;
+        self.steps.hover("status-bar-notice").await;
+        self.steps.click("status-bar-notice-close").await;
+        assert!(!self.steps.has_node("status-bar-notice-title").await);
+    }
+
+    pub(super) async fn toggle_light_and_dark_theme(&mut self) {
+        self.steps.open().await;
+        self.steps.toggle_theme().await;
+        self.steps
+            .expect_text("status-bar-editor-heading", "Editor")
+            .await;
+        self.steps
+            .expect_text("status-bar-branch-label", "main")
+            .await;
+        self.steps
+            .expect_text("status-bar-sync-label", "Syncing…")
+            .await;
+
+        self.steps.toggle_theme().await;
+        self.steps
+            .expect_text("status-bar-editor-heading", "Editor")
+            .await;
+        self.steps
+            .expect_text("status-bar-branch-label", "main")
+            .await;
+        self.steps
+            .expect_text("status-bar-sync-label", "Syncing…")
+            .await;
+    }
 }

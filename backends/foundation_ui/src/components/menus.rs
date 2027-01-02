@@ -173,6 +173,16 @@ impl MenuSurface {
     pub const fn uses_native_projection(self) -> bool {
         matches!(self, Self::Desktop)
     }
+
+    /// Return Web anchored-popover classes so root and branch popups stay anchored and viewport-safe.
+    #[must_use]
+    pub const fn anchored_popup_classes(self, is_branch: bool) -> &'static str {
+        match (self, is_branch) {
+            (Self::Web, false) => "picker-popover popup-dropdown popup-gap-4",
+            (Self::Web, true) => "picker-popover popup-gap-4",
+            (Self::Desktop | Self::Mobile, _) => "",
+        }
+    }
 }
 
 impl MenuPopupPlacement {

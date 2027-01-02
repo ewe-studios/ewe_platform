@@ -76,7 +76,9 @@ impl<'a, P: LayoutDirectionPanel> LayoutDirectionSpec<'a, P> {
 
     pub(super) async fn enter_arabic_name(&mut self) {
         self.steps.open().await;
-        self.steps.replace_text("layout-direction-name", "").await;
+        self.steps
+            .replace_text("layout-direction-name", "")
+            .await;
         self.steps
             .expect_placeholder("layout-direction-name", "الاسم الكامل")
             .await;
@@ -108,9 +110,7 @@ impl<'a, P: LayoutDirectionPanel> LayoutDirectionSpec<'a, P> {
             .replace_text("layout-direction-search", "كتاب")
             .await;
 
-        self.steps
-            .invoke_without_focus("layout-direction-flip")
-            .await;
+        self.steps.invoke_without_focus("layout-direction-flip").await;
         self.steps
             .expect_text("layout-direction-status", "Right to left")
             .await;
@@ -119,9 +119,7 @@ impl<'a, P: LayoutDirectionPanel> LayoutDirectionSpec<'a, P> {
             .expect_value("layout-direction-search", "كتاب")
             .await;
 
-        self.steps
-            .invoke_without_focus("layout-direction-flip")
-            .await;
+        self.steps.invoke_without_focus("layout-direction-flip").await;
         self.steps
             .expect_text("layout-direction-status", "Left to right")
             .await;

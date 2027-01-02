@@ -1434,6 +1434,18 @@ struct EweNodeStyle: ViewModifier {
         }
         return
       }
+      if hasExact("status-bar") || hasExact("kit-status-bar") {
+        style.height = nil
+        style.minHeight = max(style.minHeight ?? 0, 44)
+        style.padding = ThemeEdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12)
+        style.hasPadding = true
+      }
+      if hasExact("kit-status-cmd") {
+        style.height = nil
+        style.minHeight = max(style.minHeight ?? 0, 44)
+        style.padding = ThemeEdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 8)
+        style.hasPadding = true
+      }
       if (isMenuItem || hasExact("kit-menu-row")) && !hasExact("kit-combo-row") {
         let isDestructiveRow =
           hasExact("kit-menu-danger") || hasClass("danger") || hasClass("destructive")

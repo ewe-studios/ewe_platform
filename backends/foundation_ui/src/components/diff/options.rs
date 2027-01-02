@@ -1,6 +1,6 @@
 //! Display options, interactive state, and inline diff helpers for `DiffView`.
 
-use alloc::{format, string::String};
+use alloc::{borrow::ToOwned, format, string::String};
 use core::{fmt, ops::Range};
 
 use super::{Annotation, Choice, Document, Hunk, Position, Side, Span};
@@ -180,6 +180,15 @@ impl DiffViewOptions {
     }
 }
 
+/// Active inline comment composer anchored to a source line or selection span.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiffCommentComposer {
+    /// Source span where the submitted comment will anchor.
+    pub span: Span,
+    /// Current draft text typed by the user.
+    pub draft: String,
+}
+
 /// Interactive state for `DiffView` and `DiffToolbar`.
 #[derive(Clone, Debug, Default)]
 pub struct DiffViewState {
@@ -197,6 +206,8 @@ pub struct DiffViewState {
     pub current_change: Option<Position>,
     /// Optional warning notice displayed as a toast below the patch.
     pub warning_notice: Option<String>,
+    /// Active inline comment composer, if open on a diff line.
+    pub comment_composer: Option<DiffCommentComposer>,
     mode_explicit: bool,
 }
 
@@ -218,6 +229,7 @@ impl DiffViewState {
             query: String::new(),
             current_change: None,
             warning_notice: None,
+            comment_composer: None,
             mode_explicit: false,
         }
     }
@@ -235,6 +247,7 @@ impl DiffViewState {
         self.doc = doc;
         self.current_change = None;
         self.warning_notice = None;
+        self.comment_composer = None;
         self.close_menus();
     }
 
@@ -283,6 +296,63 @@ impl DiffViewState {
         if let Some(note) = self.doc.notes.get_mut(index) {
             note.resolved = resolved;
         }
+    }
+
+    /// Open the inline comment composer anchored to a source line or active selection span.
+    pub fn open_comment_composer(&mut self, file: usize, side: Side, line: usize) {
+        let (anchor, end) = match self.doc.selection {
+            Some(span) if span.file == file && span.side == side => {
+                let first = span.anchor.min(span.end);
+                let last = span.anchor.max(span.end);
+                if (first..=last).contains(&line) {
+                    (first, last)
+                } else {
+                    (line, line)
+                }
+            }
+            _ => (line, line),
+        };
+        self.comment_composer = Some(DiffCommentComposer {
+            span: Span {
+                file,
+                side,
+                anchor,
+                end,
+            },
+            draft: String::new(),
+        });
+    }
+
+    /// Update the draft text inside the open inline comment composer.
+    pub fn set_comment_draft(&mut self, draft: impl Into<String>) {
+        if let Some(composer) = &mut self.comment_composer {
+            composer.draft = draft.into();
+        }
+    }
+
+    /// Close the open inline comment composer without saving a comment.
+    pub fn cancel_comment_composer(&mut self) {
+        self.comment_composer = None;
+    }
+
+    /// Submit the open inline comment composer and append a review comment when non-empty.
+    pub fn submit_comment_composer(&mut self) -> bool {
+        let Some(composer) = self.comment_composer.as_ref() else {
+            return false;
+        };
+        let trimmed = composer.draft.trim();
+        if trimmed.is_empty() {
+            return false;
+        }
+        let span = composer.span;
+        let text = trimmed.to_owned();
+        self.doc.notes.push(Annotation {
+            span,
+            text,
+            resolved: false,
+        });
+        self.comment_composer = None;
+        true
     }
 
     /// Append a review comment anchored to a source line or active selection span.
@@ -372,6 +442,10 @@ impl DiffViewState {
             "sub-indicator" => self.toggle_submenu(DiffSubmenu::ChangeIndicator),
             "review-resolve" => self.set_review_resolved(0, true),
             "review-reopen" => self.set_review_resolved(0, false),
+            "comment-cancel" => self.cancel_comment_composer(),
+            "comment-submit" => {
+                let _ = self.submit_comment_composer();
+            }
             "conflict-current" => self.doc.choice = Choice::Current,
             "conflict-incoming" => self.doc.choice = Choice::Incoming,
             "conflict-both" => self.doc.choice = Choice::Both,
@@ -423,7 +497,7 @@ impl DiffViewState {
                 .next()
                 .and_then(|v| v.parse::<usize>().ok())
                 .ok_or_else(|| DiffCommandError::new("Invalid comment line"))?;
-            self.add_comment_at(file, side, line);
+            self.open_comment_composer(file, side, line);
             return Ok(());
         }
         if let Some(rest) = command.strip_prefix("fold-") {
