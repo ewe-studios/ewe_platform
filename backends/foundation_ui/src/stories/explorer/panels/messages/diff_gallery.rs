@@ -18,6 +18,7 @@ use crate::{
 use super::{control, field_action, sample_actions, Samples, Site, Update};
 
 const SEARCH_ID: &str = "diff-search";
+const COMMENT_INPUT_ID: &str = "diff-comment-input";
 const COPY_ID: &str = "diff-copy";
 const SWITCH_TINT_ID: &str = "diff-switch-tint";
 const SWITCH_HOVER_ID: &str = "diff-switch-hover";
@@ -239,6 +240,7 @@ impl Gallery {
 pub(super) fn owns_field<T>(document: &Document, site: Site, event: &Interaction<T>) -> bool {
     [
         SEARCH_ID,
+        COMMENT_INPUT_ID,
         COPY_ID,
         SWITCH_TINT_ID,
         SWITCH_HOVER_ID,
@@ -263,6 +265,17 @@ pub(super) fn field<const SERVER: bool, T>(
             .diff_gallery
             .state
             .set_query(event.input_value.clone());
+        return site.replace::<SERVER>(ctx, document, "Diff");
+    }
+    if matches!(event.event_name.as_str(), "input" | "change" | "submit")
+        && site.owns(document, COMMENT_INPUT_ID, event)
+    {
+        document
+            .panel_state
+            .messages
+            .diff_gallery
+            .state
+            .set_comment_draft(event.input_value.clone());
         return site.replace::<SERVER>(ctx, document, "Diff");
     }
     if event.event_name == "change" {

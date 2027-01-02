@@ -310,3 +310,103 @@ fn diff_view_navigation_search_selection_reviews_and_conflicts() {
         "let x = 2;"
     );
 }
+
+#[test]
+fn diff_view_inline_comment_composer_cancel_and_submit() {
+    let actions = DiffActionConfig::new("diff_cmd", "diff_field");
+    let view = DiffView::new("composer-viewer", actions);
+    let mut state = DiffViewState::new(sample_document());
+    let initial_notes = state.doc.notes.len();
+
+    // Unified mode: open -> empty/whitespace submit is ignored -> switch line -> cancel -> submit.
+    state
+        .apply_command("add-comment-0-new-10")
+        .expect("open inline comment composer");
+    assert_eq!(
+        state.doc.notes.len(),
+        initial_notes,
+        "Opening composer must not add a comment immediately"
+    );
+    let open_tree = view.render(&state);
+    assert!(find_by_id(&open_tree, "diff-comment-composer").is_some());
+    assert!(find_by_id(&open_tree, "diff-comment-input").is_some());
+    assert!(find_by_id(&open_tree, "diff-comment-cancel").is_some());
+    assert!(find_by_id(&open_tree, "diff-comment-submit").is_some());
+    assert_eq!(
+        node_text(find_by_id(&open_tree, "diff-comment-composer-title").expect("composer title")),
+        "Comment on line 10"
+    );
+
+    assert!(!state.submit_comment_composer());
+    state.set_comment_draft("   \n\t  ");
+    assert!(!state.submit_comment_composer());
+    assert!(state.comment_composer.is_some());
+    assert_eq!(state.doc.notes.len(), initial_notes);
+
+    // Switching lines while composer is open moves the composer and clears the draft.
+    state
+        .apply_command("add-comment-0-new-11")
+        .expect("switch composer to line 11");
+    let moved_tree = view.render(&state);
+    assert_eq!(
+        node_text(find_by_id(&moved_tree, "diff-comment-composer-title").expect("moved title")),
+        "Comment on line 11"
+    );
+    assert_eq!(
+        state.comment_composer.as_ref().map(|c| c.draft.as_str()),
+        Some("")
+    );
+
+    state
+        .apply_command("comment-cancel")
+        .expect("cancel inline comment composer");
+    assert!(state.comment_composer.is_none());
+    assert_eq!(state.doc.notes.len(), initial_notes);
+    let canceled_tree = view.render(&state);
+    assert!(find_by_id(&canceled_tree, "diff-comment-composer").is_none());
+
+    state
+        .apply_command("add-comment-0-new-10")
+        .expect("reopen inline comment composer");
+    state.set_comment_draft("Check retry limit.");
+    state
+        .apply_command("comment-submit")
+        .expect("submit inline comment");
+    assert!(state.comment_composer.is_none());
+    assert_eq!(state.doc.notes.len(), initial_notes + 1);
+    let submitted_tree = view.render(&state);
+    assert!(find_by_id(&submitted_tree, "diff-comment-composer").is_none());
+    assert_eq!(
+        node_text(find_by_id(&submitted_tree, "diff-review-1-body").expect("submitted comment")),
+        "Check retry limit."
+    );
+
+    // Split mode: open, cancel, reopen, and submit also work cleanly.
+    state
+        .apply_command("mode-split")
+        .expect("switch to split mode");
+    state
+        .apply_command("add-comment-0-new-11")
+        .expect("open split composer");
+    let split_open = view.render(&state);
+    assert!(find_by_id(&split_open, "diff-comment-composer").is_some());
+    state
+        .apply_command("comment-cancel")
+        .expect("cancel split composer");
+    assert!(state.comment_composer.is_none());
+
+    state
+        .apply_command("add-comment-0-new-11")
+        .expect("reopen split composer");
+    state.set_comment_draft("Split mode note.");
+    state
+        .apply_command("comment-submit")
+        .expect("submit split comment");
+    assert!(state.comment_composer.is_none());
+    assert_eq!(state.doc.notes.len(), initial_notes + 2);
+    let split_submitted = view.render(&state);
+    assert_eq!(
+        node_text(find_by_id(&split_submitted, "diff-review-2-body").expect("split comment")),
+        "Split mode note."
+    );
+}

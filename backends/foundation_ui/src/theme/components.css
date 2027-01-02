@@ -2519,6 +2519,67 @@ body .explorer-chart-case {
   overflow: hidden;
 }
 
+.gallery-shell .kit-diff-add-unified,
+.gallery-shell .kit-diff-add-split,
+.gallery-shell .kit-diff-add-split-warn {
+  z-index: 4;
+}
+
+.gallery-shell .kit-diff-add-unified {
+  left: 86px;
+}
+
+.gallery-shell .kit-diff-add-split,
+.gallery-shell .kit-diff-add-split-warn {
+  left: 3px;
+}
+
+.gallery-shell #diff-frame [id*="-split-left-"] {
+  flex: 0 0 calc(50% - 0.5px);
+  min-width: 0;
+  padding-inline-end: 12px;
+  border-inline-end: 1px solid var(--ewe-editor-border);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.gallery-shell #diff-frame [id*="-split-right-"] {
+  flex: 0 0 calc(50% - 0.5px);
+  min-width: 0;
+  padding-inline-end: 12px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.gallery-shell .button-with-content:has(> .kit-diff-add-btn.button-with-content-trigger) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.gallery-shell .button-with-content:has(> .kit-diff-add-btn.button-with-content-trigger) > .kit-diff-add-btn {
+  border: 0;
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+.gallery-shell .button-with-content:has(> .kit-diff-add-btn.button-with-content-trigger) > img.kit-diff-add-icon {
+  display: block;
+  flex-shrink: 0;
+}
+
+.gallery-shell .diff-comment-composer {
+  box-sizing: border-box;
+}
+
+.gallery-shell .diff-comment-textarea {
+  font-family: inherit;
+  line-height: 1.45;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
 /* Message alignment and platform bubble variants (override alphabetical .bubble-surface) */
 .gallery-shell .msg-group {
   inline-size: 100%;
