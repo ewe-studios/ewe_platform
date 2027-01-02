@@ -524,7 +524,7 @@ fn build_decision_catalog(
             let executor = LlamaCppEngineExecutor::new(
                 id.clone(),
                 PathBuf::from(&path),
-                LlamaBackendKind::Cpu,
+                LlamaBackendKind::LLamaCPU,
                 LlamaBackendConfig::default(),
                 ctx.clone(),
             )
