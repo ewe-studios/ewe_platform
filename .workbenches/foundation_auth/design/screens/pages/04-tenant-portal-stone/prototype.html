@@ -1,0 +1,1298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Northwind Labs — Tenant Portal (Warm Stone Sheet)</title>
+  <style>
+    :root {
+      --stone-bg: #F9F7F4;
+      --stone-pill: #F5F2ED;
+      --stone-active: #EFECE7;
+      --stone-badge: #F2EFEA;
+      --stone-line: #EAE6E0;
+      --stone-line-ctrl: #E5E0D8;
+      --stone-line-pill: #DCD7CF;
+      --stone-divider: #EDE9E3;
+      --stone-row: #F0ECE6;
+      --sheet: #FFFFFF;
+      --espresso: #1C1917;
+      --espresso-btn: #231F1D;
+      --espresso-hover: #3B2F2A;
+      --brand-sq: #3B2F2A;
+      --ink-sub: #57534E;
+      --ink-muted: #6E6862;
+      --dot-coral: #E11D48;
+      --trend-up: #15803D;
+      --trend-down: #B91C1C;
+      --ok-bg: #ECFDF5;
+      --ok-fg: #166534;
+      --warn-bg: #FEF3C7;
+      --warn-fg: #92400E;
+      --danger-bg: #FEF2F2;
+      --danger-fg: #B91C1C;
+      --lock-bg: #F2EFEA;
+      --lock-fg: #3B2F2A;
+      --radius-md: 11px;
+      --radius-lg: 14px;
+      --radius-sheet: 16px;
+      --radius-pill: 9999px;
+      --font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    ::selection { background: #EFECE7; color: var(--espresso); }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--stone-bg);
+      color: var(--espresso);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select { font-family: inherit; font-size: inherit; }
+    input { caret-color: var(--espresso); }
+    :focus-visible { outline: 2px solid var(--espresso); outline-offset: 2px; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: var(--font-mono); font-size: 12.5px; }
+    .hidden { display: none !important; }
+
+    /* Outer shell */
+    .stone-shell {
+      display: grid;
+      grid-template-columns: 256px minmax(0, 1fr);
+      min-height: 100vh;
+      background: var(--stone-bg);
+    }
+
+    /* Calm, uncrowded alabaster sidebar */
+    .sidebar {
+      padding: 18px 14px 18px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+
+    .sb-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 2px 2px 2px 18px;
+    }
+
+    .sb-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--brand-sq);
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: -0.015em;
+      color: var(--espresso);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sb-icons {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .icon-action {
+      position: relative;
+      width: 30px;
+      height: 30px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--ink-sub);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .icon-action:hover { background: var(--stone-active); color: var(--espresso); }
+
+    .coral-dot {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--dot-coral);
+      border: 1.5px solid var(--stone-bg);
+    }
+
+    /* Workspace switcher dropdown pill */
+    .switcher-wrap { position: relative; padding-left: 16px; }
+
+    .switcher-pill {
+      width: 100%;
+      height: 40px;
+      padding: 0 13px;
+      border: 1px solid var(--stone-line-ctrl);
+      border-radius: var(--radius-md);
+      background: var(--sheet);
+      color: var(--espresso);
+      font-size: 14px;
+      font-weight: 400;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
+    }
+
+    .switcher-pill:hover { border-color: var(--stone-line-pill); }
+
+    .switcher-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 16px;
+      right: 0;
+      background: var(--sheet);
+      border: 1px solid var(--stone-line-ctrl);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      box-shadow: 0 10px 24px rgba(28, 25, 23, 0.08);
+      z-index: 40;
+      font-size: 12.5px;
+      color: var(--ink-sub);
+    }
+
+    .sb-search-box {
+      margin-left: 16px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 11px;
+      height: 36px;
+      border: 1px solid var(--stone-line-ctrl);
+      border-radius: 10px;
+      background: var(--sheet);
+    }
+
+    .sb-search-box input {
+      border: 0;
+      background: transparent;
+      width: 100%;
+      color: var(--espresso);
+      font-size: 13px;
+      outline: none;
+    }
+
+    /* Navigation list with flush left-edge active indicator */
+    .nav-group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .nav-section-label {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      padding: 20px 12px 6px 26px;
+    }
+
+    .nav-row-wrap {
+      position: relative;
+      padding-left: 14px;
+    }
+
+    .nav-active-bar {
+      position: absolute;
+      left: 0;
+      top: 9px;
+      bottom: 9px;
+      width: 3.5px;
+      border-radius: 0 3px 3px 0;
+      background: var(--espresso);
+    }
+
+    .nav-btn {
+      width: 100%;
+      height: 40px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--espresso);
+      font-size: 14.5px;
+      font-weight: 450;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      text-align: left;
+      transition: background-color 120ms ease;
+    }
+
+    .nav-btn svg { color: var(--ink-sub); flex-shrink: 0; }
+    .nav-btn:hover { background: var(--stone-pill); }
+
+    .nav-btn[aria-current="page"] {
+      background: var(--stone-active);
+      font-weight: 500;
+    }
+
+    .nav-btn[aria-current="page"] svg { color: var(--espresso); }
+
+    .nav-chevron {
+      margin-left: auto;
+      color: var(--ink-muted);
+      transition: transform 160ms ease;
+    }
+
+    .nav-btn[aria-expanded="true"] .nav-chevron {
+      transform: rotate(90deg);
+    }
+
+    /* Curved L-connector nested sub-items under Security */
+    .nav-nested {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 2px 0 4px 44px;
+    }
+
+    .nav-connector {
+      position: absolute;
+      left: 26px;
+      top: 0;
+      width: 14px;
+      height: 24px;
+      color: var(--ink-muted);
+      pointer-events: none;
+    }
+
+    .nav-sub-btn {
+      width: 100%;
+      height: 36px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--ink-sub);
+      font-size: 13.5px;
+      font-weight: 450;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .nav-sub-btn:hover { background: var(--stone-pill); color: var(--espresso); }
+
+    .nav-sub-btn[aria-current="page"] {
+      background: var(--stone-active);
+      color: var(--espresso);
+      font-weight: 500;
+    }
+
+    .sb-footer {
+      margin-top: auto;
+      padding: 12px 2px 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+    }
+
+    .sb-user-line {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Inset white sheet */
+    .sheet-frame {
+      padding: 10px 10px 10px 0;
+      display: flex;
+      min-width: 0;
+    }
+
+    .sheet {
+      flex: 1;
+      min-width: 0;
+      background: var(--sheet);
+      border: 1px solid var(--stone-line);
+      border-radius: var(--radius-sheet);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .sheet-header {
+      padding: 22px 28px 18px;
+      border-bottom: 1px solid var(--stone-row);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: nowrap;
+      min-height: 62px;
+    }
+
+    .sheet-title-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .sheet-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 500;
+      letter-spacing: -0.015em;
+      color: var(--espresso);
+    }
+
+    .sheet-date {
+      font-size: 16px;
+      font-weight: 400;
+      color: var(--ink-muted);
+    }
+
+    .count-pill {
+      padding: 2px 9px;
+      border-radius: var(--radius-pill);
+      background: var(--stone-badge);
+      color: var(--ink-sub);
+      font-size: 12.5px;
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+      align-self: center;
+    }
+
+    .sheet-body {
+      padding: 26px 30px 34px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .sheet-sub {
+      margin: -18px 0 0;
+      font-size: 13.5px;
+      color: var(--ink-muted);
+    }
+
+    /* Buttons */
+    .btn-primary {
+      height: 36px;
+      padding: 0 15px;
+      border: 0;
+      border-radius: var(--radius-pill);
+      background: var(--espresso-btn);
+      color: #FFFFFF;
+      font-size: 13.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-primary:hover { background: var(--espresso-hover); }
+
+    .btn-secondary {
+      height: 34px;
+      padding: 0 12px;
+      border: 1px solid var(--stone-line-ctrl);
+      border-radius: var(--radius-pill);
+      background: var(--sheet);
+      color: var(--espresso);
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-secondary:hover { background: var(--stone-bg); }
+
+    .btn-danger-ghost {
+      height: 30px;
+      padding: 0 11px;
+      border: 1px solid #FECACA;
+      border-radius: var(--radius-pill);
+      background: var(--sheet);
+      color: var(--danger-fg);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn-sm { height: 30px; padding: 0 11px; font-size: 12.5px; }
+
+    /* Overview KPI cards */
+    .kpi-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .kpi-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .kpi-card {
+      background: var(--sheet);
+      border: 1px solid #E8E4DE;
+      border-radius: var(--radius-lg);
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .kpi-num {
+      font-size: 32px;
+      font-weight: 500;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      color: var(--espresso);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-label {
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--ink-muted);
+    }
+
+    .kpi-trend {
+      margin-top: 10px;
+      font-size: 13.5px;
+      font-weight: 400;
+      color: var(--ink-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .trend-up { color: var(--trend-up); font-weight: 500; display: inline-flex; align-items: center; gap: 3px; }
+    .trend-down { color: var(--trend-down); font-weight: 500; display: inline-flex; align-items: center; gap: 3px; }
+
+    /* Performance section matching screenshot */
+    .perf-section {
+      padding-top: 8px;
+      border-top: 1px solid var(--stone-row);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .perf-title {
+      margin: 12px 0 0;
+      font-size: 16px;
+      font-weight: 500;
+      letter-spacing: -0.015em;
+      color: var(--espresso);
+    }
+
+    .perf-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0;
+    }
+
+    .perf-metric {
+      padding: 2px 28px 2px 0;
+    }
+
+    .perf-metric + .perf-metric {
+      padding-left: 28px;
+      border-left: 1px solid var(--stone-divider);
+    }
+
+    .perf-val {
+      font-size: 24px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      color: var(--espresso);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .perf-lbl {
+      font-size: 13.5px;
+      font-weight: 400;
+      color: var(--ink-muted);
+      margin-top: 3px;
+    }
+
+    /* Soft pill filter tabs */
+    .filter-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .filter-pill {
+      height: 34px;
+      padding: 0 14px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-pill);
+      background: var(--stone-pill);
+      color: var(--ink-sub);
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .filter-pill[aria-pressed="true"] {
+      background: var(--sheet);
+      border-color: var(--stone-line-pill);
+      color: var(--espresso);
+    }
+
+    /* List rows */
+    .list-head {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 0 4px 12px;
+      border-bottom: 1px solid var(--stone-row);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-muted);
+    }
+
+    .list-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 15px 4px;
+      border-bottom: 1px solid var(--stone-row);
+      flex-wrap: wrap;
+    }
+
+    .list-row:last-child { border-bottom: 0; }
+    .row-left { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1; }
+    .row-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; flex-wrap: wrap; }
+
+    .soft-check {
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      border: 1px solid var(--stone-line-ctrl);
+      background: var(--sheet);
+      appearance: none;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .soft-check:checked { background: var(--espresso-btn); border-color: var(--espresso-btn); }
+    .row-primary { font-size: 14.5px; font-weight: 500; color: var(--espresso); }
+    .row-secondary { font-size: 13px; font-weight: 400; color: var(--ink-muted); margin-top: 2px; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .pill-ok { background: var(--ok-bg); color: var(--ok-fg); }
+    .pill-warn { background: var(--warn-bg); color: var(--warn-fg); }
+    .pill-lock { background: var(--lock-bg); color: var(--lock-fg); }
+    .pill-neutral { background: var(--stone-pill); color: var(--ink-sub); }
+    .pill-danger { background: var(--danger-bg); color: var(--danger-fg); }
+
+    .switch { position: relative; display: inline-flex; width: 40px; height: 22px; cursor: pointer; }
+    .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .switch-track { width: 40px; height: 22px; border-radius: var(--radius-pill); background: #D6D0C6; transition: background-color 150ms ease; position: relative; }
+    .switch-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF; transition: transform 150ms ease; box-shadow: 0 1px 2px rgba(28, 25, 23, 0.16); }
+    .switch input:checked + .switch-track { background: var(--espresso-btn); }
+    .switch input:checked + .switch-track::after { transform: translateX(18px); }
+    .switch input:disabled + .switch-track { opacity: 0.65; cursor: not-allowed; }
+
+    .notice-bar {
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--stone-bg);
+      color: var(--ink-sub);
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .kv-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 4px; border-bottom: 1px solid var(--stone-row); flex-wrap: wrap; }
+    .kv-row:last-child { border-bottom: 0; }
+    .kv-key { font-size: 13.5px; color: var(--ink-muted); min-width: 160px; }
+    .kv-val { font-size: 14px; color: var(--espresso); font-weight: 500; }
+
+    .field-label { display: block; font-size: 13px; font-weight: 500; color: var(--espresso); margin-bottom: 6px; }
+    .field-label-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .field-label-bar .field-label { margin-bottom: 0; }
+    .field-input, .field-select { width: 100%; height: 38px; padding: 0 12px; border: 1px solid var(--stone-line-ctrl); border-radius: 10px; background: var(--sheet); color: var(--espresso); font-size: 13.5px; }
+    .copy-row { display: flex; align-items: center; gap: 8px; }
+    .copy-row .field-input { background: var(--stone-bg); color: var(--ink-sub); flex: 1; }
+
+    .modal-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(28, 25, 23, 0.3); display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .modal-dialog { width: min(490px, 100%); max-height: calc(100vh - 32px); background: var(--sheet); border: 1px solid var(--stone-line); border-radius: var(--radius-sheet); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 18px 42px rgba(28, 25, 23, 0.14); }
+    .modal-head { padding: 18px 22px; border-bottom: 1px solid var(--stone-row); display: flex; align-items: center; justify-content: space-between; }
+    .modal-title { margin: 0; font-size: 16px; font-weight: 600; color: var(--espresso); }
+    .modal-body { padding: 20px 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; }
+    .modal-foot { padding: 14px 22px; border-top: 1px solid var(--stone-row); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .modal-foot-right { display: flex; gap: 8px; margin-left: auto; }
+    .secret-note { padding: 10px 12px; border-radius: 10px; background: var(--stone-bg); color: var(--ink-sub); font-size: 12.5px; }
+
+    .mobile-menu-btn { display: none; width: 34px; height: 34px; border: 1px solid var(--stone-line-ctrl); border-radius: 9px; background: var(--sheet); color: var(--espresso); align-items: center; justify-content: center; cursor: pointer; }
+    .toast { position: fixed; right: 22px; bottom: 22px; background: var(--espresso-btn); color: #FFFFFF; padding: 10px 15px; border-radius: 10px; font-size: 13px; z-index: 80; }
+
+    @media (max-width: 960px) {
+      .stone-shell { grid-template-columns: 1fr; }
+      .sidebar { position: fixed; left: -270px; width: 256px; background: var(--stone-bg); border-right: 1px solid var(--stone-line); z-index: 50; transition: left 180ms ease; }
+      .sidebar.open { left: 0; }
+      .sheet-frame { padding: 10px; }
+      .mobile-menu-btn { display: inline-flex; }
+      .kpi-grid-2, .kpi-grid-3, .perf-metrics { grid-template-columns: 1fr; gap: 14px; }
+      .perf-metric + .perf-metric { padding-left: 0; border-left: 0; border-top: 1px solid var(--stone-divider); padding-top: 12px; }
+      .sheet-header, .sheet-body { padding-left: 18px; padding-right: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stone-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Tenant portal navigation">
+      <div class="sb-top">
+        <div class="sb-brand">
+          <span class="brand-mark">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="8"/><path d="M12 4v8l5.6 5.6"/><path d="M12 12L6.4 17.6"/><path d="M12 12L4 12"/>
+            </svg>
+          </span>
+          <span class="brand-title">Northwind Labs</span>
+        </div>
+        <div class="sb-icons">
+          <button type="button" class="icon-action" id="searchToggleBtn" aria-label="Toggle search">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="6.8"/><path d="M19.8 19.8l-3.6-3.6"/></svg>
+          </button>
+          <button type="button" class="icon-action" id="bellBtn" aria-label="Open alerts">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8.5A6 6 0 006 8.5c0 6.5-2.8 8.5-2.8 8.5h17.6S18 15 18 8.5"/><path d="M13.6 20.5a1.9 1.9 0 01-3.2 0"/></svg>
+            <span class="coral-dot" id="bellDot"></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="switcher-wrap">
+        <button type="button" class="switcher-pill" id="switcherBtn" aria-expanded="false">
+          <span>Northwind Labs</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="switcher-menu hidden" id="switcherMenu">
+          <strong style="color:var(--espresso);display:block;margin-bottom:2px">Northwind Labs</strong>
+          <div>Slug: <span class="mono">northwind</span></div>
+          <div style="margin-top:4px">Role: TenantOwner · Invite only</div>
+        </div>
+      </div>
+
+      <div class="sb-search-box hidden" id="searchBox">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6E6862" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="globalSearch" type="search" placeholder="Filter current view..." aria-label="Filter current view" />
+      </div>
+
+      <nav class="nav-group" id="quickNav"></nav>
+      <div class="nav-section-label">Workspace</div>
+      <nav class="nav-group" id="workspaceNav"></nav>
+
+      <div class="sb-footer">
+        <span class="sb-user-line">Marcus Vance · TenantOwner</span>
+        <button type="button" class="icon-action" id="signOutBtn" aria-label="Sign out">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <div class="sheet-frame">
+      <main class="sheet" id="sheet"></main>
+    </div>
+  </div>
+
+  <div id="modalMount" class="hidden"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const state = {
+        view: "overview",
+        securityExpanded: true,
+        query: "",
+        memberFilter: "All",
+        members: [
+          { id: "m1", name: "Marcus Vance", email: "marcus.vance@northwind.io", role: "TenantOwner", factor: "Passkey", status: "Active" },
+          { id: "m2", name: "Linnea Berg", email: "linnea.berg@northwind.io", role: "Admin", factor: "Passkey", status: "Active" },
+          { id: "m3", name: "Kofi Mensah", email: "kofi.mensah@northwind.io", role: "Member", factor: "Passkey", status: "Active" },
+          { id: "m4", name: "Devon Park", email: "devon.park@northwind.io", role: "Member", factor: "Invite pending", status: "Pending" },
+          { id: "m5", name: "Sora Watanabe", email: "sora.w@northwind.io", role: "Member", factor: "Invite pending", status: "Pending" }
+        ],
+        methods: [
+          { id: "passkey", name: "Passkeys (WebAuthn)", desc: "Always-on default method for Northwind Labs.", enabled: true, locked: true },
+          { id: "password", name: "Password", desc: "Allowed by SuperAdmin policy. Off by default.", enabled: false },
+          { id: "email_code", name: "Email 6-Digit Code", desc: "Allowed by SuperAdmin policy. Off by default.", enabled: false },
+          {
+            id: "google",
+            name: "Google OAuth",
+            desc: "Allowed by SuperAdmin policy. Credentials save write-only into Northwind Labs Vault.",
+            enabled: false,
+            isSocial: true,
+            configured: false,
+            clientId: "",
+            redirectUri: "https://auth.foundation.example/api/auth/social/google/callback?tenant=northwind",
+            scopes: "openid, email, profile"
+          }
+        ],
+        vault: [
+          { id: "v1", key: "NORTHWIND_WEBHOOK_SECRET", category: "Webhook", updated: "2027-01-01 12:15", status: "Active" },
+          { id: "v2", key: "INVITE_EMAIL_SIGNING_KEY", category: "Email", updated: "2026-12-20 08:42", status: "Rotated" }
+        ],
+        apps: [
+          { id: "a1", name: "tenantapp-one", flow: "Full OIDC Redirect", endpoint: "https://app.assay.finance/callback", users: 34, status: "Active" },
+          { id: "a2", name: "tenantapp-two", flow: "Embedded (Inline, Popup, Iframe)", endpoint: "https://app.versa.finance", users: 29, status: "Active" }
+        ],
+        rules: [
+          { id: "r1", title: "Require passkeys for administrators", scope: "TenantOwner, Admin", effect: "Enforced" },
+          { id: "r2", title: "Invite-only workspace registration", scope: "All visitors", effect: "Enforced" },
+          { id: "r3", title: "Isolate tokens to Northwind Labs tenant", scope: "All connected apps", effect: "Enforced" }
+        ],
+        audit: [
+          { ts: "2027-01-02 11:04:12", actor: "marcus.vance@northwind.io", action: "vault.secret.viewed_meta", target: "NORTHWIND_WEBHOOK_SECRET", outcome: "Success" },
+          { ts: "2027-01-01 16:40:28", actor: "linnea.berg@northwind.io", action: "member.invited", target: "sora.w@northwind.io", outcome: "Success" },
+          { ts: "2026-12-30 09:15:04", actor: "marcus.vance@northwind.io", action: "app.client.updated", target: "tenantapp-two", outcome: "Success" }
+        ],
+        alerts: [
+          { id: "al1", title: "Two invitations awaiting passkey setup", detail: "devon.park@northwind.io and sora.w@northwind.io have not activated their accounts yet.", severity: "Pending", ts: "2027-01-02 09:10", unread: true },
+          { id: "al2", title: "Google OAuth credentials not configured", detail: "Add your tenant Google Client ID and Secret under Sign-In Methods to store them in Northwind Labs Vault.", severity: "Action", ts: "2027-01-01 16:40", unread: true }
+        ]
+      };
+
+      const sheet = document.getElementById("sheet");
+      const quickNav = document.getElementById("quickNav");
+      const workspaceNav = document.getElementById("workspaceNav");
+      const modalMount = document.getElementById("modalMount");
+      const toastEl = document.getElementById("toast");
+      let toastTimer = null;
+
+      function esc(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove("hidden");
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toastEl.classList.add("hidden"); }, 2600);
+      }
+
+      function copyText(label, val) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(val).catch(function () {});
+        }
+        showToast("Copied " + label + ".");
+      }
+
+      function pill(label, kind) {
+        const cls = {
+          Active: "pill-ok",
+          "Always on": "pill-ok",
+          Enforced: "pill-ok",
+          Success: "pill-ok",
+          Configured: "pill-lock",
+          Rotated: "pill-lock",
+          Pending: "pill-warn",
+          "Not configured": "pill-warn",
+          Action: "pill-warn",
+          Off: "pill-neutral",
+          TenantOwner: "pill-lock",
+          Admin: "pill-neutral",
+          Member: "pill-neutral"
+        }[kind || label] || "pill-neutral";
+        return '<span class="pill ' + cls + '">' + esc(label) + '</span>';
+      }
+
+      function unreadAlerts() {
+        return state.alerts.filter(function (a) { return a.unread; }).length;
+      }
+
+      function navRow(id, label, iconSvg) {
+        const active = state.view === id;
+        return '<div class="nav-row-wrap">' +
+          (active ? '<span class="nav-active-bar" aria-hidden="true"></span>' : '') +
+          '<button type="button" class="nav-btn" data-nav="' + id + '" aria-current="' + (active ? "page" : "false") + '">' +
+            '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + iconSvg + '</svg>' +
+            '<span>' + esc(label) + '</span>' +
+          '</button>' +
+        '</div>';
+      }
+
+      function renderNav() {
+        document.getElementById("bellDot").classList.toggle("hidden", unreadAlerts() === 0);
+
+        quickNav.innerHTML =
+          navRow("overview", "Overview", '<circle cx="12" cy="12" r="3.6"/><path d="M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>') +
+          navRow("alerts", "Alerts", '<path d="M12 3l2.2 6.3L20.5 12l-6.3 2.7L12 21l-2.2-6.3L3.5 12l6.3-2.7L12 3z"/>');
+
+        const secActive = ["methods", "rules", "vault"].includes(state.view);
+        workspaceNav.innerHTML =
+          navRow("applications", "Applications", '<path d="M3 20h18M5 20V8l6-3v15M11 20V11l8 2v7M8 10h.01M8 13h.01M8 16h.01M15 15h.01"/>') +
+          navRow("members", "Members", '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="16.8" cy="9.5" r="2.5"/><path d="M16.5 14.5c2 0 3.7 1.3 4.3 4"/>') +
+          '<div class="nav-row-wrap">' +
+            '<button type="button" class="nav-btn" id="secToggleBtn" aria-expanded="' + state.securityExpanded + '">' +
+              '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3.3v5.5c0 4.6-3.2 7.8-7.5 9.2-4.3-1.4-7.5-4.6-7.5-9.2V6.3L12 3z"/><path d="M9.2 12.2l1.9 1.9 3.7-4"/></svg>' +
+              '<span style="' + (secActive ? "font-weight:500" : "") + '">Security</span>' +
+              '<svg class="nav-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>' +
+            '</button>' +
+            (state.securityExpanded
+              ? '<div class="nav-nested">' +
+                  '<svg class="nav-connector" viewBox="0 0 14 24" fill="none" aria-hidden="true">' +
+                    '<path d="M2 0v12a6 6 0 006 6h5M9 14l4 4-4 4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>' +
+                  '</svg>' +
+                  '<button type="button" class="nav-sub-btn" data-nav="methods" aria-current="' + (state.view === "methods") + '"><span>Sign-In Methods</span></button>' +
+                  '<button type="button" class="nav-sub-btn" data-nav="rules" aria-current="' + (state.view === "rules") + '"><span>Access Rules</span></button>' +
+                  '<button type="button" class="nav-sub-btn" data-nav="vault" aria-current="' + (state.view === "vault") + '"><span>Vault</span></button>' +
+                '</div>'
+              : '') +
+          '</div>' +
+          navRow("audit", "Audit Log", '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/>') +
+          navRow("settings", "Settings", '<path d="M4 7h9M17 7h3M4 17h4M12 17h8"/><circle cx="15" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>');
+
+        document.querySelectorAll("[data-nav]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            state.view = btn.getAttribute("data-nav");
+            document.getElementById("sidebar").classList.remove("open");
+            render();
+          });
+        });
+        document.getElementById("secToggleBtn").addEventListener("click", function () {
+          state.securityExpanded = !state.securityExpanded;
+          renderNav();
+        });
+      }
+
+      function sheetHeader(title, extraHtml, actionHtml) {
+        return '<header class="sheet-header">' +
+          '<div class="sheet-title-row">' +
+            '<button type="button" class="mobile-menu-btn" id="menuBtn" aria-label="Toggle navigation"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>' +
+            '<h1 class="sheet-title">' + esc(title) + '</h1>' +
+            (extraHtml || '') +
+          '</div>' +
+          (actionHtml || '') +
+        '</header>';
+      }
+
+      function bindMobileMenu() {
+        const mb = document.getElementById("menuBtn");
+        if (mb) mb.addEventListener("click", function () { document.getElementById("sidebar").classList.toggle("open"); });
+      }
+
+      function performanceChartSvg() {
+        const bars = [58, 86, 68, 44, 88, 72, 54, 46, 32, 74, 78, 98];
+        const w = 720, h = 190, barW = 28, gap = 30;
+        const barNodes = bars.map(function (val, idx) {
+          const bh = Math.round((val / 100) * 155);
+          const x = 12 + idx * (barW + gap);
+          const y = h - bh;
+          return '<rect x="' + x + '" y="' + y + '" width="' + barW + '" height="' + bh + '" rx="6" fill="url(#emeraldBar)" />';
+        }).join("");
+        return '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" style="display:block;height:auto;max-height:200px" role="img" aria-label="Sign-in volume bar chart with upward trend">' +
+          '<defs><linearGradient id="emeraldBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#86C896"/><stop offset="100%" stop-color="#D7F0DC"/></linearGradient></defs>' +
+          '<line x1="0" y1="168" x2="' + w + '" y2="92" stroke="#D1D5DB" stroke-width="1.4" stroke-dasharray="5 5"/>' +
+          barNodes +
+          '<path d="M0 176 Q 280 154 720 112" fill="none" stroke="#16A34A" stroke-width="2.4" stroke-linecap="round"/>' +
+        '</svg>';
+      }
+
+      function renderOverview() {
+        sheet.innerHTML =
+          sheetHeader("Good morning, Marcus", '<span class="sheet-date">Jan 2, 2027</span>', '') +
+          '<div class="sheet-body">' +
+            '<section class="kpi-grid-2">' +
+              '<div class="kpi-card">' +
+                '<div class="kpi-num">34</div>' +
+                '<div class="kpi-label">Active Members</div>' +
+                '<div class="kpi-trend"><span class="trend-up"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>12%</span><span>vs last month</span></div>' +
+              '</div>' +
+              '<div class="kpi-card">' +
+                '<div class="kpi-num">98.4%</div>' +
+                '<div class="kpi-label">Passkey Adoption</div>' +
+                '<div class="kpi-trend"><span class="trend-down"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>1.2pts</span><span>vs last month</span></div>' +
+              '</div>' +
+            '</section>' +
+            '<section class="perf-section">' +
+              '<h2 class="perf-title">Sign-In Performance</h2>' +
+              '<div class="perf-metrics">' +
+                '<div class="perf-metric"><div class="perf-val">1,420</div><div class="perf-lbl">Total sign-ins this month</div></div>' +
+                '<div class="perf-metric"><div class="perf-val">1,284</div><div class="perf-lbl">Passkey logins</div></div>' +
+                '<div class="perf-metric"><div class="perf-val">136</div><div class="perf-lbl">Invited joins</div></div>' +
+              '</div>' +
+              '<div>' + performanceChartSvg() + '</div>' +
+            '</section>' +
+          '</div>';
+        bindMobileMenu();
+      }
+
+      function renderMembers() {
+        const q = state.query.toLowerCase();
+        const activeCount = state.members.filter(function (m) { return m.status === "Active"; }).length;
+        const pendingCount = state.members.filter(function (m) { return m.status === "Pending"; }).length;
+        const rows = state.members.filter(function (m) {
+          if (state.memberFilter !== "All" && m.status !== state.memberFilter && m.role !== state.memberFilter) return false;
+          return !q || (m.name + " " + m.email + " " + m.role).toLowerCase().includes(q);
+        });
+
+        sheet.innerHTML =
+          sheetHeader("Members", '<span class="count-pill">' + state.members.length + '</span>', '<button type="button" class="btn-primary" id="inviteBtn">+ Invite member</button>') +
+          '<div class="sheet-body">' +
+            '<div class="kpi-grid-3">' +
+              '<div class="kpi-card"><div class="kpi-num">' + activeCount + '</div><div class="kpi-label">Active Accounts</div></div>' +
+              '<div class="kpi-card"><div class="kpi-num">' + pendingCount + '</div><div class="kpi-label">Pending Invitations</div></div>' +
+              '<div class="kpi-card"><div class="kpi-num">Invite</div><div class="kpi-label">Registration Policy</div></div>' +
+            '</div>' +
+            '<div class="filter-pills" role="group" aria-label="Filter members">' +
+              ["All", "Active", "Pending", "Admin"].map(function (f) {
+                return '<button type="button" class="filter-pill" data-mfilter="' + f + '" aria-pressed="' + (state.memberFilter === f) + '">' + (f === "All" ? "All Members" : f) + '</button>';
+              }).join("") +
+            '</div>' +
+            '<div>' +
+              '<div class="list-head"><input type="checkbox" class="soft-check" aria-label="Select all members" /><span>Member</span></div>' +
+              rows.map(function (m) {
+                return '<div class="list-row"><div class="row-left"><input type="checkbox" class="soft-check" aria-label="Select ' + esc(m.name) + '" /><div><div class="row-primary">' + esc(m.name) + '</div><div class="row-secondary">' + esc(m.email) + ' · ' + esc(m.factor) + '</div></div></div><div class="row-right">' + pill(m.role) + pill(m.status) + (m.status === "Pending" ? '<button type="button" class="btn-danger-ghost" data-revoke="' + m.id + '">Revoke</button>' : '') + '</div></div>';
+              }).join("") +
+            '</div>' +
+          '</div>';
+
+        document.getElementById("inviteBtn").addEventListener("click", openInviteModal);
+        sheet.querySelectorAll("[data-mfilter]").forEach(function (btn) {
+          btn.addEventListener("click", function () { state.memberFilter = btn.getAttribute("data-mfilter"); renderMembers(); });
+        });
+        sheet.querySelectorAll("[data-revoke]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            state.members = state.members.filter(function (x) { return x.id !== btn.getAttribute("data-revoke"); });
+            showToast("Invitation revoked.");
+            renderMembers();
+          });
+        });
+        bindMobileMenu();
+      }
+
+      function renderMethods() {
+        sheet.innerHTML =
+          sheetHeader("Sign-In Methods", '<span class="count-pill">' + state.methods.length + '</span>', '') +
+          '<div class="sheet-body">' +
+            '<p class="sheet-sub">Showing only methods allowed by the SuperAdmin policy ceiling. Disallowed methods are hidden.</p>' +
+            '<div>' +
+              state.methods.map(function (m) {
+                const status = m.locked ? "Always on" : m.isSocial ? (m.configured ? (m.enabled ? "Active" : "Configured") : "Not configured") : (m.enabled ? "Active" : "Off");
+                const cfgBtn = m.isSocial ? '<button type="button" class="btn-secondary btn-sm" data-cfg="' + m.id + '">' + (m.configured ? "Edit credentials" : "Configure") + '</button>' : '';
+                return '<div class="list-row"><div class="row-left"><div><div class="row-primary">' + esc(m.name) + '</div><div class="row-secondary">' + esc(m.desc) + '</div></div></div><div class="row-right">' + pill(status) + cfgBtn + '<label class="switch" aria-label="Toggle ' + esc(m.name) + '"><input type="checkbox" data-toggle="' + m.id + '"' + (m.enabled ? " checked" : "") + (m.locked ? " disabled" : "") + ' /><span class="switch-track"></span></label></div></div>';
+              }).join("") +
+            '</div>' +
+          '</div>';
+
+        sheet.querySelectorAll("[data-cfg]").forEach(function (btn) { btn.addEventListener("click", function () { openProviderModal(btn.getAttribute("data-cfg")); }); });
+        sheet.querySelectorAll("[data-toggle]").forEach(function (inp) {
+          inp.addEventListener("change", function () {
+            const m = state.methods.find(function (x) { return x.id === inp.getAttribute("data-toggle"); });
+            if (!m || m.locked) { inp.checked = true; return; }
+            if (inp.checked && m.isSocial && !m.configured) { inp.checked = false; openProviderModal(m.id); return; }
+            m.enabled = inp.checked;
+            showToast(m.name + (m.enabled ? " enabled." : " disabled."));
+            renderMethods();
+          });
+        });
+        bindMobileMenu();
+      }
+
+      function renderApplications() {
+        sheet.innerHTML =
+          sheetHeader("Applications", '<span class="count-pill">' + state.apps.length + '</span>', '') +
+          '<div class="sheet-body"><div><div class="list-head"><span>Connected Application</span></div>' +
+          state.apps.map(function (a) {
+            return '<div class="list-row"><div class="row-left"><div><div class="row-primary">' + esc(a.name) + '</div><div class="row-secondary">' + esc(a.flow) + ' · <span class="mono">' + esc(a.endpoint) + '</span></div></div></div><div class="row-right"><span class="row-secondary tabular">' + a.users + ' users</span>' + pill(a.status) + '</div></div>';
+          }).join("") + '</div></div>';
+        bindMobileMenu();
+      }
+
+      function renderRules() {
+        sheet.innerHTML =
+          sheetHeader("Access Rules", '<span class="count-pill">' + state.rules.length + '</span>', '') +
+          '<div class="sheet-body"><div>' +
+          state.rules.map(function (r) {
+            return '<div class="list-row"><div class="row-left"><div><div class="row-primary">' + esc(r.title) + '</div><div class="row-secondary">Applies to: ' + esc(r.scope) + '</div></div></div><div class="row-right">' + pill(r.effect) + '</div></div>';
+          }).join("") + '</div></div>';
+        bindMobileMenu();
+      }
+
+      function renderVault() {
+        const q = state.query.toLowerCase();
+        const rows = state.vault.filter(function (v) { return !q || (v.key + " " + v.category).toLowerCase().includes(q); });
+        sheet.innerHTML =
+          sheetHeader("Northwind Labs Vault", '<span class="count-pill">' + state.vault.length + '</span>', '<button type="button" class="btn-primary" id="addSecretBtn">+ Add secret</button>') +
+          '<div class="sheet-body">' +
+            '<div class="notice-bar"><span>Isolated tenant vault only. Platform Vault and other tenant vaults are hidden. Raw secrets never return to the browser after save.</span>' + pill("Write-only", "Configured") + '</div>' +
+            '<div>' + rows.map(function (v) {
+              return '<div class="list-row"><div class="row-left"><div><div class="row-primary mono">' + esc(v.key) + '</div><div class="row-secondary">' + esc(v.category) + ' · Updated <span class="tabular">' + esc(v.updated) + '</span> UTC · <span class="mono">••••••••</span></div></div></div><div class="row-right">' + pill(v.status) + '<button type="button" class="btn-secondary btn-sm" data-rot="' + v.id + '">Rotate</button><button type="button" class="btn-danger-ghost" data-del="' + v.id + '">Delete</button></div></div>';
+            }).join("") + '</div>' +
+          '</div>';
+        document.getElementById("addSecretBtn").addEventListener("click", openAddSecretModal);
+        sheet.querySelectorAll("[data-rot]").forEach(function (btn) { btn.addEventListener("click", function () { openRotateModal(btn.getAttribute("data-rot")); }); });
+        sheet.querySelectorAll("[data-del]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const victim = state.vault.find(function (x) { return x.id === btn.getAttribute("data-del"); });
+            if (!victim) return;
+            state.vault = state.vault.filter(function (x) { return x.id !== victim.id; });
+            if (victim.providerId) {
+              const prov = state.methods.find(function (m) { return m.id === victim.providerId; });
+              if (prov) { prov.configured = false; prov.enabled = false; prov.clientId = ""; }
+              state.vault = state.vault.filter(function (x) { return x.providerId !== victim.providerId; });
+            }
+            showToast(victim.key + " deleted.");
+            render();
+          });
+        });
+        bindMobileMenu();
+      }
+
+      function renderAudit() {
+        sheet.innerHTML =
+          sheetHeader("Audit Log", '<span class="count-pill">' + state.audit.length + '</span>', '') +
+          '<div class="sheet-body"><div>' +
+          state.audit.map(function (a) {
+            return '<div class="list-row"><div class="row-left"><div><div class="row-primary mono">' + esc(a.action) + '</div><div class="row-secondary">' + esc(a.actor) + ' · ' + esc(a.target) + ' · <span class="tabular">' + esc(a.ts) + '</span> UTC</div></div></div><div class="row-right">' + pill(a.outcome) + '</div></div>';
+          }).join("") + '</div></div>';
+        bindMobileMenu();
+      }
+
+      function renderAlerts() {
+        sheet.innerHTML =
+          sheetHeader("Alerts", '<span class="count-pill">' + unreadAlerts() + '</span>', '<button type="button" class="btn-secondary" id="ackAllBtn">Mark all read</button>') +
+          '<div class="sheet-body"><div>' +
+          state.alerts.map(function (a) {
+            return '<div class="list-row"><div class="row-left"><div><div class="row-primary">' + esc(a.title) + '</div><div class="row-secondary">' + esc(a.detail) + ' · <span class="tabular">' + esc(a.ts) + '</span> UTC</div></div></div><div class="row-right">' + pill(a.severity) + '<button type="button" class="btn-secondary btn-sm" data-ack="' + a.id + '">' + (a.unread ? "Acknowledge" : "Resolved") + '</button></div></div>';
+          }).join("") + '</div></div>';
+        document.getElementById("ackAllBtn").addEventListener("click", function () { state.alerts.forEach(function (a) { a.unread = false; }); render(); });
+        sheet.querySelectorAll("[data-ack]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const a = state.alerts.find(function (x) { return x.id === btn.getAttribute("data-ack"); });
+            if (a) a.unread = false;
+            render();
+          });
+        });
+        bindMobileMenu();
+      }
+
+      function renderSettings() {
+        sheet.innerHTML =
+          sheetHeader("Settings", '', '') +
+          '<div class="sheet-body"><div>' +
+            '<div class="kv-row"><span class="kv-key">Workspace name</span><span class="kv-val">Northwind Labs</span></div>' +
+            '<div class="kv-row"><span class="kv-key">Tenant slug</span><span class="kv-val mono">northwind</span></div>' +
+            '<div class="kv-row"><span class="kv-key">Owner</span><span class="kv-val">marcus.vance@northwind.io</span></div>' +
+            '<div class="kv-row"><span class="kv-key">Registration policy</span><span class="kv-val">Invite only (set by platform)</span></div>' +
+            '<div class="kv-row"><span class="kv-key">Vault isolation</span><span class="kv-val mono">northwind-vault</span></div>' +
+          '</div></div>';
+        bindMobileMenu();
+      }
+
+      function closeModal() { modalMount.classList.add("hidden"); modalMount.innerHTML = ""; }
+
+      function upsertVault(key, category, providerId) {
+        const ex = state.vault.find(function (x) { return x.key === key; });
+        if (ex) { ex.updated = "2027-01-02 12:14"; ex.status = "Rotated"; if (providerId) ex.providerId = providerId; }
+        else { state.vault.unshift({ id: "v_" + Date.now() + "_" + Math.floor(Math.random() * 999), key: key, category: category, updated: "2027-01-02 12:14", status: "Active", providerId: providerId || "" }); }
+      }
+
+      function openInviteModal() {
+        modalMount.classList.remove("hidden");
+        modalMount.innerHTML =
+          '<div class="modal-backdrop" id="backdrop"><div class="modal-dialog" role="dialog" aria-modal="true">' +
+            '<div class="modal-head"><h2 class="modal-title">Invite member</h2><button type="button" class="btn-secondary btn-sm" id="closeBtn">Close</button></div>' +
+            '<form id="invForm"><div class="modal-body">' +
+              '<div><label class="field-label" for="invEmail">Email address</label><input id="invEmail" class="field-input" type="email" required placeholder="teammate@northwind.io" /></div>' +
+              '<div><label class="field-label" for="invRole">Role</label><select id="invRole" class="field-select"><option value="Member">Member</option><option value="Admin">Admin</option></select></div>' +
+              '<div class="secret-note">The recipient activates their account with a passkey.</div>' +
+            '</div><div class="modal-foot"><span></span><div class="modal-foot-right"><button type="button" class="btn-secondary" id="cancelBtn">Cancel</button><button type="submit" class="btn-primary">Send invite</button></div></div></form>' +
+          '</div></div>';
+        document.getElementById("closeBtn").addEventListener("click", closeModal);
+        document.getElementById("cancelBtn").addEventListener("click", closeModal);
+        document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") closeModal(); });
+        document.getElementById("invForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          const email = document.getElementById("invEmail").value.trim();
+          const role = document.getElementById("invRole").value;
+          state.members.unshift({ id: "m_" + Date.now(), name: email.split("@")[0], email: email, role: role, factor: "Invite pending", status: "Pending" });
+          closeModal(); state.view = "members"; showToast("Invitation sent to " + email + "."); render();
+        });
+      }
+
+      function openProviderModal(id) {
+        const m = state.methods.find(function (x) { return x.id === id; });
+        if (!m) return;
+        modalMount.classList.remove("hidden");
+        modalMount.innerHTML =
+          '<div class="modal-backdrop" id="backdrop"><div class="modal-dialog" role="dialog" aria-modal="true">' +
+            '<div class="modal-head"><h2 class="modal-title">Configure ' + esc(m.name) + '</h2><button type="button" class="btn-secondary btn-sm" id="closeBtn">Close</button></div>' +
+            '<form id="provForm" novalidate><div class="modal-body">' +
+              '<div style="font-size:13px;color:var(--ink-sub)">Create an OAuth client in Google Cloud Console and enter your tenant credentials below.</div>' +
+              '<div><label class="field-label" for="pRedir">Authorized Redirect URI</label><div class="copy-row"><input id="pRedir" class="field-input mono" readonly value="' + esc(m.redirectUri) + '" /><button type="button" class="btn-secondary" id="copyUriBtn">Copy</button></div></div>' +
+              '<div><label class="field-label" for="pCid">Client ID</label><input id="pCid" class="field-input mono" value="' + esc(m.clientId) + '" placeholder="Paste Google Client ID" /></div>' +
+              '<div><div class="field-label-bar"><label class="field-label" for="pCsec">Client Secret</label>' + (m.configured ? pill("Configured (write-only)", "Active") : '') + '</div><input id="pCsec" class="field-input mono" type="password" autocomplete="new-password" placeholder="' + (m.configured ? "Enter new secret to rotate" : "Paste Google Client Secret") + '" /></div>' +
+              '<div><label class="field-label" for="pScope">Requested Scopes</label><input id="pScope" class="field-input mono" readonly value="' + esc(m.scopes) + '" style="background:var(--stone-bg);color:var(--ink-sub)" /></div>' +
+              '<div class="secret-note">Stored write-only in <span class="mono">Northwind Labs Vault</span>. Secrets never return to the browser after save.</div>' +
+              '<div id="pErr" style="font-size:13px;color:var(--danger-fg);display:none" role="alert"></div>' +
+            '</div><div class="modal-foot">' +
+              (m.configured ? '<button type="button" class="btn-danger-ghost" id="remBtn">Remove credentials</button>' : '<span></span>') +
+              '<div class="modal-foot-right"><button type="button" class="btn-secondary" id="cancelBtn">Cancel</button><button type="submit" class="btn-primary">Save &amp; enable</button></div>' +
+            '</div></form>' +
+          '</div></div>';
+        document.getElementById("closeBtn").addEventListener("click", closeModal);
+        document.getElementById("cancelBtn").addEventListener("click", closeModal);
+        document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") closeModal(); });
+        document.getElementById("copyUriBtn").addEventListener("click", function () { copyText("redirect URI", m.redirectUri); });
+        const rem = document.getElementById("remBtn");
+        if (rem) rem.addEventListener("click", function () { m.configured = false; m.enabled = false; m.clientId = ""; state.vault = state.vault.filter(function (v) { return v.providerId !== m.id; }); closeModal(); showToast(m.name + " credentials removed."); render(); });
+        document.getElementById("provForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          const cid = document.getElementById("pCid").value.trim();
+          const secEl = document.getElementById("pCsec");
+          const sec = secEl.value.trim();
+          const err = document.getElementById("pErr");
+          if (!cid) { err.textContent = "Enter a Client ID."; err.style.display = "block"; return; }
+          if (!m.configured && !sec) { err.textContent = "Enter a Client Secret."; err.style.display = "block"; return; }
+          secEl.value = ""; m.clientId = cid; m.configured = true; m.enabled = true;
+          const pKey = m.id.toUpperCase();
+          upsertVault("SOCIAL_" + pKey + "_CLIENT_ID", "Social OAuth", m.id);
+          upsertVault("SOCIAL_" + pKey + "_CLIENT_SECRET", "Social OAuth", m.id);
+          closeModal(); showToast(m.name + " saved to Northwind Labs Vault."); render();
+        });
+      }
+
+      function openAddSecretModal() {
+        modalMount.classList.remove("hidden");
+        modalMount.innerHTML =
+          '<div class="modal-backdrop" id="backdrop"><div class="modal-dialog" role="dialog" aria-modal="true">' +
+            '<div class="modal-head"><h2 class="modal-title">Add tenant secret</h2><button type="button" class="btn-secondary btn-sm" id="closeBtn">Close</button></div>' +
+            '<form id="secForm" novalidate><div class="modal-body">' +
+              '<div><label class="field-label" for="sKey">Key name</label><input id="sKey" class="field-input mono" placeholder="TENANT_API_KEY" /></div>' +
+              '<div><label class="field-label" for="sCat">Category</label><select id="sCat" class="field-select"><option>Webhook</option><option>API Key</option><option>Email</option><option>Social OAuth</option></select></div>' +
+              '<div><label class="field-label" for="sVal">Secret value</label><input id="sVal" class="field-input mono" type="password" autocomplete="new-password" placeholder="Paste write-only secret" /></div>' +
+              '<div class="secret-note">Stored write-only inside <span class="mono">Northwind Labs Vault</span>.</div>' +
+              '<div id="sErr" style="font-size:13px;color:var(--danger-fg);display:none" role="alert"></div>' +
+            '</div><div class="modal-foot"><span></span><div class="modal-foot-right"><button type="button" class="btn-secondary" id="cancelBtn">Cancel</button><button type="submit" class="btn-primary">Save secret</button></div></div></form>' +
+          '</div></div>';
+        document.getElementById("closeBtn").addEventListener("click", closeModal);
+        document.getElementById("cancelBtn").addEventListener("click", closeModal);
+        document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") closeModal(); });
+        document.getElementById("secForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          const key = document.getElementById("sKey").value.trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
+          const cat = document.getElementById("sCat").value;
+          const valEl = document.getElementById("sVal");
+          const err = document.getElementById("sErr");
+          if (!key || !valEl.value.trim()) { err.textContent = "Enter both key name and secret value."; err.style.display = "block"; return; }
+          valEl.value = ""; upsertVault(key, cat, ""); closeModal(); showToast(key + " saved write-only."); render();
+        });
+      }
+
+      function openRotateModal(id) {
+        const item = state.vault.find(function (x) { return x.id === id; });
+        if (!item) return;
+        modalMount.classList.remove("hidden");
+        modalMount.innerHTML =
+          '<div class="modal-backdrop" id="backdrop"><div class="modal-dialog" role="dialog" aria-modal="true">' +
+            '<div class="modal-head"><h2 class="modal-title">Rotate ' + esc(item.key) + '</h2><button type="button" class="btn-secondary btn-sm" id="closeBtn">Close</button></div>' +
+            '<form id="rotForm" novalidate><div class="modal-body">' +
+              '<div><label class="field-label" for="rVal">Replacement secret value</label><input id="rVal" class="field-input mono" type="password" autocomplete="new-password" placeholder="Enter new write-only secret" /></div>' +
+              '<div id="rErr" style="font-size:13px;color:var(--danger-fg);display:none" role="alert"></div>' +
+            '</div><div class="modal-foot"><span></span><div class="modal-foot-right"><button type="button" class="btn-secondary" id="cancelBtn">Cancel</button><button type="submit" class="btn-primary">Rotate secret</button></div></div></form>' +
+          '</div></div>';
+        document.getElementById("closeBtn").addEventListener("click", closeModal);
+        document.getElementById("cancelBtn").addEventListener("click", closeModal);
+        document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") closeModal(); });
+        document.getElementById("rotForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          const valEl = document.getElementById("rVal");
+          const err = document.getElementById("rErr");
+          if (!valEl.value.trim()) { err.textContent = "Enter a new secret value."; err.style.display = "block"; return; }
+          valEl.value = ""; item.updated = "2027-01-02 12:14"; item.status = "Rotated"; closeModal(); showToast(item.key + " rotated."); render();
+        });
+      }
+
+      function render() {
+        renderNav();
+        if (state.view === "overview") renderOverview();
+        else if (state.view === "members") renderMembers();
+        else if (state.view === "methods") renderMethods();
+        else if (state.view === "applications") renderApplications();
+        else if (state.view === "rules") renderRules();
+        else if (state.view === "vault") renderVault();
+        else if (state.view === "audit") renderAudit();
+        else if (state.view === "alerts") renderAlerts();
+        else if (state.view === "settings") renderSettings();
+      }
+
+      document.getElementById("searchToggleBtn").addEventListener("click", function () { document.getElementById("searchBox").classList.toggle("hidden"); });
+      document.getElementById("globalSearch").addEventListener("input", function (e) { state.query = e.target.value; render(); });
+      document.getElementById("bellBtn").addEventListener("click", function () { state.view = "alerts"; render(); });
+      document.getElementById("switcherBtn").addEventListener("click", function () {
+        const menu = document.getElementById("switcherMenu");
+        const open = menu.classList.toggle("hidden");
+        document.getElementById("switcherBtn").setAttribute("aria-expanded", String(!open));
+      });
+      document.getElementById("signOutBtn").addEventListener("click", function () { showToast("Signed out of Tenant Portal (prototype)."); });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

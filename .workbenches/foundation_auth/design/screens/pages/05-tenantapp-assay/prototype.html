@@ -1,0 +1,1485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Assay Finance — Tenant App Prototype (Assay Queue Precision)</title>
+  <style>
+    :root {
+      --canvas: #F4F6F9;
+      --surface: #FFFFFF;
+      --surface-subtle: #F3F4F6;
+      --surface-hover: #F8FAFC;
+      --border: #E5E7EB;
+      --border-soft: #EEF0F3;
+      --ink: #111827;
+      --ink-2: #374151;
+      --ink-3: #4B5563;
+      --ink-4: #525B6B;
+      --cobalt: #2563EB;
+      --cobalt-hover: #1D4ED8;
+      --cobalt-soft: #DBEAFE;
+      --mint: #86EFAC;
+      --mint-strong: #15803D;
+      --mint-bg: #ECFDF5;
+      --slate-seg: #CBD5E1;
+      --amber: #F59E0B;
+      --amber-bg: #FFFBEB;
+      --amber-fg: #92400E;
+      --amber-border: #FDE68A;
+      --danger-fg: #B91C1C;
+      --danger-bg: #FEF2F2;
+      --radius-sm: 8px;
+      --radius-md: 10px;
+      --radius-lg: 16px;
+      --radius-pill: 9999px;
+      --font-sans: "Inter", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    ::selection { background: var(--cobalt-soft); color: var(--ink); }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select { font-family: inherit; font-size: inherit; }
+    input { caret-color: var(--cobalt); }
+    :focus-visible { outline: 2px solid var(--cobalt); outline-offset: 2px; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: var(--font-mono); font-size: 12px; }
+    .hidden { display: none !important; }
+
+    /* Prototype mode bar (slim top strip) */
+    .mode-bar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+    }
+
+    .mode-bar-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .mode-label { font-weight: 600; color: var(--ink-3); padding-right: 4px; }
+
+    .mode-pill {
+      height: 28px;
+      padding: 0 11px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-pill);
+      background: var(--surface-subtle);
+      color: var(--ink-2);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .mode-pill:hover { color: var(--ink); }
+    .mode-pill[aria-pressed="true"] { background: var(--ink); color: #FFFFFF; }
+
+    .sb-state-group {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-subtle);
+      gap: 2px;
+    }
+
+    .sb-state-btn {
+      height: 24px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: var(--radius-pill);
+      background: transparent;
+      color: var(--ink-3);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .sb-state-btn[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(17, 24, 39, 0.08); }
+
+    /* App Shell with collapsible left rail (68px closed default, 224px open) */
+    .app-shell {
+      display: grid;
+      grid-template-columns: 68px minmax(0, 1fr);
+      min-height: calc(100vh - 45px);
+      transition: grid-template-columns 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .app-shell.sidebar-open {
+      grid-template-columns: 224px minmax(0, 1fr);
+    }
+
+    /* Sidebar */
+    .sidebar {
+      position: relative;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 14px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 25;
+      min-width: 0;
+    }
+
+    .app-shell.sidebar-open .sidebar { padding: 14px 12px; }
+
+    .sb-header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 2px 0 10px;
+      position: relative;
+    }
+
+    .app-shell.sidebar-open .sb-header { justify-content: flex-start; padding-left: 4px; }
+
+    .brand-orb {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: #0F172A;
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-wordmark {
+      display: none;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .app-shell.sidebar-open .brand-wordmark { display: block; }
+
+    .rail-toggle {
+      position: absolute;
+      right: -19px;
+      top: 12px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-3);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 30;
+      box-shadow: 0 2px 6px rgba(17, 24, 39, 0.08);
+    }
+
+    .app-shell.sidebar-open .rail-toggle { right: -23px; }
+    .rail-toggle:hover { color: var(--ink); border-color: #CBD5E1; }
+
+    .sb-section-label {
+      display: none;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-4);
+      padding: 8px 10px 2px;
+    }
+
+    .app-shell.sidebar-open .sb-section-label { display: block; }
+
+    .sb-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .sb-spacer { flex: 1; }
+
+    .rail-btn {
+      position: relative;
+      width: 100%;
+      padding: 8px 4px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--ink-3);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+
+    .rail-btn-label {
+      font-size: 10.5px;
+      font-weight: 500;
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 56px;
+    }
+
+    .app-shell.sidebar-open .rail-btn {
+      flex-direction: row;
+      justify-content: flex-start;
+      padding: 9px 11px;
+      gap: 10px;
+    }
+
+    .app-shell.sidebar-open .rail-btn-label {
+      font-size: 13.5px;
+      max-width: none;
+    }
+
+    .rail-btn:hover { background: var(--surface-subtle); color: var(--ink); }
+
+    .rail-btn[aria-current="page"] {
+      background: var(--ink);
+      color: #FFFFFF;
+    }
+
+    .rail-badge {
+      position: absolute;
+      top: 4px;
+      right: 7px;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      border-radius: var(--radius-pill);
+      background: #E5E7EB;
+      color: var(--ink);
+      font-size: 10px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .app-shell.sidebar-open .rail-badge {
+      position: static;
+      margin-left: auto;
+      min-width: 20px;
+      height: 20px;
+      font-size: 11px;
+    }
+
+    .rail-btn[aria-current="page"] .rail-badge {
+      background: rgba(255, 255, 255, 0.22);
+      color: #FFFFFF;
+    }
+
+    /* Main workspace */
+    .main-col {
+      padding: 20px 26px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-width: 0;
+      max-width: 1460px;
+      width: 100%;
+    }
+
+    .top-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .page-title {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .page-sub {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: var(--ink-4);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill-btn {
+      height: 36px;
+      padding: 0 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .pill-btn:hover { background: var(--surface-hover); border-color: #CBD5E1; }
+
+    .search-pill {
+      height: 36px;
+      padding: 0 8px 0 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 240px;
+    }
+
+    .search-pill input {
+      border: 0;
+      background: transparent;
+      width: 100%;
+      color: var(--ink);
+      font-size: 13px;
+      outline: none;
+    }
+
+    .kbd-chip {
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      background: var(--surface-subtle);
+      color: var(--ink-3);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .circle-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #1E293B;
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Rounded cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: 1.9fr 1fr;
+      gap: 14px;
+    }
+
+    .summary-card {
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .sum-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12.5px;
+      color: var(--ink-4);
+      flex-wrap: wrap;
+    }
+
+    .sum-metric-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .big-num {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .muted-amt { font-size: 14px; color: var(--ink-4); font-variant-numeric: tabular-nums; }
+
+    /* Segmented 48-block bar */
+    .seg-bar {
+      display: grid;
+      grid-template-columns: repeat(48, minmax(0, 1fr));
+      gap: 3px;
+      height: 22px;
+    }
+
+    .seg-block { border-radius: 3px; }
+    .seg-approved { background: var(--mint); }
+    .seg-held { background: var(--slate-seg); }
+    .seg-issue { background: var(--amber); }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+    .leg-sq { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+
+    /* Mini discount timeline */
+    .mini-timeline {
+      margin-top: auto;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      position: relative;
+      padding-top: 20px;
+    }
+
+    .mini-timeline::before {
+      content: "";
+      position: absolute;
+      left: 6px;
+      right: 6px;
+      top: 28px;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .tl-point { position: relative; font-size: 11px; color: var(--ink-4); }
+    .tl-amt { position: absolute; top: -22px; left: 0; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .tl-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mint-strong); margin: 4px 0 6px; position: relative; z-index: 2; }
+    .tl-dot.neutral { background: #CBD5E1; }
+
+    /* Queue table card */
+    .table-toolbar {
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--border-soft);
+      flex-wrap: wrap;
+    }
+
+    .filter-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+    .filter-chip {
+      height: 32px;
+      padding: 0 13px;
+      border: 0;
+      border-radius: var(--radius-pill);
+      background: var(--surface-subtle);
+      color: var(--ink-2);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .filter-chip[aria-pressed="true"] { background: var(--ink); color: #FFFFFF; }
+    .filter-count { opacity: 0.78; font-size: 12px; }
+
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 780px; }
+
+    th {
+      padding: 10px 16px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      color: var(--ink-4);
+      border-bottom: 1px solid var(--border-soft);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 12px 16px;
+      font-size: 13px;
+      color: var(--ink);
+      border-bottom: 1px solid var(--border-soft);
+      vertical-align: middle;
+    }
+
+    .group-row td {
+      background: #FAFBFD;
+      padding: 8px 16px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-3);
+    }
+
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:not(.group-row):hover td { background: var(--surface-hover); }
+
+    .inv-chk {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--cobalt);
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .v-name { font-weight: 600; color: var(--ink); }
+    .v-sub { font-size: 11.5px; color: var(--ink-4); margin-top: 1px; }
+
+    .dots-3 { display: inline-flex; align-items: center; gap: 5px; }
+    .mdot { width: 7px; height: 7px; border-radius: 50%; background: var(--mint-strong); }
+    .mdot.miss { background: transparent; border: 1.5px solid #94A3B8; }
+
+    .conf-wrap { display: inline-flex; align-items: center; gap: 8px; }
+    .conf-track { width: 64px; height: 5px; border-radius: 9999px; background: var(--surface-subtle); overflow: hidden; }
+    .conf-fill { height: 100%; border-radius: 9999px; }
+
+    .warn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      background: var(--amber-bg);
+      border: 1px solid var(--amber-border);
+      color: var(--amber-fg);
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .ok-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      background: var(--mint-bg);
+      color: var(--mint-strong);
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .due-chip {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: var(--radius-pill);
+      background: var(--amber-bg);
+      color: var(--amber-fg);
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+
+    /* Sticky bottom bulk action bar */
+    .bulk-bar {
+      position: sticky;
+      bottom: 14px;
+      padding: 14px 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    .bulk-left { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .bulk-total { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .bulk-meta { font-size: 12.5px; color: var(--ink-4); }
+
+    .bulk-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .btn-cobalt {
+      height: 38px;
+      padding: 0 16px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--cobalt);
+      color: #FFFFFF;
+      font-size: 13.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-cobalt:hover { background: var(--cobalt-hover); }
+    .btn-cobalt:disabled { background: #94A3B8; cursor: not-allowed; }
+
+    .btn-hold {
+      height: 38px;
+      padding: 0 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .key-tag {
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.22);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+    }
+
+    .btn-hold .key-tag { background: var(--surface-subtle); color: var(--ink-3); }
+
+    /* Skyline Glass Redirect stage (tenantapp-one default) */
+    .sky-stage {
+      position: relative;
+      min-height: calc(100vh - 45px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 64px 20px 54px;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse 90% 55% at 50% 8%, rgba(255, 255, 255, 0.34), transparent 62%),
+        radial-gradient(ellipse 70% 42% at 15% 78%, rgba(255, 255, 255, 0.72), transparent 68%),
+        radial-gradient(ellipse 75% 44% at 88% 82%, rgba(255, 255, 255, 0.68), transparent 65%),
+        linear-gradient(180deg, #8ECDF2 0%, #BCE2F9 44%, #E5F3FD 76%, #F4F9FE 100%);
+    }
+
+    .sky-bg-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .sky-brand {
+      position: absolute;
+      top: 22px;
+      left: 26px;
+      z-index: 5;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: #111827;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .sky-brand-sq {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: linear-gradient(180deg, #272B36 0%, #14171F 100%);
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 14px rgba(20, 23, 31, 0.2);
+    }
+
+    .sky-card {
+      position: relative;
+      z-index: 4;
+      width: min(404px, 100%);
+      border-radius: 26px;
+      padding: 36px 32px 28px;
+      text-align: center;
+      background: linear-gradient(180deg, rgba(214, 241, 252, 0.92) 0%, rgba(239, 249, 254, 0.96) 24%, #FFFFFF 38%, #FFFFFF 100%);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 28px 64px rgba(28, 92, 140, 0.16), 0 4px 14px rgba(28, 92, 140, 0.06);
+    }
+
+    .sky-icon-tile {
+      width: 52px;
+      height: 52px;
+      margin: 0 auto 20px;
+      border-radius: 14px;
+      background: #FFFFFF;
+      color: #14171F;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(226, 232, 240, 0.8);
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    .sky-title {
+      margin: 0 0 8px;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: #111827;
+    }
+
+    .sky-sub {
+      margin: 0 auto 18px;
+      max-width: 31ch;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: #4B5563;
+    }
+
+    .sky-tenant-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 12px;
+      border-radius: 9999px;
+      background: #F1F5F9;
+      border: 1px solid #E2E8F0;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 500;
+      margin-bottom: 18px;
+    }
+
+    .sky-cta {
+      width: 100%;
+      height: 46px;
+      padding: 0 18px;
+      border: 0;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #272B36 0%, #14171F 100%);
+      color: #FFFFFF;
+      font-size: 14px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      box-shadow: 0 10px 22px rgba(20, 23, 31, 0.22);
+      transition: transform 120ms ease, box-shadow 120ms ease;
+    }
+
+    .sky-cta:hover { transform: translateY(-1px); box-shadow: 0 14px 26px rgba(20, 23, 31, 0.28); }
+
+    .sky-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 22px 0 14px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #4B5563;
+    }
+
+    .sky-divider::before,
+    .sky-divider::after {
+      content: "";
+      flex: 1;
+      border-bottom: 1px dotted #CBD5E1;
+    }
+
+    .sky-caps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .sky-cap {
+      padding: 8px 6px;
+      border-radius: 10px;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      color: #334155;
+      font-size: 11px;
+      font-weight: 500;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Sign-In Entry pages (tenantapp-two embedded tabs) */
+    .auth-stage {
+      min-height: calc(100vh - 45px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 18px;
+    }
+
+    .auth-card {
+      width: min(440px, 100%);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      text-align: center;
+    }
+
+    .auth-wide-card {
+      width: min(860px, 100%);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 28px;
+      align-items: center;
+    }
+
+    .embed-tabs {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 10px;
+      background: var(--surface-subtle);
+      gap: 3px;
+      flex-wrap: wrap;
+    }
+
+    .embed-tab {
+      height: 30px;
+      padding: 0 11px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--ink-3);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .embed-tab[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(17, 24, 39, 0.08); }
+
+    .sim-popup {
+      background: var(--surface);
+      border: 1px solid #CBD5E1;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.14);
+    }
+
+    .sim-iframe {
+      background: var(--surface);
+      border: 1.5px dashed #94A3B8;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .sim-bar {
+      background: var(--surface-subtle);
+      padding: 7px 12px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-3);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .field-input {
+      width: 100%;
+      height: 38px;
+      padding: 0 12px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--surface);
+      color: var(--ink);
+    }
+
+    .btn-dark {
+      height: 40px;
+      width: 100%;
+      padding: 0 14px;
+      border: 0;
+      border-radius: 9px;
+      background: #0F172A;
+      color: #FFFFFF;
+      font-size: 13.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(15, 23, 42, 0.34);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-dialog {
+      width: min(460px, 100%);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: 0 16px 40px rgba(15, 23, 42, 0.16);
+    }
+
+    .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--border-soft); display: flex; justify-content: space-between; align-items: center; }
+    .modal-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+    .modal-foot { padding: 12px 20px; border-top: 1px solid var(--border-soft); display: flex; justify-content: flex-end; gap: 8px; }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 84px;
+      background: var(--ink);
+      color: #FFFFFF;
+      padding: 10px 14px;
+      border-radius: 9px;
+      font-size: 13px;
+      z-index: 80;
+    }
+
+    @media (max-width: 1024px) {
+      .summary-grid { grid-template-columns: 1fr; }
+      .auth-wide-card { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="mode-bar" role="region" aria-label="Prototype mode switcher">
+    <div class="mode-bar-left">
+      <span class="mode-label">Prototype mode</span>
+      <button type="button" class="mode-pill" data-mode="redirect" aria-pressed="true">Sign-In: Redirect (tenantapp-one)</button>
+      <button type="button" class="mode-pill" data-mode="workspace" aria-pressed="false">Workspace</button>
+      <button type="button" class="mode-pill" data-mode="admin" aria-pressed="false">Local Admin &amp; Vault</button>
+      <button type="button" class="mode-pill" data-mode="embedded" aria-pressed="false">Sign-In: Embedded Tabs (tenantapp-two)</button>
+    </div>
+    <div class="sb-state-group" id="sbToggleGroup" role="group" aria-label="Sidebar state">
+      <button type="button" class="sb-state-btn" id="sbClosedBtn" aria-pressed="true">Sidebar: Closed</button>
+      <button type="button" class="sb-state-btn" id="sbOpenBtn" aria-pressed="false">Sidebar: Open</button>
+    </div>
+  </div>
+
+  <div id="root"></div>
+  <div id="modalMount" class="hidden"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const state = {
+        mode: "redirect",
+        sidebarOpen: false,
+        railSection: "queue",
+        queueFilter: "needs",
+        embedTab: "inline",
+        query: "",
+        invoices: [
+          { id: "i1", group: "issue", vendor: "Keystone Steel Supply", code: "KSS-20481 · 7 lines", amount: 39597.00, payBy: "Oct 13", note: "save $791.94 · due Nov 2", dots: [1, 1, 1], conf: 71.2, reason: "Price +2.5%", selected: false },
+          { id: "i2", group: "issue", vendor: "Great Lakes Freight", code: "GLF-90311 · 2 lines", amount: 2640.00, payBy: "Oct 18", note: "", dots: [1, 1, 0], conf: 88.4, reason: "No receipt yet", selected: false },
+          { id: "i3", group: "issue", vendor: "Summit Abrasives", code: "SA-2210 · 4 lines", amount: 3450.00, payBy: "Oct 21", note: "", dots: [1, 1, 1], conf: 64.0, reason: "Possible duplicate", selected: false },
+          { id: "i4", group: "held", vendor: "Buckeye Bearings", code: "BB-30418 · 15 lines", amount: 8905.20, payBy: "Oct 10", dueSoon: "in 2 days", note: "save $178.10 · due Oct 20", dots: [1, 1, 1], conf: 94.1, reason: "Below 95%", selected: false },
+          { id: "i5", group: "held", vendor: "Penn Hydraulics", code: "PH-4471 · 8 lines", amount: 27415.00, payBy: "Oct 15", note: "save $548.30 · due Nov 4", dots: [1, 1, 1], conf: 98.1, reason: "Over $25k", selected: true },
+          { id: "i6", group: "held", vendor: "Ohio Valley Gas", code: "OVG-7710 · 4 lines", amount: 1312.45, payBy: "Oct 25", note: "", dots: [1, 1, 1], conf: 96.8, reason: "New vendor", selected: true },
+          { id: "i7", group: "held", vendor: "Tri-State Welding", code: "TSW-6634 · 11 lines", amount: 12770.00, payBy: "Oct 28", note: "", dots: [1, 1, 1], conf: 97.2, reason: "New vendor", selected: true },
+          { id: "i8", group: "held", vendor: "Allegheny Coatings", code: "ACI-5521 · 9 lines", amount: 31880.00, payBy: "Nov 2", note: "", dots: [1, 1, 1], conf: 99.4, reason: "Over $25k", selected: true }
+        ],
+        roles: [
+          { name: "Controller", perms: "Edit auto-approve rules, approve over $25k, manage app vault", users: 2 },
+          { name: "AP Approver", perms: "Approve matched invoices and place holds", users: 6 },
+          { name: "Vendor Viewer", perms: "Read-only queue and remittance exports", users: 9 }
+        ],
+        vault: [
+          { id: "av1", key: "ERP_LEDGER_API_KEY", cat: "API Key", updated: "2027-01-01 10:15", status: "Active" },
+          { id: "av2", key: "BANK_WEBHOOK_SECRET", cat: "Webhook", updated: "2026-12-22 14:30", status: "Rotated" },
+          { id: "av3", key: "OIDC_CLIENT_SECRET", cat: "Identity", updated: "2026-12-10 09:05", status: "Active" }
+        ]
+      };
+
+      const root = document.getElementById("root");
+      const modalMount = document.getElementById("modalMount");
+      const toastEl = document.getElementById("toast");
+      let toastTimer = null;
+
+      function esc(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+
+      function money(n) {
+        return "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove("hidden");
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toastEl.classList.add("hidden"); }, 2500);
+      }
+
+      function brandOrbSvg(size) {
+        const s = size || 38;
+        const gid = "orbG" + s + "_" + Math.floor(Math.random() * 9000 + 1000);
+        return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 40 40" aria-hidden="true" style="display:block;border-radius:' + (s > 24 ? 11 : 999) + 'px;flex-shrink:0">' +
+          '<defs>' +
+            '<radialGradient id="' + gid + 'a" cx="56%" cy="54%" r="52%"><stop offset="0%" stop-color="#93C5FD"/><stop offset="38%" stop-color="#3B82F6"/><stop offset="72%" stop-color="#1E3A8A"/><stop offset="100%" stop-color="#0B1120"/></radialGradient>' +
+            '<radialGradient id="' + gid + 'b" cx="42%" cy="38%" r="36%"><stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/><stop offset="100%" stop-color="#60A5FA" stop-opacity="0"/></radialGradient>' +
+          '</defs>' +
+          '<rect width="40" height="40" rx="' + (s > 24 ? 11 : 20) + '" fill="#0B1120"/>' +
+          '<circle cx="20" cy="20" r="' + (s > 24 ? 13 : 19) + '" fill="url(#' + gid + 'a)"/>' +
+          '<circle cx="17" cy="16" r="' + (s > 24 ? 7 : 10) + '" fill="url(#' + gid + 'b)"/>' +
+        '</svg>';
+      }
+
+      function avatarPortraitSvg() {
+        return '<svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true" style="display:block;border-radius:50%;border:1px solid #E5E7EB;flex-shrink:0">' +
+          '<rect width="36" height="36" rx="18" fill="#E6ECF2"/>' +
+          '<path d="M11 21c0-6 3-11 7-11s7 5 7 11v7H11v-7z" fill="#334155"/>' +
+          '<path d="M7 36c1.5-6 5.5-9 11-9s9.5 3 11 9H7z" fill="#1E293B"/>' +
+          '<path d="M14 27h8l-4 5-4-5z" fill="#F1F5F9"/>' +
+          '<circle cx="18" cy="17.5" r="5.5" fill="#EAC3A7"/>' +
+          '<path d="M12.3 17c.3-3.6 2.8-5.8 5.9-5.8 2.8 0 5.1 1.9 5.5 5-1.9-1.2-3.8-1.8-6-1.8-2 0-3.8.9-5.4 2.6z" fill="#2A2421"/>' +
+          '<circle cx="16.1" cy="17.6" r="0.7" fill="#1E293B"/>' +
+          '<circle cx="19.9" cy="17.6" r="0.7" fill="#1E293B"/>' +
+          '<path d="M16.5 20.1c.9.7 2.1.7 3 0" fill="none" stroke="#9A6B54" stroke-width="0.9" stroke-linecap="round"/>' +
+        '</svg>';
+      }
+
+      const VENDOR_EMBLEMS = {
+        i1: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><polygon points="5,4 19,4 16,20 8,20" fill="#1E293B"/><rect x="10.2" y="8" width="3.6" height="8" rx="1" fill="#FFFFFF"/></svg>',
+        i2: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="#334155" stroke-width="1.6"/><path d="M5 13c2-2 4-2 6 0s4 2 6 0 2-1 2.5-.5M6 16.5c1.8-1.5 3.6-1.5 5.4 0s3.6 1.5 5.4 0" fill="none" stroke="#0F766E" stroke-width="1.6" stroke-linecap="round"/></svg>',
+        i3: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19l6-11 4 6 3-4 5 9H3z" fill="#C2410C"/><path d="M9 8l2.2 3.4L8.2 12.8 7 11.4z" fill="#FFEDD5"/></svg>',
+        i4: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#334155" stroke-width="1.8"/><circle cx="12" cy="12" r="4" fill="none" stroke="#334155" stroke-width="1.6"/><circle cx="12" cy="5.5" r="1.2" fill="#334155"/><circle cx="12" cy="18.5" r="1.2" fill="#334155"/><circle cx="5.5" cy="12" r="1.2" fill="#334155"/><circle cx="18.5" cy="12" r="1.2" fill="#334155"/></svg>',
+        i5: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2.5 20,7.2 20,16.8 12,21.5 4,16.8 4,7.2" fill="none" stroke="#0F766E" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="#0F766E"/></svg>',
+        i6: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 5.2 6 10.5a6 6 0 11-12 0C6 8.2 12 3 12 3z" fill="#15803D"/><path d="M12 10s3 2.5 3 5a3 3 0 11-6 0c0-2.5 3-5 3-5z" fill="#DCFCE7"/></svg>',
+        i7: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,4 19,17 5,17" fill="none" stroke="#334155" stroke-width="1.7"/><polygon points="12,9 15.5,15.5 8.5,15.5" fill="none" stroke="#334155" stroke-width="1.5"/></svg>',
+        i8: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l8-5 8 5-8 5-8-5z" fill="#7E22CE" opacity="0.85"/><path d="M4 14l8 5 8-5" fill="none" stroke="#7E22CE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+      };
+
+      function warnTriSvg() {
+        return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3L2.5 19.5h19L12 3z"/><path d="M12 9.5v4M12 16.5h.01"/></svg>';
+      }
+
+      function passkeySvg() {
+        return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 00-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 01.34-2"/><path d="M9 6.8a6 6 0 019 5.2v2"/></svg>';
+      }
+
+      function sidebarHtml(activeId) {
+        const itemsTop = [
+          { id: "overview", label: "Close", icon: '<path d="M12 20a8 8 0 118-8"/><path d="M12 12l4-4"/><path d="M4 20h16"/>' },
+          { id: "queue", label: "Queue", icon: '<path d="M4 7a2 2 0 012-2h12a2 2 0 012 2v10a2 2 0 01-2 2H6a2 2 0 01-2-2V7z"/><path d="M4 13h5l1.5 2h3L15 13h5"/>' },
+          { id: "issues", label: "Issues", badge: "3", icon: '<path d="M12 3.5L2.5 19.5h19L12 3.5z"/><path d="M12 9.5v4M12 16.5h.01"/>' },
+          { id: "audit", label: "Audit", icon: '<path d="M3.5 12a8.5 8.5 0 102.5-6L3.5 8.5"/><path d="M3.5 4v4.5H8"/><path d="M12 8v4l2.8 1.8"/>' },
+          { id: "value", label: "Value", icon: '<path d="M3.5 17l5.5-5.5 4 4L20.5 8"/><path d="M15 8h5.5v5.5"/>' },
+          { id: "admin", label: "Admin", icon: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>' },
+          { id: "vault", label: "Vault", icon: '<circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3M15 12v2"/>' }
+        ];
+        const itemsBot = [
+          { id: "settings", label: "Settings", icon: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>' },
+          { id: "help", label: "Help", icon: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.7 2.7 0 015.2 1c0 1.8-2.7 2.6-2.7 2.6M12 16.8h.01"/>' }
+        ];
+        const renderItem = function (it) {
+          return '<button type="button" class="rail-btn" data-rail="' + it.id + '" aria-current="' + (activeId === it.id ? "page" : "false") + '" title="' + esc(it.label) + '">' +
+            '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + it.icon + '</svg>' +
+            '<span class="rail-btn-label">' + esc(it.label) + '</span>' +
+            (it.badge ? '<span class="rail-badge">' + it.badge + '</span>' : '') +
+          '</button>';
+        };
+        return '<aside class="sidebar" aria-label="Application navigation">' +
+          '<div class="sb-header">' +
+            brandOrbSvg(38) +
+            '<span class="brand-wordmark">Assay Finance</span>' +
+            '<button type="button" class="rail-toggle" id="railToggleBtn" aria-label="' + (state.sidebarOpen ? "Collapse sidebar" : "Expand sidebar") + '">' +
+              '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="' + (state.sidebarOpen ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6") + '"/></svg>' +
+            '</button>' +
+          '</div>' +
+          '<div class="sb-section-label">Operations</div>' +
+          '<nav class="sb-nav">' + itemsTop.map(renderItem).join("") + '</nav>' +
+          '<div class="sb-spacer"></div>' +
+          '<div class="sb-section-label">System</div>' +
+          '<nav class="sb-nav">' + itemsBot.map(renderItem).join("") + '</nav>' +
+        '</aside>';
+      }
+
+      function renderWorkspaceContent() {
+        const q = state.query.toLowerCase();
+        const visible = state.invoices.filter(function (i) {
+          if (state.railSection === "issues" && i.group !== "issue") return false;
+          if (state.queueFilter === "approved") return false;
+          return !q || (i.vendor + " " + i.code + " " + i.reason).toLowerCase().includes(q);
+        });
+        const issues = visible.filter(function (i) { return i.group === "issue"; });
+        const held = visible.filter(function (i) { return i.group === "held"; });
+        const selected = state.invoices.filter(function (i) { return i.selected && i.group === "held"; });
+        const total = selected.reduce(function (s, i) { return s + i.amount; }, 0);
+
+        const segBlocks = Array.from({ length: 48 }).map(function (_, idx) {
+          const cls = idx < 36 ? "seg-approved" : (idx < 45 ? "seg-held" : "seg-issue");
+          return '<span class="seg-block ' + cls + '"></span>';
+        }).join("");
+
+        const rowHtml = function (i) {
+          const isIssue = i.group === "issue";
+          const fillCol = i.conf >= 95 ? "#15803D" : (i.conf >= 80 ? "#94A3B8" : "#CBD5E1");
+          return '<tr>' +
+            '<td>' + (isIssue
+              ? '<span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:' + (i.id === 'i3' ? '#FEF3C7' : '#F3F4F6') + ';color:' + (i.id === 'i3' ? '#B45309' : '#64748B') + '">' + warnTriSvg() + '</span>'
+              : '<input type="checkbox" class="inv-chk" data-chk="' + i.id + '"' + (i.selected ? " checked" : "") + ' aria-label="Select ' + esc(i.vendor) + '" />') + '</td>' +
+            '<td><div style="display:flex;align-items:center;gap:11px"><span style="width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0">' + (VENDOR_EMBLEMS[i.id] || '') + '</span><div><div class="v-name">' + esc(i.vendor) + '</div><div class="v-sub">' + esc(i.code) + '</div></div></div></td>' +
+            '<td class="tabular" style="font-weight:600">' + money(i.amount) + '</td>' +
+            '<td><span style="font-weight:500">' + esc(i.payBy) + '</span>' + (i.dueSoon ? '<span class="due-chip">' + esc(i.dueSoon) + '</span>' : '') + (i.note ? '<div class="v-sub" style="color:#15803D">' + esc(i.note) + '</div>' : '') + '</td>' +
+            '<td><span class="dots-3" aria-label="Match dots">' + i.dots.map(function (d) { return '<span class="mdot' + (d ? '' : ' miss') + '"></span>'; }).join("") + '</span></td>' +
+            '<td><span class="conf-wrap"><span class="conf-track"><span class="conf-fill" style="width:' + i.conf + '%;background:' + fillCol + '"></span></span><span class="tabular" style="font-size:12px;color:#4B5563">' + i.conf.toFixed(1) + '%</span></span></td>' +
+            '<td>' + (isIssue ? '<span class="warn-pill">' + warnTriSvg() + '<span>' + esc(i.reason) + '</span></span>' : '<span style="color:#4B5563">' + esc(i.reason) + '</span>') + '</td>' +
+          '</tr>';
+        };
+
+        return '<header class="top-header">' +
+            '<div><h1 class="page-title">' + (state.railSection === "issues" ? "Invoice issues" : "Invoice queue") + '</h1><p class="page-sub">Thursday, Oct 8 · Accounts payable · Signed in via Foundation Auth</p></div>' +
+            '<div class="header-actions">' +
+              '<button type="button" class="pill-btn" id="uploadBtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7.5 8.5L12 4l4.5 4.5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg><span>Upload invoices</span></button>' +
+              '<label class="search-pill">' + brandOrbSvg(18) + '<input id="qSearch" type="search" placeholder="Ask Assay or search invoices" value="' + esc(state.query) + '" /><span class="kbd-chip">/</span></label>' +
+              '<button type="button" class="circle-icon" aria-label="Notifications"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg></button>' +
+              avatarPortraitSvg() +
+            '</div>' +
+          '</header>' +
+          '<section class="summary-grid">' +
+            '<div class="card summary-card">' +
+              '<div class="sum-top"><span>Today · Invoices in (synthetic preview)</span><span>Auto-approves when 95%+ · 3-way match · under $25k</span></div>' +
+              '<div class="sum-metric-row"><span class="big-num">48 invoices</span><span class="muted-amt">$612,480.00</span></div>' +
+              '<div class="seg-bar" role="img" aria-label="36 approved, 9 held, 3 issues">' + segBlocks + '</div>' +
+              '<div class="legend-row">' +
+                '<span class="legend-item"><span class="leg-sq" style="background:var(--mint)"></span>36 approved by rules $423,540.00</span>' +
+                '<span class="legend-item"><span class="leg-sq" style="background:var(--slate-seg)"></span>9 held by rules $143,253.00</span>' +
+                '<span class="legend-item"><span class="leg-sq" style="background:var(--amber)"></span>3 issues $45,687.00</span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="card summary-card">' +
+              '<div class="sum-top"><span>Early-pay · This week</span><span>3 discounts expire</span></div>' +
+              '<div class="sum-metric-row"><span class="big-num">$1,518.34</span></div>' +
+              '<div class="mini-timeline">' +
+                '<div class="tl-point"><div class="tl-dot neutral"></div>Today</div>' +
+                '<div class="tl-point"><span class="tl-amt">$178</span><div class="tl-dot"></div>Oct 10<br/>Buckeye</div>' +
+                '<div class="tl-point"><span class="tl-amt">$792</span><div class="tl-dot"></div>Oct 13<br/>Keystone</div>' +
+                '<div class="tl-point"><span class="tl-amt">$548</span><div class="tl-dot"></div>Oct 15<br/>Penn</div>' +
+              '</div>' +
+            '</div>' +
+          '</section>' +
+          '<section class="card">' +
+            '<div class="table-toolbar">' +
+              '<div class="filter-group" role="group" aria-label="Filter invoices">' +
+                '<button type="button" class="filter-chip" data-qf="needs" aria-pressed="' + (state.queueFilter === "needs") + '">Needs you <span class="filter-count">12</span></button>' +
+                '<button type="button" class="filter-chip" data-qf="approved" aria-pressed="' + (state.queueFilter === "approved") + '">Approved by rules <span class="filter-count">36</span></button>' +
+                '<button type="button" class="filter-chip" data-qf="all" aria-pressed="' + (state.queueFilter === "all") + '">All <span class="filter-count">48</span></button>' +
+              '</div>' +
+              '<div class="filter-group">' +
+                '<button type="button" class="pill-btn" style="height:32px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg><span>Sort: pay-by date</span></button>' +
+                '<button type="button" class="pill-btn" style="height:32px" id="exportBtn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7.5 11.5L12 16l4.5-4.5M4 18v2h16v-2"/></svg><span>Export</span></button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="table-wrap"><table><thead><tr><th style="width:40px"></th><th>VENDOR</th><th>AMOUNT</th><th>PAY BY</th><th>INV PO RCV</th><th>CONFIDENCE</th><th>WHY IT WAITS</th></tr></thead><tbody>' +
+              (issues.length ? '<tr class="group-row"><td colspan="7">ISSUES · ' + issues.length + ' need your decision</td></tr>' + issues.map(rowHtml).join("") : '') +
+              (held.length ? '<tr class="group-row"><td colspan="6">HELD BY RULES · ' + held.length + ' eligible for bulk approval</td><td style="text-align:right"><button type="button" id="selAllBtn" style="border:0;background:transparent;color:#2563EB;font-weight:600;cursor:pointer;font-size:11.5px">Select all eligible</button></td></tr>' + held.map(rowHtml).join("") : '') +
+              (!issues.length && !held.length ? '<tr><td colspan="7" style="text-align:center;padding:24px;color:#525B6B">All matched invoices in this view are approved automatically by rules.</td></tr>' : '') +
+            '</tbody></table></div>' +
+          '</section>' +
+          '<div class="bulk-bar">' +
+            '<div class="bulk-left"><span class="bulk-total">' + money(total) + '</span><span class="bulk-meta">' + selected.length + ' selected · all 3-way matched</span></div>' +
+            '<div class="bulk-actions">' +
+              '<button type="button" class="btn-hold" id="holdBtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg><span>Hold</span><span class="key-tag">H</span></button>' +
+              '<button type="button" class="btn-cobalt" id="approveBtn"' + (selected.length === 0 ? " disabled" : "") + '><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.8-5"/></svg><span>Approve ' + selected.length + ' invoice' + (selected.length === 1 ? "" : "s") + '</span><span class="key-tag">A</span></button>' +
+            '</div>' +
+          '</div>';
+      }
+
+      function renderAdminAndVault() {
+        return '<header class="top-header">' +
+            '<div><h1 class="page-title">Local Admin &amp; Isolated Vault</h1><p class="page-sub">App-local RBAC permissions and separate Worker-scoped foundation_secrets Vault.</p></div>' +
+            '<div class="header-actions"><button type="button" class="btn-cobalt" style="height:36px" id="addVaultBtn">+ Add secret</button></div>' +
+          '</header>' +
+          '<section class="card">' +
+            '<div class="table-toolbar"><strong>Local Application Roles (separate from Foundation Auth)</strong><span class="ok-pill">Isolated RBAC</span></div>' +
+            '<div class="table-wrap"><table><thead><tr><th>Role</th><th>App Permissions</th><th>Assigned Users</th></tr></thead><tbody>' +
+              state.roles.map(function (r) {
+                return '<tr><td style="font-weight:600">' + esc(r.name) + '</td><td>' + esc(r.perms) + '</td><td class="tabular">' + r.users + '</td></tr>';
+              }).join("") +
+            '</tbody></table></div>' +
+          '</section>' +
+          '<section class="card">' +
+            '<div class="table-toolbar"><div><strong>assay-finance-vault</strong><div class="v-sub">Separate Worker-scoped foundation_secrets instance isolated from the auth service zone.</div></div><span class="ok-pill">Write-only</span></div>' +
+            '<div class="table-wrap"><table><thead><tr><th>Key</th><th>Category</th><th>Value</th><th>Updated (UTC)</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+              state.vault.map(function (v) {
+                return '<tr><td class="mono" style="font-weight:600">' + esc(v.key) + '</td><td>' + esc(v.cat) + '</td><td class="mono">••••••••</td><td class="tabular">' + esc(v.updated) + '</td><td><span class="ok-pill">' + esc(v.status) + '</span></td><td><button type="button" class="pill-btn" style="height:28px;font-size:12px" data-rotv="' + v.id + '">Rotate</button></td></tr>';
+              }).join("") +
+            '</tbody></table></div>' +
+          '</section>';
+      }
+
+      function renderRedirectSignIn() {
+        return '<div class="sky-stage">' +
+          '<svg class="sky-bg-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+            '<defs>' +
+              '<filter id="cloudBlur" x="-15%" y="-25%" width="130%" height="150%"><feGaussianBlur stdDeviation="24"/></filter>' +
+            '</defs>' +
+            /* Delicate concentric orbital arcs behind card */
+            '<circle cx="720" cy="610" r="350" fill="none" stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="1.2"/>' +
+            '<circle cx="720" cy="610" r="515" fill="none" stroke="#FFFFFF" stroke-opacity="0.38" stroke-width="1.1"/>' +
+            '<circle cx="720" cy="610" r="680" fill="none" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="1"/>' +
+            /* Multi-layer painted horizon cloud banks */
+            '<g filter="url(#cloudBlur)" opacity="0.86">' +
+              '<ellipse cx="180" cy="790" rx="280" ry="110" fill="#FFFFFF"/>' +
+              '<ellipse cx="430" cy="835" rx="260" ry="96" fill="#FFFFFF"/>' +
+              '<ellipse cx="760" cy="860" rx="340" ry="115" fill="#FFFFFF"/>' +
+              '<ellipse cx="1110" cy="825" rx="310" ry="110" fill="#FFFFFF"/>' +
+              '<ellipse cx="1340" cy="770" rx="240" ry="98" fill="#FFFFFF"/>' +
+              '<ellipse cx="320" cy="735" rx="140" ry="52" fill="#F8FCFF"/>' +
+              '<ellipse cx="1160" cy="740" rx="160" ry="56" fill="#F8FCFF"/>' +
+            '</g>' +
+          '</svg>' +
+          '<div class="sky-brand">' +
+            '<span class="sky-brand-sq"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></span>' +
+            '<span>TenantApp One</span>' +
+          '</div>' +
+          '<div class="sky-card">' +
+            '<div class="sky-icon-tile">' +
+              '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
+                '<path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3"/><path d="M10 17l5-5-5-5"/><path d="M15 12H4"/>' +
+              '</svg>' +
+            '</div>' +
+            '<h1 class="sky-title">Sign in to TenantApp One</h1>' +
+            '<p class="sky-sub">Redirect through Foundation Auth to open your invoices, team queue, and local admin controls.</p>' +
+            '<div class="sky-tenant-pill"><span style="width:6px;height:6px;border-radius:50%;background:#0D9488"></span>Northwind Labs · OIDC + PKCE</div>' +
+            '<button type="button" class="sky-cta" id="redirGoBtn">' +
+              passkeySvg() +
+              '<span>Continue with Foundation Auth</span>' +
+            '</button>' +
+            '<div class="sky-divider">Secured by Foundation Auth</div>' +
+            '<div class="sky-caps">' +
+              '<div class="sky-cap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 10a2 2 0 00-2 2c0 1-.1 2.5-.26 4"/><path d="M14 13.1c0 2.4 0 6.4-1 8.9"/><path d="M9 6.8a6 6 0 019 5.2v2"/></svg><span>Passkeys Ready</span></div>' +
+              '<div class="sky-cap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg><span>Invite-Only</span></div>' +
+              '<div class="sky-cap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg><span>Isolated Vault</span></div>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      }
+
+      function renderEmbeddedSignIn() {
+        const inner =
+          '<div style="padding:18px;text-align:left">' +
+            '<div style="font-size:15px;font-weight:700;margin-bottom:3px">Sign in with Foundation Auth</div>' +
+            '<div style="font-size:12px;color:var(--ink-4);margin-bottom:12px">Passkeys are always on. Optional methods start off by default.</div>' +
+            '<label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Work email</label>' +
+            '<input class="field-input" style="margin-bottom:10px" readonly value="marcus.vance@northwind.io" />' +
+            '<button type="button" class="btn-dark" id="embedGoBtn">' + passkeySvg() + '<span>Continue with passkey</span></button>' +
+            '<div style="font-size:11.5px;color:var(--ink-4);text-align:center;margin-top:10px">Invite only. No public registration button.</div>' +
+          '</div>';
+
+        const frame = state.embedTab === "inline"
+          ? '<div style="border:1px solid var(--border);border-radius:12px;background:#FFFFFF">' + inner + '</div>'
+          : state.embedTab === "popup"
+            ? '<div style="background:#EEF2F6;padding:16px;border-radius:12px"><div class="sim-popup"><div class="sim-bar"><span>auth.foundation.local/popup</span><span>Isolated window</span></div>' + inner + '</div></div>'
+            : '<div class="sim-iframe"><div class="sim-bar"><span>sandbox="allow-scripts allow-same-origin"</span><span>postMessage</span></div>' + inner + '</div>';
+
+        return '<div class="auth-stage"><div class="auth-wide-card">' +
+          '<div>' +
+            '<div style="margin-bottom:14px">' + brandOrbSvg(42) + '</div>' +
+            '<h1 class="page-title" style="margin-bottom:6px">Embedded Sign-In (tenantapp-two)</h1>' +
+            '<p class="page-sub" style="margin-bottom:16px">Switch between the three supported embedding strategies without leaving Assay Finance.</p>' +
+            '<div class="embed-tabs" role="tablist" aria-label="Embedding strategy">' +
+              '<button type="button" class="embed-tab" data-etab="inline" aria-pressed="' + (state.embedTab === "inline") + '">Inline Component</button>' +
+              '<button type="button" class="embed-tab" data-etab="popup" aria-pressed="' + (state.embedTab === "popup") + '">Hosted Popup</button>' +
+              '<button type="button" class="embed-tab" data-etab="iframe" aria-pressed="' + (state.embedTab === "iframe") + '">Sandboxed Iframe</button>' +
+            '</div>' +
+          '</div>' +
+          '<div>' + frame + '</div>' +
+        '</div></div>';
+      }
+
+      function openAddSecretModal() {
+        modalMount.classList.remove("hidden");
+        modalMount.innerHTML =
+          '<div class="modal-backdrop" id="backdrop"><div class="modal-dialog" role="dialog" aria-modal="true">' +
+            '<div class="modal-head"><strong>Add app vault secret</strong><button type="button" class="pill-btn" style="height:28px" id="closeMBtn">Close</button></div>' +
+            '<form id="vForm"><div class="modal-body">' +
+              '<div><label style="display:block;font-size:12.5px;font-weight:600;margin-bottom:5px">Key name</label><input id="vk" class="field-input mono" required placeholder="WEBHOOK_SIGNING_KEY" /></div>' +
+              '<div><label style="display:block;font-size:12.5px;font-weight:600;margin-bottom:5px">Write-only secret</label><input id="vv" class="field-input mono" type="password" required placeholder="Paste secret value" /></div>' +
+              '<div style="font-size:12px;color:var(--ink-4);background:var(--canvas);padding:10px;border-radius:8px">Stored write-only inside <span class="mono">assay-finance-vault</span>.</div>' +
+            '</div><div class="modal-foot"><button type="button" class="pill-btn" id="cancelMBtn">Cancel</button><button type="submit" class="btn-cobalt" style="height:34px">Save secret</button></div></form>' +
+          '</div></div>';
+        const close = function () { modalMount.classList.add("hidden"); modalMount.innerHTML = ""; };
+        document.getElementById("closeMBtn").addEventListener("click", close);
+        document.getElementById("cancelMBtn").addEventListener("click", close);
+        document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") close(); });
+        document.getElementById("vForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          const key = document.getElementById("vk").value.trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
+          document.getElementById("vv").value = "";
+          state.vault.unshift({ id: "av_" + Date.now(), key: key, cat: "API Key", updated: "2027-01-02 12:08", status: "Active" });
+          close();
+          showToast(key + " saved write-only.");
+          render();
+        });
+      }
+
+      function render() {
+        document.querySelectorAll("[data-mode]").forEach(function (b) {
+          b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === state.mode));
+        });
+        document.getElementById("sbClosedBtn").setAttribute("aria-pressed", String(!state.sidebarOpen));
+        document.getElementById("sbOpenBtn").setAttribute("aria-pressed", String(state.sidebarOpen));
+        document.getElementById("sbToggleGroup").classList.toggle("hidden", state.mode === "redirect" || state.mode === "embedded");
+
+        if (state.mode === "redirect") {
+          root.innerHTML = renderRedirectSignIn();
+          document.getElementById("redirGoBtn").addEventListener("click", function () { state.mode = "workspace"; showToast("Returned from Foundation Auth OIDC callback."); render(); });
+          return;
+        }
+        if (state.mode === "embedded") {
+          root.innerHTML = renderEmbeddedSignIn();
+          root.querySelectorAll("[data-etab]").forEach(function (b) {
+            b.addEventListener("click", function () { state.embedTab = b.getAttribute("data-etab"); render(); });
+          });
+          document.getElementById("embedGoBtn").addEventListener("click", function () { state.mode = "workspace"; showToast("Signed in via " + state.embedTab + " embed."); render(); });
+          return;
+        }
+
+        const activeRail = state.mode === "admin" ? "admin" : state.railSection;
+        const mainHtml = state.mode === "admin" || state.railSection === "admin" || state.railSection === "vault"
+          ? renderAdminAndVault()
+          : renderWorkspaceContent();
+
+        root.innerHTML = '<div class="app-shell' + (state.sidebarOpen ? " sidebar-open" : "") + '">' +
+          sidebarHtml(activeRail) +
+          '<main class="main-col">' + mainHtml + '</main>' +
+        '</div>';
+
+        document.getElementById("railToggleBtn").addEventListener("click", function () {
+          state.sidebarOpen = !state.sidebarOpen;
+          render();
+        });
+        root.querySelectorAll("[data-rail]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const id = btn.getAttribute("data-rail");
+            state.railSection = id;
+            state.mode = (id === "admin" || id === "vault") ? "admin" : "workspace";
+            render();
+          });
+        });
+
+        const addV = document.getElementById("addVaultBtn");
+        if (addV) addV.addEventListener("click", openAddSecretModal);
+        root.querySelectorAll("[data-rotv]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const item = state.vault.find(function (x) { return x.id === btn.getAttribute("data-rotv"); });
+            if (item) { item.updated = "2027-01-02 12:08"; item.status = "Rotated"; showToast(item.key + " rotated."); render(); }
+          });
+        });
+
+        root.querySelectorAll("[data-qf]").forEach(function (btn) {
+          btn.addEventListener("click", function () { state.queueFilter = btn.getAttribute("data-qf"); render(); });
+        });
+        root.querySelectorAll("[data-chk]").forEach(function (chk) {
+          chk.addEventListener("change", function () {
+            const inv = state.invoices.find(function (x) { return x.id === chk.getAttribute("data-chk"); });
+            if (inv) { inv.selected = chk.checked; render(); }
+          });
+        });
+        const selAll = document.getElementById("selAllBtn");
+        if (selAll) selAll.addEventListener("click", function () {
+          state.invoices.forEach(function (i) { if (i.group === "held") i.selected = true; });
+          render();
+        });
+        const qSearch = document.getElementById("qSearch");
+        if (qSearch) qSearch.addEventListener("input", function (e) { state.query = e.target.value; render(); });
+        const appBtn = document.getElementById("approveBtn");
+        if (appBtn) appBtn.addEventListener("click", function () {
+          const n = state.invoices.filter(function (i) { return i.selected && i.group === "held"; }).length;
+          state.invoices = state.invoices.filter(function (i) { return !(i.selected && i.group === "held"); });
+          showToast("Approved " + n + " invoice" + (n === 1 ? "" : "s") + ".");
+          render();
+        });
+        const holdBtn = document.getElementById("holdBtn");
+        if (holdBtn) holdBtn.addEventListener("click", function () { showToast("Selected invoices placed on hold."); });
+        const upBtn = document.getElementById("uploadBtn");
+        if (upBtn) upBtn.addEventListener("click", function () { showToast("Upload dialog preview."); });
+        const exBtn = document.getElementById("exportBtn");
+        if (exBtn) exBtn.addEventListener("click", function () { showToast("Exported queue CSV (synthetic preview)."); });
+      }
+
+      document.querySelectorAll("[data-mode]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          state.mode = btn.getAttribute("data-mode");
+          if (state.mode === "workspace") state.railSection = "queue";
+          render();
+        });
+      });
+      document.getElementById("sbClosedBtn").addEventListener("click", function () { state.sidebarOpen = false; render(); });
+      document.getElementById("sbOpenBtn").addEventListener("click", function () { state.sidebarOpen = true; render(); });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign in — Foundation Auth Hosted Sign-In</title>
+  <style>
+    :root {
+      --surface-pure: #FFFFFF;
+      --surface-canvas: #F7F8FA;
+      --surface-showcase: #F8F9FB;
+      --surface-subtle: #F3F4F6;
+      --border-subtle: #ECEEF2;
+      --border-control: #E5E7EB;
+      --border-strong: #111827;
+      --ink-primary: #111827;
+      --ink-cta: #0F172A;
+      --ink-cta-hover: #1E293B;
+      --ink-label: #374151;
+      --ink-accessible: #4B5563;
+      --ink-secondary: #525B6B;
+      --ink-decorative: #9CA3AF;
+      --badge-active-bg: #DCFCE7;
+      --badge-active-fg: #15803D;
+      --badge-pending-bg: #FEF3C7;
+      --badge-pending-fg: #B45309;
+      --error-inline: #DC2626;
+      --error-bg: #FEF2F2;
+      --error-border: #FECACA;
+      --radius-sm: 8px;
+      --radius-md: 10px;
+      --radius-lg: 12px;
+      --radius-xl: 14px;
+      --radius-showcase: 16px;
+      --radius-pill: 9999px;
+      --font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    ::selection {
+      background: #E2E8F0;
+      color: var(--ink-primary);
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--surface-pure);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input {
+      font-family: inherit;
+      font-size: inherit;
+    }
+
+    input {
+      caret-color: var(--ink-cta);
+    }
+
+    a {
+      color: var(--ink-primary);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      text-decoration-color: #CBD5E1;
+    }
+
+    a:hover {
+      text-decoration-color: var(--ink-primary);
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--ink-cta);
+      outline-offset: 2px;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .split-shell {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      min-height: 100vh;
+    }
+
+    /* Left auth pane */
+    .auth-pane {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 28px 32px 84px;
+      background: var(--surface-pure);
+    }
+
+    .tenant-context-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 32px;
+    }
+
+    .tenant-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px 5px 6px;
+      background: var(--surface-showcase);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      color: var(--ink-label);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .tenant-chip-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #FFFFFF;
+      flex-shrink: 0;
+    }
+
+    .mode-route-pill {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-subtle);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .auth-center {
+      width: 100%;
+      max-width: 380px;
+      margin: 24px auto;
+    }
+
+    .brand-header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .brand-mark {
+      width: 42px;
+      height: 42px;
+      margin: 0 auto 14px;
+      border-radius: var(--radius-md);
+      background: var(--ink-cta);
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .auth-heading {
+      margin: 0 0 6px;
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.025em;
+      color: var(--ink-primary);
+    }
+
+    .auth-subtitle {
+      margin: 0;
+      font-size: 14px;
+      color: var(--ink-secondary);
+      line-height: 1.45;
+    }
+
+    /* Social stack */
+    .social-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .social-btn {
+      width: 100%;
+      height: 40px;
+      padding: 0 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: var(--surface-pure);
+      border: 1px solid var(--border-control);
+      border-radius: var(--radius-sm);
+      color: var(--ink-primary);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .social-btn:hover {
+      background: var(--surface-showcase);
+      border-color: #CBD5E1;
+    }
+
+    .social-row-compact {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .social-row-compact .social-btn {
+      padding: 0 10px;
+      font-size: 13px;
+    }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 16px 0;
+      color: var(--ink-secondary);
+      font-size: 13px;
+    }
+
+    .divider::before,
+    .divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border-subtle);
+    }
+
+    /* Fields */
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-label);
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .text-input {
+      width: 100%;
+      height: 40px;
+      padding: 0 12px;
+      background: var(--surface-pure);
+      border: 1px solid var(--border-control);
+      border-radius: var(--radius-sm);
+      color: var(--ink-primary);
+      font-size: 14px;
+      transition: border-color 140ms ease;
+    }
+
+    .text-input:hover:not(:disabled) {
+      border-color: #CBD5E1;
+    }
+
+    .text-input:focus {
+      outline: 2px solid var(--ink-cta);
+      outline-offset: 0px;
+      border-color: var(--ink-cta);
+    }
+
+    .text-input.has-error {
+      border-color: var(--error-inline);
+      background: #FFFCFC;
+    }
+
+    .text-input.with-right-btn {
+      padding-right: 40px;
+    }
+
+    .text-input[readonly],
+    .text-input:disabled {
+      background: var(--surface-showcase);
+      color: var(--ink-accessible);
+      cursor: not-allowed;
+    }
+
+    .code-input {
+      text-align: center;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: 0.35em;
+      font-variant-numeric: tabular-nums;
+      height: 48px;
+      padding-left: 18px;
+    }
+
+    .icon-btn {
+      position: absolute;
+      right: 6px;
+      width: 30px;
+      height: 30px;
+      border: 0;
+      background: transparent;
+      color: var(--ink-accessible);
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .icon-btn:hover {
+      background: var(--surface-subtle);
+      color: var(--ink-primary);
+    }
+
+    /* Method selector grid */
+    .method-section-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-label);
+      margin-bottom: 6px;
+    }
+
+    .method-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .method-grid.count-3 {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .method-btn {
+      height: 38px;
+      padding: 0 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      background: var(--surface-pure);
+      border: 1px solid var(--border-control);
+      border-radius: var(--radius-sm);
+      color: var(--ink-accessible);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+
+    .method-btn:hover {
+      border-color: #CBD5E1;
+      color: var(--ink-primary);
+      background: var(--surface-showcase);
+    }
+
+    .method-btn[aria-selected="true"] {
+      border-color: var(--ink-primary);
+      background: var(--surface-showcase);
+      color: var(--ink-primary);
+      font-weight: 600;
+    }
+
+    /* Helper panels inside form */
+    .inline-surface {
+      background: var(--surface-showcase);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      color: var(--ink-accessible);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .inline-surface strong {
+      color: var(--ink-primary);
+      font-weight: 600;
+    }
+
+    .device-detect-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .device-badge-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 7px;
+      background: var(--surface-pure);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-primary);
+      flex-shrink: 0;
+    }
+
+    .device-meta {
+      min-width: 0;
+    }
+
+    .device-meta-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .device-meta-sub {
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+    }
+
+    /* Validation & status notices */
+    .inline-error {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      margin: 8px 0 12px;
+      font-size: 13px;
+      color: var(--error-inline);
+      line-height: 1.4;
+    }
+
+    .inline-error svg {
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .inline-success {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 11px 12px;
+      margin-bottom: 14px;
+      background: #F0FDF4;
+      border-radius: var(--radius-sm);
+      color: var(--badge-active-fg);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .inline-success svg {
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .form-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 4px 0 16px;
+      font-size: 13px;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--ink-label);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-label input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--ink-cta);
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .text-link-btn {
+      background: none;
+      border: 0;
+      padding: 0;
+      color: var(--ink-primary);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      text-decoration-color: #CBD5E1;
+    }
+
+    .text-link-btn:hover {
+      text-decoration-color: var(--ink-primary);
+    }
+
+    .text-link-btn:disabled {
+      color: var(--ink-secondary);
+      cursor: not-allowed;
+      text-decoration: none;
+    }
+
+    /* Primary Auth CTA (#0F172A Dual-Domain rule) */
+    .btn-auth-primary {
+      width: 100%;
+      height: 44px;
+      padding: 11px 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--ink-cta);
+      color: #FFFFFF;
+      border: 0;
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 140ms ease, transform 80ms ease;
+    }
+
+    .btn-auth-primary:hover {
+      background: var(--ink-cta-hover);
+    }
+
+    .btn-auth-primary:active {
+      transform: translateY(1px);
+    }
+
+    .btn-auth-secondary {
+      width: 100%;
+      height: 40px;
+      margin-top: 8px;
+      padding: 0 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--surface-pure);
+      color: var(--ink-primary);
+      border: 1px solid var(--border-control);
+      border-radius: var(--radius-sm);
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 140ms ease;
+    }
+
+    .btn-auth-secondary:hover:not(:disabled) {
+      background: var(--surface-showcase);
+    }
+
+    .btn-auth-secondary:disabled {
+      color: var(--ink-secondary);
+      background: var(--surface-showcase);
+      cursor: not-allowed;
+    }
+
+    .auth-footer-switch {
+      margin-top: 18px;
+      text-align: center;
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+    }
+
+    .auth-legal {
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+    }
+
+    /* Setup flow specific */
+    .setup-email-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--surface-showcase);
+      border-radius: var(--radius-sm);
+      margin-bottom: 14px;
+    }
+
+    .setup-email-val {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ink-primary);
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .verified-pill {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      background: var(--badge-pending-bg);
+      color: var(--badge-pending-fg);
+      flex-shrink: 0;
+    }
+
+    /* Right showcase pane */
+    .showcase-wrap {
+      padding: 16px 16px 16px 0;
+      display: flex;
+      background: var(--surface-pure);
+    }
+
+    .showcase-panel {
+      flex: 1;
+      background-color: var(--surface-showcase);
+      background-image: radial-gradient(#CBD5E1 0.85px, transparent 0.85px);
+      background-size: 16px 16px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-showcase);
+      padding: 48px 36px 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      text-align: center;
+    }
+
+    .showcase-copy {
+      max-width: 390px;
+      margin-top: 24px;
+    }
+
+    .showcase-title {
+      margin: 0 0 8px;
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.025em;
+      color: var(--ink-primary);
+    }
+
+    .showcase-desc {
+      margin: 0;
+      font-size: 14px;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+
+    .constellation {
+      position: relative;
+      width: 280px;
+      height: 280px;
+      margin: 28px auto;
+    }
+
+    .constellation-lines {
+      position: absolute;
+      inset: 0;
+      width: 280px;
+      height: 280px;
+      pointer-events: none;
+    }
+
+    .c-node {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+      transition: transform 200ms ease, border-color 200ms ease;
+    }
+
+    .c-node-center {
+      left: 140px;
+      top: 140px;
+      width: 64px;
+      height: 64px;
+      border-radius: var(--radius-xl);
+      background: var(--ink-cta);
+      color: #FFFFFF;
+    }
+
+    .c-node-outer {
+      width: 48px;
+      height: 48px;
+      border-radius: var(--radius-lg);
+      background: var(--surface-pure);
+      border: 1px solid var(--border-subtle);
+      color: var(--ink-primary);
+    }
+
+    .c-node-outer.highlight {
+      border-color: var(--ink-cta);
+      transform: translate(-50%, -50%) scale(1.06);
+    }
+
+    .c-node-outer.inactive {
+      color: var(--ink-decorative);
+      opacity: 0.6;
+    }
+
+    .carousel-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 8px;
+    }
+
+    .carousel-dot {
+      height: 6px;
+      width: 6px;
+      padding: 0;
+      border: 0;
+      border-radius: var(--radius-pill);
+      background: #CBD5E1;
+      cursor: pointer;
+      transition: width 180ms ease, background-color 180ms ease;
+    }
+
+    .carousel-dot[aria-selected="true"] {
+      width: 18px;
+      background: var(--ink-cta);
+    }
+
+    /* Prototype state switcher (bottom-left) */
+    .proto-switcher {
+      position: fixed;
+      left: 16px;
+      bottom: 16px;
+      z-index: 40;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 6px 5px 10px;
+      background: var(--surface-pure);
+      border: 1px solid var(--border-control);
+      border-radius: var(--radius-pill);
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+      max-width: calc(100vw - 32px);
+      overflow-x: auto;
+    }
+
+    .proto-tag {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      padding-right: 6px;
+      border-right: 1px solid var(--border-subtle);
+      white-space: nowrap;
+      margin-right: 2px;
+    }
+
+    .proto-pill {
+      height: 26px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: var(--radius-pill);
+      background: transparent;
+      color: var(--ink-accessible);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .proto-pill:hover {
+      background: var(--surface-subtle);
+      color: var(--ink-primary);
+    }
+
+    .proto-pill[aria-pressed="true"] {
+      background: var(--ink-cta);
+      color: #FFFFFF;
+    }
+
+    /* Signed-in confirmation state */
+    .signed-in-summary {
+      text-align: center;
+      padding: 8px 0 4px;
+    }
+
+    .signed-in-ring {
+      width: 48px;
+      height: 48px;
+      border-radius: var(--radius-pill);
+      background: var(--badge-active-bg);
+      color: var(--badge-active-fg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 14px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 960px) {
+      .split-shell {
+        grid-template-columns: 1fr;
+      }
+      .showcase-wrap {
+        display: none;
+      }
+      .auth-pane {
+        padding: 20px 20px 92px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="split-shell">
+    <!-- Left authentication pane -->
+    <section class="auth-pane" aria-label="Authentication form">
+      <header class="tenant-context-bar">
+        <div class="tenant-chip" id="tenantChip">
+          <span class="tenant-chip-dot" id="tenantDot" style="background:#0F172A">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2L4 7v10l8 5 8-5V7l-8-5z"/>
+            </svg>
+          </span>
+          <span id="tenantChipText">Northwind Labs</span>
+        </div>
+        <span class="mode-route-pill" id="routePill">/login</span>
+      </header>
+
+      <div class="auth-center" id="authRoot"></div>
+
+      <footer class="auth-legal" id="authLegal">
+        By continuing, you agree to the workspace
+        <a href="#terms" onclick="return false;">Terms of Service</a> and
+        <a href="#privacy" onclick="return false;">Privacy Policy</a>.
+      </footer>
+    </section>
+
+    <!-- Right showcase pane -->
+    <aside class="showcase-wrap" aria-label="Platform capabilities">
+      <div class="showcase-panel">
+        <div class="showcase-copy">
+          <h2 class="showcase-title" id="showcaseTitle">One Identity Across Every Workspace.</h2>
+          <p class="showcase-desc" id="showcaseDesc">Tenant-scoped sign-in methods, passkeys, and verified sessions from a single hosted endpoint.</p>
+        </div>
+
+        <div class="constellation" id="constellation" aria-hidden="true">
+          <svg class="constellation-lines" viewBox="0 0 280 280">
+            <line x1="140" y1="140" x2="48" y2="48" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="3 3" />
+            <line x1="140" y1="140" x2="140" y2="38" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="3 3" />
+            <line x1="140" y1="140" x2="232" y2="48" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="3 3" />
+            <line x1="140" y1="140" x2="38" y2="140" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="3 3" />
+            <line x1="140" y1="140" x2="242" y2="140" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="3 3" />
+            <line x1="140" y1="140" x2="48" y2="232" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="3 3" />
+            <line x1="140" y1="140" x2="140" y2="242" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="3 3" />
+            <line x1="140" y1="140" x2="232" y2="232" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="3 3" />
+          </svg>
+
+          <!-- Center brand node -->
+          <div class="c-node c-node-center">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              <path d="M9 12l2 2 4-4"/>
+            </svg>
+          </div>
+
+          <!-- 8 surrounding capability nodes -->
+          <div class="c-node c-node-outer" style="left:48px;top:48px" data-cap="password" title="Password">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>
+            </svg>
+          </div>
+          <div class="c-node c-node-outer" style="left:140px;top:38px" data-cap="passkey" title="Passkeys">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 10a2 2 0 00-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 01.34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 019 5.2v2"/>
+            </svg>
+          </div>
+          <div class="c-node c-node-outer" style="left:232px;top:48px" data-cap="magic_link" title="Email magic link">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/>
+            </svg>
+          </div>
+          <div class="c-node c-node-outer" style="left:38px;top:140px" data-cap="email_code" title="6-digit email code">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 7l10 6 10-6"/>
+            </svg>
+          </div>
+          <div class="c-node c-node-outer" style="left:242px;top:140px" data-cap="social" title="Social providers">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a13.5 13.5 0 000 18M12 3a13.5 13.5 0 010 18"/>
+            </svg>
+          </div>
+          <div class="c-node c-node-outer" style="left:48px;top:232px" data-cap="tenant" title="Tenant isolation">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4"/>
+            </svg>
+          </div>
+          <div class="c-node c-node-outer" style="left:140px;top:242px" data-cap="audit" title="Audit trail">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/>
+            </svg>
+          </div>
+          <div class="c-node c-node-outer" style="left:232px;top:232px" data-cap="oidc" title="OIDC discovery">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 9v6"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="carousel-dots" role="tablist" aria-label="Showcase slides">
+          <button type="button" class="carousel-dot" role="tab" aria-selected="true" aria-label="Slide 1" data-slide="0"></button>
+          <button type="button" class="carousel-dot" role="tab" aria-selected="false" aria-label="Slide 2" data-slide="1"></button>
+          <button type="button" class="carousel-dot" role="tab" aria-selected="false" aria-label="Slide 3" data-slide="2"></button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Prototype preview state switcher (bottom-left) -->
+  <nav class="proto-switcher" aria-label="Prototype tenant state switcher">
+    <span class="proto-tag">Prototype state</span>
+    <button type="button" class="proto-pill" data-profile="default" aria-pressed="true">Default (Passkeys)</button>
+    <button type="button" class="proto-pill" data-profile="passkey_code" aria-pressed="false">Passkey + Code</button>
+    <button type="button" class="proto-pill" data-profile="all" aria-pressed="false">All methods</button>
+    <button type="button" class="proto-pill" data-profile="invite" aria-pressed="false">Invited member</button>
+    <button type="button" class="proto-pill" data-profile="setup" aria-pressed="false">Owner setup</button>
+  </nav>
+
+  <script>
+    (function () {
+      const PROFILES = {
+        default: {
+          tenant: "Northwind Labs",
+          appName: "Northwind Desk",
+          accent: "#0F172A",
+          route: "/login?tenant=northwind",
+          methods: ["passkey"],
+          socials: [],
+          heading: "Sign in to Northwind Labs",
+          subtitle: "Use your passkey to continue to Northwind Desk."
+        },
+        passkey_code: {
+          tenant: "Harbor Freight Data",
+          appName: "Harbor Analytics",
+          accent: "#1D4ED8",
+          route: "/login?tenant=harbor",
+          methods: ["passkey", "email_code"],
+          socials: [],
+          heading: "Sign in to Harbor Freight Data",
+          subtitle: "Passkeys are always on. Email 6-digit codes are also enabled."
+        },
+        all: {
+          tenant: "Northwind Labs",
+          appName: "Northwind Desk",
+          accent: "#0F172A",
+          route: "/login?tenant=northwind",
+          methods: ["passkey", "password", "magic_link", "email_code"],
+          socials: ["google", "facebook", "x"],
+          heading: "Sign in to Northwind Labs",
+          subtitle: "Continue to Northwind Desk using an enabled method."
+        },
+        invite: {
+          tenant: "Northwind Labs",
+          appName: "Northwind Desk",
+          accent: "#0F172A",
+          route: "/invite?token=demo",
+          methods: ["passkey"],
+          socials: [],
+          isInvite: true,
+          inviteEmail: "devon.park@northwind.io",
+          inviteRole: "Member",
+          heading: "Activate your account",
+          subtitle: "Create a passkey to accept your Northwind Labs invitation."
+        },
+        setup: {
+          tenant: "Foundation Auth",
+          appName: "Instance Bootstrap",
+          accent: "#0F172A",
+          route: "/setup?email=elena.rostova@foundation.local",
+          methods: [],
+          socials: [],
+          isSetup: true,
+          setupEmail: "elena.rostova@foundation.local",
+          heading: "Complete platform owner setup",
+          subtitle: "Enter the one-time setup token sent to your owner email."
+        }
+      };
+
+      const SLIDES = [
+        {
+          title: "Passkeys On by Default.",
+          desc: "Every instance and tenant keeps passkeys enabled. Optional methods stay off until an owner activates them."
+        },
+        {
+          title: "Invite-Only Entry by Default.",
+          desc: "Administrators invite members directly so workspaces never expose public sign-up forms by surprise."
+        },
+        {
+          title: "Strict Tenant Isolation.",
+          desc: "Each organization controls its allowed authentication methods inside platform-approved limits."
+        }
+      ];
+
+      const METHOD_META = {
+        password: {
+          label: "Password",
+          icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>'
+        },
+        passkey: {
+          label: "Passkeys",
+          icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 00-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 01.34-2"/><path d="M9 6.8a6 6 0 019 5.2v2"/></svg>'
+        },
+        magic_link: {
+          label: "Magic link",
+          icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>'
+        },
+        email_code: {
+          label: "Email code",
+          icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 7l10 6 10-6"/></svg>'
+        }
+      };
+
+      const SOCIAL_META = {
+        google: {
+          label: "Google",
+          full: "Continue with Google",
+          icon: '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>'
+        },
+        facebook: {
+          label: "Facebook",
+          full: "Continue with Facebook",
+          icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="#1877F2" aria-hidden="true"><path d="M24 12.073c0-6.627-5.373-12-12-12S0 5.446 0 12.073c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>'
+        },
+        x: {
+          label: "X",
+          full: "Continue with X",
+          icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="#111827" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>'
+        }
+      };
+
+      function detectDeviceLabel() {
+        const ua = navigator.userAgent || "";
+        let os = "This device";
+        let bio = "Device biometric";
+        if (/Mac/i.test(ua)) { os = "Mac"; bio = "Touch ID or iCloud Keychain"; }
+        else if (/iPhone|iPad/i.test(ua)) { os = "Apple device"; bio = "Face ID or Touch ID"; }
+        else if (/Win/i.test(ua)) { os = "Windows PC"; bio = "Windows Hello"; }
+        else if (/Android/i.test(ua)) { os = "Android device"; bio = "Screen lock passkey"; }
+        let browser = "Browser";
+        if (/Edg\//i.test(ua)) browser = "Edge";
+        else if (/Chrome\//i.test(ua)) browser = "Chrome";
+        else if (/Firefox\//i.test(ua)) browser = "Firefox";
+        else if (/Safari\//i.test(ua)) browser = "Safari";
+        return { title: browser + " on " + os, sub: bio + " · detected automatically" };
+      }
+
+      const detectedDevice = detectDeviceLabel();
+
+      const state = {
+        profileKey: "default",
+        email: "marcus.vance@northwind.io",
+        password: "",
+        showPassword: false,
+        remember: true,
+        method: "passkey",
+        error: "",
+        magicSent: false,
+        codeSent: false,
+        otp: "",
+        setupToken: "",
+        setupResentMsg: "",
+        setupCooldown: 0,
+        signedInVia: "",
+        slideIdx: 0
+      };
+
+      const root = document.getElementById("authRoot");
+      const tenantChipText = document.getElementById("tenantChipText");
+      const tenantDot = document.getElementById("tenantDot");
+      const routePill = document.getElementById("routePill");
+      const authLegal = document.getElementById("authLegal");
+      let cooldownTimer = null;
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function errorHtml(msg) {
+        if (!msg) return "";
+        return '<div class="inline-error" role="alert" aria-live="polite">' +
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+          '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>' +
+          '<span>' + escapeHtml(msg) + '</span></div>';
+      }
+
+      function successHtml(msg) {
+        if (!msg) return "";
+        return '<div class="inline-success" role="status" aria-live="polite">' +
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg>' +
+          '<span>' + escapeHtml(msg) + '</span></div>';
+      }
+
+      function updateConstellation(profile) {
+        const nodes = document.querySelectorAll(".c-node-outer");
+        nodes.forEach(function (node) {
+          const cap = node.getAttribute("data-cap");
+          node.classList.remove("highlight", "inactive");
+          if (profile.isSetup || profile.isInvite) {
+            if (cap === "passkey" || cap === "audit" || cap === "tenant" || cap === "oidc") node.classList.add("highlight");
+            return;
+          }
+          if (["password", "passkey", "magic_link", "email_code"].includes(cap)) {
+            if (!profile.methods.includes(cap)) node.classList.add("inactive");
+            else if (cap === state.method) node.classList.add("highlight");
+          } else if (cap === "social") {
+            if (!profile.socials.length) node.classList.add("inactive");
+          }
+        });
+      }
+
+      function renderSetup(profile) {
+        const resendLabel = state.setupCooldown > 0
+          ? "Resend setup email (" + state.setupCooldown + "s)"
+          : "Resend setup email";
+
+        root.innerHTML =
+          '<div class="brand-header">' +
+            '<div class="brand-mark">' +
+              '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+                '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>' +
+              '</svg>' +
+            '</div>' +
+            '<h1 class="auth-heading">' + escapeHtml(profile.heading) + '</h1>' +
+            '<p class="auth-subtitle">' + escapeHtml(profile.subtitle) + '</p>' +
+          '</div>' +
+          '<div class="field">' +
+            '<label class="field-label">Platform owner email</label>' +
+            '<div class="setup-email-row">' +
+              '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4B5563" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 7l10 6 10-6"/></svg>' +
+              '<span class="setup-email-val">' + escapeHtml(profile.setupEmail) + '</span>' +
+              '<span class="verified-pill">Awaiting proof</span>' +
+            '</div>' +
+          '</div>' +
+          '<form id="setupForm" novalidate>' +
+            '<div class="field">' +
+              '<label class="field-label" for="setupTokenInput">Setup token</label>' +
+              '<input id="setupTokenInput" class="text-input ' + (state.error ? 'has-error' : '') + '" type="password" autocomplete="one-time-code" placeholder="Paste token from owner email" value="' + escapeHtml(state.setupToken) + '" />' +
+            '</div>' +
+            errorHtml(state.error) +
+            successHtml(state.setupResentMsg) +
+            '<button type="submit" class="btn-auth-primary">Verify and finish setup</button>' +
+            '<button type="button" id="resendSetupBtn" class="btn-auth-secondary"' + (state.setupCooldown > 0 ? ' disabled' : '') + '>' +
+              '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>' +
+              '<span>' + escapeHtml(resendLabel) + '</span>' +
+            '</button>' +
+          '</form>';
+
+        document.getElementById("setupTokenInput").addEventListener("input", function (e) {
+          state.setupToken = e.target.value;
+          if (state.error) { state.error = ""; render(); }
+        });
+        document.getElementById("setupForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          if (!state.setupToken.trim() || state.setupToken.trim().length < 6) {
+            state.error = "Enter the setup token from your owner email inbox.";
+            state.setupResentMsg = "";
+            render();
+            return;
+          }
+          state.error = "";
+          state.signedInVia = "Platform owner setup verified";
+          render();
+        });
+        document.getElementById("resendSetupBtn").addEventListener("click", function () {
+          state.error = "";
+          state.setupResentMsg = "A new setup link and token were sent to " + profile.setupEmail + ".";
+          state.setupCooldown = 30;
+          if (cooldownTimer) clearInterval(cooldownTimer);
+          cooldownTimer = setInterval(function () {
+            state.setupCooldown -= 1;
+            if (state.setupCooldown <= 0) {
+              clearInterval(cooldownTimer);
+              cooldownTimer = null;
+            }
+            const btn = document.getElementById("resendSetupBtn");
+            if (btn) {
+              btn.disabled = state.setupCooldown > 0;
+              btn.querySelector("span").textContent = state.setupCooldown > 0
+                ? "Resend setup email (" + state.setupCooldown + "s)"
+                : "Resend setup email";
+            }
+          }, 1000);
+          render();
+        });
+      }
+
+      function renderInvite(profile) {
+        root.innerHTML =
+          '<div class="brand-header">' +
+            '<div class="brand-mark" style="background:' + profile.accent + '">' +
+              '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+                '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>' +
+              '</svg>' +
+            '</div>' +
+            '<h1 class="auth-heading">' + escapeHtml(profile.heading) + '</h1>' +
+            '<p class="auth-subtitle">' + escapeHtml(profile.subtitle) + '</p>' +
+          '</div>' +
+          '<div class="field">' +
+            '<label class="field-label">Invited email</label>' +
+            '<div class="setup-email-row">' +
+              '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4B5563" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 7l10 6 10-6"/></svg>' +
+              '<span class="setup-email-val">' + escapeHtml(profile.inviteEmail) + '</span>' +
+              '<span class="verified-pill">' + escapeHtml(profile.inviteRole) + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="inline-surface">' +
+            '<div class="device-detect-row">' +
+              '<span class="device-badge-icon">' +
+                '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>' +
+              '</span>' +
+              '<div class="device-meta">' +
+                '<div class="device-meta-title">' + escapeHtml(detectedDevice.title) + '</div>' +
+                '<div class="device-meta-sub">' + escapeHtml(detectedDevice.sub) + '</div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" id="activateInviteBtn" class="btn-auth-primary">' +
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 00-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 01.34-2"/><path d="M9 6.8a6 6 0 019 5.2v2"/></svg>' +
+            '<span>Create passkey and activate</span>' +
+          '</button>' +
+          '<div class="auth-footer-switch">Invitations expire in 7 days. Contact your administrator if this link expired.</div>';
+
+        document.getElementById("activateInviteBtn").addEventListener("click", function () {
+          state.signedInVia = "Invitation activated with passkey (" + detectedDevice.title + ")";
+          render();
+        });
+      }
+
+      function renderSignedIn(profile) {
+        const dest = profile.isSetup ? "SuperAdmin Console" : profile.appName;
+        const emailShown = profile.isSetup ? profile.setupEmail : (profile.isInvite ? profile.inviteEmail : (state.email || "marcus.vance@northwind.io"));
+        root.innerHTML =
+          '<div class="signed-in-summary">' +
+            '<div class="signed-in-ring">' +
+              '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>' +
+            '</div>' +
+            '<h1 class="auth-heading">' + (profile.isSetup ? "Setup complete" : "You are signed in") + '</h1>' +
+            '<p class="auth-subtitle" style="margin-bottom:18px">' + escapeHtml(state.signedInVia) + ' for <strong>' + escapeHtml(emailShown) + '</strong>.</p>' +
+            '<div class="inline-surface" style="text-align:left">' +
+              '<strong>Next destination:</strong> ' + escapeHtml(dest) +
+              (profile.isSetup
+                ? '<div style="margin-top:4px">Platform ownership is now locked to this email address.</div>'
+                : '<div style="margin-top:4px">Session issued for tenant <strong>' + escapeHtml(profile.tenant) + '</strong>.</div>') +
+            '</div>' +
+            '<button type="button" id="resetFlowBtn" class="btn-auth-primary">Return to sign-in preview</button>' +
+          '</div>';
+        document.getElementById("resetFlowBtn").addEventListener("click", function () {
+          state.signedInVia = "";
+          state.magicSent = false;
+          state.codeSent = false;
+          state.otp = "";
+          state.error = "";
+          state.setupResentMsg = "";
+          render();
+        });
+      }
+
+      function renderMethodPanel() {
+        const m = state.method;
+        if (m === "password") {
+          return (
+            '<div class="field">' +
+              '<div class="field-label-row">' +
+                '<label class="field-label" for="pwInput">Password</label>' +
+                '<button type="button" class="text-link-btn" id="forgotBtn">Forgot password?</button>' +
+              '</div>' +
+              '<div class="input-wrap">' +
+                '<input id="pwInput" class="text-input with-right-btn ' + (state.error ? 'has-error' : '') + '" type="' + (state.showPassword ? 'text' : 'password') + '" autocomplete="current-password" placeholder="Enter password" value="' + escapeHtml(state.password) + '" />' +
+                '<button type="button" class="icon-btn" id="togglePwBtn" aria-label="' + (state.showPassword ? 'Hide password' : 'Show password') + '">' +
+                  (state.showPassword
+                    ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>'
+                    : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>') +
+                '</button>' +
+              '</div>' +
+            '</div>' +
+            errorHtml(state.error) +
+            '<div class="form-meta-row">' +
+              '<label class="checkbox-label"><input type="checkbox" id="rememberChk"' + (state.remember ? ' checked' : '') + ' /><span>Remember this browser</span></label>' +
+            '</div>' +
+            '<button type="submit" class="btn-auth-primary">Sign in</button>'
+          );
+        }
+
+        if (m === "passkey") {
+          return (
+            '<div class="inline-surface">' +
+              '<div class="device-detect-row">' +
+                '<span class="device-badge-icon">' +
+                  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>' +
+                '</span>' +
+                '<div class="device-meta">' +
+                  '<div class="device-meta-title">' + escapeHtml(detectedDevice.title) + '</div>' +
+                  '<div class="device-meta-sub">' + escapeHtml(detectedDevice.sub) + '</div>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+            errorHtml(state.error) +
+            '<button type="submit" class="btn-auth-primary">' +
+              '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 00-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 01.34-2"/><path d="M9 6.8a6 6 0 019 5.2v2"/></svg>' +
+              '<span>Sign in with passkey</span>' +
+            '</button>'
+          );
+        }
+
+        if (m === "magic_link") {
+          if (state.magicSent) {
+            return (
+              successHtml("Magic link sent to " + (state.email || "your email") + ". Open the link in this browser to finish sign-in.") +
+              '<button type="button" id="confirmMagicBtn" class="btn-auth-primary">Open simulated magic link</button>' +
+              '<button type="button" id="resendMagicBtn" class="btn-auth-secondary">Send another link</button>'
+            );
+          }
+          return (
+            '<div class="inline-surface">We send a single-use sign-in link to your email address. Links expire after 15 minutes.</div>' +
+            errorHtml(state.error) +
+            '<button type="submit" class="btn-auth-primary">Send magic link</button>'
+          );
+        }
+
+        // email_code
+        if (state.codeSent) {
+          return (
+            successHtml("6-digit verification code sent to " + (state.email || "your email") + ".") +
+            '<div class="field">' +
+              '<label class="field-label" for="otpInput">6-digit code</label>' +
+              '<input id="otpInput" class="text-input code-input ' + (state.error ? 'has-error' : '') + '" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000" value="' + escapeHtml(state.otp) + '" />' +
+            '</div>' +
+            errorHtml(state.error) +
+            '<button type="submit" class="btn-auth-primary">Verify code</button>' +
+            '<button type="button" id="resendCodeBtn" class="btn-auth-secondary">Send a new code</button>'
+          );
+        }
+        return (
+          '<div class="inline-surface">We send a 6-digit verification code to your email address. Enter any 6 digits to test this flow.</div>' +
+          errorHtml(state.error) +
+          '<button type="submit" class="btn-auth-primary">Send 6-digit code</button>'
+        );
+      }
+
+      function render() {
+        const profile = PROFILES[state.profileKey];
+        tenantChipText.textContent = profile.tenant;
+        tenantDot.style.background = profile.accent;
+        routePill.textContent = profile.route;
+        authLegal.classList.toggle("hidden", !!(profile.isSetup || profile.isInvite));
+
+        document.querySelectorAll(".proto-pill").forEach(function (pill) {
+          pill.setAttribute("aria-pressed", String(pill.getAttribute("data-profile") === state.profileKey));
+        });
+
+        if (state.signedInVia) {
+          renderSignedIn(profile);
+          updateConstellation(profile);
+          return;
+        }
+
+        if (profile.isSetup) {
+          renderSetup(profile);
+          updateConstellation(profile);
+          return;
+        }
+
+        if (profile.isInvite) {
+          renderInvite(profile);
+          updateConstellation(profile);
+          return;
+        }
+
+        if (!profile.methods.includes(state.method)) {
+          state.method = profile.methods[0];
+        }
+
+        let socialBlock = "";
+        if (profile.socials.length > 0) {
+          const isCompact = profile.socials.length === 3;
+          socialBlock =
+            '<div class="social-stack">' +
+              (isCompact ? '<div class="social-row-compact">' : '') +
+              profile.socials.map(function (key) {
+                const s = SOCIAL_META[key];
+                return '<button type="button" class="social-btn" data-social="' + key + '">' + s.icon + '<span>' + (isCompact ? s.label : s.full) + '</span></button>';
+              }).join("") +
+              (isCompact ? '</div>' : '') +
+            '</div>' +
+            '<div class="divider">or</div>';
+        }
+
+        let selectorBlock = "";
+        if (profile.methods.length > 1) {
+          const gridClass = profile.methods.length === 3 ? "method-grid count-3" : "method-grid";
+          selectorBlock =
+            '<div class="method-section-label">Sign-in method</div>' +
+            '<div class="' + gridClass + '" role="tablist" aria-label="Enabled sign-in methods">' +
+              profile.methods.map(function (m) {
+                const info = METHOD_META[m];
+                const selected = state.method === m;
+                return '<button type="button" role="tab" class="method-btn" aria-selected="' + selected + '" data-method="' + m + '">' + info.icon + '<span>' + info.label + '</span></button>';
+              }).join("") +
+            '</div>';
+        }
+
+        const heading = profile.heading;
+
+        root.innerHTML =
+          '<div class="brand-header">' +
+            '<div class="brand-mark" style="background:' + profile.accent + '">' +
+              '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+                '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>' +
+              '</svg>' +
+            '</div>' +
+            '<h1 class="auth-heading">' + escapeHtml(heading) + '</h1>' +
+            '<p class="auth-subtitle">' + escapeHtml(profile.subtitle) + '</p>' +
+          '</div>' +
+          socialBlock +
+          '<form id="authForm" novalidate>' +
+            '<div class="field">' +
+              '<label class="field-label" for="emailInput">Email address</label>' +
+              '<input id="emailInput" class="text-input" type="email" autocomplete="email" placeholder="name@company.com" value="' + escapeHtml(state.email) + '" />' +
+            '</div>' +
+            selectorBlock +
+            renderMethodPanel() +
+          '</form>' +
+          '<div class="auth-footer-switch">Invite only. Contact your workspace administrator for access.</div>';
+
+        // Bind events
+        const emailInput = document.getElementById("emailInput");
+        emailInput.addEventListener("input", function (e) {
+          state.email = e.target.value;
+          if (state.error) state.error = "";
+        });
+
+        root.querySelectorAll("[data-social]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const p = btn.getAttribute("data-social");
+            state.signedInVia = "Signed in with " + SOCIAL_META[p].label;
+            render();
+          });
+        });
+
+        const methodButtons = Array.from(root.querySelectorAll("[data-method]"));
+        methodButtons.forEach(function (btn, idx) {
+          btn.addEventListener("click", function () {
+            state.method = btn.getAttribute("data-method");
+            state.error = "";
+            state.magicSent = false;
+            state.codeSent = false;
+            state.otp = "";
+            render();
+          });
+          btn.addEventListener("keydown", function (e) {
+            if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+              e.preventDefault();
+              const nextIdx = e.key === "ArrowRight"
+                ? (idx + 1) % methodButtons.length
+                : (idx - 1 + methodButtons.length) % methodButtons.length;
+              state.method = methodButtons[nextIdx].getAttribute("data-method");
+              state.error = "";
+              render();
+              const focusTarget = root.querySelector('[data-method="' + state.method + '"]');
+              if (focusTarget) focusTarget.focus();
+            }
+          });
+        });
+
+        const pwInput = document.getElementById("pwInput");
+        if (pwInput) {
+          pwInput.addEventListener("input", function (e) { state.password = e.target.value; });
+        }
+        const togglePwBtn = document.getElementById("togglePwBtn");
+        if (togglePwBtn) {
+          togglePwBtn.addEventListener("click", function () { state.showPassword = !state.showPassword; render(); });
+        }
+        const rememberChk = document.getElementById("rememberChk");
+        if (rememberChk) {
+          rememberChk.addEventListener("change", function (e) { state.remember = e.target.checked; });
+        }
+        const forgotBtn = document.getElementById("forgotBtn");
+        if (forgotBtn) {
+          forgotBtn.addEventListener("click", function () {
+            state.method = profile.methods.includes("magic_link") ? "magic_link" : (profile.methods.includes("email_code") ? "email_code" : "password");
+            state.error = "";
+            render();
+          });
+        }
+        const otpInput = document.getElementById("otpInput");
+        if (otpInput) {
+          otpInput.addEventListener("input", function (e) {
+            state.otp = e.target.value.replace(/\D/g, "").slice(0, 6);
+            e.target.value = state.otp;
+          });
+        }
+        const confirmMagicBtn = document.getElementById("confirmMagicBtn");
+        if (confirmMagicBtn) {
+          confirmMagicBtn.addEventListener("click", function () {
+            state.signedInVia = "Verified via Email Magic Link";
+            render();
+          });
+        }
+        const resendMagicBtn = document.getElementById("resendMagicBtn");
+        if (resendMagicBtn) {
+          resendMagicBtn.addEventListener("click", function () { state.magicSent = true; render(); });
+        }
+        const resendCodeBtn = document.getElementById("resendCodeBtn");
+        if (resendCodeBtn) {
+          resendCodeBtn.addEventListener("click", function () { state.otp = ""; state.error = ""; render(); });
+        }
+
+        document.getElementById("authForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.email.trim());
+          if (!emailOk) {
+            state.error = "Enter a valid email address to continue.";
+            render();
+            return;
+          }
+          if (state.method === "password") {
+            if (!state.password) {
+              state.error = "Please enter your password.";
+              render();
+              return;
+            }
+            state.error = "";
+            state.signedInVia = "Signed in with Password";
+            render();
+          } else if (state.method === "passkey") {
+            state.error = "";
+            state.signedInVia = "Verified passkey (" + detectedDevice.title + ")";
+            render();
+          } else if (state.method === "magic_link") {
+            state.error = "";
+            state.magicSent = true;
+            render();
+          } else if (state.method === "email_code") {
+            if (!state.codeSent) {
+              state.error = "";
+              state.codeSent = true;
+              render();
+            } else if (state.otp.length !== 6) {
+              state.error = "Enter all 6 digits from your verification email.";
+              render();
+            } else {
+              state.error = "";
+              state.signedInVia = "Verified via 6-digit email code";
+              render();
+            }
+          }
+        });
+
+        updateConstellation(profile);
+      }
+
+      // Prototype switcher events
+      document.querySelectorAll(".proto-pill").forEach(function (pill) {
+        pill.addEventListener("click", function () {
+          state.profileKey = pill.getAttribute("data-profile");
+          state.signedInVia = "";
+          state.error = "";
+          state.magicSent = false;
+          state.codeSent = false;
+          state.otp = "";
+          state.setupResentMsg = "";
+          if (cooldownTimer) { clearInterval(cooldownTimer); cooldownTimer = null; state.setupCooldown = 0; }
+          render();
+        });
+      });
+
+      // Showcase carousel dots
+      document.querySelectorAll(".carousel-dot").forEach(function (dot) {
+        dot.addEventListener("click", function () {
+          const idx = Number(dot.getAttribute("data-slide"));
+          state.slideIdx = idx;
+          document.getElementById("showcaseTitle").textContent = SLIDES[idx].title;
+          document.getElementById("showcaseDesc").textContent = SLIDES[idx].desc;
+          document.querySelectorAll(".carousel-dot").forEach(function (d, i) {
+            d.setAttribute("aria-selected", String(i === idx));
+          });
+        });
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
