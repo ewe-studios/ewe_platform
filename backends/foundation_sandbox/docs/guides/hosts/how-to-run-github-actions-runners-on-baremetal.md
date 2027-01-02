@@ -95,7 +95,9 @@ gcloud iam service-accounts add-iam-policy-binding \
 
 ### Step 5: Set the four GitHub organization variables
 
-Store the provider path, service account email, VM name, and zone as organization variables visible to all repositories:
+Store the provider path, service account email, VM name, and zone as organization variables visible to all repositories.
+`GCP_RUNNER_VM` accepts one VM name or a comma-separated list of VM names.
+For example, use `ewe-github-runner-spot,ewe-github-runner-spot-2`.
 
 ```sh
 WIF_PROVIDER="projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github-actions/providers/ewe-studios"
@@ -147,7 +149,8 @@ Install the base CI build packages and `rustup` on the **target host** before yo
 
 ### Install base CI build packages
 
-`ewe_sandbox baremetal provision` installs these build packages and Docker plugins automatically by default.
+`ewe_sandbox baremetal provision` installs these build packages, `sccache`, and Docker plugins automatically by default.
+It also creates the shared `/var/cache/ewe-sccache` cache directory.
 To install or refresh them manually on the **target host**, run these commands:
 
 ```sh
@@ -155,8 +158,33 @@ sudo apt-get update
 sudo apt-get install -y --no-install-recommends \
   build-essential clang lld libclang-dev cmake ninja-build pkg-config \
   musl-tools protobuf-compiler libssl-dev git git-lfs python3 python3-venv \
-  unzip zip zstd xz-utils rsync iproute2 iptables \
+  unzip zip zstd xz-utils rsync iproute2 iptables sccache \
   docker.io docker-compose-v2 docker-buildx
+sudo mkdir -p /var/cache/ewe-sccache
+sudo chmod 1777 /var/cache/ewe-sccache
+```
+
+### Persist unprivileged user namespaces
+
+Ubuntu 24.04 restricts unprivileged user namespaces by default.
+Firecracker guest network setup (`sandbox-e2e`) requires unprivileged user namespaces (`unshare -Urn true`).
+`ewe_sandbox baremetal provision` writes `/etc/sysctl.d/99-ewe-userns.conf` and applies both system control (`sysctl`) keys by default.
+This file persists unprivileged user namespaces across host reboots.
+
+To apply and persist the settings manually on the **target host**, run these commands:
+
+```sh
+printf 'kernel.apparmor_restrict_unprivileged_userns = 0\nkernel.unprivileged_userns_clone = 1\n' \
+  | sudo tee /etc/sysctl.d/99-ewe-userns.conf >/dev/null
+sudo chmod 644 /etc/sysctl.d/99-ewe-userns.conf
+sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+sudo sysctl -w kernel.unprivileged_userns_clone=1 || true
+```
+
+Verify that unprivileged user namespaces work on the **target host**:
+
+```sh
+unshare -Urn true
 ```
 
 ### Install `rustup` for the `ewe-runner` user
@@ -169,10 +197,13 @@ sudo usermod -aG docker,kvm ewe-runner
 sudo -u ewe-runner bash -c 'curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none'
 ```
 
-Ensure every runner `systemd` unit exports `/home/ewe-runner/.cargo/bin` on `PATH`:
+Ensure every runner `systemd` unit exports `/home/ewe-runner/.cargo/bin` on `PATH` and sets the shared `sccache` cache variables:
 
 ```ini
 Environment="PATH=/home/ewe-runner/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+Environment="RUSTC_WRAPPER=/usr/bin/sccache"
+Environment="SCCACHE_DIR=/var/cache/ewe-sccache"
+Environment="SCCACHE_CACHE_SIZE=20G"
 ```
 
 ## Deploy `linux-runner-1` and `kvm-runner-1` as systemd services
@@ -236,6 +267,9 @@ ewe_sandbox deploy systemd \
   --kill-mode process \
   --create-home \
   --env "PATH=/home/ewe-runner/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+  --env "RUSTC_WRAPPER=/usr/bin/sccache" \
+  --env "SCCACHE_DIR=/var/cache/ewe-sccache" \
+  --env "SCCACHE_CACHE_SIZE=20G" \
   --env-file /etc/ewe/linux-runner-1.env \
   --restart always
 ```
@@ -258,6 +292,9 @@ ewe_sandbox deploy systemd \
   --kill-mode process \
   --create-home \
   --env "PATH=/home/ewe-runner/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+  --env "RUSTC_WRAPPER=/usr/bin/sccache" \
+  --env "SCCACHE_DIR=/var/cache/ewe-sccache" \
+  --env "SCCACHE_CACHE_SIZE=20G" \
   --env-file /etc/ewe/kvm-runner-1.env \
   --restart always
 ```
@@ -286,17 +323,20 @@ ewe-kvm-1	online	idle	self-hosted,Linux,X64,ewe-kvm
 
 ## How `ensure-runner` auto-starts and falls back
 
-Both `.github/workflows/check.yaml` and `.github/workflows/sandbox-e2e.yaml` start with a fast `ensure-runner` job on `ubuntu-latest`.
+Workflows that use self-hosted runners start with a fast `ensure-runner` job on `ubuntu-latest`.
 
 The `ensure-runner` job follows this decision flow:
 
 1. Check that `GCP_WIF_PROVIDER`, `GCP_RUNNER_SA`, `GCP_RUNNER_VM`, and `GCP_RUNNER_ZONE` are non-empty.
 2. Exchange the GitHub OIDC token for short-lived GCP credentials with `google-github-actions/auth@v2`.
-3. Query the GCP Spot VM status with `gcloud compute instances describe`.
-4. If the status is `TERMINATED` or `STOPPED`, run `gcloud compute instances start` and check the updated status.
-5. If the status is `PROVISIONING` or `STAGING`, poll `gcloud compute instances describe` every `5` seconds for up to `90` seconds until the status reaches `RUNNING`.
-6. If the status is `RUNNING`, wait `20` seconds when the VM just started so the `systemd` runners connect, then output `["self-hosted","linux","x64","ewe-linux"]` and `["self-hosted","linux","x64","ewe-kvm"]`.
-7. If `gcloud compute instances start` fails because of a GCP Spot stockout, if polling times out, or if WIF variables are unset, keep the default `["ubuntu-latest"]` outputs.
+3. Split `GCP_RUNNER_VM` on commas, trim spaces, and inspect every VM with `gcloud compute instances describe`.
+4. If a VM status is `TERMINATED` or `STOPPED`, start that VM with `gcloud compute instances start --quiet`.
+5. If a VM status is `STOPPING`, `STAGING`, or `PROVISIONING`, poll its status every `5` seconds for up to `60` seconds.
+6. Start the VM if that poll ends in `TERMINATED` or `STOPPED`.
+7. If a VM starts, poll up to `60` seconds until at least one VM reaches `RUNNING`.
+8. Then wait `15` seconds for `systemd` runner registration.
+9. If at least one VM is `RUNNING`, output `["self-hosted","linux","x64","ewe-linux"]` and `["self-hosted","linux","x64","ewe-kvm"]`.
+10. If every VM fails to start, polling times out, or WIF variables are unset, keep `["ubuntu-latest"]`.
 
 Downstream Linux jobs depend on `ensure-runner` and read `fromJSON(needs.ensure-runner.outputs.linux_runner)` or `fromJSON(needs.ensure-runner.outputs.kvm_runner)`.
 GitHub-hosted jobs (`image`, `image-cuda`, `checks-passed`, `macos`, `macos-test`, `windows`, and `windows-test`) remain on GitHub-hosted runners.
