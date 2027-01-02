@@ -31,6 +31,7 @@ use foundation_auth::server::storage::{self, HandlerStorage};
 use foundation_auth::server::{IdpConfig, IdpServer};
 use foundation_auth::shared::credential_store::KvCredentialStore;
 use foundation_auth::SessionConfig;
+use foundation_compact::SendWrapper;
 use foundation_context::Ctx;
 use foundation_core::url::Uri;
 use foundation_db::core::schema::{MigrationRunner, DB_CORE};
@@ -58,7 +59,7 @@ use worker::{
     State,
 };
 
-pub use auth_state_do::{AuthStateBindingGuard, AuthStateDo, DoAuthStateKvStore};
+pub use auth_state_do::{AuthStateDo, DoAuthStateKvStore};
 use oidc::{
     discovery_document, find_client, generate_auth_code, pkce_s256, store_auth_code,
     take_auth_code, upsert_client, HybridOAuthClient, OidcSigner, PendingAuthCode,
@@ -114,50 +115,20 @@ impl DurableObject for SecretsVaultDo {
 }
 
 // ===========================================================================
-// Per-request Cloudflare SEND_EMAIL binding scope
+// Per-request D1 email capture + optional Cloudflare SEND_EMAIL forwarding
 // ===========================================================================
-
-thread_local! {
-    static CURRENT_SEND_EMAIL: RefCell<Option<JsValue>> = const { RefCell::new(None) };
-}
-
-struct SendEmailBindingGuard {
-    previous: Option<JsValue>,
-}
-
-impl SendEmailBindingGuard {
-    fn enter(env: &Env) -> Self {
-        let env_js: &JsValue = env.as_ref();
-        let binding = js_sys::Reflect::get(env_js, &JsValue::from_str("SEND_EMAIL"))
-            .ok()
-            .filter(|v| !v.is_null() && !v.is_undefined() && v.is_object());
-        let previous = CURRENT_SEND_EMAIL.with(|slot| slot.replace(binding));
-        Self { previous }
-    }
-}
-
-impl Drop for SendEmailBindingGuard {
-    fn drop(&mut self) {
-        let previous = self.previous.take();
-        CURRENT_SEND_EMAIL.with(|slot| {
-            *slot.borrow_mut() = previous;
-        });
-    }
-}
-
-fn current_send_email_binding() -> Option<JsValue> {
-    CURRENT_SEND_EMAIL.with(|slot| slot.borrow().clone())
-}
 
 struct D1CapturedEmailSender {
     storage: Arc<D1WasmStorage>,
+    send_email: Option<SendWrapper<JsValue>>,
     limits: EmailLimits,
 }
 
 impl D1CapturedEmailSender {
-    fn new(storage: Arc<D1WasmStorage>) -> Self {
+    fn new(storage: Arc<D1WasmStorage>, send_email: Option<JsValue>) -> Self {
         Self {
             storage,
+            send_email: send_email.map(SendWrapper::new),
             limits: EmailLimits::default(),
         }
     }
@@ -196,7 +167,7 @@ impl EmailSender for D1CapturedEmailSender {
             .await
             .map_err(|err| EmailError::Transport(format!("failed to capture email in D1: {err}")))?;
 
-        if let Some(cf_binding) = current_send_email_binding() {
+        if let Some(cf_binding) = self.send_email.as_ref().map(|b| (**b).clone()) {
             let cf_sender = CloudflareBindingEmailSender::new(cf_binding);
             let (status, error_val) = match cf_sender.send(message, ctx).await {
                 Ok(_) => ("sent", DataValue::Null),
@@ -444,7 +415,21 @@ async fn build_request_app(env: &Env, req_url: &Url) -> Result<AuthCoreApp, Stri
         .with_platform_setup_secret(secrets.setup_secret)
         .with_platform_owner_email(secrets.owner_email);
 
-    let kv = DoAuthStateKvStore::new();
+    let auth_state_ns = env
+        .durable_object(auth_state_do::AUTH_STATE_BINDING)
+        .map_err(|err| format!("AUTH_STATE Durable Object binding missing: {err}"))?;
+    let auth_state_stub = auth_state_ns
+        .id_from_name(auth_state_do::AUTH_STATE_INSTANCE)
+        .map_err(|err| format!("AUTH_STATE id_from_name failed: {err}"))?
+        .get_stub()
+        .map_err(|err| format!("AUTH_STATE get_stub failed: {err}"))?;
+    let kv = DoAuthStateKvStore::new(auth_state_stub);
+
+    let env_js: &JsValue = env.as_ref();
+    let send_email_binding = js_sys::Reflect::get(env_js, &JsValue::from_str("SEND_EMAIL"))
+        .ok()
+        .filter(|v| !v.is_null() && !v.is_undefined() && v.is_object());
+
     let query_store: Arc<dyn foundation_db::QueryStore> = storage.clone();
     let handler_storage = Arc::new(HandlerStorage::new(
         Arc::clone(&query_store),
@@ -452,8 +437,10 @@ async fn build_request_app(env: &Env, req_url: &Url) -> Result<AuthCoreApp, Stri
         ctx.clone(),
     ));
     let audit_sink = Arc::new(SqlAuditSink::new(Arc::clone(&query_store), ctx.clone()));
-    let email_sender: Arc<dyn EmailSender> =
-        Arc::new(D1CapturedEmailSender::new(Arc::clone(&storage)));
+    let email_sender: Arc<dyn EmailSender> = Arc::new(D1CapturedEmailSender::new(
+        Arc::clone(&storage),
+        send_email_binding,
+    ));
 
     let server = IdpServer::try_new(config, Arc::clone(&handler_storage), ctx.clone())
         .map_err(|err| format!("IdpServer init failed: {err}"))?
@@ -759,9 +746,11 @@ async fn handle_register_client(app: &AuthCoreApp, req: &mut Request) -> WResult
         );
     }
 
+    let client_id = payload.client_id.trim().to_string();
+    let tenant_id = payload.tenant_id.trim().to_string();
+
     let caller_account_id =
-        match resolve_tenant_account_id(app.storage.as_ref(), &payload.tenant_id, &caller_id).await
-        {
+        match resolve_tenant_account_id(app.storage.as_ref(), &tenant_id, &caller_id).await {
             Ok(id) => id,
             Err(err) => {
                 return json_response(
@@ -772,7 +761,7 @@ async fn handle_register_client(app: &AuthCoreApp, req: &mut Request) -> WResult
         };
     let tenant_admin = match is_tenant_action_allowed(
         app.storage.as_ref(),
-        &TenantId::new(&payload.tenant_id),
+        &TenantId::new(&tenant_id),
         &AccountId::new(&caller_account_id),
         "tenant_admin",
     )
@@ -793,10 +782,29 @@ async fn handle_register_client(app: &AuthCoreApp, req: &mut Request) -> WResult
         );
     }
 
+    match find_client(app.storage.as_ref(), &client_id).await {
+        Ok(Some(existing)) if existing.tenant_id != tenant_id && !super_admin => {
+            return json_response(
+                &serde_json::json!({
+                    "error": "forbidden",
+                    "error_description": "Client identifier already belongs to another tenant.",
+                }),
+                403,
+            );
+        }
+        Ok(_) => {}
+        Err(err) => {
+            return json_response(
+                &serde_json::json!({ "error": "server_error", "error_description": err }),
+                500,
+            );
+        }
+    }
+
     let client = HybridOAuthClient {
-        client_id: payload.client_id.trim().to_string(),
+        client_id,
         name: payload.name.trim().to_string(),
-        tenant_id: payload.tenant_id.trim().to_string(),
+        tenant_id,
         redirect_uris: payload.redirect_uris,
         allowed_scopes: payload.allowed_scopes,
     };
@@ -1244,18 +1252,6 @@ async fn fetch(mut req: Request, env: Env, _ctx: Context) -> WResult<Response> {
             .fetch(&env, req)
             .await;
     }
-
-    let _auth_state_guard = match AuthStateBindingGuard::enter(&env) {
-        Ok(g) => g,
-        Err(err) => {
-            error!(error = %err, "AuthStateDo binding unavailable");
-            return json_response(
-                &serde_json::json!({ "error": "service_unavailable", "error_description": err }),
-                503,
-            );
-        }
-    };
-    let _send_email_guard = SendEmailBindingGuard::enter(&env);
 
     let app = match build_request_app(&env, &req_url).await {
         Ok(a) => a,

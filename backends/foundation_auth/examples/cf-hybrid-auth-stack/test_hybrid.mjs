@@ -794,6 +794,123 @@ async function run() {
     assert.match(betaAuthzBody.error_description, /suspended/i);
     pass('suspended tenant denied OIDC authorization code minting with HTTP 403');
 
+    // -------------------------------------------------------------------------
+    // 12. Tenant B tenant_admin cannot hijack Tenant A's OAuth client_id (HTTP 403)
+    // -------------------------------------------------------------------------
+    console.log('\n[12] Testing cross-tenant OAuth client_id hijack rejection...');
+    const BETA_ADMIN_EMAIL = 'admin@beta.test';
+    const BETA_ADMIN_PASS = 'BetaAdminPass123!';
+
+    const regBetaAdmin = await fetch(`${CORE_ORIGIN}/auth/v1/users/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: CORE_ORIGIN },
+      body: JSON.stringify({
+        email: BETA_ADMIN_EMAIL,
+        password: BETA_ADMIN_PASS,
+        preferred_username: 'beta_admin',
+      }),
+    });
+    assert.equal(regBetaAdmin.status, 200, `beta admin register failed: ${await regBetaAdmin.clone().text()}`);
+
+    const betaAdminLoginRes = await fetch(`${CORE_ORIGIN}/auth/v1/oidc/authorize`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: CORE_ORIGIN },
+      body: JSON.stringify({ email: BETA_ADMIN_EMAIL, password: BETA_ADMIN_PASS }),
+    });
+    assert.ok(
+      betaAdminLoginRes.status === 200 || betaAdminLoginRes.status === 202,
+      `beta admin login failed (${betaAdminLoginRes.status}): ${await betaAdminLoginRes.clone().text()}`,
+    );
+    const betaAdminCookies = extractCookies(betaAdminLoginRes);
+    assert.ok(Object.keys(betaAdminCookies).length > 0, 'expected beta admin session cookie');
+
+    const betaAdminMeRes = await fetch(`${CORE_ORIGIN}/api/auth/me`, {
+      headers: { Cookie: cookieHeader(betaAdminCookies) },
+    });
+    assert.equal(betaAdminMeRes.status, 200);
+    const betaAdminMe = await betaAdminMeRes.json();
+    assert.equal(betaAdminMe.is_super_admin, false);
+
+    // Grant administrator (tenant_admin) role on betaTenantId
+    const grantBetaAdminRes = await fetch(`${CORE_ORIGIN}/auth/v1/tenants/${betaTenantId}/roles`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: CORE_ORIGIN,
+        Cookie: cookieHeader(ownerCookies),
+      },
+      body: JSON.stringify({
+        account_id: betaAdminMe.user_id,
+        role: 'administrator',
+        action: 'grant',
+      }),
+    });
+    assert.equal(
+      grantBetaAdminRes.status,
+      200,
+      `grant beta admin role failed (${grantBetaAdminRes.status}): ${await grantBetaAdminRes.clone().text()}`,
+    );
+
+    // Verify beta_admin can register a new OAuth client for betaTenantId
+    const betaOwnClientRes = await fetch(`${CORE_ORIGIN}/oauth/clients`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: cookieHeader(betaAdminCookies),
+      },
+      body: JSON.stringify({
+        client_id: 'beta-admin-own-client',
+        name: 'Beta Admin Own Client',
+        tenant_id: betaTenantId,
+        redirect_uris: [`${BETA_ORIGIN}/own-callback`],
+      }),
+    });
+    assert.equal(
+      betaOwnClientRes.status,
+      201,
+      `expected 201 for beta_admin creating own client, got ${betaOwnClientRes.status}: ${await betaOwnClientRes.clone().text()}`,
+    );
+
+    // Attempt to hijack Tenant A's existing client_id ('acme-app-client') into betaTenantId
+    const hijackRes = await fetch(`${CORE_ORIGIN}/oauth/clients`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: cookieHeader(betaAdminCookies),
+      },
+      body: JSON.stringify({
+        client_id: 'acme-app-client',
+        name: 'Hijacked Acme Client',
+        tenant_id: betaTenantId,
+        redirect_uris: [`${BETA_ORIGIN}/stolen-callback`],
+      }),
+    });
+    assert.equal(
+      hijackRes.status,
+      403,
+      `expected 403 when Tenant B admin tries to overwrite Tenant A client_id, got ${hijackRes.status}: ${await hijackRes.clone().text()}`,
+    );
+    const hijackBody = await hijackRes.json();
+    assert.equal(hijackBody.error, 'forbidden');
+
+    // Verify Tenant A's client_id remains bound to acmeTenantId and original redirect_uri
+    const acmeVerifyLogin = await fetch(`${ACME_ORIGIN}/login`, { redirect: 'manual' });
+    assert.equal(acmeVerifyLogin.status, 302);
+    const acmeVerifyAuthz = await fetch(acmeVerifyLogin.headers.get('location'), {
+      headers: { Cookie: cookieHeader(ownerCookies) },
+      redirect: 'manual',
+    });
+    assert.equal(
+      acmeVerifyAuthz.status,
+      302,
+      `acme-app-client must still authorize for Acme after rejected hijack, got ${acmeVerifyAuthz.status}`,
+    );
+    assert.ok(
+      acmeVerifyAuthz.headers.get('location').startsWith(`${ACME_ORIGIN}/callback?`),
+      'acme-app-client redirect_uri must remain unchanged',
+    );
+    pass('Tenant B tenant_admin rejected with HTTP 403 forbidden when attempting to hijack Tenant A client_id');
+
     console.log('\nALL HYBRID 3-WORKER E2E TESTS PASSED!');
   } finally {
     await Promise.allSettled(

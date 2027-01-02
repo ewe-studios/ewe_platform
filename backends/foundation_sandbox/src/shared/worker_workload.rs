@@ -145,7 +145,7 @@ impl WorkerPublicationDestination {
         if !crate::shared::sandboxfile::is_valid_worker_script_name(script) {
             return Err(crate::shared::error::SandboxError::InvalidSpec {
                 field: "worker.script_name".into(),
-                reason: "Worker script name must use 1 to 63 lowercase letters, digits, or hyphens without outer hyphens".into(),
+                reason: "Worker script name must use 1 to 63 lowercase letters, digits, or hyphens without outer hyphens or reserved platform prefixes".into(),
             }
             .into());
         }
@@ -156,6 +156,84 @@ impl WorkerPublicationDestination {
             script: script.to_owned(),
             address,
         })
+    }
+
+    /// Verify a published Worker address against this plane and return its explicit script name, if any.
+    ///
+    /// Returns `Ok(None)` for a receipt-derived Worker (`ewe-wl-...`) and `Ok(Some(name))` for a
+    /// valid `NAME`-based Worker in the same verified plane.
+    ///
+    /// # Errors
+    /// Rejects addresses from another plane, reserved prefixes, or invalid script names.
+    pub fn script_name_for_address(
+        host: &PersonalHostKey,
+        project: &HostIdentity,
+        endpoint: &str,
+        receipt: &SandboxId,
+        address: &str,
+    ) -> crate::shared::error::SandboxResult<Option<String>> {
+        let receipt_dest = Self::for_receipt(host, project, endpoint, receipt)?;
+        if address == receipt_dest.address {
+            return Ok(None);
+        }
+        let subdomain = Self::verify_plane(host, project, endpoint)?;
+        let suffix = format!(".{subdomain}.workers.dev");
+        let Some(script) = address
+            .strip_prefix("https://")
+            .and_then(|rest| rest.strip_suffix(&suffix))
+        else {
+            return Err(crate::shared::error::SandboxError::Unauthorized.into());
+        };
+        if !crate::shared::sandboxfile::is_valid_worker_script_name(script) {
+            return Err(crate::shared::error::SandboxError::Unauthorized.into());
+        }
+        let named = Self::for_receipt_with_name(host, project, endpoint, receipt, Some(script))?;
+        if named.address == address {
+            Ok(Some(script.to_owned()))
+        } else {
+            Err(crate::shared::error::SandboxError::Unauthorized.into())
+        }
+    }
+
+    /// Verify a cleanup candidate destination against this plane and return the verified script name.
+    ///
+    /// Returns `Ok(None)` when the candidate is the receipt-derived Worker for this plane and receipt,
+    /// or `Ok(Some(script))` when it is a valid `NAME`-based Worker in this plane.
+    ///
+    /// # Errors
+    /// Rejects foreign planes, reserved platform prefixes, mismatched accounts, or invalid routes.
+    pub fn verify_cleanup_destination(
+        host: &PersonalHostKey,
+        project: &HostIdentity,
+        endpoint: &str,
+        receipt: &SandboxId,
+        destination: &Self,
+        expected_script: Option<&str>,
+    ) -> crate::shared::error::SandboxResult<Option<String>> {
+        let receipt_dest = Self::for_receipt(host, project, endpoint, receipt)?;
+        if destination == &receipt_dest {
+            return Ok(None);
+        }
+        if let Some(script) = expected_script {
+            if Self::for_receipt_with_name(host, project, endpoint, receipt, Some(script))
+                .is_ok_and(|named| &named == destination)
+            {
+                return Ok(Some(script.to_owned()));
+            }
+        }
+        if crate::shared::sandboxfile::is_valid_worker_script_name(&destination.script)
+            && Self::for_receipt_with_name(
+                host,
+                project,
+                endpoint,
+                receipt,
+                Some(&destination.script),
+            )
+            .is_ok_and(|named| &named == destination)
+        {
+            return Ok(Some(destination.script.clone()));
+        }
+        Err(crate::shared::error::SandboxError::Unauthorized.into())
     }
 
     /// Check the registered plane before selecting its saved credentials.
@@ -235,6 +313,13 @@ impl WorkerWorkload {
                     .bytes()
                     .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
         };
+        if let Some(script_name) = &self.script_name {
+            if !crate::shared::sandboxfile::is_valid_worker_script_name(script_name) {
+                return Err(
+                    invalid("the Worker script name is invalid or uses a reserved prefix").into(),
+                );
+            }
+        }
         if !digest(&self.source_sha256)
             || !digest(&self.sandboxfile_sha256)
             || self.modules.is_empty()

@@ -362,10 +362,7 @@ impl Sandboxfile {
                     inline.main = Some(PathBuf::from(path));
                     has_inline = true;
                 }
-                StepKind::Env { key, value } => {
-                    inline.vars.insert(key.clone(), value.clone());
-                }
-                StepKind::Var { key, value } => {
+                StepKind::Env { key, value } | StepKind::Var { key, value } => {
                     inline.vars.insert(key.clone(), value.clone());
                     has_inline = true;
                 }
@@ -715,7 +712,10 @@ impl EweCloudflareMode {
                 parse_var(rest, line.number)
             }
             "ADD" => parse_add(rest, line.number, true),
-            "ENV" => parse_env(rest, line.number),
+            "ENV" => {
+                self.enter_inline("ENV", line.number)?;
+                parse_env(rest, line.number)
+            }
             "RUN" => parse_run(rest, line, line.number),
             other => Err(invalid(line.number, format!("unknown instruction {other}"))),
         }
@@ -999,6 +999,8 @@ pub(crate) fn is_valid_worker_script_name(value: &str) -> bool {
         && value.len() <= 63
         && !value.starts_with('-')
         && !value.ends_with('-')
+        && !value.starts_with("ewe-ph-")
+        && !value.starts_with("ewe-wl-")
         && value
             .bytes()
             .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
@@ -1012,6 +1014,12 @@ fn parse_name(rest: &str, line: u32) -> SandboxResult<StepKind> {
     };
     if words.next().is_some() {
         return Err(invalid(line, "NAME takes one Worker script name"));
+    }
+    if name.starts_with("ewe-ph-") || name.starts_with("ewe-wl-") {
+        return Err(invalid(
+            line,
+            "NAME cannot use reserved platform prefixes ewe-ph- or ewe-wl-",
+        ));
     }
     if !is_valid_worker_script_name(&name) {
         return Err(invalid(
@@ -1383,7 +1391,7 @@ fn parse_env(rest: &str, line: u32) -> SandboxResult<StepKind> {
     if key.contains(char::is_whitespace) {
         return Err(invalid(line, "the ENV key contains a space"));
     }
-    let value = unquote_value(value.trim_end());
+    let value = unquote_value(value.trim_end(), line)?;
     Ok(StepKind::Env {
         key: key.to_string(),
         value,
@@ -1418,7 +1426,7 @@ fn parse_var(rest: &str, line: u32) -> SandboxResult<StepKind> {
     if key.contains(char::is_whitespace) {
         return Err(invalid(line, "the VAR key contains a space"));
     }
-    let value = unquote_value(raw_value);
+    let value = unquote_value(raw_value, line)?;
     Ok(StepKind::Var {
         key: key.to_string(),
         value,
@@ -1676,13 +1684,34 @@ impl<'a> Words<'a> {
     }
 }
 
-/// Removes the surrounding double quotes of an `ENV` value and its escapes.
-fn unquote_value(value: &str) -> String {
-    if value.len() >= 2 && value.starts_with('"') && value.ends_with('"') {
-        unescape(&value[1..value.len() - 1])
-    } else {
-        value.to_string()
+/// Removes the surrounding double quotes of an `ENV` or `VAR` value and its escapes.
+fn unquote_value(value: &str, line: u32) -> SandboxResult<String> {
+    if value.contains(['\n', '\r']) {
+        return Err(invalid(line, "the value cannot contain line breaks"));
     }
+    let Some(rest) = value.strip_prefix('"') else {
+        return Ok(value.to_string());
+    };
+    let mut out = String::with_capacity(rest.len());
+    let mut characters = rest.chars();
+    while let Some(character) = characters.next() {
+        match character {
+            '\\' => {
+                let Some(next) = characters.next() else {
+                    return Err(invalid(line, "unterminated escape in quoted value"));
+                };
+                out.push(next);
+            }
+            '"' => {
+                if characters.next().is_some() {
+                    return Err(invalid(line, "unexpected text after closing quote"));
+                }
+                return Ok(out);
+            }
+            other => out.push(other),
+        }
+    }
+    Err(invalid(line, "unterminated quoted value"))
 }
 
 /// Resolves the backslash escapes of a quoted value.
