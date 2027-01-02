@@ -1,6 +1,8 @@
 //! Unit tests covering `ConstSchema`, `ConstProperty`, `ConstType`, and `Validatable`.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
+#[cfg(feature = "std")]
+use std::collections::HashMap;
 
 use foundation_jsonschema::{
     validate_const_schema, ConstProperty, ConstSchema, ConstType, Draft, JsonSchema, Validatable,
@@ -177,6 +179,7 @@ fn validatable_covers_all_numeric_primitives_and_tuples() {
     assert_eq!(<()>::json_schema()["type"], "null");
     assert_eq!(<Vec<u8>>::json_schema()["type"], "array");
     assert_eq!(<BTreeMap<String, i32>>::json_schema()["type"], "object");
+    #[cfg(feature = "std")]
     assert_eq!(<HashMap<String, i32>>::json_schema()["type"], "object");
     assert_eq!(<Option<bool>>::json_schema()["type"], "boolean");
 

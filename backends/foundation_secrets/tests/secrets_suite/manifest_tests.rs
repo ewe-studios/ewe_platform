@@ -355,6 +355,13 @@ fn resolve_env_in_memory_enforces_vault_lock_token_vault_and_injects_into_comman
         assert!(!debug_text.contains("postgres://prod.internal/app"));
 
         // Inject directly into a native child process environment without touching disk.
+        #[cfg(windows)]
+        let mut command = {
+            let mut cmd = std::process::Command::new("cmd.exe");
+            cmd.args(["/D", "/C", "set"]);
+            cmd
+        };
+        #[cfg(not(windows))]
         let mut command = std::process::Command::new("/usr/bin/env");
         command.env_clear();
         apply_to_command(&mut command, &resolved);
