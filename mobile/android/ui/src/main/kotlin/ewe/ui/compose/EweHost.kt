@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -39,7 +40,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import ewe.ui.android.CoreBinding
 import ewe.ui.android.HttpActionConnection
 import ewe.ui.android.MainGapTimer
@@ -64,6 +67,32 @@ sealed interface ActionTransport {
     data object Http : ActionTransport
     data class Connect(val base: HttpUrl) : ActionTransport
     data class WebSocket(val path: String) : ActionTransport
+}
+
+internal data class NonModalOverlayEntry(
+    val anchorOffset: IntOffset,
+    val content: @Composable () -> Unit,
+)
+
+internal class NonModalOverlayHost {
+    val entries = mutableStateMapOf<UInt, NonModalOverlayEntry>()
+}
+
+internal val LocalNonModalOverlayHost = staticCompositionLocalOf<NonModalOverlayHost?> { null }
+
+@Composable
+private fun NonModalOverlayLayer(overlayHost: NonModalOverlayHost) {
+    for ((overlayId, entry) in overlayHost.entries) {
+        key(overlayId) {
+            Box(
+                Modifier
+                    .offset { entry.anchorOffset }
+                    .zIndex(10f),
+            ) {
+                entry.content()
+            }
+        }
+    }
 }
 
 /** Build the default Android reconnect policy, enabling the dev strip in debuggable builds. */
@@ -372,36 +401,40 @@ private fun EweHost(
     val host = current
     val bridge = host?.bridge
     val reconnectState = host?.reconnectState ?: ReconnectState.Connected
-    Box(modifier.fillMaxSize()) {
-        if (host == null || bridge == null || !host.ready) {
-            EweStartupView(loading, Modifier.fillMaxSize())
-        } else {
-            Surface(Modifier.fillMaxSize()) {
-                if (content != null) {
-                    content(host.store, bridge) { rootId, nodeModifier ->
-                        EweScreen(
-                            host.store,
-                            bridge,
-                            modifier = nodeModifier,
-                            behaviours = registry,
-                            theme = theme,
-                            graphics = host.graphics,
-                            rootId = rootId,
-                        )
+    val overlayHost = remember { NonModalOverlayHost() }
+    CompositionLocalProvider(LocalNonModalOverlayHost provides overlayHost) {
+        Box(modifier.fillMaxSize()) {
+            if (host == null || bridge == null || !host.ready) {
+                EweStartupView(loading, Modifier.fillMaxSize())
+            } else {
+                Surface(Modifier.fillMaxSize()) {
+                    if (content != null) {
+                        content(host.store, bridge) { rootId, nodeModifier ->
+                            EweScreen(
+                                host.store,
+                                bridge,
+                                modifier = nodeModifier,
+                                behaviours = registry,
+                                theme = theme,
+                                graphics = host.graphics,
+                                rootId = rootId,
+                            )
+                        }
+                    } else {
+                        EweScreen(host.store, bridge, behaviours = registry, theme = theme, graphics = host.graphics)
                     }
-                } else {
-                    EweScreen(host.store, bridge, behaviours = registry, theme = theme, graphics = host.graphics)
                 }
             }
-        }
-        if (reconnectConfig.showReconnectingStrip && reconnectState is ReconnectState.Reconnecting) {
-            EweReconnectingStrip(Modifier.align(Alignment.TopCenter))
-        }
-        if (reconnectState is ReconnectState.Exhausted && host != null) {
-            EweReconnectModal(
-                message = reconnectState.message,
-                onRetry = { host.manualRetry() },
-            )
+            NonModalOverlayLayer(overlayHost)
+            if (reconnectConfig.showReconnectingStrip && reconnectState is ReconnectState.Reconnecting) {
+                EweReconnectingStrip(Modifier.align(Alignment.TopCenter))
+            }
+            if (reconnectState is ReconnectState.Exhausted && host != null) {
+                EweReconnectModal(
+                    message = reconnectState.message,
+                    onRetry = { host.manualRetry() },
+                )
+            }
         }
     }
 }

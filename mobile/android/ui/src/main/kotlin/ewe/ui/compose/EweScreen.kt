@@ -74,24 +74,31 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -1461,32 +1468,50 @@ private fun RenderContent(
                             } else {
                                 baseTriggerColor
                             }
-                            Box(
-                                boxModifier,
-                                contentAlignment = if (centerFace && !insideMenuPopup) Alignment.Center else Alignment.CenterStart,
-                            ) {
-                                CompositionLocalProvider(LocalContentColor provides triggerContentColor) {
-                                    if (isSplitTrigger) {
-                                        val caretIcon = if ("split-expanded" in combinedTriggerClasses) "chevron-up" else "chevron-down"
-                                        DefaultEweIcon(caretIcon, Modifier.size(14.dp))
-                                    } else if (faceNodes.size == 1) {
-                                        val face = faceNodes[0]
-                                        key(face.renderIdentity) {
-                                            RenderNode(store, bridge, face.id, style)
-                                        }
-                                    } else {
-                                        Column(
-                                            verticalArrangement = verticalArrangement,
-                                            horizontalAlignment = if (centerFace && !insideMenuPopup) Alignment.CenterHorizontally else Alignment.Start,
-                                        ) {
-                                            faceNodes.forEach { face ->
-                                                key(face.renderIdentity) {
-                                                    RenderNode(store, bridge, face.id, style)
+                            val exactTriggerTouch = "kit-number-suffix-btn" in combinedTriggerClasses ||
+                                "kit-ig-compact-btn" in combinedTriggerClasses ||
+                                "kit-ig-icon-btn" in combinedTriggerClasses
+                            val triggerBox: @Composable () -> Unit = {
+                                Box(
+                                    boxModifier,
+                                    contentAlignment = if (centerFace && !insideMenuPopup) Alignment.Center else Alignment.CenterStart,
+                                ) {
+                                    CompositionLocalProvider(LocalContentColor provides triggerContentColor) {
+                                        if (isSplitTrigger) {
+                                            val caretIcon = if ("split-expanded" in combinedTriggerClasses) "chevron-up" else "chevron-down"
+                                            DefaultEweIcon(caretIcon, Modifier.size(14.dp))
+                                        } else if (faceNodes.size == 1) {
+                                            val face = faceNodes[0]
+                                            key(face.renderIdentity) {
+                                                RenderNode(store, bridge, face.id, style)
+                                            }
+                                        } else {
+                                            Column(
+                                                verticalArrangement = verticalArrangement,
+                                                horizontalAlignment = if (centerFace && !insideMenuPopup) Alignment.CenterHorizontally else Alignment.Start,
+                                            ) {
+                                                faceNodes.forEach { face ->
+                                                    key(face.renderIdentity) {
+                                                        RenderNode(store, bridge, face.id, style)
+                                                    }
                                                 }
                                             }
                                         }
                                     }
                                 }
+                            }
+                            if (exactTriggerTouch) {
+                                val baseViewConfig = LocalViewConfiguration.current
+                                val exactTouchViewConfig = remember(baseViewConfig) {
+                                    object : ViewConfiguration by baseViewConfig {
+                                        override val minimumTouchTargetSize: DpSize = DpSize.Zero
+                                    }
+                                }
+                                CompositionLocalProvider(LocalViewConfiguration provides exactTouchViewConfig) {
+                                    triggerBox()
+                                }
+                            } else {
+                                triggerBox()
                             }
                         } else if (title != null) {
                             val actions = nodes.filter { it.kind == NodeKind.TOOLBAR_BUTTON }
@@ -1591,7 +1616,112 @@ private fun RenderContent(
                             } else {
                                 emptyList()
                             }
-                            if (!siblingMenuRoot) {
+                            val isInputGroupAncestor = generateSequence(parent) { node ->
+                                store.nodes.firstOrNull { candidate -> node.id in candidate.children }
+                            }.any { ancestor ->
+                                val ancestorClasses = ancestor.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+                                "input-group" in ancestorClasses
+                            }
+                            val isNonModalAnchoredPopover = "popover" in classes &&
+                                !isMenuPopup &&
+                                "picker-popover" !in classes &&
+                                "kit-dp-popup" !in classes &&
+                                isInputGroupAncestor
+                            if (isNonModalAnchoredPopover) {
+                                val overlayHost = LocalNonModalOverlayHost.current
+                                val commandFocus = LocalCommandFocus.current
+                                val textSettledTick = LocalTextChangeSettledTick.current
+                                val density = androidx.compose.ui.platform.LocalDensity.current
+                                val configuration = LocalConfiguration.current
+                                val maxWidthPx = with(density) { configuration.screenWidthDp.dp.roundToPx() }
+                                val maxHeightPx = with(density) { configuration.screenHeightDp.dp.roundToPx() }
+                                val popupWidthPx = with(density) { 320.dp.roundToPx() }
+                                val verticalOffsetPx = with(density) { 44.dp.roundToPx() }
+                                val topInsetPx = with(density) { 100.dp.roundToPx() }
+                                val bottomReservePx = with(density) { 220.dp.roundToPx() }
+                                val popoverContent: @Composable () -> Unit = {
+                                    CompositionLocalProvider(
+                                        LocalCommandFocus provides commandFocus,
+                                        LocalTextChangeSettledTick provides textSettledTick,
+                                    ) {
+                                        val taggedPopupSurface = name?.let {
+                                            Modifier
+                                                .widthIn(min = 240.dp, max = 320.dp)
+                                                .testTag(it)
+                                                .semantics { testTagsAsResourceId = true }
+                                        } ?: Modifier.widthIn(min = 240.dp, max = 320.dp)
+                                        Surface(
+                                            modifier = taggedPopupSurface,
+                                            shape = if (isMaterial) RoundedCornerShape(12.dp) else RoundedCornerShape(8.dp),
+                                            color = if (isMaterial) {
+                                                MaterialTheme.colorScheme.surfaceContainerHigh
+                                            } else {
+                                                appearance.background?.takeIf { it.alpha > 0f }
+                                                    ?: MaterialTheme.colorScheme.surface
+                                            },
+                                            tonalElevation = if (isMaterial) 6.dp else 0.dp,
+                                            shadowElevation = if (isMaterial) 8.dp else 0.dp,
+                                            border = if (isMaterial) null else BorderStroke(
+                                                1.dp,
+                                                appearance.border ?: MaterialTheme.colorScheme.outlineVariant,
+                                            ),
+                                        ) {
+                                            Column(
+                                                Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalArrangement = verticalArrangement,
+                                                horizontalAlignment = popupHorizontalAlignment,
+                                            ) {
+                                                for (childId in record.children) {
+                                                    RenderNode(store, bridge, childId, style)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                if (overlayHost != null) {
+                                    var anchorOffset by remember(record.id) {
+                                        mutableStateOf(IntOffset(16, topInsetPx))
+                                    }
+                                    Box(
+                                        Modifier
+                                            .size(0.dp)
+                                            .onGloballyPositioned { coords ->
+                                                val pos = coords.positionInRoot()
+                                                val x = pos.x.roundToInt().coerceIn(
+                                                    16,
+                                                    (maxWidthPx - popupWidthPx - 16).coerceAtLeast(16),
+                                                )
+                                                val y = (pos.y.roundToInt() + verticalOffsetPx).coerceIn(
+                                                    topInsetPx,
+                                                    (maxHeightPx - bottomReservePx).coerceAtLeast(topInsetPx),
+                                                )
+                                                anchorOffset = IntOffset(x, y)
+                                            },
+                                    )
+                                    SideEffect {
+                                        overlayHost.entries[record.id] = NonModalOverlayEntry(
+                                            anchorOffset = anchorOffset,
+                                            content = popoverContent,
+                                        )
+                                    }
+                                    DisposableEffect(record.id) {
+                                        onDispose { overlayHost.entries.remove(record.id) }
+                                    }
+                                } else {
+                                    Popup(
+                                        onDismissRequest = dismissPopup,
+                                        alignment = Alignment.TopStart,
+                                        offset = IntOffset(0, verticalOffsetPx),
+                                        properties = PopupProperties(
+                                            focusable = false,
+                                            dismissOnClickOutside = true,
+                                            dismissOnBackPress = true,
+                                        ),
+                                    ) {
+                                        popoverContent()
+                                    }
+                                }
+                            } else if (!siblingMenuRoot) {
                             Dialog(
                                 onDismissRequest = dismissPopup,
                                 properties = androidx.compose.ui.window.DialogProperties(
@@ -2728,29 +2858,47 @@ private fun RenderContent(
                                 .clickable(enabled = enabled, role = buttonRole, onClick = onTap)
                                 .padding(effectivePadding)
                         }
-                        Box(
-                            clickableBoxMod,
-                            contentAlignment = buttonAlign,
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        val exactTouchTarget = "kit-number-suffix-btn" in classes ||
+                            "kit-ig-compact-btn" in classes ||
+                            "kit-ig-icon-btn" in classes
+                        val buttonBox: @Composable () -> Unit = {
+                            Box(
+                                clickableBoxMod,
+                                contentAlignment = buttonAlign,
                             ) {
-                                if (showMenuCheck) {
-                                    val checkTint = resolvedButtonForeground ?: LocalContentColor.current
-                                    CompositionLocalProvider(LocalContentColor provides checkTint) {
-                                        DefaultEweIcon("check", Modifier.size(14.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    if (showMenuCheck) {
+                                        val checkTint = resolvedButtonForeground ?: LocalContentColor.current
+                                        CompositionLocalProvider(LocalContentColor provides checkTint) {
+                                            DefaultEweIcon("check", Modifier.size(14.dp))
+                                        }
                                     }
-                                }
-                                label()
-                                if (showMenuChevron) {
-                                    val chevronTint = resolvedButtonForeground
-                                        ?: MaterialTheme.colorScheme.onSurfaceVariant
-                                    CompositionLocalProvider(LocalContentColor provides chevronTint) {
-                                        DefaultEweIcon("chevron-down", Modifier.size(14.dp))
+                                    label()
+                                    if (showMenuChevron) {
+                                        val chevronTint = resolvedButtonForeground
+                                            ?: MaterialTheme.colorScheme.onSurfaceVariant
+                                        CompositionLocalProvider(LocalContentColor provides chevronTint) {
+                                            DefaultEweIcon("chevron-down", Modifier.size(14.dp))
+                                        }
                                     }
                                 }
                             }
+                        }
+                        if (exactTouchTarget) {
+                            val baseViewConfig = LocalViewConfiguration.current
+                            val exactTouchViewConfig = remember(baseViewConfig) {
+                                object : ViewConfiguration by baseViewConfig {
+                                    override val minimumTouchTargetSize: DpSize = DpSize.Zero
+                                }
+                            }
+                            CompositionLocalProvider(LocalViewConfiguration provides exactTouchViewConfig) {
+                                buttonBox()
+                            }
+                        } else {
+                            buttonBox()
                         }
                     } else when (record.kind) {
                         NodeKind.DESTRUCTIVE_BUTTON -> DestructiveButton(onTap, buttonModifier, enabled, label)
@@ -2806,13 +2954,40 @@ private fun RenderContent(
                     val explicitHeightDp = EweTheme.length(appearance.height.orEmpty())?.dp
                         ?: appearance.minHeight?.takeIf { it > 0f }?.dp
                     val compactInput = explicitHeightDp != null && explicitHeightDp < 30.dp
-                    var fieldModifier = if (compactInput) m else m.defaultMinSize(minHeight = 36.dp)
+                    val focusOnUpdate = "focus-on-update" in classes
+                    val isOtpHiddenInput = "otp-hidden-input" in classes
+                    val updateFocusRequester = remember(record.renderIdentity) { FocusRequester() }
+                    LaunchedEffect(record.renderIdentity, serverValue, focusOnUpdate, enabled) {
+                        if (focusOnUpdate && enabled) {
+                            runCatching { updateFocusRequester.requestFocus() }
+                        }
+                    }
+                    var fieldModifier = (if (compactInput) m else m.defaultMinSize(minHeight = 36.dp))
+                        .focusRequester(updateFocusRequester)
                     if (!hasOwnChrome && !parentHasChrome) {
                         fieldModifier = fieldModifier
                             .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(6.dp))
                             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(6.dp))
                     }
-                    BasicTextField(
+                    if (isOtpHiddenInput) {
+                        BasicTextField(
+                            value = TextFieldValue(text = value, selection = TextRange(value.length)),
+                            onValueChange = { next ->
+                                val updated = next.text
+                                value = updated
+                                formInputs?.setDraft(name, updated)
+                                bridge.send(EventId.CHANGE, id, updated)
+                            },
+                            modifier = fieldModifier,
+                            enabled = enabled,
+                            singleLine = true,
+                            textStyle = textStyle,
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions =
+                                KeyboardActions(onDone = { bridge.send(EventId.SUBMIT, id, value) }),
+                        )
+                    } else BasicTextField(
                         value = value,
                         onValueChange = {
                             value = it
