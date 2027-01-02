@@ -722,27 +722,14 @@ impl Gallery {
         }
         let decrease = (value > min).then(|| (value - 1).to_string().into());
         let increase = (value < max).then(|| (value + 1).to_string().into());
-        let mut stepper = NumberInput::managed(field, change_action::<SERVER>()).render_steps(
-            value.to_string(),
-            decrease,
-            increase,
-            enabled,
-        );
-        stepper
-            .attributes
-            .push(("class".into(), "settings-stepper".into()));
-        for (idx, glyph) in [(0usize, "-"), (2usize, "+")] {
-            if let Some(btn) = stepper.children.get_mut(idx) {
-                btn.attributes
-                    .retain(|(attr, _)| attr.name() != Some("class"));
-                btn.attributes
-                    .push(("class".into(), "settings-stepper-button".into()));
-                if let Some(text_node) = btn.children.first_mut() {
-                    text_node.text = Some(glyph.into());
-                }
-            }
+        let mut stepper = NumberInput::managed(field, change_action::<SERVER>())
+            .with_utility_classes("settings-stepper")
+            .with_step_labels("-", "+")
+            .with_step_button_classes("settings-stepper-button");
+        if SERVER {
+            stepper = stepper.with_action_state();
         }
-        stepper
+        stepper.render_steps(value.to_string(), decrease, increase, enabled)
     }
 
     fn render_general_groups<const SERVER: bool>(
@@ -1406,7 +1393,7 @@ fn text_or_toggle_match<const SERVER: bool, T>(
     let name = event.event_name.as_str();
     let input = event.input_value.as_str();
 
-    if name == "change" && site.owns(document, "settings-search", event) {
+    if matches!(name, "change" | "input") && site.owns(document, "settings-search", event) {
         let gallery = &mut document.panel_state.settings_samples.settings_gallery;
         gallery.close_selects();
         gallery.clear_reveal();
@@ -1434,7 +1421,7 @@ fn text_or_toggle_match<const SERVER: bool, T>(
         ));
     }
 
-    if name == "change" && site.owns(document, "settings-cli-path", event) {
+    if matches!(name, "change" | "input") && site.owns(document, "settings-cli-path", event) {
         let gallery = &mut document.panel_state.settings_samples.settings_gallery;
         if gallery.has(FLAG_LOCKED) {
             return Some(Err(input_error("Unlock settings first")));

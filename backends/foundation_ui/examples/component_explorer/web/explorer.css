@@ -18063,6 +18063,23 @@ dialog.ewe-modal.sheet .sheet-body {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a3a3a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
 }
 
+/* Settings vertical sidebar divider stretches full height of the body row */
+.gallery-shell .settings-body-row {
+  align-items: stretch;
+}
+.gallery-shell .settings-divider {
+  align-self: stretch;
+  height: auto;
+  min-height: 100%;
+}
+
+/* Settings numeric stepper inner input sits flush inside the outer stepper border */
+.gallery-shell .settings-stepper input.settings-stepper-input {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
 /* Vertical sliders and dual-thumb RangeSlider */
 .gallery-shell input.ewe-slider.slider-vertical {
   writing-mode: vertical-lr;

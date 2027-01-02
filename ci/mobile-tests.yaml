@@ -166,6 +166,8 @@ groups:
     - time_field
     - native_menu
     - marker
+    - command
+    - settings
   all:
     - diff
     - editor
@@ -221,3 +223,5 @@ groups:
     - time_field
     - native_menu
     - marker
+    - command
+    - settings

@@ -60,6 +60,8 @@ pub struct NumberInput<R = NumberInputRange> {
     attach_state: bool,
     utility_classes: Option<Cow<'static, str>>,
     step_icons: Option<(Cow<'static, str>, Cow<'static, str>)>,
+    step_labels: Option<(HtmlText, HtmlText)>,
+    step_button_classes: Option<Cow<'static, str>>,
 }
 
 impl NumberInput {
@@ -166,6 +168,8 @@ impl<R> NumberInput<R> {
             attach_state: false,
             utility_classes: None,
             step_icons: None,
+            step_labels: None,
+            step_button_classes: None,
         }
     }
 
@@ -222,6 +226,24 @@ impl<R> NumberInput<R> {
         self
     }
 
+    /// Override the visible text labels rendered on the decrease and increase buttons.
+    #[must_use]
+    pub fn with_step_labels(
+        mut self,
+        decrease: impl Into<HtmlText>,
+        increase: impl Into<HtmlText>,
+    ) -> Self {
+        self.step_labels = Some((decrease.into(), increase.into()));
+        self
+    }
+
+    /// Apply caller-owned utility classes to the decrease and increase step buttons.
+    #[must_use]
+    pub fn with_step_button_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.step_button_classes = Some(classes.into());
+        self
+    }
+
     fn render_values(
         &self,
         draft: HtmlText,
@@ -229,16 +251,46 @@ impl<R> NumberInput<R> {
         increase: Option<HtmlText>,
         enabled: bool,
     ) -> Html {
-        let step = |button: &Button, value: Option<HtmlText>| match value {
-            Some(value) if enabled => button.clone().with_value(value).render(true),
-            _ => button.render(false),
+        let step = |button: &Button, label_override: Option<&HtmlText>, value: Option<HtmlText>| {
+            let mut btn = button.clone();
+            if let Some(classes) = &self.step_button_classes {
+                btn = btn.with_utility_classes(classes.clone());
+            }
+            if self.attach_state {
+                btn = btn.with_action_state();
+            }
+            let mut rendered = match value {
+                Some(value) if enabled => btn.with_value(value).render(true),
+                _ => btn.render(false),
+            };
+            if let Some(glyph) = label_override {
+                if let Some(text_node) = rendered.children.first_mut() {
+                    text_node.text = Some(glyph.clone());
+                }
+            }
+            rendered
         };
-        let mut group =
-            Html::view_element("Stack", vec![("axis".into(), "horizontal".into())], false);
+        let mut attrs = vec![("axis".into(), "horizontal".into())];
+        if let Some(classes) = self
+            .utility_classes
+            .as_deref()
+            .filter(|extra| !extra.is_empty())
+        {
+            attrs.push(("class".into(), classes.to_owned().into()));
+        }
+        let mut group = Html::view_element("Stack", attrs, false);
         group.children = vec![
-            step(&self.decrease, decrease),
+            step(
+                &self.decrease,
+                self.step_labels.as_ref().map(|(dec, _)| dec),
+                decrease,
+            ),
             self.field.render_enabled(draft, enabled),
-            step(&self.increase, increase),
+            step(
+                &self.increase,
+                self.step_labels.as_ref().map(|(_, inc)| inc),
+                increase,
+            ),
         ];
         if let Some(suffix) = &self.suffix {
             group.children.push(suffix.render(enabled));
@@ -552,9 +604,7 @@ impl InputGroup {
             ],
             false,
         );
-        group
-            .children
-            .extend(self.inline_start.iter().cloned());
+        group.children.extend(self.inline_start.iter().cloned());
         group
             .children
             .push(self.render_control(draft, enabled, false));
@@ -960,7 +1010,10 @@ impl TokenComposerState {
             return false;
         }
         let trimmed = self.text.trim();
-        let escaped = trimmed.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n");
+        let escaped = trimmed
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('\n', "\\n");
         let count = self.references().len();
         self.status = Some(format!("Sent \"{escaped}\" with {count} references"));
         true
@@ -1063,10 +1116,7 @@ impl Textarea {
 
     /// Highlight multiple non-overlapping atomic token ranges in document order.
     #[must_use]
-    pub fn with_atomic_ranges(
-        mut self,
-        ranges: impl IntoIterator<Item = Range<usize>>,
-    ) -> Self {
+    pub fn with_atomic_ranges(mut self, ranges: impl IntoIterator<Item = Range<usize>>) -> Self {
         self.0 = self.0.with_atomic_ranges(ranges);
         self
     }
@@ -1151,11 +1201,7 @@ impl Textarea {
 
     /// Replace `range` with `replacement` and return `(updated_text, next_byte_offset)`.
     #[must_use]
-    pub fn replace_range(
-        text: &str,
-        range: Range<usize>,
-        replacement: &str,
-    ) -> (String, usize) {
+    pub fn replace_range(text: &str, range: Range<usize>, replacement: &str) -> (String, usize) {
         let mut start = range.start.min(text.len());
         while start > 0 && !text.is_char_boundary(start) {
             start -= 1;
@@ -1522,7 +1568,8 @@ impl Form {
     /// Append multiple rendered field or action nodes in order.
     #[must_use]
     pub fn with_fields(mut self, fields: impl IntoIterator<Item = Html>) -> Self {
-        self.fields.extend(fields.into_iter().map(|field| (1, field)));
+        self.fields
+            .extend(fields.into_iter().map(|field| (1, field)));
         self
     }
 
@@ -1589,7 +1636,9 @@ impl Form {
                 .children
                 .extend(self.fields.iter().map(|(_, field)| field.clone()));
             if let Some(footer) = &self.footer {
-                container.children.push(render_form_footer(&self.name, footer));
+                container
+                    .children
+                    .push(render_form_footer(&self.name, footer));
             }
             return container;
         }
@@ -1609,10 +1658,7 @@ impl Form {
                 let mut full = Html::view_element(
                     "Stack",
                     vec![
-                        (
-                            "id".into(),
-                            format!("{}-row-{row_index}", self.name).into(),
-                        ),
+                        ("id".into(), format!("{}-row-{row_index}", self.name).into()),
                         ("class".into(), "form-row-full".into()),
                     ],
                     false,
@@ -1639,7 +1685,9 @@ impl Form {
                 .push(pack_form_row(&self.name, row_index, cols, row_items));
         }
         if let Some(footer) = &self.footer {
-            container.children.push(render_form_footer(&self.name, footer));
+            container
+                .children
+                .push(render_form_footer(&self.name, footer));
         }
         container
     }

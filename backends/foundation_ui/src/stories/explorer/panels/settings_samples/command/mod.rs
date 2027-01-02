@@ -67,7 +67,7 @@ pub(super) fn change<const SERVER: bool, T>(
         let prefix = format!("command-{key}-");
         let name = format!("{prefix}query");
         let action = match event.event_name.as_str() {
-            "change" if Site::Detail.owns(document, &name, event) => "query",
+            "change" | "input" if Site::Detail.owns(document, &name, event) => "query",
             "tap" | "click"
                 if input.starts_with(&prefix) && Site::Detail.owns(document, input, event) =>
             {

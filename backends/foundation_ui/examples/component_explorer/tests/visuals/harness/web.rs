@@ -11,7 +11,11 @@ use std::{
     thread,
 };
 
-use foundation_browser::{supervisor::TestBrowserProfile, web, BrowserDriver, LaunchConfig, Page};
+use foundation_browser::{
+    screenshots::{ScreenshotLimits, ScreenshotMode},
+    supervisor::TestBrowserProfile,
+    web, BrowserDriver, LaunchConfig, Page,
+};
 use foundation_core::valtron::block_on_future_scoped;
 use foundation_ui_http::http::{shared::app::HttpApp, Serve, ShutdownSignal};
 use foundation_ui_native::inspect::visual::{
@@ -311,6 +315,16 @@ impl WebVisualPage<'_> {
         });
         let _ = fs::remove_file(&temp_path);
         bytes
+    }
+
+    /// Capture the full scrollable page top-to-bottom as PNG bytes (`ScreenshotMode::FullPage`).
+    #[allow(dead_code)]
+    #[must_use]
+    pub(crate) fn capture_full_page_png_bytes(&self) -> Vec<u8> {
+        self.page
+            .capture_screenshot_mode(&ScreenshotMode::FullPage, &ScreenshotLimits::default())
+            .unwrap_or_else(|error| panic!("Capture full-page browser screenshot: {error}"))
+            .png_bytes
     }
 
     /// Scroll a Cascading Style Sheets (CSS) selector into view and capture only its cropped PNG.

@@ -700,7 +700,8 @@ impl CommandPalette {
             "kit-confirm-modal kit-confirm-flush command-dialog"
         };
         with_class(
-            Dialog::new(format!("{base}-modal"), title).render(self.render_palette(state, true, active)),
+            Dialog::new(format!("{base}-modal"), title)
+                .render(self.render_palette(state, true, active)),
             classes,
         )
     }
@@ -713,11 +714,12 @@ impl CommandPalette {
         let keys = self.key_classes(state, &matches);
         let mut items = Vec::new();
         if let Some(title) = &self.dialog_title {
-            let count = named_text(
-                format!("{base}-count"),
-                format!("{} matches", matches.len()),
-                "kit-combo-label",
-            );
+            let count_label = if matches.len() == 1 {
+                String::from("1 match")
+            } else {
+                format!("{} matches", matches.len())
+            };
+            let count = named_text(format!("{base}-count"), count_label, "kit-combo-label");
             let title_node = named_text(format!("{base}-title"), title.clone(), "kit-combo-label");
             items.push(horizontal_row(
                 vec![title_node, fill_spacer(), count],
@@ -725,9 +727,13 @@ impl CommandPalette {
                 "0",
             ));
             items.push(
-                Separator::new(format!("{base}-header-rule"), SeparatorAxis::Horizontal, false)
-                    .with_utility_classes("command-rule")
-                    .render(None),
+                Separator::new(
+                    format!("{base}-header-rule"),
+                    SeparatorAxis::Horizontal,
+                    false,
+                )
+                .with_utility_classes("command-rule")
+                .render(None),
             );
         }
         if self.behavior.has_search {
@@ -757,9 +763,13 @@ impl CommandPalette {
                 footer_hint(base, "close", &[("escape", escape)], "Close"),
             ]);
             items.push(
-                Separator::new(format!("{base}-footer-rule"), SeparatorAxis::Horizontal, false)
-                    .with_utility_classes("command-rule")
-                    .render(None),
+                Separator::new(
+                    format!("{base}-footer-rule"),
+                    SeparatorAxis::Horizontal,
+                    false,
+                )
+                .with_utility_classes("command-rule")
+                .render(None),
             );
             items.push(hints);
         }
@@ -831,11 +841,14 @@ impl CommandPalette {
         let class = format!(
             "kit-combo-search command-query selectable-input {focus} editor-accept-{base}-confirm {keys}"
         );
-        let field = TextInput::search(format!("{base}-query"), self.search_prompt.clone())
+        let mut field = TextInput::search(format!("{base}-query"), self.search_prompt.clone())
             .with_placeholder(self.search_prompt.clone())
             .with_utility_classes(class)
-            .with_change(self.action.clone())
-            .render(state.query.clone());
+            .with_change(self.action.clone());
+        if self.attach_state {
+            field = field.with_action_state();
+        }
+        let field = field.render(state.query.clone());
         let search_icon = if state.pending {
             with_class(
                 sized_icon(
@@ -856,9 +869,13 @@ impl CommandPalette {
         };
         let spacing = if in_dialog { "8" } else { "6" };
         let row = horizontal_row(vec![search_icon, field], "command-field", spacing);
-        let rule = Separator::new(format!("{base}-search-rule"), SeparatorAxis::Horizontal, false)
-            .with_utility_classes("command-rule")
-            .render(None);
+        let rule = Separator::new(
+            format!("{base}-search-rule"),
+            SeparatorAxis::Horizontal,
+            false,
+        )
+        .with_utility_classes("command-rule")
+        .render(None);
         let mut container = Html::view_element(
             "Stack",
             vec![
@@ -996,9 +1013,8 @@ impl CommandPalette {
             ),
         };
         let size_class = item.row_class.as_deref().unwrap_or(default_size_class);
-        let class = format!(
-            "command-row center-face selected-face {size_class} {selected} {focus} {keys}"
-        );
+        let class =
+            format!("command-row center-face selected-face {size_class} {selected} {focus} {keys}");
         picker_button(
             id,
             item.label.clone(),
@@ -1191,7 +1207,10 @@ fn render_quote_row(id: &str, quote: &CommandQuote) -> Html {
 
     let mut right = Html::view_element(
         "Stack",
-        vec![("align".into(), "end".into()), ("spacing".into(), "2".into())],
+        vec![
+            ("align".into(), "end".into()),
+            ("spacing".into(), "2".into()),
+        ],
         false,
     );
     right.children.extend([price, delta]);

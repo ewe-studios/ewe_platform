@@ -57,6 +57,9 @@ mod color_picker_sheet;
 #[path = "controls/combobox/mod.rs"]
 mod combobox;
 #[cfg(feature = "server")]
+#[path = "controls/command/live.rs"]
+mod command;
+#[cfg(feature = "server")]
 #[path = "controls/datatable/live.rs"]
 mod datatable;
 #[cfg(feature = "server")]
@@ -173,6 +176,9 @@ mod select;
 mod separator;
 #[cfg(feature = "server")]
 mod settings;
+#[cfg(feature = "server")]
+#[path = "controls/settings/live.rs"]
+mod settings_control;
 #[cfg(feature = "server")]
 #[path = "controls/sheet/live.rs"]
 mod sheet;
