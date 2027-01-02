@@ -14,7 +14,7 @@ use foundation_auth::shared::middleware::{
 };
 use foundation_auth::shared::types::ConfidentialText;
 use foundation_context::{Ctx, MonotonicClock};
-use foundation_core::valtron::BlockingFutureExt;
+use foundation_core::valtron::valtron_test;
 
 fn test_ctx() -> Ctx {
     let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
@@ -211,8 +211,8 @@ fn set_identifier_changed_roundtrip() {
     );
 }
 
-#[test]
-fn revocation_list_rejects_tokens_at_or_before_set_iat() {
+#[valtron_test]
+async fn revocation_list_rejects_tokens_at_or_before_set_iat() {
     let ctx = test_ctx();
     let now = foundation_compact::time::unix_seconds(ctx.clock().wall_now());
     let list = InMemoryRevocationList::new();
@@ -256,9 +256,7 @@ fn revocation_list_rejects_tokens_at_or_before_set_iat() {
     ));
 
     let auth_revoked = make_auth(now);
-    let ctx_c = ctx.clone();
-    let list_c = list.clone();
-    let async_res = async move { require_auth_async(auth_revoked, &ctx_c, &list_c).await }.block();
+    let async_res = require_auth_async(auth_revoked, &ctx, &list).await;
     assert!(matches!(async_res, GuardResult::Revoked));
 
     let reenabled = SecurityEventToken::new(
@@ -274,6 +272,6 @@ fn revocation_list_rejects_tokens_at_or_before_set_iat() {
     );
     list.ingest_security_event(&reenabled);
     let auth_enabled = make_auth(now);
-    let after_enable = async move { require_auth_async(auth_enabled, &ctx, &list).await }.block();
+    let after_enable = require_auth_async(auth_enabled, &ctx, &list).await;
     assert!(matches!(after_enable, GuardResult::Authorized(_)));
 }

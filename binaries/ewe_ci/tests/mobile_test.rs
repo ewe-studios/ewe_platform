@@ -34,8 +34,15 @@ fn config_parses_and_validates_groups_and_overrides() {
 
     assert_eq!(config.groups["tier1"].len(), 14);
     assert_eq!(config.groups["tier2"].len(), 19);
-    assert_eq!(config.groups["tier3"].len(), 0);
-    assert_eq!(config.groups["all"].len(), 33);
+    assert_eq!(config.groups["tier3"].len(), 19);
+    assert_eq!(config.groups["all"].len(), 52);
+
+    let expected_all: Vec<&str> = ["tier1", "tier2", "tier3"]
+        .into_iter()
+        .flat_map(|group| config.groups[group].iter().map(String::as_str))
+        .collect();
+    let actual_all: Vec<&str> = config.groups["all"].iter().map(String::as_str).collect();
+    assert_eq!(actual_all, expected_all);
 
     let temp = tempfile::tempdir().expect("temp dir");
     let plan = config

@@ -51,7 +51,7 @@ deno_fetch = { workspace = true, optional = true }
 deno_net = { workspace = true, optional = true }
 deno_permissions = { workspace = true, optional = true }
 deno_error = { workspace = true, optional = true }
-sys_traits = { workspace = true, optional = true }
+sys_traits = { workspace = true, features = ["winapi"], optional = true }
 rustls = { workspace = true, features = ["aws_lc_rs"], optional = true }
 tokio = { workspace = true, features = ["rt", "time", "net", "io-util", "sync"], optional = true }
 tokio-rustls = { version = "0.26", default-features = false, features = ["tls12"], optional = true }

@@ -1181,7 +1181,7 @@ jobs:
         run: git fetch --no-tags --depth=1 origin "$CI_BASE_SHA"
 
       - name: Ensure Linux build tools
-        run: bash scripts/ci/ensure-linux-tools.sh
+        run: bash scripts/ci/ensure-linux-tools.sh --desktop
 
       - name: Install the pinned toolchain
         run: |
@@ -1256,7 +1256,7 @@ jobs:
         run: git fetch --no-tags --depth=1 origin "$CI_BASE_SHA"
 
       - name: Ensure Linux build tools
-        run: bash scripts/ci/ensure-linux-tools.sh
+        run: bash scripts/ci/ensure-linux-tools.sh --desktop
 
       - name: Install the pinned toolchain
         run: |

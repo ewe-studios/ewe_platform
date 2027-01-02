@@ -162,7 +162,6 @@ fn unified_image_list_runs_with_native_context() {
 #[test]
 fn image_verify_rejects_corruption_with_manual_policy() {
     use foundation_sandbox::shared::{images::ImageManifest, spec::GuestArch};
-    use sha2::{Digest as _, Sha256};
 
     let cache = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR"))
         .expect("create the image verification directory");
@@ -188,7 +187,8 @@ fn image_verify_rejects_corruption_with_manual_policy() {
     let manifest = ImageManifest::new(
         key.to_owned(),
         GuestArch::host(),
-        format!("{:x}", Sha256::digest(b"good")),
+        // Secure Hash Algorithm 256-bit (SHA-256) digest of `b"good"`.
+        "770e607624d689265ca6c44884d0807d9b054d23c473c106c72be9de08b7376c".to_owned(),
         4,
     );
     std::fs::write(

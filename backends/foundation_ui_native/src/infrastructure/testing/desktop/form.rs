@@ -18,6 +18,10 @@ pub struct DesktopFormOptions {
     pub timeout: Duration,
     /// Time between observations of the form.
     pub interval: Duration,
+    /// Time to wait for one button press attempt before probing and retrying.
+    pub press_slice: Duration,
+    /// Time to probe for the expected result before repeating a button press.
+    pub press_probe: Duration,
     /// Time to capture the window when an observation fails.
     pub diagnostic_timeout: Duration,
     /// Maximum difference in each color channel for a field border check.
@@ -30,6 +34,8 @@ impl Default for DesktopFormOptions {
             captures: None,
             timeout: Duration::from_secs(60),
             interval: Duration::from_millis(100),
+            press_slice: Duration::from_secs(4),
+            press_probe: Duration::from_millis(500),
             diagnostic_timeout: Duration::from_secs(5),
             border_tolerance: 32,
         }
@@ -107,10 +113,65 @@ impl<'a> DesktopForm<'a> {
         border: Option<[u8; 3]>,
         result: Option<&str>,
     ) -> Result<FormObservation, DesktopError> {
-        let steps = vec![WindowStep::Press {
-            id: self.button.into(),
-        }];
-        self.observe(phase, steps, border, None, result).await
+        let slice = self.options.press_slice;
+        if slice.is_zero() || slice >= self.options.timeout {
+            let steps = vec![WindowStep::Press {
+                id: self.button.into(),
+            }];
+            return self.observe(phase, steps, border, None, result).await;
+        }
+        let clock = self.ctx.clock();
+        let deadline = clock.now() + self.options.timeout;
+        let mut last_error = None;
+        let mut attempt = 0_usize;
+        // Retry the press in short slices so a dropped click recovers.
+        loop {
+            let remaining = deadline.saturating_duration_since(clock.now());
+            if remaining.is_zero() {
+                break;
+            }
+            if attempt > 0 && !self.options.press_probe.is_zero() {
+                let probe_timeout = self.options.press_probe.min(remaining);
+                match self
+                    .observe_slice(phase, Vec::new(), border, None, result, probe_timeout)
+                    .await
+                {
+                    Ok(observed) => return Ok(observed),
+                    Err(error @ DesktopError::ApplicationExited(_)) => {
+                        self.capture_failure().await;
+                        return Err(error);
+                    }
+                    Err(_) => {}
+                }
+            }
+            let remaining = deadline.saturating_duration_since(clock.now());
+            if remaining.is_zero() {
+                break;
+            }
+            let steps = vec![WindowStep::Press {
+                id: self.button.into(),
+            }];
+            match self
+                .observe_slice(phase, steps, border, None, result, slice.min(remaining))
+                .await
+            {
+                Ok(observed) => return Ok(observed),
+                Err(error @ DesktopError::ApplicationExited(_)) => {
+                    self.capture_failure().await;
+                    return Err(error);
+                }
+                Err(error) => last_error = Some(error),
+            }
+            attempt += 1;
+        }
+        self.capture_failure().await;
+        Err(last_error.unwrap_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                "The requested form press did not complete",
+            )
+            .into()
+        }))
     }
 
     /// Press the named field, type once, and wait for the field to show the exact text.
@@ -140,6 +201,27 @@ impl<'a> DesktopForm<'a> {
         value: Option<&str>,
         result: Option<&str>,
     ) -> Result<FormObservation, DesktopError> {
+        match self
+            .observe_slice(phase, steps, border, value, result, self.options.timeout)
+            .await
+        {
+            Ok(observed) => Ok(observed),
+            Err(error) => {
+                self.capture_failure().await;
+                Err(error)
+            }
+        }
+    }
+
+    async fn observe_slice(
+        &mut self,
+        phase: &str,
+        steps: Vec<WindowStep>,
+        border: Option<[u8; 3]>,
+        value: Option<&str>,
+        result: Option<&str>,
+        timeout: Duration,
+    ) -> Result<FormObservation, DesktopError> {
         let mut required = vec![
             ElementSelector {
                 border: border.map(|color| BorderSample {
@@ -158,10 +240,10 @@ impl<'a> DesktopForm<'a> {
             required,
             steps,
             capture: self.capture_path(phase),
-            timeout_millis: millis(self.options.timeout),
+            timeout_millis: millis(timeout),
             ..WindowRequest::default()
         };
-        let observed = match self
+        let observed = self
             .app
             .observe_until(&self.ctx, request, self.options.interval, |window| {
                 value.is_none_or(|text| {
@@ -171,14 +253,7 @@ impl<'a> DesktopForm<'a> {
                         .is_some_and(|field| field.text == text)
                 })
             })
-            .await
-        {
-            Ok(observed) => observed,
-            Err(error) => {
-                self.capture_failure().await;
-                return Err(error);
-            }
-        };
+            .await?;
         self.window = Some(observed.window);
         let field = observed
             .elements

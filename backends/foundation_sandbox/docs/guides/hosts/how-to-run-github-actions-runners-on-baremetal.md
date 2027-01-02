@@ -57,29 +57,31 @@ For example, use `assertion.repository == 'ewe-studios/ewe_platform' && (asserti
 
 ### Step 3: Create the `gh-runner-starter` service account and custom IAM role
 
-Create a dedicated service account and a least-privilege custom Identity and Access Management (IAM) role (`eweRunnerStarter`).
-The custom role grants only `compute.instances.get` and `compute.instances.start`.
-Scope the binding with an IAM condition to the single runner Virtual Machine (VM) resource:
+Create the `gh-runner-starter` service account and the least-privilege custom Identity and Access Management (IAM) role `eweGithubRunnerStarter`.
+Bind the custom role to the service account in the target GCP project:
 
 ```sh
 gcloud iam service-accounts create "gh-runner-starter" \
   --project="$PROJECT_ID" \
   --display-name="GitHub Actions Runner Starter"
 
-gcloud iam roles create "eweRunnerStarter" \
+SA_EMAIL="gh-runner-starter@${PROJECT_ID}.iam.gserviceaccount.com"
+
+gcloud iam roles create eweGithubRunnerStarter \
   --project="$PROJECT_ID" \
-  --title="EWE Runner Starter" \
-  --description="Inspect and start the single GitHub Actions runner VM only." \
-  --permissions="compute.instances.get,compute.instances.start" \
-  --stage="GA"
+  --title="Ewe GitHub Runner Starter" \
+  --description="Least-privilege role for GitHub Actions to inspect and start self-hosted runner Spot VMs." \
+  --permissions="compute.instances.list,compute.instances.get,compute.instances.start,compute.zoneOperations.get" \
+  --stage=GA
 
 gcloud projects add-iam-policy-binding "$PROJECT_ID" \
-  --member="serviceAccount:gh-runner-starter@${PROJECT_ID}.iam.gserviceaccount.com" \
-  --role="projects/${PROJECT_ID}/roles/eweRunnerStarter" \
-  --condition='expression=resource.name == "projects/ewestudiosci/zones/us-central1-a/instances/ewe-github-runner-spot",title=runner-vm-only,description=Allow inspect and start on the single runner VM only'
+  --member="serviceAccount:${SA_EMAIL}" \
+  --role="projects/${PROJECT_ID}/roles/eweGithubRunnerStarter"
 ```
 
-Never grant project-wide `roles/compute.instanceAdmin.v1` to `gh-runner-starter`.
+These four permissions are sufficient because workflows only describe and start stopped Spot Virtual Machines (VMs).
+The `compute.zoneOperations.get` permission allows `gcloud compute instances start` to wait until the operation finishes.
+This role grants no create, delete, or metadata permissions.
 
 ### Step 4: Bind the organization principal to the service account
 

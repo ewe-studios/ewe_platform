@@ -85,15 +85,16 @@ fn existing_leaves_and_generic_names_share_argument_help() {
         );
         let direct_help = String::from_utf8(direct.stdout).unwrap();
         let generic_help = String::from_utf8(generic.stdout).unwrap();
+        let direct_usage = format!("Usage: ewe_platform {}", path.join(" "));
+        let generic_usage = format!("Usage: ewe_platform task run {name}");
+        assert!(direct_help.contains(&direct_usage), "{name}: {direct_help}");
+        assert!(
+            generic_help.contains(&generic_usage),
+            "{name}: {generic_help}"
+        );
         assert_eq!(
-            direct_help.replace(
-                &format!("Usage: platform {}", path.join(" ")),
-                "Usage: command"
-            ),
-            generic_help.replace(
-                &format!("Usage: platform task run {name}"),
-                "Usage: command"
-            ),
+            direct_help.replace(&direct_usage, "Usage: command"),
+            generic_help.replace(&generic_usage, "Usage: command"),
             "{name}",
         );
     }

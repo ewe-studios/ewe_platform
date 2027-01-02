@@ -15,8 +15,10 @@ serde = { workspace = true }
 
 [dev-dependencies]
 foundation_context = { workspace = true }
-foundation_core = { workspace = true, features = ["multi"] }
-foundation_nativeapis = { workspace = true }
+# Do not add `version` or `workspace = true`: `foundation_core` depends on
+# `foundation_storage`, so a versioned dev-dependency creates a publish cycle.
+foundation_core = { path = "../foundation_core", features = ["multi"] }
+foundation_nativeapis = { path = "../foundation_nativeapis", default-features = false, features = ["vfs"] }
 
 [lints]
 workspace = true

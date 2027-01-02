@@ -128,6 +128,20 @@ pub enum DeployInput {
     },
 }
 
+impl DeployInput {
+    /// Validate a `systemd` service specification and build a deployment input.
+    ///
+    /// # Errors
+    /// Rejects invalid service names, unsafe paths, or newline-bearing directives.
+    pub fn systemd(
+        source: PathBuf,
+        spec: crate::shared::guest_deploy::SystemdServiceSpec,
+    ) -> crate::shared::error::SandboxResult<Self> {
+        spec.validate()?;
+        Ok(Self::Systemd { source, spec })
+    }
+}
+
 /// Select the name, host, and files for an upload.
 #[derive(Clone, Debug)]
 pub struct DeployRequest {

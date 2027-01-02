@@ -734,17 +734,10 @@ async fn deploy_systemd(task: TaskContext, args: SystemdDeployArgs) -> TaskResul
         create_home: args.create_home,
         environment_file: args.env_file,
     };
-    spec.validate().map_err(TaskError::operation)?;
+    let input = DeployInput::systemd(args.source, spec).map_err(TaskError::operation)?;
 
     let files = task.require::<NativeFs>()?;
-    let (workload, source) = client_source(
-        &files,
-        DeployInput::Systemd {
-            source: args.source,
-            spec,
-        },
-    )
-    .await?;
+    let (workload, source) = client_source(&files, input).await?;
     let request = DeployRequest {
         host: Some(args.host),
         name: args.name,

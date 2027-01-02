@@ -303,14 +303,13 @@ fn android_dump_hierarchy_uses_single_compound_shell_command() {
 #[test]
 fn android_scroll_until_visible_stops_early_when_hierarchy_stops_changing() {
     let static_xml = sample_xml("visible-only", "Header", "[0,0][1080,200]");
-    // Provide enough responses for initial dump + 1 down swipe + 1 down dump (same) + 1 up swipe + 1 up dump (same).
-    let responses = vec![
-        Ok(static_xml.clone()), // initial dump
-        Ok(String::new()),      // swipe down
-        Ok(static_xml.clone()), // dump after swipe down (unchanged -> stop down!)
-        Ok(String::new()),      // swipe up
-        Ok(static_xml),         // dump after swipe up (unchanged -> stop up!)
-    ];
+    // Provide responses for the initial dump plus 3 lane swipes per direction
+    // (center, x = 140, x = 940) until the unchanged hierarchy stops scrolling.
+    let mut responses = vec![Ok(static_xml.clone())];
+    for _ in 0..6 {
+        responses.push(Ok(String::new()));
+        responses.push(Ok(static_xml.clone()));
+    }
     let transport = Arc::new(MockAndroidTransport::new(responses));
     let config = AndroidUiConfig::default()
         .with_max_scroll_steps(8)
@@ -333,8 +332,8 @@ fn android_scroll_until_visible_stops_early_when_hierarchy_stops_changing() {
         .filter(|cmd| cmd.contains("input swipe"))
         .count();
     assert_eq!(
-        swipe_count, 2,
-        "early termination stops after 1 unchanged swipe per direction"
+        swipe_count, 6,
+        "early termination stops after 3 unchanged lane swipes per direction"
     );
 }
 
