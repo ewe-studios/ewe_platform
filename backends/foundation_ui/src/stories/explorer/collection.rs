@@ -7,12 +7,12 @@
 
 use std::{borrow::Cow, num::NonZeroUsize};
 
-use foundation_context::Ctx;
-use foundation_errstacks::ErrorTrace;
 use crate::{
     components::{Button, NavigationTitle, SheetTitle},
     shared::rows::Rows,
 };
+use foundation_context::Ctx;
+use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
@@ -244,12 +244,23 @@ pub(super) fn open<const SERVER: bool>(
     state: &mut Document,
     case: CollectionCase,
 ) -> ActionResult {
+    let guard = state.enter_route(document::NavRoute::Story(document::StoryRoute::Collection(
+        case.name,
+    )));
     let previous = std::mem::replace(
         &mut state.case,
         CaseState::Collection(Collection::new(case)),
     );
     let render = document::render_context(ctx, state);
-    let view = screen::<SERVER>(state, collection(state)?, render.inner());
+    let current = match collection(state) {
+        Ok(current) => current,
+        Err(error) => {
+            state.case = previous;
+            state.rollback_route(guard);
+            return Err(error);
+        }
+    };
+    let view = screen::<SERVER>(state, current, render.inner());
     match full_view_with_mount(&render, ctx.receiver(), &view, None::<&()>) {
         Ok(mount) => {
             state.mount = mount;
@@ -257,6 +268,7 @@ pub(super) fn open<const SERVER: bool>(
         }
         Err(error) => {
             state.case = previous;
+            state.rollback_route(guard);
             Err(error)
         }
     }

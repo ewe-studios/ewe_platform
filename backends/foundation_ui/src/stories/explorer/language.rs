@@ -7,12 +7,12 @@
 
 use std::borrow::Cow;
 
-use foundation_context::Ctx;
-use foundation_errstacks::ErrorTrace;
 use crate::components::{
     language::{Label, LayoutDirection},
     Button, NavigationTitle, SheetTitle,
 };
+use foundation_context::Ctx;
+use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
@@ -331,7 +331,12 @@ fn screen_content<const SERVER: bool>(
             )
         };
     let en_btn = locale_button("language-en", "en", LayoutDirection::LeftToRight, "English");
-    let fr_btn = locale_button("language-fr", "fr", LayoutDirection::LeftToRight, "Français");
+    let fr_btn = locale_button(
+        "language-fr",
+        "fr",
+        LayoutDirection::LeftToRight,
+        "Français",
+    );
     let ja_btn = locale_button("language-ja", "ja", LayoutDirection::LeftToRight, "日本語");
     let ar_btn = locale_button("language-ar", "ar", LayoutDirection::RightToLeft, "العربية");
     foundation_ui_runtime::html! {
@@ -369,10 +374,7 @@ fn screen_content<const SERVER: bool>(
 /// # Errors
 /// Return an error when the server document cannot be created or rendered.
 #[cfg(not(target_family = "wasm"))]
-pub fn initial_case(
-    ctx: &Context,
-    case: LanguageCase,
-) -> Result<Html, ErrorTrace<ActionError>> {
+pub fn initial_case(ctx: &Context, case: LanguageCase) -> Result<Html, ErrorTrace<ActionError>> {
     initial_view(ctx, case, Section::Stories, |state| {
         screen::<true>(state, ctx)
     })
@@ -432,10 +434,29 @@ pub(super) fn open<const SERVER: bool>(
     state: &mut Document,
     case: LanguageCase,
 ) -> ActionResult {
-    state.enter_language(case);
+    let guard = state.enter_route(crate::stories::explorer::document::NavRoute::Story(
+        crate::stories::explorer::document::StoryRoute::Language(case.name),
+    ));
+    let previous = state.enter_language(case);
     let render = render_context(ctx, state);
-    let view = screen::<SERVER>(state, &render)?;
-    open_view::<SERVER>(ctx, &render, state, &view)
+    let view = match screen::<SERVER>(state, &render) {
+        Ok(view) => view,
+        Err(error) => {
+            if let Some(previous) = previous {
+                state.case = previous;
+            }
+            state.rollback_route(guard);
+            return Err(error);
+        }
+    };
+    if let Err(error) = open_view::<SERVER>(ctx, &render, state, &view) {
+        if let Some(previous) = previous {
+            state.case = previous;
+        }
+        state.rollback_route(guard);
+        return Err(error);
+    }
+    Ok(())
 }
 
 struct ChangeLocale<const SERVER: bool>;
@@ -480,9 +501,9 @@ impl<const SERVER: bool> RenderPlatform for ChangeLocale<SERVER> {
             }
             #[cfg(not(target_family = "wasm"))]
             if SERVER && ctx.surface() == MountSurface::Web {
-                if let Some(replace) = ctx
-                    .inner()
-                    .get::<crate::stories::explorer::document::WebReplaceChildren>()
+                if let Some(replace) =
+                    ctx.inner()
+                        .get::<crate::stories::explorer::document::WebReplaceChildren>()
                 {
                     let view = screen_content::<SERVER>(state, language, render.inner(), true);
                     let operation = (replace.0)(render.inner(), "language-browser-view", &view)?;

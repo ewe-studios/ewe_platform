@@ -402,7 +402,11 @@ private fun EweHost(
     val bridge = host?.bridge
     val reconnectState = host?.reconnectState ?: ReconnectState.Connected
     val overlayHost = remember { NonModalOverlayHost() }
-    CompositionLocalProvider(LocalNonModalOverlayHost provides overlayHost) {
+    val scrollPositionStore = remember(host) { ScrollPositionStore() }
+    CompositionLocalProvider(
+        LocalNonModalOverlayHost provides overlayHost,
+        LocalScrollPositionStore provides scrollPositionStore,
+    ) {
         Box(modifier.fillMaxSize()) {
             if (host == null || bridge == null || !host.ready) {
                 EweStartupView(loading, Modifier.fillMaxSize())
@@ -421,6 +425,7 @@ private fun EweHost(
                             )
                         }
                     } else {
+                        EweBackHandler(host.store, bridge)
                         EweScreen(host.store, bridge, behaviours = registry, theme = theme, graphics = host.graphics)
                     }
                 }

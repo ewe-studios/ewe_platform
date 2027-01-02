@@ -3178,6 +3178,8 @@ private fun RenderContent(
                 NodeKind.LIST, NodeKind.INSET_LIST ->
                     InsetList(record.children, m, spacing, scroll) { RenderNode(store, bridge, it, style) }
                 NodeKind.SCROLL -> {
+                    val verticalScrollKey = name?.let { "$it:v" }
+                    val horizontalScrollKey = name?.let { "$it:h" }
                     val isBothScroll = "scrollbar-both" in classes
                     val isHorizontalScroll = !(narrow && "kit-calendar-scroll" in classes) && (
                         appearance.scrollHorizontal ||
@@ -3197,7 +3199,10 @@ private fun RenderContent(
                     }
                     if (isBothScroll && LocalInsideVerticalScroll.current && !hasExplicitHeight) {
                         Column(
-                            boundedMod.horizontalScroll(rememberScrollState(), enabled = scroll),
+                            boundedMod.horizontalScroll(
+                                rememberPersistedScrollState(horizontalScrollKey),
+                                enabled = scroll,
+                            ),
                         ) {
                             CompositionLocalProvider(LocalInsideHorizontalScroll provides true) {
                                 children()
@@ -3206,8 +3211,14 @@ private fun RenderContent(
                     } else if (isBothScroll) {
                         Column(
                             boundedMod
-                                .verticalScroll(rememberScrollState(), enabled = scroll)
-                                .horizontalScroll(rememberScrollState(), enabled = scroll),
+                                .verticalScroll(
+                                    rememberPersistedScrollState(verticalScrollKey),
+                                    enabled = scroll,
+                                )
+                                .horizontalScroll(
+                                    rememberPersistedScrollState(horizontalScrollKey),
+                                    enabled = scroll,
+                                ),
                         ) {
                             CompositionLocalProvider(
                                 LocalInsideVerticalScroll provides true,
@@ -3217,10 +3228,11 @@ private fun RenderContent(
                             }
                         }
                     } else if (isHorizontalScroll) {
+                        val hScrollState = rememberPersistedScrollState(horizontalScrollKey)
                         val scrollRowMod = if (appearance.fillWidth || "att-row" in classes) {
-                            m.fillMaxWidth().horizontalScroll(rememberScrollState(), enabled = scroll)
+                            m.fillMaxWidth().horizontalScroll(hScrollState, enabled = scroll)
                         } else {
-                            m.horizontalScroll(rememberScrollState(), enabled = scroll)
+                            m.horizontalScroll(hScrollState, enabled = scroll)
                         }
                         Row(
                             scrollRowMod,
@@ -3234,7 +3246,12 @@ private fun RenderContent(
                     } else if (LocalInsideVerticalScroll.current && !hasExplicitHeight) {
                         Column(m) { children() }
                     } else {
-                        Column(boundedMod.verticalScroll(rememberScrollState(), enabled = scroll)) {
+                        Column(
+                            boundedMod.verticalScroll(
+                                rememberPersistedScrollState(verticalScrollKey),
+                                enabled = scroll,
+                            ),
+                        ) {
                             CompositionLocalProvider(LocalInsideVerticalScroll provides true) {
                                 children()
                             }

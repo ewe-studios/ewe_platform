@@ -16,6 +16,7 @@ import Observation
   }
   #endif
   @ObservationIgnored public internal(set) var recovery: ViewRecovery?
+  @ObservationIgnored public let scrollPositions = EweScrollPositionStore()
   @ObservationIgnored weak var parentStore: NodeStore?
   @ObservationIgnored var childStores: [UInt32: NodeStore] = [:]
   @ObservationIgnored var viewRoots: [String: UInt32] = [:]

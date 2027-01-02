@@ -40,10 +40,17 @@ struct StoryHarness {
     ctx: Ctx,
     registry: ActionRegistry,
     nodes: BTreeMap<u32, Node>,
+    platform: Platform,
 }
 
 impl StoryHarness {
     fn new<const SERVER: bool>() -> Self {
+        let mut harness = Self::new_catalog::<SERVER>(Platform::Desktop);
+        harness.tap("catalog-stories");
+        harness
+    }
+
+    fn new_catalog<const SERVER: bool>(platform: Platform) -> Self {
         let ctx = foundation_core::env::host();
         if SERVER {
             let key = ctx
@@ -66,6 +73,7 @@ impl StoryHarness {
             ctx,
             registry,
             nodes,
+            platform,
         };
         let catalog_action = if SERVER {
             "server:component_catalog"
@@ -79,7 +87,6 @@ impl StoryHarness {
             RawInput::Text(String::new()),
             None,
         );
-        harness.tap("catalog-stories");
         harness
     }
 
@@ -218,7 +225,7 @@ impl StoryHarness {
         let call = Context::for_action_on_platform(
             self.ctx.clone(),
             MountSurface::Native,
-            Platform::Desktop,
+            self.platform,
             Some(root_node),
         );
         let event = RawInteraction {
@@ -952,4 +959,145 @@ fn table_export_streams_valid_csv_and_rejects_invalid_tokens() {
         csv.contains("\"Oak, Inc.\""),
         "Commas in company names must be CSV-quoted"
     );
+}
+
+fn verify_mobile_navigation_history<const SERVER: bool>(platform: Platform) {
+    let mut harness = StoryHarness::new_catalog::<SERVER>(platform);
+    assert!(
+        !harness.is_hidden("component-sidebar"),
+        "Catalog sidebar starts visible"
+    );
+
+    // Step 1: Catalog -> Dialog component detail.
+    harness.tap("Dialog");
+    assert!(
+        harness.is_hidden("component-sidebar"),
+        "Component detail hides the catalog sidebar"
+    );
+    assert!(
+        harness.find_id("panel-back").is_some(),
+        "Component detail exposes panel-back"
+    );
+    assert!(
+        harness.find_id("related-interrupt-draft").is_some(),
+        "Dialog detail exposes its related story link"
+    );
+
+    // Step 2: Dialog component detail -> related story (interrupt-draft).
+    harness.tap("related-interrupt-draft");
+    assert!(
+        harness.find_id("interrupt-case").is_some(),
+        "Related story screen opens"
+    );
+    assert!(
+        harness.find_id("show-catalog").is_some(),
+        "Story screen exposes show-catalog back action"
+    );
+
+    // Step 3: Back from story pops to Dialog component detail, not root catalog.
+    harness.tap("show-catalog");
+    assert!(
+        harness.is_hidden("component-sidebar"),
+        "First back returns to component detail"
+    );
+    assert!(
+        harness.find_id("panel-back").is_some(),
+        "Returned component detail keeps panel-back"
+    );
+    assert!(
+        harness.find_id("related-interrupt-draft").is_some(),
+        "Returned component detail restores Dialog"
+    );
+
+    // Step 4: Back from Dialog component detail pops to root catalog.
+    harness.tap("panel-back");
+    assert!(
+        !harness.is_hidden("component-sidebar"),
+        "Second back returns to the component catalog"
+    );
+    assert_eq!(harness.text("catalog-section-title"), "Components");
+}
+
+#[test]
+fn android_navigation_history_pops_story_then_component_then_catalog_local() {
+    verify_mobile_navigation_history::<false>(Platform::Android);
+}
+
+#[test]
+fn android_navigation_history_pops_story_then_component_then_catalog_server() {
+    verify_mobile_navigation_history::<true>(Platform::Android);
+}
+
+#[test]
+fn ios_navigation_history_pops_story_then_component_then_catalog_local() {
+    verify_mobile_navigation_history::<false>(Platform::Ios);
+}
+
+#[test]
+fn ios_navigation_history_pops_story_then_component_then_catalog_server() {
+    verify_mobile_navigation_history::<true>(Platform::Ios);
+}
+
+#[test]
+fn desktop_navigation_history_pops_previous_component_before_catalog() {
+    let mut harness = StoryHarness::new_catalog::<true>(Platform::Desktop);
+    harness.tap("gallery-side-Button");
+    assert_eq!(harness.text("panel-status-name"), "Button");
+
+    harness.tap("panel-side-Dialog");
+    assert_eq!(harness.text("panel-status-name"), "Dialog");
+
+    harness.tap("panel-back");
+    assert_eq!(
+        harness.text("panel-status-name"),
+        "Button",
+        "First back pops to the previous component"
+    );
+
+    harness.tap("panel-back");
+    assert!(
+        !harness.is_hidden("component-sidebar"),
+        "Second back returns to the root catalog"
+    );
+}
+
+#[test]
+fn navigation_history_respects_configured_max_depth() {
+    let ctx = foundation_core::env::host();
+    ctx.store(explorer::document::NavigationConfig::default().with_max_history_depth(2));
+    explorer::install(&ctx);
+    let registry = explorer::registry::<false>().expect("Build Explorer action registry");
+    let mut nodes = BTreeMap::new();
+    nodes.insert(1, Node::default());
+    let mut harness = StoryHarness {
+        ctx,
+        registry,
+        nodes,
+        platform: Platform::Desktop,
+    };
+    harness.run_request(
+        "host:component_catalog",
+        1,
+        String::new(),
+        RawInput::Text(String::new()),
+        None,
+    );
+
+    // Push 3 transitions with max_history_depth = 2:
+    // Catalog -> Button -> Dialog -> Alert
+    // History keeps [Button, Dialog] (Catalog evicted).
+    harness.tap("gallery-side-Button");
+    harness.tap("panel-side-Dialog");
+    harness.tap("panel-side-Alert");
+    assert_eq!(harness.text("panel-status-name"), "Alert");
+
+    harness.tap("panel-back");
+    assert_eq!(harness.text("panel-status-name"), "Dialog");
+
+    harness.tap("panel-back");
+    assert_eq!(harness.text("panel-status-name"), "Button");
+
+    // Next back has empty history and falls back cleanly to catalog.
+    harness.tap("panel-back");
+    assert!(!harness.is_hidden("component-sidebar"));
 }

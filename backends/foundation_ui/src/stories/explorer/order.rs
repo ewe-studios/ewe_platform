@@ -7,10 +7,10 @@
 
 use std::{borrow::Cow, ops::RangeInclusive};
 
+use crate::components::{Button, NavigationTitle, SheetTitle, TextInput};
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use foundation_i18n::{NumberError, NumberFormat};
-use crate::components::{Button, NavigationTitle, SheetTitle, TextInput};
 use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
@@ -179,13 +179,10 @@ fn screen<const SERVER: bool>(document: &Document, order: &Order, view: &Context
     let sheet_title = SheetTitle::new("order-heading", title)
         .with_utility_classes("explorer-detail-title")
         .render();
-    let submit_order = Button::passive(
-        "submit-order",
-        foundation_i18n::text!(ctx, "Submit order"),
-    )
-    .as_submit()
-    .with_utility_classes("explorer-detail-primary")
-    .render(true);
+    let submit_order = Button::passive("submit-order", foundation_i18n::text!(ctx, "Submit order"))
+        .as_submit()
+        .with_utility_classes("explorer-detail-primary")
+        .render(true);
     foundation_ui_runtime::html! {
         <Stack id="order-case" class={shell} lang={document.locale().tag()} dir={document.locale().direction()}>
             {navigation_title}
@@ -224,9 +221,14 @@ pub(super) fn open<const SERVER: bool>(
     document: &mut Document,
     case: OrderCase,
 ) -> ActionResult {
+    let guard = document.enter_route(document::NavRoute::Story(document::StoryRoute::Order(
+        case.name,
+    )));
     let previous = std::mem::replace(&mut document.case, CaseState::Order(Order::new(case)));
     let render = document::render_context(context, document);
     let CaseState::Order(order) = &document.case else {
+        document.case = previous;
+        document.rollback_route(guard);
         return Err(inactive());
     };
     let view = screen::<SERVER>(document, order, &render);
@@ -238,6 +240,7 @@ pub(super) fn open<const SERVER: bool>(
         }
         Err(error) => {
             document.case = previous;
+            document.rollback_route(guard);
             Err(error)
         }
     }
@@ -345,11 +348,9 @@ pub(super) fn preview(case: OrderCase, ctx: &Ctx) -> Html {
     };
     let label = foundation_i18n::text!(ctx, "Order quantity");
     let range = Order::new(case).quantity_hint(ctx);
-    let mut draft = crate::components::TextInput::new(
-        format!("story-quantity-{}", case.name),
-        label.clone(),
-    )
-    .render_enabled(value, false);
+    let mut draft =
+        crate::components::TextInput::new(format!("story-quantity-{}", case.name), label.clone())
+            .render_enabled(value, false);
     draft
         .attributes
         .push(("class".into(), "explorer-preview-field".into()));

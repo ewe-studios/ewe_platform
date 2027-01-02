@@ -7,12 +7,12 @@
 
 use std::borrow::Cow;
 
-use foundation_context::Ctx;
-use foundation_errstacks::ErrorTrace;
 use crate::{
     components::{Button, NavigationTitle, SheetTitle, TextInput},
     shared::attachment::{AttachmentAttempt, AttachmentRetry, AttachmentStatus},
 };
+use foundation_context::Ctx;
+use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
@@ -185,12 +185,10 @@ fn screen<const SERVER: bool>(state: &Document, message: Message, draft: &str, c
         .push(("class".into(), "explorer-detail-field".into()));
     let attachment = attachment::<SERVER>(state, message, ctx);
     let status = status(message, ctx);
-    let navigation_title = NavigationTitle::new(
-        "message-navigation",
-        foundation_i18n::text!(ctx, "Message"),
-    )
-    .with_utility_classes("explorer-story-screen-title")
-    .render();
+    let navigation_title =
+        NavigationTitle::new("message-navigation", foundation_i18n::text!(ctx, "Message"))
+            .with_utility_classes("explorer-story-screen-title")
+            .render();
     let show_catalog = Button::new(
         "show-catalog",
         foundation_i18n::text!(ctx, "Back to stories"),
@@ -237,10 +235,14 @@ pub(super) fn open<const SERVER: bool>(
     state: &mut Document,
     case: MessageCase,
 ) -> ActionResult {
+    let guard = state.enter_route(document::NavRoute::Story(document::StoryRoute::Message(
+        case.name,
+    )));
     let next = Message::new(case);
     let previous = std::mem::replace(&mut state.case, CaseState::Message(next));
     if let Err(error) = replace_view::<SERVER>(ctx, state, next, "") {
         state.case = previous;
+        state.rollback_route(guard);
         return Err(error);
     }
     Ok(())
