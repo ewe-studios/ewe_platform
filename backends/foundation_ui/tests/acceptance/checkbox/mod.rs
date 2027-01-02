@@ -240,8 +240,10 @@ mod web_checkbox {
 
         // Verify computed parent state updates across checked, indeterminate, and unchecked child sets.
         set_selected.set(vec!["readme".to_owned(), "cargo".to_owned()]);
+        app.stabilize().unwrap();
         assert_eq!(parent_state.get(), CheckState::Checked);
         set_selected.set(Vec::new());
+        app.stabilize().unwrap();
         assert_eq!(parent_state.get(), CheckState::Unchecked);
     }
 }

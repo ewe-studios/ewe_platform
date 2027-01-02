@@ -232,7 +232,7 @@ pub(super) async fn run_scenario<D: LiveCollapsiblePanel>(driver: &mut D, scenar
     match scenario {
         Scenario::AllSectionsAndInitialDisclosuresRender => spec.verify_all(INITIAL_CHECKS).await,
         Scenario::BasicFaqAndBottomTriggersToggle => {
-            spec.run_steps(BASIC_FAQ_AND_BOTTOM_STEPS).await
+            spec.run_steps(BASIC_FAQ_AND_BOTTOM_STEPS).await;
         }
         Scenario::SettingsCheckboxesAndRowActionsToggle => {
             spec.run_steps(SETTINGS_AND_ACTIONS_STEPS).await;

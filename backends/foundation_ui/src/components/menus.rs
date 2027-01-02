@@ -654,6 +654,8 @@ pub enum MenuEntry {
     Command(MenuCommand),
     /// A decorative divider.
     Separator,
+    /// A decorative divider with an explicit stable element identifier.
+    NamedSeparator(Cow<'static, str>),
     /// A passive section label inside a menu.
     Label {
         /// Stable element name for the label container.
@@ -668,6 +670,12 @@ pub enum MenuEntry {
 }
 
 impl MenuEntry {
+    /// Create a decorative divider with an explicit stable element identifier.
+    #[must_use]
+    pub fn separator_with_id(id: impl Into<Cow<'static, str>>) -> Self {
+        Self::NamedSeparator(id.into())
+    }
+
     /// Create a checkbox menu entry with an initial checked state.
     #[must_use]
     pub fn checkbox(
@@ -1021,6 +1029,16 @@ impl Menu {
                         .with_utility_classes(class)
                         .render(None)
                 }
+                MenuEntry::NamedSeparator(id) => {
+                    let class = if sep_prefix.is_some() {
+                        "kit-menu-rule"
+                    } else {
+                        "menu-separator"
+                    };
+                    Separator::new(id.clone(), SeparatorAxis::Horizontal, false)
+                        .with_utility_classes(class)
+                        .render(None)
+                }
                 MenuEntry::Label { id, text: label } => {
                     let mut container = Html::view_element(
                         "Stack",
@@ -1188,13 +1206,18 @@ impl Menu {
         if available {
             let mut sep_index = 0usize;
             let mut body = Html::view_element("Stack", Vec::new(), false);
-            body.children
-                .extend(self.entries.iter().map(|entry| match entry {
+            body.children.extend(self.entries.iter().map(|entry| {
+                match entry {
                     MenuEntry::Command(command) => command.render(),
                     MenuEntry::Separator => {
                         let id = format!("{}-separator-{sep_index}", self.name);
                         sep_index += 1;
                         Separator::new(id, SeparatorAxis::Horizontal, false)
+                            .with_utility_classes("menu-separator")
+                            .render(None)
+                    }
+                    MenuEntry::NamedSeparator(id) => {
+                        Separator::new(id.clone(), SeparatorAxis::Horizontal, false)
                             .with_utility_classes("menu-separator")
                             .render(None)
                     }
@@ -1218,7 +1241,8 @@ impl Menu {
                         menu.render_app_bar_submenu(*sub_open, bar_enabled)
                     }
                     MenuEntry::Custom(node) => node.clone(),
-                }));
+                }
+            }));
             let mut popover = Popover::new(format!("{}-entries", self.name), self.label.clone())
                 .with_anchor(String::from(self.trigger.name()))
                 .with_utility_classes("menu-entries app-menu-popup");
@@ -1260,13 +1284,18 @@ impl Menu {
         if available {
             let mut sep_index = 0usize;
             let mut body = Html::view_element("Stack", Vec::new(), false);
-            body.children
-                .extend(self.entries.iter().map(|entry| match entry {
+            body.children.extend(self.entries.iter().map(|entry| {
+                match entry {
                     MenuEntry::Command(command) => command.render(),
                     MenuEntry::Separator => {
                         let id = format!("{}-separator-{sep_index}", self.name);
                         sep_index += 1;
                         Separator::new(id, SeparatorAxis::Horizontal, false)
+                            .with_utility_classes("menu-separator")
+                            .render(None)
+                    }
+                    MenuEntry::NamedSeparator(id) => {
+                        Separator::new(id.clone(), SeparatorAxis::Horizontal, false)
                             .with_utility_classes("menu-separator")
                             .render(None)
                     }
@@ -1290,7 +1319,8 @@ impl Menu {
                         menu.render_app_bar_submenu(*sub_open, bar_enabled)
                     }
                     MenuEntry::Custom(node) => node.clone(),
-                }));
+                }
+            }));
             let mut popover = Popover::new(format!("{}-entries", self.name), self.label.clone())
                 .with_anchor(String::from(self.trigger.name()))
                 .with_utility_classes("menu-entries app-menu-subpopup");
@@ -1450,7 +1480,9 @@ fn build_native_menu(menu: &Menu) -> gpui::Menu {
         .disabled(!menu.enabled || menu.entries.is_empty())
         .items(menu.entries.iter().filter_map(|entry| {
             match entry {
-                MenuEntry::Separator => Some(gpui::MenuItem::separator()),
+                MenuEntry::Separator | MenuEntry::NamedSeparator(_) => {
+                    Some(gpui::MenuItem::separator())
+                }
                 MenuEntry::Label { .. } | MenuEntry::Custom(_) => None,
                 MenuEntry::Submenu(menu, _) => {
                     Some(gpui::MenuItem::submenu(build_native_menu(menu)))

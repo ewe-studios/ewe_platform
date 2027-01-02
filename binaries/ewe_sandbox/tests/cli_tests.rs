@@ -187,8 +187,16 @@ fn native_migration_without_terminal_requires_confirmation() {
         .expect("run migration without a terminal");
     assert!(!denied.status.success());
     let stdout = String::from_utf8(denied.stdout).expect("displayed paths are text");
-    assert!(stdout.contains(&state.display().to_string()), "{stdout}");
-    assert!(stdout.contains(&cache.display().to_string()), "{stdout}");
+    let canonical_state = state.canonicalize().expect("canonical state directory");
+    let canonical_cache = cache.canonicalize().expect("canonical cache directory");
+    assert!(
+        stdout.contains(&canonical_state.display().to_string()),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains(&canonical_cache.display().to_string()),
+        "{stdout}"
+    );
     assert!(String::from_utf8_lossy(&denied.stderr).contains("confirm the displayed values"));
 }
 

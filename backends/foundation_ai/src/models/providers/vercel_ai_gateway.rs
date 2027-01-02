@@ -4376,7 +4376,7 @@ pub static MODELS: &[ModelProviderDescriptor] = &[
             cache_write: 0.0,
         },
         context_window: 1_000_000,
-        max_tokens: 0,
+        max_tokens: 4096,
     },
     ModelProviderDescriptor {
         id: "spacexai/grok-4.20-multi-agent",
@@ -4630,8 +4630,8 @@ pub static MODELS: &[ModelProviderDescriptor] = &[
             cache_read: 0.0,
             cache_write: 0.0,
         },
-        context_window: 0,
-        max_tokens: 0,
+        context_window: 4096,
+        max_tokens: 4096,
     },
     ModelProviderDescriptor {
         id: "stealth/glyph-cluster",

@@ -340,7 +340,7 @@ import SwiftUI
               Rectangle()
                 .fill(
                   EweTheme.color(dark ? "#1C1C1E" : "#EBEBF0")
-                    ?? Color(uiColor: .systemGroupedBackground))
+                    ?? Color.gray.opacity(0.2))
                 .frame(height: 8)
                 .frame(maxWidth: .infinity))
             break
@@ -762,7 +762,7 @@ import SwiftUI
           }
           let secondaryInk =
             EweTheme.color(colorScheme == .dark ? "#98989D" : "#636366")
-            ?? Color(uiColor: .secondaryLabel)
+            ?? Color.secondary
           content = AnyView(
             HStack(alignment: .center, spacing: 8) {
               if menuHasCheckable || checkChild != nil {
@@ -939,7 +939,7 @@ import SwiftUI
           }
           let hairline =
             EweTheme.color(colorScheme == .dark ? "#38383A" : "#E5E5EA")
-            ?? Color(uiColor: .separator)
+            ?? Color.secondary.opacity(0.3)
           stack = AnyView(
             VStack(alignment: .leading, spacing: 0) {
               ForEach(Array(flowChildren.enumerated()), id: \.element.renderIdentity) { index, child in

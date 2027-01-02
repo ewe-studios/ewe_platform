@@ -915,6 +915,11 @@ impl SandboxService for WorkloadStageService {
         })?;
         let workload_name = begin.requirements.name.clone();
         let previous = begin.requirements.expected_id.clone();
+        let script_name = begin
+            .manifest
+            .worker
+            .as_ref()
+            .and_then(|manifest| manifest.script_name.clone());
         let history = HistoryCall::from_rpc(&ctx).map_err(|error| {
             error
                 .current_context()
@@ -961,6 +966,7 @@ impl SandboxService for WorkloadStageService {
                     receipt: self.id.clone(),
                     name: workload_name.clone(),
                     previous,
+                    script_name,
                     publication: None,
                 };
                 self.slot.write_worker_candidate(Some(&candidate)).await?;
@@ -1198,7 +1204,10 @@ impl WorkloadActivationService {
             .read_worker_candidate()
             .await?
             .ok_or(SandboxError::StreamLost)?;
-        if candidate.receipt != self.id || candidate.name != begin.requirements.name {
+        if candidate.receipt != self.id
+            || candidate.name != begin.requirements.name
+            || candidate.script_name != manifest.script_name
+        {
             return Err(SandboxError::Unauthorized.into());
         }
         if candidate
@@ -1261,24 +1270,16 @@ impl WorkloadActivationService {
                         &self.env,
                         self.owner.project(),
                         &self.id,
-                        receipt
-                            .worker_destination
-                            .as_ref()
-                            .map(|dest| dest.script.as_str())
-                            .filter(|script| !script.starts_with("ewe-wl-")),
+                        candidate.script_name.as_deref(),
                     )?;
-                    if candidate.receipt != self.id
-                        || candidate.project != *self.owner.project()
-                        || receipt.worker_destination.as_ref() != Some(&expected)
-                        || publication.address != expected.address
-                        || publication.deployment.is_empty()
-                        || candidate
-                            .publication
-                            .as_ref()
-                            .is_some_and(|saved| saved != publication)
-                    {
-                        return Err(SandboxError::Unauthorized.into());
-                    }
+                    crate::shared::cloudflare::workload::verify_worker_activation(
+                        candidate,
+                        &self.owner,
+                        &self.id,
+                        &expected,
+                        receipt.worker_destination.as_ref(),
+                        publication,
+                    )?;
                 }
                 _ => return Err(SandboxError::Unauthorized.into()),
             }

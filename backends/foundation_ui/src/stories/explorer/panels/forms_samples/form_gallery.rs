@@ -10,7 +10,7 @@ use foundation_ui_runtime::{
     view::{template_types::Html, typed_action_reference, RenderPlatform},
 };
 
-use super::{month_label, sample_actions, Site, Update};
+use super::{month_label, Site, Update};
 use crate::{
     components::{
         fields::{
@@ -18,9 +18,12 @@ use crate::{
             ColorSelect, ColorSelectOptions, DatePicker, DatePickerDropdownLabels, DatePickerSize,
             RgbColor, TimeFieldLabels,
         },
+        menus::{Menu, MenuCheckSide, MenuCommand, MenuEntry, MenuIcons, MenuPopupPlacement},
         navigation::{Separator, SeparatorAxis},
         overlays::Popover,
-        pickers::{Select, SelectActions, SelectOption, SelectSize, SelectState},
+        pickers::{
+            Select, SelectActions, SelectDismissButton, SelectOption, SelectSize, SelectState,
+        },
         Button, Checkbox, CheckboxSize, Form, FormField, FormLabelPlacement, InputGroup, Switch,
         SwitchSize, TextInput, TextInputSize, Textarea,
     },
@@ -365,7 +368,7 @@ impl Gallery {
     ) -> (Html, Html, Html) {
         let (placement, label_width) = self.placement();
         let size_cls = self.size.height_class();
-        let mut title_select = Select::new(
+        let title_select = Select::new(
             "form-title-select",
             "Mr.",
             SelectActions::single(action.to_owned()),
@@ -382,13 +385,14 @@ impl Gallery {
             "kit-form-prefix-trigger kit-ig-block-frame center-face",
             "kit-form-prefix-trigger kit-ig-block-frame center-face",
         )
+        .with_trigger_face_class("kit-form-picker-face")
+        .with_dismiss_button(SelectDismissButton::new(
+            "form-title-select-dismiss",
+            "Close",
+            "form-title-select-dismiss",
+        ))
         .with_action_state(SERVER)
         .render(&self.title_state, true);
-        if let Some(button_layout) = title_select.children.first_mut() {
-            if let Some(face) = button_layout.children.get_mut(1) {
-                sample_actions::add_classes(face, "kit-form-picker-face");
-            }
-        }
 
         let mut name_input = TextInput::new("form-name", "Name")
             .with_size(self.size.input_size())
@@ -543,14 +547,39 @@ impl Gallery {
     }
 
     fn render_toolbar<const SERVER: bool>(&self, action: &str) -> Html {
-        let size_btn = make_button::<SERVER>(
+        let size_trigger = make_button::<SERVER>(
             "form-size",
             &format!("Size: {}", self.size.label()),
             "size:toggle",
             "kit-otp-toolbar-btn joined-left",
             action,
-        )
-        .render(true);
+        );
+        let size_entries = FormSize::ALL
+            .into_iter()
+            .map(|choice| {
+                let mut cmd = MenuCommand::radio(
+                    format!("form-size-{}", choice.key()),
+                    choice.label(),
+                    action.to_owned(),
+                    format!("size:{}", choice.key()),
+                    choice == self.size,
+                );
+                if SERVER {
+                    cmd = cmd.with_action_state();
+                }
+                MenuEntry::Command(cmd)
+            })
+            .collect();
+        let size_menu = Menu::new("form-size-wrap", "Select size", size_trigger, size_entries)
+            .with_rich_items(true)
+            .with_check_side(MenuCheckSide::Left)
+            .with_icons(MenuIcons::from_root("/explorer-media"))
+            .with_popup_id("form-size-menu")
+            .with_popup_anchor("form-size")
+            .with_popup_placement(MenuPopupPlacement::Dropdown)
+            .with_popup_classes("kit-menu-popup kit-alert-menu popup-top-right popup-gap-4")
+            .render(self.open_popup == Some(OpenPopup::Size));
+
         let options_btn = make_button::<SERVER>(
             "form-options",
             "Options",
@@ -559,32 +588,6 @@ impl Gallery {
             action,
         )
         .render(true);
-
-        let size_menu = (self.open_popup == Some(OpenPopup::Size))
-            .then(|| {
-                let items = FormSize::ALL
-                    .into_iter()
-                    .map(|choice| {
-                        make_button::<SERVER>(
-                            &format!("form-size-{}", choice.key()),
-                            choice.label(),
-                            &format!("size:{}", choice.key()),
-                            "menu-item",
-                            action,
-                        )
-                        .with_selected(choice == self.size)
-                        .render(true)
-                    })
-                    .collect::<Vec<_>>();
-                let mut popup = Popover::new("form-size-menu", "Select size")
-                    .with_anchor("form-size")
-                    .with_utility_classes("kit-otp-popup");
-                popup.open();
-                popup.render(foundation_ui_runtime::html! {
-                    <Stack width="126" spacing="2">{items}</Stack>
-                })
-            })
-            .flatten();
 
         let options_menu = (self.open_popup == Some(OpenPopup::Options))
             .then(|| {
@@ -620,7 +623,7 @@ impl Gallery {
                 );
                 let mut popup = Popover::new("form-options-menu", "Options")
                     .with_anchor("form-options")
-                    .with_utility_classes("kit-otp-popup");
+                    .with_utility_classes("kit-otp-popup popup-top-right");
                 popup.open();
                 popup.render(foundation_ui_runtime::html! {
                     <Stack width="156" spacing="6" class="kit-otp-options-panel">
@@ -634,7 +637,7 @@ impl Gallery {
         foundation_ui_runtime::html! {
             <Stack class="kit-form-toolbar" align="end">
                 <Stack axis="horizontal" spacing="0" class="kit-otp-toolbar-group">
-                    <Stack>{size_btn}{size_menu}</Stack>
+                    {size_menu}
                     <Stack>{options_btn}{options_menu}</Stack>
                 </Stack>
             </Stack>
@@ -653,24 +656,18 @@ impl Gallery {
 
     fn render_color<const SERVER: bool>(&self, action: &str) -> Html {
         let size_cls = self.size.height_class();
-        let mut options = ColorSelectOptions {
+        let options = ColorSelectOptions {
             size: self.size.color_size(),
+            caret_asset: "/explorer-media/chevron-down.svg".into(),
             attach_state: SERVER,
+            wrap_class: Some("kit-form-color-wrap".into()),
+            trigger_class: Some(format!("kit-form-color-trigger {size_cls}").into()),
+            value_class: Some("kit-form-color-value".into()),
             ..ColorSelectOptions::default()
         };
-        options.caret_asset = "/explorer-media/chevron-down.svg".into();
-        let mut trigger =
-            self.color
-                .render_trigger("form-theme-color", action.to_owned(), &options);
-        sample_actions::add_classes(&mut trigger, "kit-form-color-wrap");
-        if let Some(button) = trigger.children.first_mut() {
-            sample_actions::add_classes(button, &format!("kit-form-color-trigger {size_cls}"));
-        }
-        if let Some(face) = trigger.children.get_mut(1) {
-            if let Some(value_node) = face.children.get_mut(1) {
-                sample_actions::add_classes(value_node, "kit-form-color-value");
-            }
-        }
+        let trigger = self
+            .color
+            .render_trigger("form-theme-color", action.to_owned(), &options);
 
         let popup = (self.open_popup == Some(OpenPopup::Color))
             .then(|| {
@@ -884,6 +881,10 @@ fn handle_tap<const SERVER: bool, T>(
         }
         return site.replace::<SERVER>(ctx, document, "Form");
     }
+    if site.owns(document, "form-title-select-dismiss", event) {
+        document.panel_state.forms_samples.form.title_state.close();
+        return site.replace::<SERVER>(ctx, document, "Form");
+    }
     if TITLES.iter().any(|(value, _)| *value == event.input_value)
         && site.owns(
             document,
@@ -962,6 +963,22 @@ fn handle_input<const SERVER: bool, T>(
     site: Site,
     event: &Interaction<T>,
 ) -> ActionResult {
+    if event.event_name == "change"
+        && TITLES.iter().any(|(value, _)| *value == event.input_value)
+        && site.owns(
+            document,
+            &format!("form-title-select-{}", event.input_value),
+            event,
+        )
+    {
+        document
+            .panel_state
+            .forms_samples
+            .form
+            .title_state
+            .choose(event.input_value.clone());
+        return site.replace::<SERVER>(ctx, document, "Form");
+    }
     if site.owns(document, "form-option-horizontal", event) && event.event_name == "change" {
         let state = &mut document.panel_state.forms_samples.form;
         state.horizontal = !state.horizontal;
@@ -990,6 +1007,50 @@ fn handle_input<const SERVER: bool, T>(
             return site.replace::<SERVER>(ctx, document, "Form");
         }
         return Ok(());
+    }
+    if document.panel_state.forms_samples.form.color_tab == ColorPickerTab::Hsla
+        && matches!(event.event_name.as_str(), "input" | "change")
+    {
+        let channel_id = [
+            "form-color-hue",
+            "form-color-saturation",
+            "form-color-lightness",
+            "form-color-alpha",
+        ]
+        .into_iter()
+        .find(|id| site.owns(document, id, event));
+        if let Some(id) = channel_id {
+            let parsed = event
+                .input_value
+                .trim()
+                .parse::<f32>()
+                .ok()
+                .filter(|number| number.is_finite() && *number >= 0.0)
+                .map(|number| {
+                    #[allow(
+                        clippy::cast_possible_truncation,
+                        clippy::cast_sign_loss,
+                        reason = "Channel sliders are non-negative integers"
+                    )]
+                    let rounded = number.round() as u32;
+                    rounded
+                });
+            if let Some(val) = parsed {
+                let state = &mut document.panel_state.forms_samples.form;
+                let mut channels = state.color.channels();
+                match id {
+                    "form-color-hue" => channels.hue = val.min(360),
+                    "form-color-saturation" => channels.saturation = val.min(100),
+                    "form-color-lightness" => channels.lightness = val.min(100),
+                    _ => channels.alpha = val.min(100),
+                }
+                if state.color.adjust(channels) {
+                    state.color.confirm();
+                    return site.replace::<SERVER>(ctx, document, "Form");
+                }
+            }
+            return Ok(());
+        }
     }
     if matches!(event.event_name.as_str(), "input" | "change" | "submit") {
         let field = ["form-name", "form-email", "form-bio"]

@@ -414,11 +414,10 @@ impl Row {
                     14,
                     "icon-tint kit-tabs-strip-icon",
                 );
-                let active_label = self
-                    .state
-                    .selected()
-                    .map(|key| self.label(key, ctx))
-                    .unwrap_or_else(|| foundation_i18n::text!(ctx, "Account"));
+                let active_label = self.state.selected().map_or_else(
+                    || foundation_i18n::text!(ctx, "Account"),
+                    |key| self.label(key, ctx),
+                );
                 let workspace_text =
                     foundation_i18n::text!(ctx, "{label} workspace", label = active_label);
                 let workspace_icon = Button::icon_asset(

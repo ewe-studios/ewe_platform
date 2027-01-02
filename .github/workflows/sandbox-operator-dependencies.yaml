@@ -53,37 +53,70 @@ jobs:
           LINUX='["ubuntu-latest"]'
           KVM='["ubuntu-latest"]'
           if [ "$GCLOUD_READY" = "1" ]; then
-            STARTED=0
-            STATUS=$(gcloud compute instances describe "$VM" --zone="$ZONE" --format="value(status)" 2>/dev/null || echo "UNKNOWN")
-            echo "Runner VM $VM ($ZONE) initial status: $STATUS"
-            if [ "$STATUS" = "TERMINATED" ] || [ "$STATUS" = "STOPPED" ]; then
-              STARTED=1
-              if gcloud compute instances start "$VM" --zone="$ZONE"; then
-                STATUS=$(gcloud compute instances describe "$VM" --zone="$ZONE" --format="value(status)" 2>/dev/null || echo "UNKNOWN")
-                echo "Runner VM $VM ($ZONE) status after start: $STATUS"
-              else
-                echo "Failed to start runner VM $VM; falling back to ubuntu-latest"
-                STATUS="START_FAILED"
+            IFS=',' read -ra RAW_VM_LIST <<< "$VM"
+            VM_LIST=()
+            for raw_vm in "${RAW_VM_LIST[@]}"; do
+              vm="${raw_vm#"${raw_vm%%[![:space:]]*}"}"
+              vm="${vm%"${vm##*[![:space:]]}"}"
+              if [ -n "$vm" ]; then
+                VM_LIST+=("$vm")
               fi
-            fi
-            if [ "$STATUS" = "PROVISIONING" ] || [ "$STATUS" = "STAGING" ]; then
-              STARTED=1
-              deadline=$((SECONDS + 90))
-              while [ "$SECONDS" -lt "$deadline" ]; do
-                sleep 5
-                STATUS=$(gcloud compute instances describe "$VM" --zone="$ZONE" --format="value(status)" 2>/dev/null || echo "UNKNOWN")
-                echo "Runner VM $VM ($ZONE) status: $STATUS"
-                if [ "$STATUS" = "RUNNING" ]; then
-                  break
+            done
+
+            started_any=0
+            running_count=0
+            for vm in "${VM_LIST[@]}"; do
+              STATUS=$(gcloud compute instances describe "$vm" --zone="$ZONE" --format='value(status)' 2>/dev/null || echo "UNKNOWN")
+              echo "VM ${vm} status: ${STATUS}"
+              if [ "$STATUS" = "RUNNING" ]; then
+                running_count=$((running_count + 1))
+              elif [ "$STATUS" = "TERMINATED" ] || [ "$STATUS" = "STOPPED" ]; then
+                if gcloud compute instances start "$vm" --zone="$ZONE" --quiet; then
+                  started_any=1
+                else
+                  echo "Failed to start VM ${vm}; continuing"
                 fi
-                if [ "$STATUS" != "PROVISIONING" ] && [ "$STATUS" != "STAGING" ]; then
+              elif [ "$STATUS" = "STOPPING" ] || [ "$STATUS" = "STAGING" ] || [ "$STATUS" = "PROVISIONING" ]; then
+                for _ in $(seq 1 12); do
+                  sleep 5
+                  STATUS=$(gcloud compute instances describe "$vm" --zone="$ZONE" --format='value(status)' 2>/dev/null || echo "UNKNOWN")
+                  echo "VM ${vm} status: ${STATUS}"
+                  if [ "$STATUS" != "STOPPING" ] && [ "$STATUS" != "STAGING" ] && [ "$STATUS" != "PROVISIONING" ]; then
+                    break
+                  fi
+                done
+                if [ "$STATUS" = "RUNNING" ]; then
+                  running_count=$((running_count + 1))
+                  started_any=1
+                elif [ "$STATUS" = "TERMINATED" ] || [ "$STATUS" = "STOPPED" ]; then
+                  if gcloud compute instances start "$vm" --zone="$ZONE" --quiet; then
+                    started_any=1
+                  else
+                    echo "Failed to start VM ${vm}; continuing"
+                  fi
+                fi
+              fi
+            done
+
+            if [ "$started_any" = "1" ] && [ "$running_count" = "0" ]; then
+              for _ in $(seq 1 12); do
+                sleep 5
+                for vm in "${VM_LIST[@]}"; do
+                  STATUS=$(gcloud compute instances describe "$vm" --zone="$ZONE" --format='value(status)' 2>/dev/null || echo "UNKNOWN")
+                  echo "VM ${vm} status: ${STATUS}"
+                  if [ "$STATUS" = "RUNNING" ]; then
+                    running_count=$((running_count + 1))
+                  fi
+                done
+                if [ "$running_count" -gt 0 ]; then
                   break
                 fi
               done
             fi
-            if [ "$STATUS" = "RUNNING" ]; then
-              if [ "$STARTED" = "1" ]; then
-                sleep 20
+
+            if [ "$running_count" -gt 0 ]; then
+              if [ "$started_any" = "1" ]; then
+                sleep 15
               fi
               LINUX='["self-hosted","linux","x64","ewe-linux"]'
               KVM='["self-hosted","linux","x64","ewe-kvm"]'

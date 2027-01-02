@@ -14,7 +14,7 @@ name = "ewe_sandbox"
 path = "src/main.rs"
 
 [dependencies]
-foundation_sandbox = { path = "../../backends/foundation_sandbox", features = ["cli"] }
+foundation_sandbox = { path = "../../backends/foundation_sandbox", default-features = false, features = ["cli", "control", "artifacts", "artifacts-remote"] }
 
 [features]
 default = ["deploy-cloudflare-cli", "native-lan"]
@@ -23,7 +23,14 @@ firecracker = ["foundation_sandbox/firecracker"]
 images = ["foundation_sandbox/images"]
 installer = ["foundation_sandbox/installer"]
 native-lan = ["foundation_sandbox/native-lan"]
-operator-cli = ["foundation_sandbox/operator-cli"]
+operator-cli = [
+    "deploy-cloudflare-cli",
+    "firecracker",
+    "images",
+    "installer",
+    "native-lan",
+    "foundation_sandbox/operator-cli",
+]
 
 [dev-dependencies]
 clap = { workspace = true }

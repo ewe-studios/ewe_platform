@@ -1154,6 +1154,7 @@ fn prereqs_installs_build_toolchain_and_docker_plugins_by_default() {
         "rsync",
         "iproute2",
         "iptables",
+        "sccache",
     ];
     for expected_pkg in expected_baseline {
         assert!(
@@ -1213,6 +1214,13 @@ fn prereqs_installs_build_toolchain_and_docker_plugins_by_default() {
     }
     assert!(
         calls.iter().any(|c| {
+            c.command.contains("mkdir -p '/var/cache/ewe-sccache'")
+                && c.command.contains("chown -R 'runner:runner' '/var/cache/ewe-sccache'")
+        }),
+        "sccache cache dir must be created and owned by runner: {calls:?}"
+    );
+    assert!(
+        calls.iter().any(|c| {
             c.command.contains("if [ ! -x ~runner/.cargo/bin/rustup ]; then")
                 && c.command.contains("su - 'runner'")
                 && c.command.contains("--profile minimal")
@@ -1248,13 +1256,21 @@ fn prereqs_and_provision_respect_no_build_toolchain_opt_out_and_compat_flag() {
     futures_lite::future::block_on(opt_out_runner.run())
         .expect("baremetal:prereqs with --no-build-toolchain succeeds");
 
-    assert!(opt_out_backend.calls().iter().any(|c| {
+    let opt_out_calls = opt_out_backend.calls();
+    assert!(opt_out_calls.iter().any(|c| {
         c.command.contains("apt-get install -y")
             && !c.command.contains("build-essential")
             && !c.command.contains("lld")
+            && !c.command.contains("sccache")
             && !c.command.contains("docker-compose-v2")
             && !c.command.contains("docker-buildx")
     }));
+    assert!(
+        !opt_out_calls
+            .iter()
+            .any(|c| c.command.contains("/var/cache/ewe-sccache")),
+        "sccache cache dir setup must be skipped when --no-build-toolchain is passed"
+    );
 
     // 2. --no-build-toolchain works on baremetal:provision while keeping Docker plugins.
     let provision_backend = MockSshBackend::new(healthy_host_responder);
@@ -1277,16 +1293,26 @@ fn prereqs_and_provision_respect_no_build_toolchain_opt_out_and_compat_flag() {
     futures_lite::future::block_on(provision_runner.run())
         .expect("baremetal:provision with --no-build-toolchain succeeds");
 
-    assert!(provision_backend.calls().iter().any(|c| {
+    let provision_calls = provision_backend.calls();
+    assert!(provision_calls.iter().any(|c| {
         c.command.contains("apt-get install -y")
             && !c.command.contains("build-essential")
             && !c.command.contains("lld")
+            && !c.command.contains("sccache")
             && c.command.contains("docker.io")
             && c.command.contains("docker-compose-v2")
             && c.command.contains("docker-buildx")
     }));
+    assert!(
+        !provision_calls
+            .iter()
+            .any(|c| c.command.contains("/var/cache/ewe-sccache")),
+        "provision with --no-build-toolchain must skip /var/cache/ewe-sccache setup"
+    );
+}
 
-    // 3. --with-build-toolchain remains accepted as a compatibility flag.
+#[test]
+fn prereqs_compat_flag_sets_sticky_sccache_dir_when_no_rustup_user_is_set() {
     let compat_backend = MockSshBackend::new(|host, _| ok_result(host, ""));
     let compat_ctx = Ctx::host();
     compat_ctx.store(BaremetalSshService::new(compat_backend.clone()));
@@ -1309,8 +1335,110 @@ fn prereqs_and_provision_respect_no_build_toolchain_opt_out_and_compat_flag() {
         .expect("task_set registers");
     futures_lite::future::block_on(compat_runner.run())
         .expect("baremetal:prereqs accepts --with-build-toolchain compatibility flag");
-    assert!(compat_backend
-        .calls()
-        .iter()
-        .any(|c| c.command.contains("apt-get install -y") && c.command.contains("lld")));
+    let compat_calls = compat_backend.calls();
+    assert!(compat_calls.iter().any(|c| {
+        c.command.contains("apt-get install -y")
+            && c.command.contains("lld")
+            && c.command.contains("sccache")
+    }));
+    assert!(compat_calls.iter().any(|c| {
+        c.command.contains("mkdir -p '/var/cache/ewe-sccache'")
+            && c.command.contains("chmod 1777 '/var/cache/ewe-sccache'")
+    }));
+}
+
+#[test]
+fn prereqs_persists_unprivileged_userns_sysctl_by_default_and_skips_when_disabled() {
+    let default_cfg = HostPrereqsConfig::default();
+    assert!(default_cfg.allow_unprivileged_userns);
+
+    let minimal_json = r#"{
+        "configure_kvm_udev": true,
+        "kvm_udev_rule_path": "/etc/udev/rules.d/99-kvm4all.rules",
+        "require_kvm": true,
+        "require_tun": true,
+        "apt_packages": [],
+        "install_docker": false,
+        "enable_unattended_upgrades": false
+    }"#;
+    let deserialized: HostPrereqsConfig =
+        serde_json::from_str(minimal_json).expect("deserialize HostPrereqsConfig");
+    assert!(
+        deserialized.allow_unprivileged_userns,
+        "allow_unprivileged_userns must default to true in serde"
+    );
+
+    // 1. Default prereqs writes /etc/sysctl.d/99-ewe-userns.conf and runs sysctl -w.
+    let enabled_backend = MockSshBackend::new(|host, _| ok_result(host, ""));
+    let enabled_ctx = Ctx::host();
+    enabled_ctx.store(BaremetalSshService::new(enabled_backend.clone()));
+    let target = BaremetalTarget::new("203.0.113.89");
+    let enabled_cfg = HostPrereqsConfig::default()
+        .with_configure_kvm_udev(false)
+        .with_require_kvm(false)
+        .with_require_tun(false)
+        .with_apt_packages(Vec::new())
+        .with_install_docker(false)
+        .with_enable_unattended_upgrades(false)
+        .with_install_build_toolchain(false);
+
+    futures_lite::future::block_on(prereqs::run(
+        &enabled_ctx,
+        &target,
+        &enabled_cfg,
+        &Cancellation::new(),
+    ))
+    .expect("prereqs with default allow_unprivileged_userns succeeds");
+
+    let enabled_calls = enabled_backend.calls();
+    let idx_write_sysctl = find_call(
+        &enabled_calls,
+        |c| {
+            c.command.contains(prereqs::USERNS_SYSCTL_PATH)
+                && c.command.contains("kernel.apparmor_restrict_unprivileged_userns = 0")
+                && c.command.contains("kernel.unprivileged_userns_clone = 1")
+                && c.command.contains("chmod 644 '/etc/sysctl.d/99-ewe-userns.conf'")
+        },
+        "write /etc/sysctl.d/99-ewe-userns.conf",
+    );
+    let idx_sysctl_apparmor = find_call(
+        &enabled_calls,
+        |c| c.command == "sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true",
+        "sysctl -w apparmor_restrict_unprivileged_userns",
+    );
+    let idx_sysctl_clone = find_call(
+        &enabled_calls,
+        |c| c.command == "sysctl -w kernel.unprivileged_userns_clone=1 || true",
+        "sysctl -w unprivileged_userns_clone",
+    );
+    assert!(idx_write_sysctl < idx_sysctl_apparmor);
+    assert!(idx_write_sysctl < idx_sysctl_clone);
+
+    // 2. Opting out via with_allow_unprivileged_userns(false) skips both the file and sysctl -w.
+    let disabled_backend = MockSshBackend::new(|host, _| ok_result(host, ""));
+    let disabled_ctx = Ctx::host();
+    disabled_ctx.store(BaremetalSshService::new(disabled_backend.clone()));
+    let disabled_cfg = enabled_cfg.with_allow_unprivileged_userns(false);
+
+    futures_lite::future::block_on(prereqs::run(
+        &disabled_ctx,
+        &target,
+        &disabled_cfg,
+        &Cancellation::new(),
+    ))
+    .expect("prereqs with allow_unprivileged_userns=false succeeds");
+
+    let disabled_calls = disabled_backend.calls();
+    assert!(
+        !disabled_calls
+            .iter()
+            .any(|c| c.command.contains(prereqs::USERNS_SYSCTL_PATH)),
+        "must skip writing /etc/sysctl.d/99-ewe-userns.conf when allow_unprivileged_userns=false"
+    );
+    assert!(
+        !disabled_calls
+            .iter()
+            .any(|c| c.command.contains("sysctl -w")),
+        "must skip sysctl -w commands when allow_unprivileged_userns=false"
+    );
 }

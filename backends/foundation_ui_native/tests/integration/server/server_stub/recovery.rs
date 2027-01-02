@@ -6,7 +6,11 @@ use base64::{
     Engine as _,
 };
 use foundation_context::timer::{sleep_for, with_timeout};
-use foundation_netio::{shared::client::AsyncSendSafeBody, PreparedRequest};
+use foundation_netio::{
+    http::NativeHttpClient,
+    shared::client::{AsyncSendSafeBody, HttpClient},
+    PreparedRequest,
+};
 use foundation_ui_native::infrastructure::testing::{
     BacklogConfig, RecoveryClient, RecoveryControl, RecoveryStatus, SimpleHeaders, SimpleResponse,
     StubError,
@@ -29,9 +33,16 @@ fn host() -> Ctx {
 }
 
 async fn bounded<T>(ctx: &Ctx, task: impl Future<Output = T>) -> T {
-    with_timeout(task, Duration::from_secs(10), ctx)
+    with_timeout(task, Duration::from_secs(30), ctx)
         .await
         .expect("complete the loopback exchange")
+}
+
+fn recovery_http_client() -> Arc<dyn HttpClient> {
+    // Windows handoffs read response bodies in blocking mode; keep SO_RCVTIMEO
+    // above the test's bounded exchange budget so loaded runners do not trip
+    // the 3s default expect-continue timeout with LineReadFailed(TimedOut).
+    Arc::new(NativeHttpClient::default().read_timeout(Duration::from_secs(30)))
 }
 
 async fn wait(ctx: &Ctx, control: &RecoveryControl, ready: impl Fn(RecoveryStatus) -> bool) {
@@ -65,7 +76,7 @@ fn request(stub: &ServerStub, platform: Platform, path: &str) -> PreparedRequest
 }
 
 async fn response(request: PreparedRequest) -> (usize, Vec<u8>) {
-    let reply = default_http_client().send_async(request).await.unwrap();
+    let reply = recovery_http_client().send_async(request).await.unwrap();
     let status = reply.get_status().into_usize();
     let mut body = reply.take_async_body();
     let mut bytes = Vec::new();
@@ -84,7 +95,7 @@ fn feed(stub: &ServerStub, platform: Platform, cursor: u64) -> PreparedRequest {
 }
 
 async fn open(req: PreparedRequest) -> AsyncSendSafeBody {
-    let reply = default_http_client().send_async(req).await.unwrap();
+    let reply = recovery_http_client().send_async(req).await.unwrap();
     assert_eq!(reply.get_status().into_usize(), 200);
     reply.take_async_body()
 }
@@ -262,7 +273,7 @@ async fn shutdown_and_drop_cancel_pending_work_without_dispatching_actions() {
         all.hold_actions().unwrap();
         all.hold_snapshots().unwrap();
         all.pause_reconnects().unwrap();
-        let client = default_http_client();
+        let client = recovery_http_client();
         let pending = zip(
             client.send_async(feed(&stub, Platform::Web, 0)),
             zip(

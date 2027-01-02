@@ -430,39 +430,47 @@ impl GcpKmsDeployment {
 
     /// Start the emulator and make both test keys.
     async fn start_emulator(&self, ctx: &Ctx) -> Result<PreparedKeys, DeploymentError> {
-        let port = match self.port {
-            Some(port) => port,
-            None => free_port()?,
-        };
         let binary = self.install()?;
-        let child = spawn_localgcp(&binary, port)?;
-        let pid = child.id();
-        self.register_child(child);
-        let endpoint = format!("http://127.0.0.1:{port}");
-        if let Err(error) = wait_for_port(port, self.ready_timeout, self.poll, ctx).await {
-            let _ = self
-                .stop_process(pid, self.ready_timeout, self.poll, ctx)
-                .await;
-            return Err(error);
+        let attempts = if self.port.is_some() { 1 } else { 3 };
+        let mut last_error = None;
+        for _ in 0..attempts {
+            let port = match self.port {
+                Some(port) => port,
+                None => free_port()?,
+            };
+            let child = spawn_localgcp(&binary, port)?;
+            let pid = child.id();
+            self.register_child(child);
+            let endpoint = format!("http://127.0.0.1:{port}");
+            if let Err(error) = wait_for_port(port, self.ready_timeout, self.poll, ctx).await {
+                let _ = self
+                    .stop_process(pid, self.ready_timeout, self.poll, ctx)
+                    .await;
+                last_error = Some(error);
+                continue;
+            }
+            let right_id = "ewe-live-test";
+            let wrong_id = "ewe-live-test-wrong";
+            if let Err(error) = self
+                .create_emulator_keys(&endpoint, right_id, wrong_id, ctx)
+                .await
+            {
+                let _ = self
+                    .stop_process(pid, self.ready_timeout, self.poll, ctx)
+                    .await;
+                last_error = Some(error);
+                continue;
+            }
+            return Ok((
+                endpoint,
+                Zeroizing::new(EMULATOR_TOKEN.to_string()),
+                Some(ServiceState::LocalGcp { pid }),
+                right_id.to_string(),
+                wrong_id.to_string(),
+            ));
         }
-        let right_id = "ewe-live-test";
-        let wrong_id = "ewe-live-test-wrong";
-        if let Err(error) = self
-            .create_emulator_keys(&endpoint, right_id, wrong_id, ctx)
-            .await
-        {
-            let _ = self
-                .stop_process(pid, self.ready_timeout, self.poll, ctx)
-                .await;
-            return Err(error);
-        }
-        Ok((
-            endpoint,
-            Zeroizing::new(EMULATOR_TOKEN.to_string()),
-            Some(ServiceState::LocalGcp { pid }),
-            right_id.to_string(),
-            wrong_id.to_string(),
-        ))
+        Err(last_error
+            .unwrap_or_else(|| DeploymentError::Generic("localgcp did not start".to_string())))
     }
 
     async fn destroy_inner(
@@ -619,49 +627,89 @@ impl GcpKmsDeployment {
                 binary.display()
             )));
         }
+        if let Some(binary) = std::env::var_os("LOCALGCP_BIN")
+            .map(PathBuf::from)
+            .filter(|path| path.is_file())
+        {
+            return Ok(binary);
+        }
         let directory = self.cache_dir().join(&self.release);
-        let binary = directory.join(if cfg!(windows) {
+        let name = if cfg!(windows) {
             "localgcp.exe"
         } else {
             "localgcp"
-        });
+        };
+        let binary = directory.join(name);
         if binary.is_file() {
             return Ok(binary);
         }
         fs::create_dir_all(&directory)?;
+        // Serialize downloads across concurrent test processes so one unpack never
+        // corrupts or deletes another process's archive.
+        let lock_file = fs::OpenOptions::new()
+            .create(true)
+            .read(true)
+            .write(true)
+            .truncate(false)
+            .open(directory.join(".install.lock"))?;
+        lock_file.lock()?;
+        let result = self.install_locked(&directory, &binary, name);
+        let _ = lock_file.unlock();
+        result
+    }
+
+    fn install_locked(
+        &self,
+        directory: &Path,
+        binary: &Path,
+        binary_name: &str,
+    ) -> Result<PathBuf, DeploymentError> {
+        if binary.is_file() {
+            return Ok(binary.to_path_buf());
+        }
         let asset = release_asset(&self.release)?;
         let base = format!(
             "https://github.com/slokam-ai/localgcp/releases/download/v{}",
             self.release
         );
-        let checksums = directory.join("checksums.txt");
-        download(&format!("{base}/checksums.txt"), &checksums)?;
-        let archive = directory.join(&asset);
-        download(&format!("{base}/{asset}"), &archive)?;
-        let text = fs::read_to_string(&checksums)?;
-        let expected = expected_checksum(&text, &asset)?;
-        let actual = sha256_file(&archive)?;
-        if expected != actual {
-            return Err(DeploymentError::Generic(format!(
-                "localgcp {asset}: sha256 {actual} is not the release value {expected}"
-            )));
+        let staging = directory.join(format!("staging-{}", std::process::id()));
+        if staging.exists() {
+            let _ = fs::remove_dir_all(&staging);
         }
-        let file = fs::File::open(&archive)?;
-        let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(file));
-        tar.unpack(&directory)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt as _;
-            fs::set_permissions(&binary, fs::Permissions::from_mode(0o755))?;
-        }
-        fs::remove_file(&archive)?;
-        if !binary.is_file() {
-            return Err(DeploymentError::Generic(format!(
-                "the localgcp release holds no binary at {}",
-                binary.display()
-            )));
-        }
-        Ok(binary)
+        fs::create_dir_all(&staging)?;
+        let install_result = (|| -> Result<PathBuf, DeploymentError> {
+            let checksums = staging.join("checksums.txt");
+            download(&format!("{base}/checksums.txt"), &checksums)?;
+            let archive = staging.join(&asset);
+            download(&format!("{base}/{asset}"), &archive)?;
+            let text = fs::read_to_string(&checksums)?;
+            let expected = expected_checksum(&text, &asset)?;
+            let actual = sha256_file(&archive)?;
+            if expected != actual {
+                return Err(DeploymentError::Generic(format!(
+                    "localgcp {asset}: sha256 {actual} is not the release value {expected}"
+                )));
+            }
+            let file = fs::File::open(&archive)?;
+            let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(file));
+            tar.unpack(&staging)?;
+            let staged_binary = staging.join(binary_name);
+            if !staged_binary.is_file() {
+                return Err(DeploymentError::Generic(format!(
+                    "the localgcp release holds no binary at {}",
+                    staged_binary.display()
+                )));
+            }
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt as _;
+                fs::set_permissions(&staged_binary, fs::Permissions::from_mode(0o755))?;
+            }
+            fs::rename(&staged_binary, binary)?;
+            Ok(binary.to_path_buf())
+        })();
+        let _ = fs::remove_dir_all(&staging);
+        install_result
     }
 
     /// Start localgcp and make the key ring and both keys over gRPC.
@@ -1042,6 +1090,13 @@ fn download(url: &str, path: &Path) -> Result<(), DeploymentError> {
         "curl",
         &[
             "-fsSL".to_string(),
+            "--retry".to_string(),
+            "5".to_string(),
+            "--retry-delay".to_string(),
+            "2".to_string(),
+            "--retry-all-errors".to_string(),
+            "--connect-timeout".to_string(),
+            "15".to_string(),
             url.to_string(),
             "-o".to_string(),
             path.to_string_lossy().into_owned(),

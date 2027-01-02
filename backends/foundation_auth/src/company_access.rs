@@ -358,6 +358,24 @@ impl<QS: QueryStore + ?Sized + 'static> SqlTenantRoleService<QS> {
             None => Ok(format!("{}@tenant.local", account.as_str())),
         }
     }
+
+    async fn build_tenant_policy_text(
+        &self,
+        tenant: &TenantId,
+        status: TenantStatus,
+        members: &[ActiveMemberPolicy],
+    ) -> Result<String, RoleError> {
+        let local_rules = load_tenant_local_rules(self.store.as_ref(), tenant)
+            .await
+            .map_err(RoleError::Storage)?;
+        let mut policy_text = render_tenant_policies(tenant, status, members);
+        if !local_rules.trim().is_empty() {
+            policy_text.push('\n');
+            policy_text.push_str(&local_rules);
+            policy_text.push('\n');
+        }
+        Ok(policy_text)
+    }
 }
 
 #[async_trait::async_trait]
@@ -469,15 +487,9 @@ impl<QS: QueryStore + ?Sized + 'static> TenantRoleService for SqlTenantRoleServi
         let members = load_active_members(self.store.as_ref(), tenant)
             .await
             .map_err(RoleError::Storage)?;
-        let local_rules = load_tenant_local_rules(self.store.as_ref(), tenant)
-            .await
-            .map_err(RoleError::Storage)?;
-        let mut policy_text = render_tenant_policies(tenant, TenantStatus::Suspended, &members);
-        if !local_rules.trim().is_empty() {
-            policy_text.push('\n');
-            policy_text.push_str(&local_rules);
-            policy_text.push('\n');
-        }
+        let policy_text = self
+            .build_tenant_policy_text(tenant, TenantStatus::Suspended, &members)
+            .await?;
         validate_tenant_policies(&policy_text).map_err(|e| RoleError::Storage(e.to_string()))?;
 
         let version = now.to_string();
@@ -518,15 +530,9 @@ impl<QS: QueryStore + ?Sized + 'static> TenantRoleService for SqlTenantRoleServi
         let members = load_active_members(self.store.as_ref(), tenant)
             .await
             .map_err(RoleError::Storage)?;
-        let local_rules = load_tenant_local_rules(self.store.as_ref(), tenant)
-            .await
-            .map_err(RoleError::Storage)?;
-        let mut policy_text = render_tenant_policies(tenant, TenantStatus::Active, &members);
-        if !local_rules.trim().is_empty() {
-            policy_text.push('\n');
-            policy_text.push_str(&local_rules);
-            policy_text.push('\n');
-        }
+        let policy_text = self
+            .build_tenant_policy_text(tenant, TenantStatus::Active, &members)
+            .await?;
         validate_tenant_policies(&policy_text).map_err(|e| RoleError::Storage(e.to_string()))?;
 
         let version = now.to_string();
@@ -722,7 +728,9 @@ impl<QS: QueryStore + ?Sized + 'static> TenantRoleService for SqlTenantRoleServi
             });
         }
 
-        let policy_text = render_tenant_policies(tenant, status, &members);
+        let policy_text = self
+            .build_tenant_policy_text(tenant, status, &members)
+            .await?;
         validate_tenant_policies(&policy_text).map_err(|e| RoleError::Storage(e.to_string()))?;
         let version = now.to_string();
         let ns = tenant_namespace(tenant);
@@ -816,7 +824,9 @@ impl<QS: QueryStore + ?Sized + 'static> TenantRoleService for SqlTenantRoleServi
             }
         }
 
-        let policy_text = render_tenant_policies(tenant, status, &members);
+        let policy_text = self
+            .build_tenant_policy_text(tenant, status, &members)
+            .await?;
         validate_tenant_policies(&policy_text).map_err(|_| RoleError::TransferFailed)?;
 
         let now = now_millis(&self.ctx);

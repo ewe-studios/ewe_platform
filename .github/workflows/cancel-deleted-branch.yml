@@ -1,0 +1,84 @@
+name: Cancel Deleted Branch Runs
+
+# Cancel active GitHub Actions workflow runs when a user deletes a branch or closes a pull request (PR).
+on:
+  delete:
+  pull_request:
+    types: [closed]
+
+# Grant write access to Actions only and omit repository checkout.
+permissions:
+  actions: write
+
+# Keep cancellation runs in sequence for each branch or PR.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.event.ref || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  cancel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'delete' && github.event.ref_type == 'branch')
+    steps:
+      - name: Cancel active workflow runs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          DELETED_REF: ${{ github.event.ref }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CURRENT_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+
+          statuses=(in_progress queued waiting pending)
+          collected_ids=""
+
+          if [[ "${EVENT_NAME}" == "delete" ]]; then
+            # Cancel runs for a deleted branch unless the branch is protected.
+            if [[ -z "${DELETED_REF}" || "${DELETED_REF}" == "master" || "${DELETED_REF}" == "platform/release" ]]; then
+              echo "Skip cancellation for empty or protected branch: ${DELETED_REF}"
+              exit 0
+            fi
+
+            encoded_ref="$(jq -rn --arg v "${DELETED_REF}" '$v|@uri')"
+            for STATUS in "${statuses[@]}"; do
+              ids="$(gh api --paginate "repos/${REPO}/actions/runs?branch=${encoded_ref}&status=${STATUS}" --jq '.workflow_runs[].id')"
+              if [[ -n "${ids}" ]]; then
+                collected_ids+="${ids}"$'\n'
+              fi
+            done
+          elif [[ "${EVENT_NAME}" == "pull_request" ]]; then
+            # Match closed PR runs by head commit and event type.
+            if [[ -z "${PR_HEAD_SHA}" ]]; then
+              echo "Skip cancellation because the PR head commit is empty."
+              exit 0
+            fi
+
+            for STATUS in "${statuses[@]}"; do
+              ids="$(gh api --paginate "repos/${REPO}/actions/runs?head_sha=${PR_HEAD_SHA}&event=pull_request&status=${STATUS}" --jq '.workflow_runs[].id')"
+              if [[ -n "${ids}" ]]; then
+                collected_ids+="${ids}"$'\n'
+              fi
+            done
+          else
+            echo "Ignore unsupported event: ${EVENT_NAME}"
+            exit 0
+          fi
+
+          # Remove duplicate run identifiers (IDs) and skip the current run.
+          unique_ids="$(printf '%s' "${collected_ids}" | grep -E '^[0-9]+$' | sort -u || true)"
+          if [[ -z "${unique_ids}" ]]; then
+            echo "No active workflow runs match the filter."
+            exit 0
+          fi
+
+          while IFS= read -r RUN_ID; do
+            if [[ -z "${RUN_ID}" || "${RUN_ID}" == "${CURRENT_RUN_ID}" ]]; then
+              continue
+            fi
+            echo "Cancel workflow run ${RUN_ID}."
+            gh api -X POST "repos/${REPO}/actions/runs/${RUN_ID}/cancel" || true
+          done <<< "${unique_ids}"

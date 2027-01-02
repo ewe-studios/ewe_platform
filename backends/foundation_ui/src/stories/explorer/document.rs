@@ -299,16 +299,17 @@ pub(super) fn refresh_catalog_shell(
         "gallery-shell"
     };
     let locale = document.locale();
-    let shell = match direction {
-        Some(dir) => dir.apply(
+    let shell = if let Some(dir) = direction {
+        dir.apply(
             foundation_ui_runtime::html! {
                 <Stack id="component-catalog" class={class}/>
             },
             locale.tag(),
-        ),
-        None => foundation_ui_runtime::html! {
+        )
+    } else {
+        foundation_ui_runtime::html! {
             <Stack id="component-catalog" class={class} lang={locale.tag()} dir={locale.direction()}/>
-        },
+        }
     };
     let render = render_context(ctx, document);
     document

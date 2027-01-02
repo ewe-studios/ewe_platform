@@ -514,14 +514,17 @@ async fn run_install(ctx: foundation_context::Ctx, args: clap::ArgMatches) -> i3
 
 #[cfg(feature = "baremetal")]
 fn try_print_baremetal_help() -> bool {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let Some(pos) = args.iter().position(|arg| arg == "baremetal") else {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let Some(pos) = args
+        .iter()
+        .position(|arg| arg.to_str() == Some("baremetal"))
+    else {
         return false;
     };
     let subcommand = args[pos + 1..]
         .iter()
-        .find(|arg| !arg.starts_with('-'))
-        .map(String::as_str);
+        .filter_map(|arg| arg.to_str())
+        .find(|arg| !arg.starts_with('-'));
     let mut command = crate::cli::baremetal::BaremetalCli::command();
     let target = match subcommand {
         Some(name) => match command.find_subcommand_mut(name) {

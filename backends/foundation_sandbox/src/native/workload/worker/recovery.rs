@@ -73,10 +73,15 @@ pub async fn recover_worker_task(
     let Ok(status) = provider.workload_status(receipt.clone()).await else {
         return blocked(ctx, task, TaskReason::RemoteUnavailable).await;
     };
+    let script_name = history.and_then(|manifest| manifest.script_name.as_deref());
     if let WorkloadStatus::Ready(result) = status {
         if let Some(publication) = &publication {
             let scope = PublicationScope::new(&route)?;
-            scope.check_destination(publication.id, publication.destination)?;
+            scope.check_destination_for_script(
+                publication.id,
+                publication.destination,
+                script_name,
+            )?;
             if !matches_publication(&result, publication) {
                 return blocked(ctx, task, TaskReason::Conflict).await;
             }
@@ -114,6 +119,7 @@ pub async fn recover_worker_task(
         name,
         receipt,
         publication.as_ref(),
+        script_name,
         limits,
     )
     .await
@@ -128,6 +134,7 @@ async fn activate_recovered(
     name: &SlaveName,
     receipt: WorkloadReceipt,
     publication: Option<&PublicationCheckpoint<'_>>,
+    script_name: Option<&str>,
     limits: &SandboxLimits,
 ) -> Result<(), NamedHostError> {
     task.event(ctx, TaskStep::Select, TaskState::Recovering, None, None)
@@ -150,7 +157,16 @@ async fn activate_recovered(
         .await?;
     if publication.is_some() {
         let scope = PublicationScope::new(route)?;
-        if let Err(error) = claim_cleanup(ctx, provider, &scope, name, None, Some(&result.id)).await
+        if let Err(error) = claim_cleanup(
+            ctx,
+            provider,
+            &scope,
+            name,
+            None,
+            Some(&result.id),
+            script_name,
+        )
+        .await
         {
             task.event(
                 ctx,
@@ -228,7 +244,7 @@ async fn verify_pending_publication(
     if &manifest.name != name || &manifest.project != scope.project {
         return blocked(ctx, task, TaskReason::Conflict).await;
     }
-    scope.check_destination(id, destination)?;
+    scope.check_destination_for_script(id, destination, manifest.script_name.as_deref())?;
     let local = ctx
         .get::<WorkerLocalDeployment>()
         .ok_or(NamedHostError::ServicesMissing)?;
@@ -277,6 +293,7 @@ async fn verify_pending_publication(
             scope.endpoint,
             id,
             destination,
+            manifest.script_name.as_deref(),
             &confirmed,
             token,
         )
@@ -346,7 +363,7 @@ async fn recover_stop(
             event.step == TaskStep::Stop
                 && matches!(&event.evidence, Some(TaskEvidence::Removed { id } | TaskEvidence::Stopped { id, .. }) if id == &saved.id)
         });
-    let is_worker = if matches!(
+    let worker_script = if matches!(
         route.endpoint,
         Some(HostEndpoint::CloudflarePersonal { .. } | HostEndpoint::CloudflareToken { .. })
     ) {
@@ -356,30 +373,38 @@ async fn recover_stop(
             .await;
         match status {
             Ok(WorkloadStatus::Inactive(result)) => {
-                let destination = WorkerPublicationDestination::for_receipt(
-                    scope.host,
-                    scope.project,
-                    scope.endpoint,
-                    &saved.id,
-                )?;
-                if result.id != saved.id
-                    || result.service_address.as_deref() != Some(&destination.address)
-                {
+                let Some(address) = result.service_address.as_deref() else {
+                    return blocked(ctx, task, TaskReason::Conflict).await;
+                };
+                if result.id != saved.id {
                     return blocked(ctx, task, TaskReason::Conflict).await;
                 }
-                true
+                let Ok(script_name) = scope.verified_script_name_for_address(&saved.id, address)
+                else {
+                    return blocked(ctx, task, TaskReason::Conflict).await;
+                };
+                Some(script_name)
             }
-            _ if stopped => false,
+            _ if stopped => None,
             _ => return blocked(ctx, task, TaskReason::ProviderOutcomeUnknown).await,
         }
     } else if stopped {
-        false
+        None
     } else {
         return blocked(ctx, task, TaskReason::ProviderOutcomeUnknown).await;
     };
-    if is_worker {
+    if let Some(script_name) = worker_script {
         let scope = PublicationScope::new(route)?;
-        claim_cleanup(ctx, provider, &scope, name, None, None).await?;
+        claim_cleanup(
+            ctx,
+            provider,
+            &scope,
+            name,
+            None,
+            None,
+            script_name.as_deref(),
+        )
+        .await?;
     }
     client.forget_workload_route(saved).await?;
     finish_recovery(ctx, task, TaskState::Completed, None).await

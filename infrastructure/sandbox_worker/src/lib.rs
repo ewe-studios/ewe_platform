@@ -462,7 +462,11 @@ fn named_workload_capabilities(
     } else {
         Vec::new()
     };
-    Ok(WorkloadCapabilities { program, workers })
+    Ok(WorkloadCapabilities {
+        program,
+        workers,
+        systemd: None,
+    })
 }
 
 fn probe_response(env: &Env) -> worker::Result<Response> {

@@ -217,5 +217,173 @@ async fn desktop_radio_commits_one_named_choice() {
     assert!(!pickup.is_checked());
 }
 
+struct SubmitGreetingFixture {
+    invalid: bool,
+    greeting: Option<String>,
+}
+
+struct SubmitGreetingView;
+
+#[foundation_ui_runtime::view_defaults(name = "desktop_submit_greeting")]
+impl RenderPlatform for SubmitGreetingView {
+    async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+        use foundation_ui_runtime::view::{place, Target};
+        use foundation_ui_wire::PlacementKind;
+
+        let state = ctx
+            .get::<Mutex<SubmitGreetingFixture>>()
+            .expect("Load submit greeting fixture");
+        let render_field = |invalid| {
+            let border = if invalid {
+                "border-greeting-error"
+            } else {
+                "border-greeting-neutral"
+            };
+            html! {
+                <TextInput id="name-input" a11y_label="Name" class={border}
+                           on:change={SubmitGreetingView} on:submit={SubmitGreetingView} />
+            }
+        };
+        let render_layer = |greeting: &str| {
+            html! {
+                <Overlay id="greeting-layer">
+                    <Modal id="greeting-modal" a11y_label="Greeting">
+                        <Stack id="greeting-content" align="stretch" spacing="12">
+                            <Text id="greeting-text">{greeting}</Text>
+                        </Stack>
+                    </Modal>
+                </Overlay>
+            }
+        };
+        match event.event_name.as_str() {
+            "" => {
+                let page = {
+                    let state = state.lock().unwrap();
+                    let field = render_field(state.invalid);
+                    let modal = state.greeting.as_deref().map(render_layer);
+                    html! {
+                        <Stack id="greeting-page" width="100%" height="100%" align="center">
+                            <Stack id="greeting-form" width="300" align="stretch" spacing="12">
+                                <Text id="name-label">Name</Text>
+                                {field}
+                                <Stack id="form-gap" width="100%" height="12"></Stack>
+                                <SubmitButton id="submit-button">Submit</SubmitButton>
+                            </Stack>
+                            {modal}
+                        </Stack>
+                    }
+                };
+                index_content(ctx, page).await
+            }
+            "change" => {
+                state.lock().unwrap().invalid = false;
+                place(
+                    ctx,
+                    ctx.receiver(),
+                    PlacementKind::Swap,
+                    Target::Named("#name-input".into()),
+                    None,
+                    Some(render_field(false)),
+                    None::<&()>,
+                )
+            }
+            "submit" => {
+                if event.input_value.is_empty() {
+                    state.lock().unwrap().invalid = true;
+                    place(
+                        ctx,
+                        ctx.receiver(),
+                        PlacementKind::Swap,
+                        Target::Named("#name-input".into()),
+                        None,
+                        Some(render_field(true)),
+                        None::<&()>,
+                    )
+                } else {
+                    let greeting = format!("hello stranger, {}", event.input_value);
+                    state.lock().unwrap().greeting = Some(greeting.clone());
+                    place(
+                        ctx,
+                        ctx.receiver(),
+                        PlacementKind::Append,
+                        Target::Named("#greeting-page".into()),
+                        None,
+                        Some(render_layer(&greeting)),
+                        None::<&()>,
+                    )
+                }
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
+// WHY: Clicking SubmitButton must submit both an empty draft and a typed draft on desktop.
+// WHAT: Click submit-button before and after typing a name and verify the state transitions.
+#[valtron_test]
+async fn desktop_submit_button_click_submits_empty_and_entered_text() {
+    use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+
+    let ctx = foundation_core::env::host();
+    ctx.store(ViewIds::default());
+    ctx.store(Mutex::new(SubmitGreetingFixture {
+        invalid: false,
+        greeting: None,
+    }));
+    let mut actions = ActionRegistry::new();
+    actions.register(SubmitGreetingView).unwrap();
+    let core = NativeCore::builder(NativePlatform::Desktop, ctx, actions).build();
+    let view = DesktopView::from_action(&core, "host:desktop_submit_greeting".into())
+        .await
+        .expect("Mount the greeting form");
+    let state = core
+        .host_context()
+        .get::<Mutex<SubmitGreetingFixture>>()
+        .unwrap();
+    let mut desktop = HeadlessDesktop::open_with_core(view, Some(core), size(px(570.0), px(600.0)));
+    desktop.redraw();
+    let submit_center = desktop
+        .named_bounds("submit-button")
+        .expect("Measure submit-button")
+        .center();
+    desktop.pointer_click(submit_center);
+    desktop.redraw();
+    assert!(
+        state.lock().unwrap().invalid,
+        "Clicking submit-button on empty input marks the field invalid"
+    );
+
+    let field_center = desktop
+        .named_bounds("name-input")
+        .expect("Measure name-input")
+        .center();
+    desktop.pointer_click(field_center);
+    for ch in "Ada".chars() {
+        let key = ch.to_string();
+        desktop.press_key(&key);
+    }
+    desktop.redraw();
+    assert!(
+        !state.lock().unwrap().invalid,
+        "Typing clears the invalid flag"
+    );
+
+    let submit_center = desktop
+        .named_bounds("submit-button")
+        .expect("Measure submit-button after typing")
+        .center();
+    desktop.pointer_click(submit_center);
+    desktop.redraw();
+    assert_eq!(
+        state.lock().unwrap().greeting.as_deref(),
+        Some("hello stranger, Ada"),
+        "Clicking submit-button submits the entered draft"
+    );
+    assert_eq!(
+        desktop.named_text("greeting-text").as_deref(),
+        Some("hello stranger, Ada")
+    );
+}
+
 mod panel_input;
 mod reference;
