@@ -55,7 +55,10 @@ impl TenantRoleProtocolDriver {
     }
 
     pub async fn verify_acme_has_no_owner(&self) -> bool {
-        self.inner.tenant_owner(&self.inner.acme.clone()).await.is_none()
+        self.inner
+            .tenant_owner(&self.inner.acme.clone())
+            .await
+            .is_none()
     }
 
     pub async fn verify_sam_is_sole_acme_owner(&self) -> bool {
@@ -98,12 +101,16 @@ impl TenantRoleProtocolDriver {
 
     pub async fn verify_sam_has_acme_role(&self, role: Role) -> bool {
         let sam = self.sam.as_ref().expect("sam");
-        self.inner.has_role(&self.inner.acme.clone(), sam, role).await
+        self.inner
+            .has_role(&self.inner.acme.clone(), sam, role)
+            .await
     }
 
     pub async fn verify_alex_has_acme_role(&self, role: Role) -> bool {
         let alex = self.alex.as_ref().expect("alex");
-        self.inner.has_role(&self.inner.acme.clone(), alex, role).await
+        self.inner
+            .has_role(&self.inner.acme.clone(), alex, role)
+            .await
     }
 
     pub async fn verify_sam_has_admin_access(&self) -> bool {
@@ -130,14 +137,22 @@ impl TenantRoleProtocolDriver {
     pub async fn super_admin_appoints_sam_owner(&self) -> Result<(), RoleError> {
         let sam = self.sam.as_ref().expect("sam");
         self.inner
-            .appoint_owner(&self.inner.super_admin.clone(), &self.inner.acme.clone(), sam)
+            .appoint_owner(
+                &self.inner.super_admin.clone(),
+                &self.inner.acme.clone(),
+                sam,
+            )
             .await
     }
 
     pub async fn super_admin_appoints_alex_owner(&self) -> Result<(), RoleError> {
         let alex = self.alex.as_ref().expect("alex");
         self.inner
-            .appoint_owner(&self.inner.super_admin.clone(), &self.inner.acme.clone(), alex)
+            .appoint_owner(
+                &self.inner.super_admin.clone(),
+                &self.inner.acme.clone(),
+                alex,
+            )
             .await
     }
 
@@ -329,7 +344,11 @@ impl TenantRoleDsl {
     async fn then_sam_is_sole_acme_tenant_owner(&self) {
         assert_eq!(self.last_result, Some(Ok(())));
         assert!(self.driver.verify_sam_is_sole_acme_owner().await);
-        assert!(self.driver.verify_sam_has_acme_role(Role::TenantOwner).await);
+        assert!(
+            self.driver
+                .verify_sam_has_acme_role(Role::TenantOwner)
+                .await
+        );
     }
 
     async fn and_sam_has_acme_owner_policy(&self) {

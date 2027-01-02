@@ -135,13 +135,7 @@ impl DelegatedAdminProtocolDriver {
     }
 
     fn next_unique_id(&self, prefix: &str) -> String {
-        let id = self
-            .inner
-            .ctx
-            .require_env()
-            .expect("env")
-            .ids()
-            .next_id();
+        let id = self.inner.ctx.require_env().expect("env").ids().next_id();
         format!("{prefix}-{id}")
     }
 
@@ -152,7 +146,14 @@ impl DelegatedAdminProtocolDriver {
         }
         let uid = self.next_unique_id("sam");
         let email = format!("{uid}@platform.test");
-        seed_user(self.inner.store.as_ref(), &self.inner.ctx, &uid, &email, None).await;
+        seed_user(
+            self.inner.store.as_ref(),
+            &self.inner.ctx,
+            &uid,
+            &email,
+            None,
+        )
+        .await;
         let user_id = UserId::new(&uid);
         self.sam_user = Some(user_id.clone());
         user_id
@@ -197,7 +198,14 @@ impl DelegatedAdminProtocolDriver {
         }
         let uid = self.next_unique_id("alex");
         let email = format!("{uid}@platform.test");
-        seed_user(self.inner.store.as_ref(), &self.inner.ctx, &uid, &email, None).await;
+        seed_user(
+            self.inner.store.as_ref(),
+            &self.inner.ctx,
+            &uid,
+            &email,
+            None,
+        )
+        .await;
         let user_id = UserId::new(&uid);
         self.alex_user = Some(user_id.clone());
         user_id
@@ -347,7 +355,9 @@ impl DelegatedAdminProtocolDriver {
     ) -> Result<DelegatedAdminRecord, DelegatedAdminError> {
         let alex = self.seed_active_alex().await;
         let sa = self.super_admin_user();
-        self.service().grant_delegated_admin(&sa, &alex, scope).await
+        self.service()
+            .grant_delegated_admin(&sa, &alex, scope)
+            .await
     }
 
     /// Grant `SuperAdmin` self-assignment as `DelegatedAdmin`.
@@ -523,7 +533,12 @@ impl DelegatedAdminProtocolDriver {
     }
 
     /// Seed an active tenant app in `tenant` as `SuperAdmin`.
-    pub async fn seed_tenant_app(&self, tenant: &TenantId, app_id: &str, name: &str) -> TenantAppId {
+    pub async fn seed_tenant_app(
+        &self,
+        tenant: &TenantId,
+        app_id: &str,
+        name: &str,
+    ) -> TenantAppId {
         let sa = self.super_admin_user();
         let id = TenantAppId::new(app_id);
         self.service()
@@ -788,12 +803,7 @@ impl DelegatedAdminProtocolDriver {
     /// Count rows in a named table.
     pub async fn count_table_rows(&self, table: &str) -> usize {
         let sql = format!("SELECT COUNT(*) AS cnt FROM {table}");
-        let mut stream = self
-            .inner
-            .store
-            .query(&sql, &[])
-            .await
-            .expect("count rows");
+        let mut stream = self.inner.store.query(&sql, &[]).await.expect("count rows");
         match stream.next().await {
             Some(Ok(row)) => {
                 let cnt: i64 = row.get_by_name("cnt").expect("cnt");
@@ -854,8 +864,7 @@ impl DelegatedAdminProtocolDriver {
             return false;
         };
         let sam_ok = list.iter().any(|r| {
-            r.user_id == self.sam_uid()
-                && r.scope == DelegatedScope::Tenants(vec![self.acme()])
+            r.user_id == self.sam_uid() && r.scope == DelegatedScope::Tenants(vec![self.acme()])
         });
         let alex_ok = list
             .iter()
@@ -1269,7 +1278,11 @@ impl DelegatedAdminDsl {
             .super_admin_grants_sam(DelegatedScope::Tenants(vec![acme, beta]))
             .await
             .expect("grant acme and beta");
-        assert!(self.driver.sam_views_members(&self.driver.beta()).await.is_ok());
+        assert!(self
+            .driver
+            .sam_views_members(&self.driver.beta())
+            .await
+            .is_ok());
     }
 
     async fn given_sam_holds_delegated_admin_scope_for_all_tenants_with_active_session(&mut self) {
@@ -1278,7 +1291,11 @@ impl DelegatedAdminDsl {
             .super_admin_grants_sam(DelegatedScope::AllTenants)
             .await
             .expect("grant all tenants");
-        assert!(self.driver.sam_views_members(&self.driver.beta()).await.is_ok());
+        assert!(self
+            .driver
+            .sam_views_members(&self.driver.beta())
+            .await
+            .is_ok());
     }
 
     async fn given_sam_holds_delegated_admin_scope_for_acme_with_active_session(&mut self) {
@@ -1288,7 +1305,11 @@ impl DelegatedAdminDsl {
             .super_admin_grants_sam(DelegatedScope::Tenants(vec![acme]))
             .await
             .expect("grant acme");
-        assert!(self.driver.sam_views_members(&self.driver.acme()).await.is_ok());
+        assert!(self
+            .driver
+            .sam_views_members(&self.driver.acme())
+            .await
+            .is_ok());
     }
 
     async fn and_sam_invites_alex_as_acme_member_leaving_pending_invitation(&mut self) {
@@ -1963,12 +1984,11 @@ impl DelegatedAdminDsl {
 
     async fn then_sam_holds_no_delegated_admin_scope(&self) {
         assert_eq!(self.last_unit, Some(Ok(())));
-        assert!(
-            self.driver
-                .get_assignment(&self.driver.sam_uid())
-                .await
-                .is_none()
-        );
+        assert!(self
+            .driver
+            .get_assignment(&self.driver.sam_uid())
+            .await
+            .is_none());
     }
 
     async fn then_alex_pending_acme_invitation_stays_valid_until_cancelled_or_expired(&self) {
@@ -1977,10 +1997,9 @@ impl DelegatedAdminDsl {
     }
 
     async fn then_service_shows_sam_with_acme_scope_and_alex_with_all_tenants_scope(&self) {
-        assert!(
-            self.driver
-                .verify_list_has_sam_acme_and_alex_all(&self.last_list)
-        );
+        assert!(self
+            .driver
+            .verify_list_has_sam_acme_and_alex_all(&self.last_list));
     }
 
     async fn then_service_rejects_delegated_admin_grant(&self) {
@@ -1988,21 +2007,19 @@ impl DelegatedAdminDsl {
     }
 
     async fn and_sam_holds_no_delegated_admin_scope(&self) {
-        assert!(
-            self.driver
-                .get_assignment(&self.driver.sam_uid())
-                .await
-                .is_none()
-        );
+        assert!(self
+            .driver
+            .get_assignment(&self.driver.sam_uid())
+            .await
+            .is_none());
     }
 
     async fn and_no_delegated_admin_assignment_exists_for_sam(&self) {
-        assert!(
-            self.driver
-                .get_assignment(&self.driver.sam_uid())
-                .await
-                .is_none()
-        );
+        assert!(self
+            .driver
+            .get_assignment(&self.driver.sam_uid())
+            .await
+            .is_none());
     }
 
     async fn then_acme_denies_sam_request(&self) {
@@ -2030,22 +2047,27 @@ impl DelegatedAdminDsl {
     }
 
     async fn then_sam_still_holds_delegated_admin_scope_for_acme_corp(&self) {
-        assert!(self.driver.verify_renamed_acme_corp(&self.renamed_acme_name));
+        assert!(self
+            .driver
+            .verify_renamed_acme_corp(&self.renamed_acme_name));
         assert!(
             self.driver
                 .has_scope_for(&self.driver.sam_uid(), &self.driver.acme())
                 .await
         );
-        assert!(self.driver.sam_views_members(&self.driver.acme()).await.is_ok());
+        assert!(self
+            .driver
+            .sam_views_members(&self.driver.acme())
+            .await
+            .is_ok());
     }
 
     async fn then_service_automatically_revokes_sam_delegated_admin_assignment(&self) {
-        assert!(
-            self.driver
-                .get_assignment(&self.driver.sam_uid())
-                .await
-                .is_none()
-        );
+        assert!(self
+            .driver
+            .get_assignment(&self.driver.sam_uid())
+            .await
+            .is_none());
     }
 
     async fn then_service_rejects_duplicate_delegated_admin_grant(&self) {
@@ -2069,12 +2091,11 @@ impl DelegatedAdminDsl {
     }
 
     async fn and_sam_still_holds_no_delegated_admin_scope(&self) {
-        assert!(
-            self.driver
-                .get_assignment(&self.driver.sam_uid())
-                .await
-                .is_none()
-        );
+        assert!(self
+            .driver
+            .get_assignment(&self.driver.sam_uid())
+            .await
+            .is_none());
     }
 
     async fn then_service_rejects_revocation(&self) {
@@ -2089,12 +2110,11 @@ impl DelegatedAdminDsl {
     }
 
     async fn and_super_admin_holds_no_delegated_admin_assignment(&self) {
-        assert!(
-            self.driver
-                .get_assignment(&self.driver.super_admin_user())
-                .await
-                .is_none()
-        );
+        assert!(self
+            .driver
+            .get_assignment(&self.driver.super_admin_user())
+            .await
+            .is_none());
     }
 
     async fn then_service_denies_delegated_admin_grant(&self) {
@@ -2105,12 +2125,11 @@ impl DelegatedAdminDsl {
     }
 
     async fn and_alex_holds_no_delegated_admin_scope(&self) {
-        assert!(
-            self.driver
-                .get_assignment(&self.driver.alex_uid())
-                .await
-                .is_none()
-        );
+        assert!(self
+            .driver
+            .get_assignment(&self.driver.alex_uid())
+            .await
+            .is_none());
     }
 
     async fn then_service_denies_scope_update(&self) {
@@ -2127,7 +2146,10 @@ impl DelegatedAdminDsl {
     }
 
     async fn then_service_denies_delegated_admin_revocation(&self) {
-        assert_eq!(self.last_unit, Some(Err(DelegatedAdminError::NotAuthorized)));
+        assert_eq!(
+            self.last_unit,
+            Some(Err(DelegatedAdminError::NotAuthorized))
+        );
     }
 
     async fn and_alex_still_holds_delegated_admin_scope_for_acme(&self) {
@@ -2139,7 +2161,10 @@ impl DelegatedAdminDsl {
     }
 
     async fn then_service_denies_role_escalation(&self) {
-        assert_eq!(self.last_unit, Some(Err(DelegatedAdminError::NotAuthorized)));
+        assert_eq!(
+            self.last_unit,
+            Some(Err(DelegatedAdminError::NotAuthorized))
+        );
     }
 
     async fn and_sam_still_holds_no_super_admin_authority(&self) {
@@ -2152,14 +2177,14 @@ impl DelegatedAdminDsl {
     }
 
     async fn then_service_denies_listing_request(&self) {
-        assert_eq!(self.last_list, Some(Err(DelegatedAdminError::NotAuthorized)));
+        assert_eq!(
+            self.last_list,
+            Some(Err(DelegatedAdminError::NotAuthorized))
+        );
     }
 
     async fn then_acme_shows_alex_in_member_list(&self) {
-        assert!(
-            self.driver
-                .verify_members_contain_alex(&self.last_members)
-        );
+        assert!(self.driver.verify_members_contain_alex(&self.last_members));
     }
 
     async fn then_acme_sends_alex_admin_invitation(&self) {
@@ -2197,7 +2222,10 @@ impl DelegatedAdminDsl {
     }
 
     async fn then_acme_denies_access_rule_change(&self) {
-        assert_eq!(self.last_unit, Some(Err(DelegatedAdminError::NotAuthorized)));
+        assert_eq!(
+            self.last_unit,
+            Some(Err(DelegatedAdminError::NotAuthorized))
+        );
     }
 
     async fn and_acme_local_access_rules_stay_unchanged(&self) {
@@ -2315,11 +2343,17 @@ impl DelegatedAdminDsl {
     }
 
     async fn then_service_denies_access_to_instance_administration_app(&self) {
-        assert_eq!(self.last_unit, Some(Err(DelegatedAdminError::NotAuthorized)));
+        assert_eq!(
+            self.last_unit,
+            Some(Err(DelegatedAdminError::NotAuthorized))
+        );
     }
 
     async fn then_service_denies_platform_setup_change(&self) {
-        assert_eq!(self.last_unit, Some(Err(DelegatedAdminError::NotAuthorized)));
+        assert_eq!(
+            self.last_unit,
+            Some(Err(DelegatedAdminError::NotAuthorized))
+        );
     }
 
     async fn and_platform_setup_stays_unchanged(&self) {
@@ -2327,7 +2361,10 @@ impl DelegatedAdminDsl {
     }
 
     async fn then_service_denies_signing_key_change(&self) {
-        assert_eq!(self.last_unit, Some(Err(DelegatedAdminError::NotAuthorized)));
+        assert_eq!(
+            self.last_unit,
+            Some(Err(DelegatedAdminError::NotAuthorized))
+        );
     }
 
     async fn and_signing_keys_stay_unchanged(&self) {
@@ -2335,11 +2372,17 @@ impl DelegatedAdminDsl {
     }
 
     async fn then_service_denies_secrets_vault_access(&self) {
-        assert_eq!(self.last_unit, Some(Err(DelegatedAdminError::NotAuthorized)));
+        assert_eq!(
+            self.last_unit,
+            Some(Err(DelegatedAdminError::NotAuthorized))
+        );
     }
 
     async fn then_service_denies_global_provider_change(&self) {
-        assert_eq!(self.last_unit, Some(Err(DelegatedAdminError::NotAuthorized)));
+        assert_eq!(
+            self.last_unit,
+            Some(Err(DelegatedAdminError::NotAuthorized))
+        );
     }
 
     async fn and_global_identity_providers_stay_unchanged(&self) {
@@ -3118,9 +3161,7 @@ impl<'a> DelegatedAdminSpec<'a> {
         self.dsl
             .when_sam_tries_to_invite_alex_as_beta_member()
             .await;
-        self.dsl
-            .then_beta_denies_sam_delegated_admin_action()
-            .await;
+        self.dsl.then_beta_denies_sam_delegated_admin_action().await;
         self.dsl.and_sam_keeps_active_beta_member_access().await;
     }
 
@@ -3264,9 +3305,7 @@ impl<'a> DelegatedAdminSpec<'a> {
             .given_sam_holds_delegated_admin_scope_for_acme()
             .await;
         self.dsl.and_lee_is_sole_acme_tenant_owner().await;
-        self.dsl
-            .when_sam_tries_to_demote_lee_to_acme_member()
-            .await;
+        self.dsl.when_sam_tries_to_demote_lee_to_acme_member().await;
         self.dsl.then_acme_denies_role_change().await;
         self.dsl.and_lee_remains_sole_acme_tenant_owner().await;
     }

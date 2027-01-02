@@ -73,7 +73,10 @@ impl SecretBagTransport for ScriptedTransport {
 fn ok_resolve_response(entries: &[(&str, &str)]) -> SecretResolveHttpResponse {
     let mut map = serde_json::Map::new();
     for (key, value) in entries {
-        map.insert((*key).to_string(), serde_json::Value::String((*value).to_string()));
+        map.insert(
+            (*key).to_string(),
+            serde_json::Value::String((*value).to_string()),
+        );
     }
     SecretResolveHttpResponse {
         status: 200,
@@ -93,7 +96,10 @@ fn bag_debug_never_leaks_secret_values() {
         .with_vault_token("tok-super-secret-bearer-999")
         .with_cf_access_credentials("cf-id-public", "cf-secret-private-888");
     let transport = ScriptedTransport::with_responses(vec![Ok(ok_resolve_response(&[
-        ("DATABASE_URL", "postgres://user:top-secret-pass@db.internal/app"),
+        (
+            "DATABASE_URL",
+            "postgres://user:top-secret-pass@db.internal/app",
+        ),
         ("JWT_SIGNING_KEY", "jwt-ultra-secret-signing-material"),
     ]))]);
     let env_lookup = |_key: &str| None;
@@ -131,7 +137,10 @@ fn bag_debug_never_leaks_secret_values() {
 fn bag_require_and_validate_required_fail_closed() {
     let (ctx, _clock) = test_ctx(2);
     let mut env_map = BTreeMap::new();
-    env_map.insert("DATABASE_URL".to_string(), "postgres://local/db".to_string());
+    env_map.insert(
+        "DATABASE_URL".to_string(),
+        "postgres://local/db".to_string(),
+    );
     env_map.insert("JWT_SIGNING_KEY".to_string(), "signing-key-1".to_string());
     let env_lookup = |key: &str| env_map.get(key).cloned();
 
@@ -148,7 +157,10 @@ fn bag_require_and_validate_required_fail_closed() {
 
     assert_eq!(bag.get("DATABASE_URL"), Some("postgres://local/db"));
     assert_eq!(bag.get("UNKNOWN_KEY"), None);
-    assert_eq!(bag.require("JWT_SIGNING_KEY").expect("present"), "signing-key-1");
+    assert_eq!(
+        bag.require("JWT_SIGNING_KEY").expect("present"),
+        "signing-key-1"
+    );
 
     let missing_err = bag.require("STRIPE_SECRET").expect_err("must fail closed");
     assert_eq!(
@@ -189,7 +201,10 @@ fn bag_precedence_service_binding_wins_over_https_and_env() {
         "SECRETS_VAULT_URL".to_string(),
         "https://vault.example.test".to_string(),
     );
-    env_map.insert("SECRETS_VAULT_TOKEN".to_string(), "scoped-tok-1".to_string());
+    env_map.insert(
+        "SECRETS_VAULT_TOKEN".to_string(),
+        "scoped-tok-1".to_string(),
+    );
     env_map.insert("DATABASE_URL".to_string(), "from-env-db".to_string());
     env_map.insert("JWT_SIGNING_KEY".to_string(), "from-env-jwt".to_string());
     let env_lookup = |key: &str| env_map.get(key).cloned();
@@ -206,8 +221,14 @@ fn bag_precedence_service_binding_wins_over_https_and_env() {
     .expect("resolve via service binding");
 
     assert_eq!(bag.source(), SecretBagSource::ServiceBinding);
-    assert_eq!(bag.require("DATABASE_URL").expect("db"), "from-service-binding-db");
-    assert_eq!(bag.require("JWT_SIGNING_KEY").expect("jwt"), "from-service-binding-jwt");
+    assert_eq!(
+        bag.require("DATABASE_URL").expect("db"),
+        "from-service-binding-db"
+    );
+    assert_eq!(
+        bag.require("JWT_SIGNING_KEY").expect("jwt"),
+        "from-service-binding-jwt"
+    );
     assert_eq!(binding_transport.call_count(), 1);
     assert_eq!(https_transport.call_count(), 0);
 
@@ -236,7 +257,10 @@ fn bag_precedence_scoped_vault_token_wins_over_env_with_cf_access_headers() {
         "SECRETS_VAULT_URL".to_string(),
         "https://vault.example.test/".to_string(),
     );
-    env_map.insert("SECRETS_VAULT_TOKEN".to_string(), "scoped-tok-2".to_string());
+    env_map.insert(
+        "SECRETS_VAULT_TOKEN".to_string(),
+        "scoped-tok-2".to_string(),
+    );
     env_map.insert("CF_ACCESS_CLIENT_ID".to_string(), "cf-id-123".to_string());
     env_map.insert(
         "CF_ACCESS_CLIENT_SECRET".to_string(),
@@ -259,7 +283,10 @@ fn bag_precedence_scoped_vault_token_wins_over_env_with_cf_access_headers() {
 
     assert_eq!(bag.source(), SecretBagSource::ScopedVaultToken);
     assert_eq!(bag.require("DATABASE_URL").expect("db"), "from-https-db");
-    assert_eq!(bag.require("JWT_SIGNING_KEY").expect("jwt"), "from-https-jwt");
+    assert_eq!(
+        bag.require("JWT_SIGNING_KEY").expect("jwt"),
+        "from-https-jwt"
+    );
     assert_eq!(https_transport.call_count(), 1);
 
     let reqs = https_transport.recorded_requests();
@@ -359,10 +386,11 @@ fn bag_fails_closed_on_missing_keys_or_http_error() {
     );
 
     // Tier 1 returning HTTP 403 fails closed and does NOT fall back to env.
-    let forbidden_binding = ScriptedTransport::with_responses(vec![Ok(SecretResolveHttpResponse {
-        status: 403,
-        body: Zeroizing::new(json!({ "error": "scope denied" }).to_string()),
-    })]);
+    let forbidden_binding =
+        ScriptedTransport::with_responses(vec![Ok(SecretResolveHttpResponse {
+            status: 403,
+            body: Zeroizing::new(json!({ "error": "scope denied" }).to_string()),
+        })]);
     let http_err = futures_lite::future::block_on(SecretBag::load_with_providers(
         &manifest(),
         "prod",
@@ -399,7 +427,9 @@ fn bag_live_refresh_respects_injected_clock_and_ttl() {
             ("DATABASE_URL", "postgres://v3"),
             ("JWT_SIGNING_KEY", "jwt-v3"),
         ])),
-        Err(SecretBagError::Transport("vault temporarily unreachable".to_string())),
+        Err(SecretBagError::Transport(
+            "vault temporarily unreachable".to_string(),
+        )),
     ]);
     let env_lookup = |_key: &str| None;
 
@@ -485,11 +515,7 @@ fn bag_live_refresh_respects_injected_clock_and_ttl() {
 
 struct HandlerBridgeTransport {
     handler: Arc<
-        SecretsServiceHandler<
-            MemorySecretVaultStore,
-            MemoryAuditStream,
-            MemoryTokenPolicyStore,
-        >,
+        SecretsServiceHandler<MemorySecretVaultStore, MemoryAuditStream, MemoryTokenPolicyStore>,
     >,
     ctx: foundation_context::Ctx,
 }

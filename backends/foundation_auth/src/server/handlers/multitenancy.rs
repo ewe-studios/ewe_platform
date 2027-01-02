@@ -1031,7 +1031,12 @@ fn build_delegated_admin_service<KV: KeyValueStore + Clone>(
     let inv_cfg = InvitationConfig::default()
         .with_ttl_seconds(config.tenant_invitation_ttl_seconds)
         .with_from_address(config.effective_email_from());
-    SqlDelegatedAdminService::new(Arc::clone(&storage.query_store), sender, ctx.clone(), inv_cfg)
+    SqlDelegatedAdminService::new(
+        Arc::clone(&storage.query_store),
+        sender,
+        ctx.clone(),
+        inv_cfg,
+    )
 }
 
 /// Handle `GET /auth/v1/admin/delegated-admins`.

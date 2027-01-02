@@ -752,8 +752,8 @@ pub async fn is_delegated_admin_action_allowed<QS: QueryStore + ?Sized>(
         policy_text.push_str(&local_rules);
         policy_text.push('\n');
     }
-    let engine = CedarEngine::from_str(TENANT_CEDAR_SCHEMA, &policy_text)
-        .map_err(|e| e.to_string())?;
+    let engine =
+        CedarEngine::from_str(TENANT_CEDAR_SCHEMA, &policy_text).map_err(|e| e.to_string())?;
     let request = CedarRequest::builder()
         .principal_str("User", actor.as_str())
         .map_err(|e| e.to_string())?

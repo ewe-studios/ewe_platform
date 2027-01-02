@@ -11,11 +11,7 @@ use crate::integration::tos_login_gate::{config, start};
 fn cases() -> Vec<(SimpleMethod, &'static str, Route)> {
     use SimpleMethod::{DELETE, GET, POST, PUT};
     vec![
-        (
-            GET,
-            "/auth/v1/social/providers",
-            Route::SocialProviders,
-        ),
+        (GET, "/auth/v1/social/providers", Route::SocialProviders),
         (
             GET,
             "/auth/v1/social/google/authorize",

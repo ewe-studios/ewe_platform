@@ -251,9 +251,7 @@ impl Route {
             Self::AdminDelegatedAdminsUpdate => {
                 Some(("delegated_admin.update_scope", "delegated_admin"))
             }
-            Self::AdminDelegatedAdminsRevoke => {
-                Some(("delegated_admin.revoke", "delegated_admin"))
-            }
+            Self::AdminDelegatedAdminsRevoke => Some(("delegated_admin.revoke", "delegated_admin")),
             _ => None,
         }
     }

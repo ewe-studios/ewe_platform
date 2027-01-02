@@ -153,9 +153,7 @@ impl AccountBoundariesDsl {
     }
 
     async fn given_unlinked_sign_in_method_reports_alex_acme_email_address(&mut self) {
-        self.driver
-            .register_unlinked_method_with_alex_email()
-            .await;
+        self.driver.register_unlinked_method_with_alex_email().await;
     }
 
     async fn given_alex_is_signed_in_to_acme_and_has_no_access_to_instance(&self) {

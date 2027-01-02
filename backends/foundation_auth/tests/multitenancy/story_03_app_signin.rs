@@ -296,7 +296,9 @@ impl AppSignInDsl {
     }
 
     async fn then_app_recognises_alex_existing_acme_account_as_signed_in(&self) {
-        assert!(self.driver.signed_in_matches_alex(self.last_sign_in.as_ref()));
+        assert!(self
+            .driver
+            .signed_in_matches_alex(self.last_sign_in.as_ref()));
     }
 
     async fn then_app_asks_alex_to_sign_in_again(&self) {
@@ -304,7 +306,9 @@ impl AppSignInDsl {
     }
 
     async fn and_app_opens_no_report(&self) {
-        assert!(self.driver.signed_in_has_no_report(self.last_sign_in.as_ref()));
+        assert!(self
+            .driver
+            .signed_in_has_no_report(self.last_sign_in.as_ref()));
     }
 
     async fn and_app_opens_requested_sales_report(&self) {
