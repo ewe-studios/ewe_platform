@@ -113,10 +113,24 @@ fn control(socket: &Path, state: &Path, registrations: &[&str]) -> Command {
     command
 }
 
+fn connect_args(socket: &Path, arguments: &[&str]) -> Vec<String> {
+    let endpoint = format!("unix:{}", socket.display());
+    let mut full = Vec::with_capacity(arguments.len() + 2);
+    if let Some((command, rest)) = arguments.split_first() {
+        full.push((*command).to_string());
+        full.push("--connect".to_string());
+        full.push(endpoint);
+        full.extend(rest.iter().map(|arg| (*arg).to_string()));
+    } else {
+        full.push("--connect".to_string());
+        full.push(endpoint);
+    }
+    full
+}
+
 fn call(socket: &Path, arguments: &[&str]) -> Output {
     cli()
-        .env("EWE_SANDBOX_CONNECT", format!("unix:{}", socket.display()))
-        .args(arguments)
+        .args(connect_args(socket, arguments))
         .output()
         .expect("run the sandbox command")
 }
@@ -144,8 +158,10 @@ fn parent_pid(socket: &Path, name: &str) -> u32 {
 
 fn assert_streamed_input(socket: &Path) {
     let mut exec = cli()
-        .env("EWE_SANDBOX_CONNECT", format!("unix:{}", socket.display()))
-        .args(["exec", "--name", "builder", "--", "/usr/bin/wc", "-c"])
+        .args(connect_args(
+            socket,
+            &["exec", "--name", "builder", "--", "/usr/bin/wc", "-c"],
+        ))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
