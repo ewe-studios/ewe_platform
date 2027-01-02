@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2027-01-02
+---
+
 # Become the sole platform owner
 
 ## Context
