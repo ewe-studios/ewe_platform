@@ -2288,12 +2288,21 @@ impl GridBoard {
         render_item: impl Fn(&GridItem, bool, bool) -> Html,
     ) -> Html {
         let one_column = self.is_one_column_for_mobile(mobile);
+        let compact_class = match self.compact {
+            GridCompact::Vertical => "grid-compact-vertical",
+            GridCompact::Horizontal => "grid-compact-horizontal",
+            GridCompact::Free => "grid-compact-free",
+        };
         let mut canvas_classes = format!(
-            "{GRID_CANVAS_CLASS} grid-cols-{} grid-rowh-{} grid-gap-{}",
+            "{GRID_CANVAS_CLASS} grid-cols-{} grid-rowh-{} grid-gap-{} {compact_class}",
             self.columns.get(),
             self.row_height,
             self.gap
         );
+        if self.prevent_collision {
+            canvas_classes.push(' ');
+            canvas_classes.push_str("grid-prevent-collision");
+        }
         if one_column {
             canvas_classes.push(' ');
             canvas_classes.push_str("grid-one-column");
@@ -3027,6 +3036,7 @@ impl NavigationTab {
 pub struct Tabs {
     name: Cow<'static, str>,
     selected: Cow<'static, str>,
+    strip_classes: Cow<'static, str>,
 }
 
 impl Tabs {
@@ -3036,7 +3046,15 @@ impl Tabs {
         Self {
             name: name.into(),
             selected: selected.into(),
+            strip_classes: Cow::Borrowed(""),
         }
+    }
+
+    /// Append caller-owned utility classes to the rendered tab strip container.
+    #[must_use]
+    pub fn with_strip_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.strip_classes = classes.into();
+        self
     }
 
     /// Select an available tab and report whether it changed.
@@ -3123,11 +3141,16 @@ impl Tabs {
         responsive: bool,
     ) -> Html {
         let (visible, remaining) = tabs.split_at(visible_limit.min(tabs.len()));
+        let strip_class: Cow<'static, str> = if self.strip_classes.is_empty() {
+            Cow::Borrowed("tabs-strip")
+        } else {
+            alloc::format!("tabs-strip {}", self.strip_classes).into()
+        };
         let mut strip = Html::view_element(
             "SegmentedControl",
             vec![
                 ("axis".into(), "horizontal".into()),
-                ("class".into(), "tabs-strip".into()),
+                ("class".into(), strip_class.into()),
             ],
             false,
         );

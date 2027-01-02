@@ -119,20 +119,14 @@
     let supplemental: [NodeRecord]
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.eweDesignStyle) private var designStyle
     @Environment(\.eweToggleAppearance) private var toggleAppearance
     @Environment(\.eweToggleDesignStyle) private var toggleDesignStyle
+    @State private var pageWidth: CGFloat = 0
 
     private func findBackButton(in nodes: [NodeRecord]) -> NodeRecord? {
-      for node in nodes {
-        if node.kind == .toolbarButton, node.props[.id]?.description == "panel-back" {
-          return node
-        }
-        if let found = findBackButton(in: screen.records(node)) {
-          return found
-        }
-      }
-      return nil
+      EweNavigationHelper.findBackButton(in: nodes, store: screen.store)
     }
 
     var body: some View {
@@ -176,7 +170,34 @@
           }
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
           .padding(pagePadding)
+          .environment(
+            \.eweNavigationScope,
+            backButton != nil ? (title?.text?.isEmpty == false ? title?.text : "detail") : nil
+          )
         }
+        .background(
+          GeometryReader { proxy in
+            Color.clear
+              .onAppear { pageWidth = proxy.size.width }
+              .onChange(of: proxy.size.width) { _, width in pageWidth = width }
+          }
+        )
+        .eweLayerHost()
+        .simultaneousGesture(
+          DragGesture(minimumDistance: 20, coordinateSpace: .global)
+            .onEnded { value in
+              guard let backButton,
+                !EweNavigationHelper.hasOpenModal(in: screen.store),
+                EweNavigationHelper.shouldTriggerEdgeSwipeBack(
+                  startX: value.startLocation.x,
+                  translation: value.translation,
+                  layoutDirection: layoutDirection,
+                  containerWidth: pageWidth
+                )
+              else { return }
+              screen.sendTap(backButton)
+            }
+        )
         .navigationTitle(title?.text ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -232,7 +253,6 @@
           }
         }
       }
-      .eweLayerHost()
     }
   }
 
@@ -401,36 +421,6 @@
         (node.props[.utilityClasses]?.description ?? "")
           .split(whereSeparator: { $0.isWhitespace })
           .map(String.init))
-      let isNativeSegmented =
-        containerClasses.isEmpty
-        && items.allSatisfy { $0.classes.isEmpty && !$0.isRich }
-      if isNativeSegmented {
-        Picker(node.label, selection: Binding(
-          get: { options.first(where: \.isChecked)?.id },
-          set: { id in
-            if let action = options.first(where: { $0.id == id }), action.isEnabled {
-              screen.sendTap(action)
-            }
-          }
-        )) {
-          ForEach(options, id: \.identity) { option in
-            Text(option.text ?? "").accessibilityLabel(option.label)
-              .modifier(EweNodeStyle(theme: screen.theme, node: option))
-              .tag(Optional(option.id))
-              .disabled(!option.isEnabled)
-          }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .disabled(!node.isEnabled)
-        .accessibilityIdentifier(node.props[.id]?.description ?? "ewe-node-\(node.id)")
-      } else {
-        styledTabStrip(items: items, containerClasses: containerClasses)
-      }
-    }
-
-    @ViewBuilder
-    private func styledTabStrip(items: [TabItem], containerClasses: Set<String>) -> some View {
       let visualStyle = resolveVisualStyle(containerClasses: containerClasses, items: items)
       let scrollable = shouldUseScrollable(containerClasses: containerClasses, items: items)
       let selectedScrollId = items.first(where: \.isSelected)?.scrollId

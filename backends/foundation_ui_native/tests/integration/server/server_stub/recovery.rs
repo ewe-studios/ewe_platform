@@ -6,6 +6,7 @@ use base64::{
     Engine as _,
 };
 use foundation_context::timer::{sleep_for, with_timeout};
+use foundation_core::valtron::block_on_future_scoped;
 use foundation_netio::{
     http::NativeHttpClient,
     shared::client::{AsyncSendSafeBody, HttpClient},
@@ -24,6 +25,8 @@ use std::{
         atomic::{AtomicUsize, Ordering},
         Arc,
     },
+    thread::{self, JoinHandle},
+    time::{Duration, Instant},
 };
 
 fn host() -> Ctx {
@@ -36,6 +39,30 @@ async fn bounded<T>(ctx: &Ctx, task: impl Future<Output = T>) -> T {
     with_timeout(task, Duration::from_secs(30), ctx)
         .await
         .expect("complete the loopback exchange")
+}
+
+// Run test orchestration on the caller thread so Windows blocking HTTP reads
+// inside Valtron workers cannot trap the test driver in a worker queue.
+fn drive_bounded<T>(ctx: &Ctx, task: impl Future<Output = T>) -> T {
+    block_on_future_scoped(bounded(ctx, task))
+}
+
+fn wait_ready(control: &RecoveryControl, ready: impl Fn(RecoveryStatus) -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !ready(control.status()) {
+        assert!(Instant::now() < deadline, "complete the loopback exchange");
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn spawn_pending_request(
+    ctx: &Ctx,
+    client: &Arc<dyn HttpClient>,
+    req: PreparedRequest,
+) -> JoinHandle<bool> {
+    let ctx = ctx.clone();
+    let client = Arc::clone(client);
+    thread::spawn(move || drive_bounded(&ctx, async move { client.send_async(req).await.is_err() }))
 }
 
 fn recovery_http_client() -> Arc<dyn HttpClient> {
@@ -112,13 +139,13 @@ async fn frame(stream: &mut AsyncSendSafeBody, expected: u64) {
     assert_eq!((frame.stream_id(), frame.sequence_id()), (7, expected));
 }
 
-#[valtron_test(threads = 8)]
-async fn disconnect_preserves_peer_and_replays_only_missing_updates() {
+#[valtron_test(threads = 16)]
+fn disconnect_preserves_peer_and_replays_only_missing_updates() {
     let ctx = host();
     let mut stub = ServerStub::start(ctx.clone(), Some((7, "/live"))).unwrap();
     let web = stub.recovery(RecoveryClient::Web);
     let all = stub.recovery(RecoveryClient::All);
-    bounded(&ctx, async {
+    drive_bounded(&ctx, async {
         let mut first = open(feed(&stub, Platform::Web, 0)).await;
         let mut peer = open(feed(&stub, Platform::Ios, 0)).await;
         assert_eq!(all.status().active_feeds, 2);
@@ -146,13 +173,12 @@ async fn disconnect_preserves_peer_and_replays_only_missing_updates() {
         assert_eq!(all.status().active_feeds, 2);
         all.disconnect_feeds().unwrap();
         assert_eq!(all.status().active_feeds, 0);
-    })
-    .await;
-    stub.shutdown().await.unwrap();
+    });
+    block_on_future_scoped(stub.shutdown()).unwrap();
 }
 
-#[valtron_test(threads = 8)]
-async fn bounded_replay_and_forced_expiry_preserve_the_next_valid_resume() {
+#[valtron_test(threads = 16)]
+fn bounded_replay_and_forced_expiry_preserve_the_next_valid_resume() {
     let ctx = host();
     let mut stub = ServerStub::start_with_backlog(
         ctx.clone(),
@@ -161,7 +187,7 @@ async fn bounded_replay_and_forced_expiry_preserve_the_next_valid_resume() {
     )
     .unwrap();
     let control = stub.recovery(RecoveryClient::Android);
-    bounded(&ctx, async {
+    drive_bounded(&ctx, async {
         for sequence in 1..=3 {
             publish(&stub, sequence);
         }
@@ -178,9 +204,8 @@ async fn bounded_replay_and_forced_expiry_preserve_the_next_valid_resume() {
         frame(&mut valid, 2).await;
         frame(&mut valid, 3).await;
         assert_eq!(control.status().resumes, 3);
-    })
-    .await;
-    stub.shutdown().await.unwrap();
+    });
+    block_on_future_scoped(stub.shutdown()).unwrap();
 }
 
 fn views(stub: &ServerStub, method: SimpleMethod, path: &str) -> Arc<AtomicUsize> {
@@ -205,15 +230,15 @@ fn views(stub: &ServerStub, method: SimpleMethod, path: &str) -> Arc<AtomicUsize
     count
 }
 
-#[valtron_test(threads = 8)]
-async fn views_keep_their_captured_bytes_and_actions_wait_before_side_effects() {
+#[valtron_test(threads = 16)]
+fn views_keep_their_captured_bytes_and_actions_wait_before_side_effects() {
     let ctx = host();
     let mut stub = ServerStub::start(ctx.clone(), None).unwrap();
     let loads = views(&stub, SimpleMethod::GET, "/");
     let actions = views(&stub, SimpleMethod::POST, "/action");
     let android = stub.recovery(RecoveryClient::Android);
     let all = stub.recovery(RecoveryClient::All);
-    bounded(&ctx, async {
+    drive_bounded(&ctx, async {
         android.hold_snapshots().unwrap();
         let (snapshot, ()) = zip(response(request(&stub, Platform::Android, "/")), async {
             wait(&ctx, &android, |s| s.held_snapshots == 1).await;
@@ -256,14 +281,13 @@ async fn views_keep_their_captured_bytes_and_actions_wait_before_side_effects() 
         assert_eq!(all.status().held_actions, 0);
         assert_eq!(all.status().held_snapshots, 0);
         assert_eq!(all.status().loads, 2);
-    })
-    .await;
-    stub.shutdown().await.unwrap();
+    });
+    block_on_future_scoped(stub.shutdown()).unwrap();
     assert!(matches!(all.hold_actions(), Err(StubError::Closed)));
 }
 
-#[valtron_test(threads = 8)]
-async fn shutdown_and_drop_cancel_pending_work_without_dispatching_actions() {
+#[valtron_test(threads = 16)]
+fn shutdown_and_drop_cancel_pending_work_without_dispatching_actions() {
     let ctx = host();
     for explicit in [true, false] {
         let mut stub = ServerStub::start(ctx.clone(), Some((7, "/live"))).unwrap();
@@ -274,30 +298,22 @@ async fn shutdown_and_drop_cancel_pending_work_without_dispatching_actions() {
         all.hold_snapshots().unwrap();
         all.pause_reconnects().unwrap();
         let client = recovery_http_client();
-        let pending = zip(
-            client.send_async(feed(&stub, Platform::Web, 0)),
-            zip(
-                client.send_async(request(&stub, Platform::Ios, "/")),
-                client.send_async(request(&stub, Platform::Android, "/action")),
-            ),
-        );
-        let ((feed, (view, action)), ()) = bounded(
-            &ctx,
-            zip(pending, async {
-                wait(&ctx, &all, |s| {
-                    s.waiting == 1 && s.held_snapshots == 1 && s.held_actions == 1
-                })
-                .await;
-                if explicit {
-                    stub.shutdown().await.unwrap();
-                } else {
-                    // Drop joins the server thread. Keep the executor free to finish pending requests.
-                    blocking::unblock(move || drop(stub)).await;
-                }
-            }),
-        )
-        .await;
-        assert!(feed.is_err() && view.is_err() && action.is_err());
+        // Stagger held requests so server handlers park before later blocking client tasks start.
+        let feed = spawn_pending_request(&ctx, &client, feed(&stub, Platform::Web, 0));
+        wait_ready(&all, |s| s.waiting == 1);
+        let view = spawn_pending_request(&ctx, &client, request(&stub, Platform::Ios, "/"));
+        wait_ready(&all, |s| s.held_snapshots == 1);
+        let action =
+            spawn_pending_request(&ctx, &client, request(&stub, Platform::Android, "/action"));
+        wait_ready(&all, |s| s.held_actions == 1);
+        if explicit {
+            drive_bounded(&ctx, async {
+                stub.shutdown().await.unwrap();
+            });
+        } else {
+            drop(stub);
+        }
+        assert!(feed.join().unwrap() && view.join().unwrap() && action.join().unwrap());
         assert_eq!(actions.load(Ordering::SeqCst), 0);
         assert!(matches!(all.resume_reconnects(), Err(StubError::Closed)));
         let status = all.status();
@@ -331,14 +347,14 @@ async fn next_frame(body: &mut AsyncSendSafeBody) -> Vec<u8> {
         .unwrap()
 }
 
-#[valtron_test(threads = 8)]
-async fn managed_resume_sends_replay_to_the_original_session_after_expiry() {
+#[valtron_test(threads = 16)]
+fn managed_resume_sends_replay_to_the_original_session_after_expiry() {
     let ctx = host();
     let mut stub =
         ServerStub::start_with_delivery(ctx.clone(), (7, "/live"), BacklogConfig::default())
             .unwrap();
     let web = stub.recovery(RecoveryClient::Web);
-    bounded(&ctx, async {
+    drive_bounded(&ctx, async {
         publish(&stub, 1);
         let hello = URL_SAFE_NO_PAD.encode(client_hello(&ClientCaps::web_current()));
         let req = PreparedRequestBuilder::get(&format!("{}/live", stub.endpoint()))
@@ -373,13 +389,12 @@ async fn managed_resume_sends_replay_to_the_original_session_after_expiry() {
         frame(&mut body, 2).await;
         web.disconnect_feeds().unwrap();
         assert!(body.next().await.is_none_or(|result| result.is_err()));
-    })
-    .await;
-    stub.shutdown().await.unwrap();
+    });
+    block_on_future_scoped(stub.shutdown()).unwrap();
 }
 
-#[valtron_test(threads = 8)]
-async fn a_held_fourth_revision_replays_the_fifth_while_another_platform_stays_live() {
+#[valtron_test(threads = 16)]
+fn a_held_fourth_revision_replays_the_fifth_while_another_platform_stays_live() {
     let ctx = host();
     let mut stub = ServerStub::start_with_backlog(
         ctx.clone(),
@@ -406,7 +421,7 @@ async fn a_held_fourth_revision_replays_the_fifth_while_another_platform_stays_l
     )
     .unwrap();
     let android = stub.recovery(RecoveryClient::Android);
-    bounded(&ctx, async {
+    drive_bounded(&ctx, async {
         let mut peer = open(feed(&stub, Platform::Ios, 0)).await;
         let mut client = open(feed(&stub, Platform::Android, 0)).await;
         for sequence in 1..=4 {
@@ -439,20 +454,19 @@ async fn a_held_fourth_revision_replays_the_fifth_while_another_platform_stays_l
         publish(&stub, 6);
         frame(&mut recovered, 6).await;
         frame(&mut peer, 6).await;
-    })
-    .await;
-    stub.shutdown().await.unwrap();
+    });
+    block_on_future_scoped(stub.shutdown()).unwrap();
 }
 
-#[valtron_test(threads = 8)]
-async fn controls_do_not_pause_the_same_platform_on_another_stub() {
+#[valtron_test(threads = 16)]
+fn controls_do_not_pause_the_same_platform_on_another_stub() {
     let ctx = host();
     let mut first = ServerStub::start(ctx.clone(), Some((7, "/live"))).unwrap();
     let mut second = ServerStub::start(ctx.clone(), Some((7, "/live"))).unwrap();
     let paused = first.recovery(RecoveryClient::Web);
     let normal = second.recovery(RecoveryClient::Web);
     paused.pause_reconnects().unwrap();
-    bounded(&ctx, async {
+    drive_bounded(&ctx, async {
         let (mut recovered, mut peer) = zip(open(feed(&first, Platform::Web, 0)), async {
             wait(&ctx, &paused, |s| s.waiting == 1).await;
             let mut peer = open(feed(&second, Platform::Web, 0)).await;
@@ -470,8 +484,7 @@ async fn controls_do_not_pause_the_same_platform_on_another_stub() {
         paused.disconnect_feeds().unwrap();
         publish(&second, 2);
         frame(&mut peer, 2).await;
-    })
-    .await;
-    first.shutdown().await.unwrap();
-    second.shutdown().await.unwrap();
+    });
+    block_on_future_scoped(first.shutdown()).unwrap();
+    block_on_future_scoped(second.shutdown()).unwrap();
 }

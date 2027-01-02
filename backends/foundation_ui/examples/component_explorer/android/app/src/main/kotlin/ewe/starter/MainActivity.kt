@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -51,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -81,6 +82,7 @@ import ewe.ui.PropId
 import ewe.ui.android.AndroidResourceSource
 import ewe.ui.compose.eweMaterialDarkColorScheme
 import ewe.ui.compose.eweMaterialLightColorScheme
+import ewe.ui.compose.EweBackHandler
 import ewe.ui.compose.EweDesignStyle
 import ewe.ui.compose.EweNotificationHost
 import ewe.ui.compose.EweStartupView
@@ -89,7 +91,11 @@ import ewe.ui.compose.LocalDarkTheme
 import ewe.ui.compose.LocalDesignStyle
 import ewe.ui.compose.LocalHiddenNodeIds
 import ewe.ui.compose.LocalInsideVerticalScroll
+import ewe.ui.compose.LocalScrollPositionStore
 import ewe.ui.compose.RemoteEweScreen
+import ewe.ui.compose.ScrollPositionStore
+import ewe.ui.compose.findInAppBackNode
+import ewe.ui.compose.rememberPersistedScrollState
 import ewe.ui.runtime.EventBridge
 import ewe.ui.runtime.NodeRecord
 import ewe.ui.runtime.NodeStore
@@ -322,15 +328,50 @@ private fun MobileExplorerHost(
     var activeDetailTitle by rememberSaveable { mutableStateOf("") }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategoryId by rememberSaveable { mutableStateOf("category-all") }
+    val componentListState = rememberLazyListState()
+    val storyListState = rememberLazyListState()
+    val scrollStore = LocalScrollPositionStore.current ?: remember { ScrollPositionStore() }
 
     val canvasColor = explorerCanvasColor(designStyle, darkTheme)
     if (!inCatalog) {
+        val storyBackNode = findInAppBackNode(store)
+        val storyKey = byId.keys.firstOrNull { it.endsWith("-case") } ?: "story-screen"
+        val storyTitle = findHeadingText(
+            store,
+            store.record(1u) ?: allNodes.firstOrNull() ?: return,
+        ).ifBlank { "Component Explorer" }
+        EweBackHandler(
+            store = store,
+            bridge = bridge,
+            rootId = 1u,
+            onBackDispatched = { activeDetailTitle = "" },
+        )
         Scaffold(
             modifier = Modifier.semantics { testTagsAsResourceId = true },
             containerColor = canvasColor,
             topBar = {
                 TopAppBar(
-                    title = { Text("Component Explorer", fontWeight = FontWeight.SemiBold) },
+                    title = {
+                        Text(
+                            storyTitle,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    navigationIcon = {
+                        if (storyBackNode != null) {
+                            TextButton(
+                                onClick = {
+                                    activeDetailTitle = ""
+                                    bridge.send(EventId.TAP, storyBackNode.id, storyBackNode.valueProp())
+                                },
+                                modifier = Modifier.testTag("mobile-detail-back"),
+                            ) {
+                                Text("←", style = MaterialTheme.typography.titleLarge)
+                            }
+                        }
+                    },
                     actions = {
                         StyleToggleAction(designStyle, onToggleStyle)
                         ThemeToggleAction(darkTheme, onToggleTheme)
@@ -345,6 +386,7 @@ private fun MobileExplorerHost(
                 )
             },
         ) { padding ->
+            val storyScroll = rememberPersistedScrollState("story:$storyKey")
             EweNotificationHost(
                 modifier = Modifier
                     .fillMaxSize()
@@ -354,7 +396,7 @@ private fun MobileExplorerHost(
                     Column(
                         Modifier
                             .fillMaxSize()
-                            .verticalScroll(rememberScrollState()),
+                            .verticalScroll(storyScroll),
                     ) {
                         renderNode(1u, Modifier.fillMaxWidth())
                         Spacer(Modifier.height(24.dp))
@@ -367,10 +409,16 @@ private fun MobileExplorerHost(
 
     if (detailOpen) {
         val region = panelRegion
-        val backNode = findBackButton(store, region)
+        val backNode = findInAppBackNode(store, region.id)
         val detailTitle = activeDetailTitle.ifBlank {
             findHeadingText(store, region).ifBlank { "Component" }
         }
+        EweBackHandler(
+            store = store,
+            bridge = bridge,
+            rootId = 1u,
+            onBackDispatched = { activeDetailTitle = "" },
+        )
         Scaffold(
             modifier = Modifier.semantics { testTagsAsResourceId = true },
             containerColor = canvasColor,
@@ -411,7 +459,9 @@ private fun MobileExplorerHost(
                 )
             },
         ) { padding ->
-            val detailScroll = rememberScrollState()
+            val detailScroll = key(detailTitle) {
+                rememberPersistedScrollState("detail:$detailTitle")
+            }
             val hiddenDetailIds = setOfNotNull(
                 backNode?.id,
                 byId["catalog-title"]?.id,
@@ -513,6 +563,7 @@ private fun MobileExplorerHost(
             )
 
             LazyColumn(
+                state = if (showingStories) storyListState else componentListState,
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag(if (showingStories) "mobile-story-list" else "mobile-component-list"),
@@ -590,6 +641,7 @@ private fun MobileExplorerHost(
                                 darkTheme = darkTheme,
                                 modifier = Modifier.padding(horizontal = 16.dp),
                                 onClick = {
+                                    scrollStore.clear("detail:${entry.title}")
                                     activeDetailTitle = entry.title
                                     bridge.send(EventId.TAP, entry.openNodeId, entry.openValue)
                                 },
@@ -932,16 +984,6 @@ private fun extractStoryEntries(store: NodeStore, section: NodeRecord?): List<St
         }
     }
     return entries.sortedBy { it.title.lowercase() }
-}
-
-private fun findBackButton(store: NodeStore, panelRegion: NodeRecord): NodeRecord? {
-    val nodes = collectNodes(store, panelRegion.id)
-    return nodes.firstOrNull { node ->
-        node.kind == NodeKind.BUTTON && (
-            node.idName()?.contains("back", ignoreCase = true) == true ||
-                node.text.orEmpty().contains("Back", ignoreCase = true)
-            )
-    }
 }
 
 private fun findHeadingText(store: NodeStore, panelRegion: NodeRecord): String {

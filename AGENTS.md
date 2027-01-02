@@ -238,6 +238,18 @@ This file contains project rules. The shared agent configuration is in `.agents/
       On `FAIL`, return every defect to an implementer, rebuild, and capture every affected section again.
       Then invoke a fresh zero-context critic until the critic returns `PASS`.
 
+26. **Enforce full single-component ownership across all four platforms (Iron Law).**
+    Each component worker owns one component, its Component Explorer stories, and all its scenarios across all four platforms.
+    The four platforms are Desktop Graphical Processing Unit Interface (GPUI), Web, Android, and Apple iPhone Operating System (iOS).
+    - **No split phases**: Never split one component into a Desktop and Web phase now and a deferred mobile phase later.
+    - **No half-finished components**: Never leave a half-finished component behind while you move to a new component.
+    - **Live four-platform tests**: Run live acceptance and visual tests against audited golden references on all four platforms.
+      Use `foundation-ci mobile-test` with per-device locking for Android emulators and iOS simulators.
+    - **Critic captures**: Capture full-page Light Mode and Dark Mode screenshots across all four platforms.
+      Include open states, popups, and interactive scenarios for the Rule 25 zero-context adversarial critic.
+    - **Completion gate**: Mark a component done only after all four platforms pass live acceptance and live visual tests.
+      Require a Rule 25 zero-context adversarial critic pass across all four platforms first.
+
 ---
 
 ## Migration Notice

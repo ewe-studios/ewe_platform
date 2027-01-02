@@ -2,42 +2,61 @@
 
 #![cfg(all(not(target_family = "wasm"), feature = "systemd-deploy"))]
 
+#[cfg(unix)]
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write as _;
+#[cfg(unix)]
 use std::path::PathBuf;
+#[cfg(unix)]
 use std::sync::{Arc, Mutex};
+#[cfg(unix)]
 use std::time::Duration;
 
+#[cfg(unix)]
 use async_trait::async_trait;
 use flate2::write::GzEncoder;
 use flate2::Compression;
+#[cfg(unix)]
 use foundation_context::Ctx;
+#[cfg(unix)]
 use foundation_installer::{
     CommandError, CommandOutput, CommandRunner, Deployed, InstallerConfig,
 };
+#[cfg(unix)]
 use foundation_nativeapis::native::vfs::NativeFs;
+#[cfg(unix)]
 use foundation_sandbox::native::workload::{prepare_upload, DeployFiles, DeployInput};
+use foundation_sandbox::native::workload_receive::systemd::unpack_archive;
+#[cfg(unix)]
 use foundation_sandbox::native::workload_receive::systemd::{
-    unpack_and_apply, unpack_archive, SystemdDeployRuntime,
+    unpack_and_apply, SystemdDeployRuntime,
 };
+#[cfg(unix)]
 use foundation_sandbox::shared::guest_deploy::{
     SystemdRestartPolicy, SystemdServiceSpec, WorkloadKind, WorkloadRequirements,
 };
+#[cfg(unix)]
 use foundation_sandbox::shared::ids::SlaveName;
-use foundation_sandbox::shared::limits::{ArtifactLimits, SandboxLimits};
+use foundation_sandbox::shared::limits::ArtifactLimits;
+#[cfg(unix)]
+use foundation_sandbox::shared::limits::SandboxLimits;
+#[cfg(unix)]
 use foundation_sandbox::shared::spec::FirecrackerLaunch;
 
+#[cfg(unix)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct RecordedCommand {
     program: String,
     args: Vec<String>,
 }
 
+#[cfg(unix)]
 struct FakeCommandRunner {
     calls: Mutex<Vec<RecordedCommand>>,
 }
 
+#[cfg(unix)]
 impl FakeCommandRunner {
     fn new() -> Arc<Self> {
         Arc::new(Self {
@@ -50,6 +69,7 @@ impl FakeCommandRunner {
     }
 }
 
+#[cfg(unix)]
 #[async_trait]
 impl CommandRunner for FakeCommandRunner {
     async fn run(&self, program: &str, args: &[String]) -> Result<CommandOutput, CommandError> {
@@ -80,6 +100,7 @@ impl CommandRunner for FakeCommandRunner {
     }
 }
 
+#[cfg(unix)]
 fn test_installer_config(root: &std::path::Path) -> InstallerConfig {
     InstallerConfig {
         install_root: root.join("install"),
@@ -121,6 +142,7 @@ fn write_raw_tar_gz(path: &std::path::Path, entry_name: &str, payload: &[u8]) {
     encoder.finish().expect("finish gzip stream");
 }
 
+#[cfg(unix)]
 #[test]
 fn systemd_workload_unpack_and_activation_renders_unit_with_fake_runner() {
     let _pool = foundation_core::valtron::initialize_pool(42, None);
@@ -231,6 +253,7 @@ fn systemd_workload_unpack_and_activation_renders_unit_with_fake_runner() {
     futures::executor::block_on(second.close()).expect("close second");
 }
 
+#[cfg(unix)]
 fn assert_runner_unit_and_commands(config: &InstallerConfig, runner: &FakeCommandRunner) {
     let current_link = config.install_root.join("ewe-kvm-1/current");
     assert_eq!(
@@ -368,10 +391,12 @@ fn systemd_archive_unpack_handles_pax_long_paths_over_100_bytes() {
     );
 }
 
+#[cfg(unix)]
 struct FailingRestartRunner {
     fail_restart: std::sync::atomic::AtomicBool,
 }
 
+#[cfg(unix)]
 #[async_trait]
 impl CommandRunner for FailingRestartRunner {
     async fn run(&self, program: &str, args: &[String]) -> Result<CommandOutput, CommandError> {
@@ -402,6 +427,7 @@ impl CommandRunner for FailingRestartRunner {
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn systemd_same_version_redeploy_rollback_preserves_previous_version_files() {
     let temp = tempfile::tempdir().expect("tempdir");

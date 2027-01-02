@@ -119,11 +119,23 @@ mod kbd;
 #[path = "controls/label/live.rs"]
 mod label;
 #[cfg(feature = "server")]
+#[path = "controls/layout_direction/live.rs"]
+mod layout_direction;
+#[cfg(feature = "server")]
 #[path = "controls/link/live.rs"]
 mod link;
 #[cfg(feature = "server")]
+#[path = "controls/live_region/live.rs"]
+mod live_region;
+#[cfg(feature = "server")]
+#[path = "controls/marker/live.rs"]
+mod marker;
+#[cfg(feature = "server")]
 #[path = "controls/menu/live.rs"]
 mod menu;
+#[cfg(feature = "server")]
+#[path = "controls/native_menu/live.rs"]
+mod native_menu;
 #[cfg(feature = "server")]
 #[path = "controls/notification/live.rs"]
 mod notification;
@@ -184,6 +196,9 @@ mod slider;
 #[cfg(feature = "server")]
 #[path = "controls/spinner/live.rs"]
 mod spinner;
+#[cfg(feature = "server")]
+#[path = "controls/status_bar/live.rs"]
+mod status_bar;
 #[cfg(feature = "server")]
 #[path = "controls/stepper/live.rs"]
 mod stepper;

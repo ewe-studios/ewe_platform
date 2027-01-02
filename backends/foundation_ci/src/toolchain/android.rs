@@ -6,6 +6,74 @@ use std::{
     path::{Path, PathBuf},
 };
 
+const SYSTEM_ANDROID_SDK: &str = "/usr/local/lib/android/sdk";
+
+pub(super) fn configured_sdk_root(host: &CiEnvironment) -> Option<PathBuf> {
+    host.text("ANDROID_HOME")
+        .or_else(|| host.text("ANDROID_SDK_ROOT"))
+        .map(PathBuf::from)
+}
+
+fn is_writable_directory(path: &Path) -> bool {
+    path.is_dir()
+        && tempfile::Builder::new()
+            .prefix(".foundation-ci-write-test-")
+            .tempfile_in(path)
+            .is_ok()
+}
+
+fn default_user_sdk_root(host: &CiEnvironment) -> Result<PathBuf, TaskError> {
+    #[cfg(windows)]
+    let candidate = host
+        .text("LOCALAPPDATA")
+        .map(|dir| PathBuf::from(dir).join("Android").join("Sdk"))
+        .or_else(|| {
+            host.text("USERPROFILE")
+                .map(|dir| PathBuf::from(dir).join(".local").join("share").join("android-sdk"))
+        })
+        .or_else(|| {
+            host.text("HOME")
+                .map(|dir| PathBuf::from(dir).join(".local").join("share").join("android-sdk"))
+        });
+
+    #[cfg(not(windows))]
+    let candidate = host
+        .text("HOME")
+        .map(|dir| PathBuf::from(dir).join(".local/share/android-sdk"));
+
+    candidate.ok_or_else(|| {
+        TaskError::operation(
+            "Missing ANDROID_HOME, ANDROID_SDK_ROOT, and HOME. Set ANDROID_HOME to a writable directory.",
+        )
+    })
+}
+
+/// Resolve the Android Software Development Kit (SDK) root for package installation.
+///
+/// # Errors
+/// Returns an error when no SDK path environment variable or user home directory is available.
+pub fn resolve_install_sdk_root(host: &CiEnvironment) -> Result<PathBuf, TaskError> {
+    resolve_install_sdk_root_with(host, is_writable_directory)
+}
+
+/// Resolve the Android SDK root using a caller-supplied system directory writability check.
+///
+/// # Errors
+/// Returns an error when no SDK path environment variable or user home directory is available.
+pub fn resolve_install_sdk_root_with(
+    host: &CiEnvironment,
+    system_sdk_writable: impl FnOnce(&Path) -> bool,
+) -> Result<PathBuf, TaskError> {
+    if let Some(configured) = configured_sdk_root(host) {
+        return Ok(configured);
+    }
+    let system_sdk = Path::new(SYSTEM_ANDROID_SDK);
+    if system_sdk_writable(system_sdk) {
+        return Ok(system_sdk.to_path_buf());
+    }
+    default_user_sdk_root(host)
+}
+
 pub(super) fn find(host: &CiEnvironment, name: &str) -> Option<PathBuf> {
     let path = host.get("PATH")?;
     std::env::split_paths(&path).find_map(|dir| {
@@ -174,13 +242,12 @@ pub(super) async fn sdk(
     {
         packages.push(format!("platforms/android-{ui}"));
     }
-    let result = host
-        .get("ANDROID_HOME")
+    let result = configured_sdk_root(host)
         .ok_or_else(|| "ANDROID_HOME is absent; run: mise run toolchain:android".to_owned())
         .and_then(|home| {
             let missing: Vec<_> = packages
                 .iter()
-                .filter(|p| !Path::new(&home).join(p).join("source.properties").is_file())
+                .filter(|p| !home.join(p).join("source.properties").is_file())
                 .cloned()
                 .collect();
             if missing.is_empty() {
@@ -205,7 +272,7 @@ pub(super) async fn install(ctx: TaskContext, _: Install) -> TaskResult {
         host.text(key)
             .ok_or_else(|| TaskError::operation(format!("Missing {key}. Run this task with mise.")))
     };
-    let home = PathBuf::from(required("ANDROID_HOME")?);
+    let home = resolve_install_sdk_root(&host)?;
     let platform = required("ANDROID_COMPILE_SDK")?;
     let mut packages = vec![
         "platform-tools".into(),
@@ -231,7 +298,10 @@ pub(super) async fn install(ctx: TaskContext, _: Install) -> TaskResult {
     }
     let mut argument = std::ffi::OsString::from("--sdk_root=");
     argument.push(&home);
-    let manager = ProcessCommand::new("sdkmanager").arg(argument);
+    let manager = ProcessCommand::new("sdkmanager")
+        .arg(argument)
+        .env("ANDROID_HOME", &home)
+        .env("ANDROID_SDK_ROOT", &home);
     ctx.exec(
         manager
             .clone()

@@ -31,38 +31,76 @@ impl AndroidDescriptionList {
         node.is_visible() && node.bounds.top >= 0 && node.bounds.bottom < 2240
     }
 
+    fn is_visible_in_viewport(node: &AndroidUiNode) -> bool {
+        node.is_visible() && node.bounds.bottom > 0 && node.bounds.top < 2240
+    }
+
     fn scroll_to_top(&self) {
         for _ in 0..ANDROID_SCROLL_STEPS {
-            if let Ok(Some(node)) = self.driver.node("description-list-size") {
+            if let Some(node) = self
+                .driver
+                .node("description-list-size")
+                .unwrap_or_else(|error| panic!("Read Android description-list-size: {error}"))
+            {
                 if Self::is_in_viewport(&node) {
                     return;
                 }
             }
-            let _ = self.driver.scroll_up();
-            let _ = self.driver.wait_for_settled();
+            self.driver
+                .scroll_up()
+                .unwrap_or_else(|error| panic!("Scroll Android DescriptionList up: {error}"));
+            self.driver
+                .wait_for_settled()
+                .unwrap_or_else(|error| panic!("Wait for Android DescriptionList settle: {error}"));
         }
     }
 
-    fn find_in_viewport(&self, id: &str) -> Option<AndroidUiNode> {
-        if let Ok(Some(node)) = self.driver.node(id) {
-            if Self::is_in_viewport(&node) {
+    fn find_in_viewport(&self, id: &str, require_full: bool) -> Option<AndroidUiNode> {
+        let matches = |node: &AndroidUiNode| {
+            if require_full {
+                Self::is_in_viewport(node)
+            } else {
+                Self::is_visible_in_viewport(node)
+            }
+        };
+        if let Some(node) = self
+            .driver
+            .node(id)
+            .unwrap_or_else(|error| panic!("Read Android {id}: {error}"))
+        {
+            if matches(&node) {
                 return Some(node);
             }
             if node.is_visible() && node.bounds.top < 0 {
                 for _ in 0..ANDROID_SCROLL_STEPS {
-                    let _ = self.driver.scroll_up();
-                    let _ = self.driver.wait_for_settled();
-                    if let Ok(Some(updated)) = self.driver.node(id) {
-                        if Self::is_in_viewport(&updated) {
+                    self.driver
+                        .scroll_up()
+                        .unwrap_or_else(|error| panic!("Scroll Android up for {id}: {error}"));
+                    self.driver
+                        .wait_for_settled()
+                        .unwrap_or_else(|error| panic!("Wait for Android {id} settle: {error}"));
+                    if let Some(updated) = self
+                        .driver
+                        .node(id)
+                        .unwrap_or_else(|error| panic!("Read Android {id}: {error}"))
+                    {
+                        if matches(&updated) {
                             return Some(updated);
                         }
                     }
                 }
             }
         }
-        let mut node = self.driver.scroll_to(id).ok()?;
+        let mut node = if let Ok(node) = self.driver.scroll_to(id) {
+            node
+        } else {
+            self.scroll_to_top();
+            self.driver
+                .scroll_to(id)
+                .unwrap_or_else(|error| panic!("Scroll Android {id} into view: {error}"))
+        };
         for _ in 0..4 {
-            if Self::is_in_viewport(&node) {
+            if matches(&node) {
                 return Some(node);
             }
             let dy = if node.bounds.top < 0 {
@@ -70,20 +108,35 @@ impl AndroidDescriptionList {
             } else {
                 (node.bounds.top - 340).clamp(160, 800)
             };
-            let _ = self.driver.ui().swipe(540, 1400, 540, 1400 - dy, 650);
-            let _ = self.driver.wait_for_settled();
-            if let Ok(Some(updated)) = self.driver.node(id) {
+            self.driver
+                .ui()
+                .swipe(540, 1400, 540, 1400 - dy, 650)
+                .unwrap_or_else(|error| panic!("Adjust Android viewport for {id}: {error}"));
+            self.driver
+                .wait_for_settled()
+                .unwrap_or_else(|error| panic!("Wait for Android {id} settle: {error}"));
+            if let Some(updated) = self
+                .driver
+                .node(id)
+                .unwrap_or_else(|error| panic!("Read Android {id}: {error}"))
+            {
                 if updated.is_visible() {
                     node = updated;
                 }
             }
         }
-        Self::is_in_viewport(&node).then_some(node)
+        matches(&node).then_some(node)
     }
 
     fn ensure_visible(&self, id: &str) -> AndroidUiNode {
-        self.find_in_viewport(id).unwrap_or_else(|| {
+        self.find_in_viewport(id, false).unwrap_or_else(|| {
             panic!("Android element {id} could not be scrolled into viewport [0, 2240)")
+        })
+    }
+
+    fn ensure_tappable(&self, id: &str) -> AndroidUiNode {
+        self.find_in_viewport(id, true).unwrap_or_else(|| {
+            panic!("Android element {id} could not be scrolled into tappable viewport [0, 2240)")
         })
     }
 }
@@ -92,13 +145,15 @@ impl LiveDescriptionListPanel for AndroidDescriptionList {
     fn act(&mut self, input: Input) -> impl Future<Output = ()> {
         match input {
             Input::Click(id) => {
-                let node = self.ensure_visible(id);
+                let node = self.ensure_tappable(id);
                 let (cx, cy) = node.bounds.center();
                 self.driver
                     .ui()
                     .tap_point(cx, cy)
                     .unwrap_or_else(|error| panic!("Tap Android {id}: {error}"));
-                let _ = self.driver.wait_for_settled();
+                self.driver
+                    .wait_for_settled()
+                    .unwrap_or_else(|error| panic!("Wait for Android settle after {id}: {error}"));
             }
             Input::ToggleTheme => {
                 self.scroll_to_top();
@@ -111,7 +166,9 @@ impl LiveDescriptionListPanel for AndroidDescriptionList {
                     .ui()
                     .tap_point(cx, cy)
                     .expect("Tap Android mobile-theme-toggle");
-                let _ = self.driver.wait_for_settled();
+                self.driver.wait_for_settled().unwrap_or_else(|error| {
+                    panic!("Wait for Android theme toggle settle: {error}")
+                });
             }
         }
         ready(())

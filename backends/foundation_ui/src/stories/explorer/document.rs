@@ -2,6 +2,7 @@
 
 use std::{
     borrow::Cow,
+    collections::VecDeque,
     sync::{Arc, Mutex},
 };
 
@@ -99,6 +100,58 @@ pub(super) enum Delivery {
     LiveDesktop,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum StoryRoute {
+    Language(&'static str),
+    Settings(&'static str),
+    Order(&'static str),
+    Workspace(&'static str),
+    Collection(&'static str),
+    Visuals(&'static str),
+    Interruption(&'static str),
+    Message(&'static str),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum NavRoute {
+    Catalog(Section),
+    Component(&'static str),
+    Story(StoryRoute),
+}
+
+/// Navigation history limits for an Explorer document.
+///
+/// The default depth of 64 matches browser-style session history caps while
+/// bounding memory per server session.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct NavigationConfig {
+    pub max_history_depth: usize,
+}
+
+impl Default for NavigationConfig {
+    fn default() -> Self {
+        Self {
+            max_history_depth: 64,
+        }
+    }
+}
+
+impl NavigationConfig {
+    /// Override the maximum number of navigation history entries kept per session.
+    #[must_use]
+    pub const fn with_max_history_depth(mut self, max_history_depth: usize) -> Self {
+        self.max_history_depth = max_history_depth;
+        self
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct RouteGuard {
+    previous_route: NavRoute,
+    pushed: bool,
+    evicted: Option<NavRoute>,
+}
+
 pub(super) struct Document {
     pub(super) delivery: Delivery,
     pub(super) section: Section,
@@ -112,6 +165,9 @@ pub(super) struct Document {
     pub(super) selected_panel: Option<&'static str>,
     pub(super) panel_state: Box<panels::State>,
     pub(super) panel_open: bool,
+    pub(super) current_route: NavRoute,
+    pub(super) history: VecDeque<NavRoute>,
+    pub(super) navigation: NavigationConfig,
     pub(super) appearance: Appearance,
     pub(super) case: CaseState,
     pub(super) selected_locale: Option<Locale>,
@@ -121,10 +177,11 @@ pub(super) struct Document {
 }
 
 impl Document {
-    fn new(case: LanguageCase) -> Self {
+    fn new(case: LanguageCase, navigation: NavigationConfig) -> Self {
+        let section = Section::default();
         Self {
             delivery: Delivery::Standard,
-            section: Section::default(),
+            section,
             component_search: String::new(),
             panel_search: String::new(),
             category: None,
@@ -135,12 +192,68 @@ impl Document {
             selected_panel: None,
             panel_state: Box::default(),
             panel_open: false,
+            current_route: NavRoute::Catalog(section),
+            history: VecDeque::new(),
+            navigation,
             appearance: Appearance::System,
             case: CaseState::Language(LanguageState::new(case)),
             selected_locale: None,
             mount: None,
             #[cfg(not(target_family = "wasm"))]
             session_token: None,
+        }
+    }
+
+    pub(super) fn enter_route(&mut self, next: NavRoute) -> RouteGuard {
+        let previous_route = self.current_route;
+        if self.current_route == next {
+            return RouteGuard {
+                previous_route,
+                pushed: false,
+                evicted: None,
+            };
+        }
+        let max_depth = self.navigation.max_history_depth;
+        let mut evicted = None;
+        let pushed = if max_depth == 0 {
+            false
+        } else {
+            if self.history.len() >= max_depth {
+                evicted = self.history.pop_front();
+            }
+            self.history.push_back(self.current_route);
+            true
+        };
+        self.current_route = next;
+        RouteGuard {
+            previous_route,
+            pushed,
+            evicted,
+        }
+    }
+
+    pub(super) fn rollback_route(&mut self, guard: RouteGuard) {
+        if guard.pushed {
+            self.history.pop_back();
+            if let Some(oldest) = guard.evicted {
+                self.history.push_front(oldest);
+            }
+        }
+        self.current_route = guard.previous_route;
+    }
+
+    pub(super) fn peek_previous_route(&self) -> Option<NavRoute> {
+        self.history.back().copied()
+    }
+
+    pub(super) fn commit_pop_route(&mut self) {
+        let _ = self.history.pop_back();
+    }
+
+    pub(super) fn set_catalog_section(&mut self, section: Section) {
+        self.section = section;
+        if !self.panel_open && matches!(self.current_route, NavRoute::Catalog(_)) {
+            self.current_route = NavRoute::Catalog(section);
         }
     }
 
@@ -177,9 +290,14 @@ impl Document {
         }
     }
 
-    pub(super) fn enter_language(&mut self, case: LanguageCase) {
-        if !matches!(&self.case, CaseState::Language(current) if current.case.name == case.name) {
-            self.case = CaseState::Language(LanguageState::new(case));
+    pub(super) fn enter_language(&mut self, case: LanguageCase) -> Option<CaseState> {
+        if matches!(&self.case, CaseState::Language(current) if current.case.name == case.name) {
+            None
+        } else {
+            Some(std::mem::replace(
+                &mut self.case,
+                CaseState::Language(LanguageState::new(case)),
+            ))
         }
     }
 
@@ -238,7 +356,11 @@ impl Session {
 }
 
 pub fn install(ctx: &Ctx) {
-    ctx.store(Session(Mutex::new(Document::new(language::CASES[0]))));
+    let navigation = ctx.get_cloned::<NavigationConfig>().unwrap_or_default();
+    ctx.store(Session(Mutex::new(Document::new(
+        language::CASES[0],
+        navigation,
+    ))));
 }
 
 pub(super) fn input_error(message: &'static str) -> ErrorTrace<ActionError> {
@@ -266,7 +388,9 @@ pub(super) fn render_context(ctx: &Context, state: &Document) -> Context {
 /// Return true when the render context targets iOS or Android.
 pub(super) fn is_mobile_platform(ctx: &Ctx) -> bool {
     matches!(
-        ctx.get::<foundation_ui_wire::Platform>().as_deref().copied(),
+        ctx.get::<foundation_ui_wire::Platform>()
+            .as_deref()
+            .copied(),
         Some(foundation_ui_wire::Platform::Ios | foundation_ui_wire::Platform::Android)
     )
 }
@@ -299,17 +423,16 @@ pub(super) fn refresh_catalog_shell(
         "gallery-shell"
     };
     let locale = document.locale();
-    let shell = if let Some(dir) = direction {
-        dir.apply(
+    let shell = match direction {
+        Some(dir) => dir.apply(
             foundation_ui_runtime::html! {
                 <Stack id="component-catalog" class={class}/>
             },
             locale.tag(),
-        )
-    } else {
-        foundation_ui_runtime::html! {
+        ),
+        None => foundation_ui_runtime::html! {
             <Stack id="component-catalog" class={class} lang={locale.tag()} dir={locale.direction()}/>
-        }
+        },
     };
     let render = render_context(ctx, document);
     document
@@ -364,7 +487,11 @@ fn new_document(
     ctx: &Context,
     case: LanguageCase,
 ) -> Result<Arc<Session>, ErrorTrace<ActionError>> {
-    server_sessions(ctx)?.create(ctx.inner(), Document::new(case))
+    let navigation = ctx
+        .inner()
+        .get_cloned::<NavigationConfig>()
+        .unwrap_or_default();
+    server_sessions(ctx)?.create(ctx.inner(), Document::new(case, navigation))
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -408,7 +535,7 @@ pub(super) fn initial_view(
 ) -> Result<Html, ErrorTrace<ActionError>> {
     let document = new_document(ctx, case)?;
     let view = document.with(|state| {
-        state.section = section;
+        state.set_catalog_section(section);
         ctx.inner().store(state.render_language());
         render(state)
     })??;

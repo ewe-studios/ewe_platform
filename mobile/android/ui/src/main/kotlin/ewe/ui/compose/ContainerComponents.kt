@@ -51,6 +51,8 @@ private val LocalSheetWindow = compositionLocalOf { false }
 private val LocalOverlayAlignment = compositionLocalOf<BoxScope?> { null }
 private val LocalDismissedModals = compositionLocalOf<MutableMap<String, Boolean>?> { null }
 private val LocalHostScope = compositionLocalOf<CoroutineScope?> { null }
+internal val LocalInsideMaterialAlertDialog = compositionLocalOf { false }
+internal val LocalMaterialAlertHasIcon = compositionLocalOf { false }
 
 /**
  * Host floating notification overlays inside the caller's content bounds.
@@ -186,14 +188,18 @@ internal object ModalComponent {
             }
         }
         val isMaterial = LocalDesignStyle.current == EweDesignStyle.MATERIAL
-        val hasCustomStyle = "kit-dialog-custom-style" in classes ||
-            (appearance?.background != null && appearance.background.alpha > 0f && !appearance.background.isNeutral())
+        val isMaterialAlertDialog = isAlertDialog && isMaterial
+        val hasCustomStyle = !isMaterialAlertDialog && (
+            "kit-dialog-custom-style" in classes ||
+                (appearance?.background != null && appearance.background.alpha > 0f && !appearance.background.isNeutral())
+            )
         val customPadding = appearance?.paddingInsets?.takeIf { it.isNonZero }?.toPaddingValues()
-        val maxDialogWidth = if (hasCustomStyle) {
-            EweTheme.length(appearance?.width.orEmpty())?.coerceAtMost(400f)?.dp ?: 400.dp
-        } else {
-            420.dp
+        val maxDialogWidth = when {
+            isMaterialAlertDialog -> 360.dp
+            hasCustomStyle -> EweTheme.length(appearance?.width.orEmpty())?.coerceAtMost(400f)?.dp ?: 400.dp
+            else -> 420.dp
         }
+        val minDialogWidth = if (isMaterialAlertDialog) 280.dp else 0.dp
         Render(
             modifier = modifier,
             bottomSheet = sheetPlacement == SheetPlacement.BOTTOM,
@@ -214,16 +220,19 @@ internal object ModalComponent {
                 isMaterial -> RoundedCornerShape(28.dp)
                 else -> RoundedCornerShape(8.dp)
             },
-            tonalElevation = if (isMaterial && !hasCustomStyle) 6.dp else 0.dp,
-            shadowElevation = if (isMaterial || hasCustomStyle) 12.dp else 0.dp,
+            tonalElevation = if (isMaterialAlertDialog) 0.dp else if (isMaterial && !hasCustomStyle) 6.dp else 0.dp,
+            shadowElevation = if (isMaterialAlertDialog) 6.dp else if (isMaterial || hasCustomStyle) 12.dp else 0.dp,
             showBorder = if (hasCustomStyle) appearance?.border != null else !isMaterial,
             contentPadding = when {
+                isMaterialAlertDialog -> PaddingValues(24.dp)
                 flush -> PaddingValues(0.dp)
                 hasCustomStyle && customPadding != null -> customPadding
                 isMaterial -> PaddingValues(24.dp)
                 else -> PaddingValues(20.dp)
             },
+            minDialogWidth = minDialogWidth,
             maxDialogWidth = maxDialogWidth,
+            isMaterialAlertDialog = isMaterialAlertDialog,
             toastItems = toastItems,
             children = children,
         )
@@ -247,7 +256,9 @@ internal object ModalComponent {
         shadowElevation: androidx.compose.ui.unit.Dp = 12.dp,
         showBorder: Boolean = false,
         contentPadding: PaddingValues = PaddingValues(24.dp),
+        minDialogWidth: androidx.compose.ui.unit.Dp = 0.dp,
         maxDialogWidth: androidx.compose.ui.unit.Dp = 420.dp,
+        isMaterialAlertDialog: Boolean = false,
         toastItems: List<Pair<String?, String>> = emptyList(),
         children: @Composable () -> Unit,
     ) {
@@ -414,7 +425,7 @@ internal object ModalComponent {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp)
-                        .widthIn(max = maxDialogWidth),
+                        .widthIn(min = minDialogWidth, max = maxDialogWidth),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -436,12 +447,13 @@ internal object ModalComponent {
                             CompositionLocalProvider(
                                 LocalContentColor provides resolvedContentColor,
                                 LocalInsideVerticalScroll provides false,
+                                LocalInsideMaterialAlertDialog provides isMaterialAlertDialog,
                             ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(contentPadding),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(if (isMaterialAlertDialog) 0.dp else 12.dp),
                                 ) { children() }
                             }
                         }
@@ -453,6 +465,9 @@ internal object ModalComponent {
                         ) {
                             toastItems.forEach { (itemId, itemText) ->
                                 Surface(
+                                    modifier = Modifier
+                                        .testTag("ewe-notification-card")
+                                        .semantics { testTagsAsResourceId = true },
                                     shape = RoundedCornerShape(12.dp),
                                     color = MaterialTheme.colorScheme.inverseSurface,
                                     shadowElevation = 6.dp,

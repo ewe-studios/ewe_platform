@@ -475,6 +475,12 @@ impl Gallery {
                 "kit-menu-popup kit-menu-subpanel",
             )
         };
+        let anchored_classes = surface.anchored_popup_classes(level > 0);
+        let classes = if anchored_classes.is_empty() {
+            classes.to_owned()
+        } else {
+            format!("{classes} {anchored_classes}")
+        };
         let mut popup = Menu::popup(id, entries)
             .with_rich_items(true)
             .with_icons(MenuIcons::from_root("/explorer-media"))

@@ -33,26 +33,46 @@ impl AndroidOtpInput {
 
     fn scroll_to_top(&self) {
         for _ in 0..ANDROID_SCROLL_STEPS {
-            if let Ok(Some(node)) = self.driver.node("otp-input-size") {
+            if let Some(node) = self
+                .driver
+                .node("otp-input-size")
+                .unwrap_or_else(|error| panic!("Read Android otp-input-size: {error}"))
+            {
                 if Self::is_in_viewport(&node) {
                     return;
                 }
             }
-            let _ = self.driver.scroll_up();
-            let _ = self.driver.wait_for_settled();
+            self.driver
+                .scroll_up()
+                .unwrap_or_else(|error| panic!("Scroll Android OtpInput up: {error}"));
+            self.driver
+                .wait_for_settled()
+                .unwrap_or_else(|error| panic!("Wait for Android OtpInput settle: {error}"));
         }
     }
 
     fn find_in_viewport(&self, id: &str) -> Option<AndroidUiNode> {
-        if let Ok(Some(node)) = self.driver.node(id) {
+        if let Some(node) = self
+            .driver
+            .node(id)
+            .unwrap_or_else(|error| panic!("Read Android {id}: {error}"))
+        {
             if Self::is_in_viewport(&node) {
                 return Some(node);
             }
             if node.is_visible() && node.bounds.top < 0 {
                 for _ in 0..ANDROID_SCROLL_STEPS {
-                    let _ = self.driver.scroll_up();
-                    let _ = self.driver.wait_for_settled();
-                    if let Ok(Some(updated)) = self.driver.node(id) {
+                    self.driver
+                        .scroll_up()
+                        .unwrap_or_else(|error| panic!("Scroll Android up for {id}: {error}"));
+                    self.driver
+                        .wait_for_settled()
+                        .unwrap_or_else(|error| panic!("Wait for Android {id} settle: {error}"));
+                    if let Some(updated) = self
+                        .driver
+                        .node(id)
+                        .unwrap_or_else(|error| panic!("Read Android {id}: {error}"))
+                    {
                         if Self::is_in_viewport(&updated) {
                             return Some(updated);
                         }
@@ -60,7 +80,10 @@ impl AndroidOtpInput {
                 }
             }
         }
-        let mut node = self.driver.scroll_to(id).ok()?;
+        let mut node = self
+            .driver
+            .scroll_to(id)
+            .unwrap_or_else(|error| panic!("Scroll Android {id} into view: {error}"));
         for _ in 0..4 {
             if Self::is_in_viewport(&node) {
                 return Some(node);
@@ -70,9 +93,18 @@ impl AndroidOtpInput {
             } else {
                 (node.bounds.top - 340).clamp(160, 800)
             };
-            let _ = self.driver.ui().swipe(540, 1400, 540, 1400 - dy, 650);
-            let _ = self.driver.wait_for_settled();
-            if let Ok(Some(updated)) = self.driver.node(id) {
+            self.driver
+                .ui()
+                .swipe(540, 1400, 540, 1400 - dy, 650)
+                .unwrap_or_else(|error| panic!("Adjust Android viewport for {id}: {error}"));
+            self.driver
+                .wait_for_settled()
+                .unwrap_or_else(|error| panic!("Wait for Android {id} settle: {error}"));
+            if let Some(updated) = self
+                .driver
+                .node(id)
+                .unwrap_or_else(|error| panic!("Read Android {id}: {error}"))
+            {
                 if updated.is_visible() {
                     node = updated;
                 }
@@ -94,7 +126,9 @@ impl AndroidOtpInput {
             .ui()
             .tap_point(cx, cy)
             .unwrap_or_else(|error| panic!("Tap Android {id}: {error}"));
-        let _ = self.driver.wait_for_settled();
+        self.driver
+            .wait_for_settled()
+            .unwrap_or_else(|error| panic!("Wait for Android settle after {id}: {error}"));
     }
 }
 
@@ -102,20 +136,37 @@ impl LiveOtpInputPanel for AndroidOtpInput {
     fn act(&mut self, input: Input) -> impl Future<Output = ()> {
         match input {
             Input::Tap(id) | Input::TryTapDisabled(id) => self.tap_id(id),
-            Input::TypeDigits(_input_id, digits) => {
-                for ch in digits.chars() {
+            Input::TypeDigits(input_id, digits) => {
+                for (index, ch) in digits.chars().enumerate() {
                     let keycode = format!("KEYCODE_{ch}");
+                    let digit_id = format!("{input_id}-cell-{}-digit", index + 1);
+                    let mask_id = format!("{input_id}-cell-{}-mask", index + 1);
                     self.driver
                         .press_key(&keycode)
                         .unwrap_or_else(|error| panic!("Press {keycode} on Android: {error}"));
-                    let _ = self.driver.wait_for_settled();
+                    self.driver
+                        .wait_for(
+                            &format!("Android OTP cell {} populated", index + 1),
+                            |hierarchy| {
+                                (hierarchy.by_id(&digit_id).is_some()
+                                    || hierarchy.by_id(&mask_id).is_some())
+                                .then_some(())
+                            },
+                        )
+                        .unwrap_or_else(|error| {
+                            panic!(
+                                "Expected Android {digit_id} or {mask_id} after {keycode}: {error}"
+                            )
+                        });
                 }
             }
             Input::Backspace(_input_id) => {
                 self.driver
                     .press_key("KEYCODE_DEL")
                     .unwrap_or_else(|error| panic!("Press KEYCODE_DEL on Android: {error}"));
-                let _ = self.driver.wait_for_settled();
+                self.driver
+                    .wait_for_settled()
+                    .unwrap_or_else(|error| panic!("Wait for Android backspace settle: {error}"));
             }
             Input::ToggleTheme => {
                 self.scroll_to_top();
@@ -128,7 +179,9 @@ impl LiveOtpInputPanel for AndroidOtpInput {
                     .ui()
                     .tap_point(cx, cy)
                     .expect("Tap Android mobile-theme-toggle");
-                let _ = self.driver.wait_for_settled();
+                self.driver.wait_for_settled().unwrap_or_else(|error| {
+                    panic!("Wait for Android theme toggle settle: {error}")
+                });
             }
         }
         ready(())

@@ -22,7 +22,8 @@ pub(super) async fn run(ctx: TaskContext, _: Build) -> TaskResult {
     let tools_version = required("ANDROID_BUILD_TOOLS")?;
     let gradle = required("ANDROID_GRADLE_PLUGIN")?;
     let kotlin = required("ANDROID_KOTLIN_VERSION")?;
-    let tools = PathBuf::from(required("ANDROID_HOME")?)
+    let tools = super::android::configured_sdk_root(&host)
+        .ok_or_else(|| TaskError::operation("Missing ANDROID_HOME. Run this task with mise."))?
         .join("build-tools")
         .join(&tools_version);
     let aapt = tools.join(if cfg!(windows) { "aapt.exe" } else { "aapt" });

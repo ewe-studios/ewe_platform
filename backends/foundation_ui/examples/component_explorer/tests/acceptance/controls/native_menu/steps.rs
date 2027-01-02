@@ -156,9 +156,7 @@ impl<D: NativeMenuDriver> Steps<D> {
     }
 
     pub(super) fn when_reject_disabled_from_keyboard_then_pointer(&mut self) {
-        let accepted = self
-            .driver
-            .request_keyboard_activation("nm-item-disabled-item");
+        let accepted = self.driver.request_keyboard_activation("nm-item-disabled-item");
         self.keyboard_accepted = Some(accepted);
         self.intermediate = self.driver.read();
         self.links.extend(self.driver.take_link_requests());
@@ -188,19 +186,12 @@ impl<D: NativeMenuDriver> Steps<D> {
         assert!(self.now.builder_trigger_bounds.right > self.now.builder_trigger_bounds.left);
         assert!(self.now.items_trigger_bounds.width >= 500.0);
         assert!(self.now.items_trigger_bounds.height >= 90.0);
-        assert!(self
-            .now
-            .visible_texts
-            .iter()
-            .any(|text| text == "Builder API"));
+        assert!(self.now.visible_texts.iter().any(|text| text == "Builder API"));
         assert!(self.now.popups.is_empty(), "All menus must start closed");
     }
 
     pub(super) fn then_menu_stays_closed_and_panel_visible(&self) {
-        assert!(
-            self.now.popups.is_empty(),
-            "Primary click must not open context menu"
-        );
+        assert!(self.now.popups.is_empty(), "Primary click must not open context menu");
         assert_eq!(self.now.title, "NativeMenu");
     }
 
@@ -240,10 +231,7 @@ impl<D: NativeMenuDriver> Steps<D> {
     }
 
     pub(super) fn then_word_wrap_cleared_without_report(&self) {
-        assert!(
-            self.intermediate.popups.is_empty(),
-            "Menu must close after choosing Word Wrap"
-        );
+        assert!(self.intermediate.popups.is_empty(), "Menu must close after choosing Word Wrap");
         assert!(self.links.is_empty(), "Word Wrap must open no link");
         assert_eq!(self.now.popups.len(), 1);
         assert!(!Self::row(&self.now.popups[0], "Word Wrap").checked);
@@ -268,11 +256,7 @@ impl<D: NativeMenuDriver> Steps<D> {
             assert_eq!(row.icon, "");
             assert!(!row.checked);
         }
-        assert_eq!(
-            self.intermediate.popups.len(),
-            1,
-            "Share submenu starts closed"
-        );
+        assert_eq!(self.intermediate.popups.len(), 1, "Share submenu starts closed");
 
         assert_eq!(self.before.popups.len(), 2);
         assert_eq!(Self::labels(&self.before.popups[1]), ["Email", "Message"]);
@@ -283,7 +267,9 @@ impl<D: NativeMenuDriver> Steps<D> {
 
     pub(super) fn then_dropdown_opens_dismisses_and_preserves_word_wrap(&self) {
         let opened = &self.intermediate.popups[0];
-        assert!((opened.bounds.left - self.intermediate.dropdown_trigger_bounds.left).abs() <= 2.0);
+        assert!(
+            (opened.bounds.left - self.intermediate.dropdown_trigger_bounds.left).abs() <= 2.0
+        );
         assert!(opened.bounds.top > self.intermediate.dropdown_trigger_bounds.bottom);
         assert!(Self::row(opened, "Word Wrap").checked);
 

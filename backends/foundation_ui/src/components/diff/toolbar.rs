@@ -9,7 +9,7 @@ use alloc::{
 use foundation_ui_traits::{Html, HtmlText};
 
 use super::{
-    dom::{filler, stack, text_node, DiffActionConfig},
+    dom::{filler, sized_icon, stack, text_node, DiffActionConfig},
     options::{DiffChangeIndicator, DiffHunkSeparator, DiffInlineMode, DiffSubmenu, DiffViewState},
 };
 use crate::{
@@ -17,7 +17,6 @@ use crate::{
         menus::{Menu, MenuCheckSide, MenuCommand, MenuEntry, MenuIcons, MenuPopupPlacement},
         navigation::{Separator, SeparatorAxis},
         overlays::Popover,
-        visuals::{DrawingCommand, DrawingMark, Icon},
         Button, Switch, TextInput, TextInputSize,
     },
     shared::ui_base::SwitchState,
@@ -132,8 +131,20 @@ impl DiffToolbar {
             .render(true);
 
         let has_changes = state.doc.next(None, true).is_some();
-        let prev_icon = arrow_icon(&self.actions.id("previous-icon"), true);
-        let next_icon = arrow_icon(&self.actions.id("next-icon"), false);
+        let prev_icon = sized_icon(
+            self.actions.id("previous-icon"),
+            "",
+            "icon-tint kit-menu-ink",
+            self.actions.icon_path("arrow-up.svg"),
+            "14",
+        );
+        let next_icon = sized_icon(
+            self.actions.id("next-icon"),
+            "",
+            "icon-tint kit-menu-ink",
+            self.actions.icon_path("arrow-down.svg"),
+            "14",
+        );
         let previous = self
             .actions
             .button("previous", self.labels.previous_change.clone())
@@ -481,38 +492,4 @@ impl DiffToolbar {
             ],
         )
     }
-}
-
-fn arrow_icon(id: &str, up: bool) -> Html {
-    let commands = if up {
-        vec![
-            DrawingCommand::Move([0.5, 0.79]),
-            DrawingCommand::Line([0.5, 0.21]),
-            DrawingCommand::Move([0.21, 0.5]),
-            DrawingCommand::Line([0.5, 0.21]),
-            DrawingCommand::Line([0.79, 0.5]),
-        ]
-    } else {
-        vec![
-            DrawingCommand::Move([0.5, 0.21]),
-            DrawingCommand::Line([0.5, 0.79]),
-            DrawingCommand::Move([0.79, 0.5]),
-            DrawingCommand::Line([0.5, 0.79]),
-            DrawingCommand::Line([0.21, 0.5]),
-        ]
-    };
-    let mut icon = Icon::new(id.to_owned(), "")
-        .with_utility_classes("icon-tint kit-menu-ink")
-        .render_inline(vec![DrawingMark {
-            name: id.into(),
-            color: 0x1717_17FF,
-            stroke_width: 0.083,
-            commands,
-        }])
-        .expect("Arrow drawing uses valid unit coordinates");
-    icon.attributes.extend([
-        ("width".into(), "14".into()),
-        ("height".into(), "14".into()),
-    ]);
-    icon
 }

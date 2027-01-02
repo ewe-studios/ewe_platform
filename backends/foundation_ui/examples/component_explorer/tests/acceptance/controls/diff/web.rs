@@ -226,7 +226,7 @@ impl DiffPanel for WebDiff<'_> {
             Input::SelectRange(start_id, end_id) => {
                 self.click_and_wait(start_id) && self.click_and_wait(end_id)
             }
-            Input::ToggleTheme => self.click_and_wait("theme-toggle"),
+            Input::ToggleTheme => self.click_and_wait("catalog-theme"),
         };
         ready(ok)
     }
@@ -490,4 +490,520 @@ fn direct_diff_route_renders_controls() {
         assert_rendered_control(page, "#diff-frame");
         assert_rendered_control(page, "#diff-search");
     });
+}
+
+fn is_dark_theme(page: &Page<'_>) -> bool {
+    page.eval(
+        "(() => { \
+            const bg = getComputedStyle(document.body).backgroundColor; \
+            const m = bg.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)/); \
+            if (!m) return false; \
+            return Number(m[1]) < 64 && Number(m[2]) < 64 && Number(m[3]) < 64; \
+        })()",
+    )
+    .ok()
+    .and_then(|v| v.as_bool())
+    .unwrap_or(false)
+}
+
+fn ensure_theme(page: &Page<'_>, want_dark: bool) {
+    if is_dark_theme(page) != want_dark {
+        click(page, "catalog-theme");
+        block_on_future_scoped(page.wait_for_observation(
+            if want_dark {
+                "dark theme active"
+            } else {
+                "light theme active"
+            },
+            TIMEOUT,
+            POLL,
+            || Ok((is_dark_theme(page) == want_dark).then_some(())),
+        ))
+        .expect("Toggle theme via #catalog-theme");
+        page.wait_for_reactive(SETTLE_MS, REACTIVE_TIMEOUT_MS)
+            .expect("Settle after theme toggle");
+    }
+}
+
+fn inspect_plus_button(
+    page: &Page<'_>,
+    row_id: &str,
+    btn_id: &str,
+    icon_id: &str,
+) -> serde_json::Value {
+    let script = format!(
+        r"(() => {{
+            const row = document.getElementById('{row_id}');
+            const btn = document.getElementById('{btn_id}');
+            const icon = document.getElementById('{icon_id}');
+            const prevIcon = document.getElementById('diff-previous-icon');
+            const nextIcon = document.getElementById('diff-next-icon');
+            if (!row || !btn || !icon) return null;
+            const wrap = btn.parentElement;
+            const anchor = wrap?.parentElement;
+            const sign = row.querySelector('.diff-sign');
+            const codeLine = row.querySelector('.diff-line');
+            const bs = getComputedStyle(btn);
+            const ws = getComputedStyle(wrap);
+            const asStyle = getComputedStyle(anchor);
+            const is = getComputedStyle(icon);
+            const br = btn.getBoundingClientRect();
+            const ir = icon.getBoundingClientRect();
+            const sr = sign ? sign.getBoundingClientRect() : null;
+            const cr = codeLine ? codeLine.getBoundingClientRect() : null;
+            return {{
+                anchorOpacity: asStyle.opacity,
+                anchorPointerEvents: asStyle.pointerEvents,
+                hasIconMask: icon.hasAttribute('data-ewe-icon-mask'),
+                btnRect: [br.left, br.top, br.width, br.height],
+                iconRect: [ir.left, ir.top, ir.width, ir.height],
+                signRect: sr ? [sr.left, sr.top, sr.width, sr.height] : null,
+                codeRect: cr ? [cr.left, cr.top, cr.width, cr.height] : null,
+                wrapJustify: ws.justifyContent,
+                wrapAlign: ws.alignItems,
+                btnBg: bs.backgroundColor,
+                btnBorderWidth: bs.borderTopWidth,
+                btnRadius: bs.borderRadius,
+                iconColor: is.color,
+                prevIconColor: prevIcon ? getComputedStyle(prevIcon).color : null,
+                prevIconMask: prevIcon ? prevIcon.hasAttribute('data-ewe-icon-mask') : false,
+                nextIconColor: nextIcon ? getComputedStyle(nextIcon).color : null,
+                nextIconMask: nextIcon ? nextIcon.hasAttribute('data-ewe-icon-mask') : false,
+            }};
+        }})()"
+    );
+    page.eval(&script).expect("Inspect plus button DOM metrics")
+}
+
+fn hover_row_with_cdp(page: &Page<'_>, row_id: &str) {
+    let row = page.locator(&format!("#{row_id}"));
+    row.scroll_into_view().expect("Scroll diff row into view");
+    row.hover().expect("Hover diff row via CDP");
+    page.wait_for_reactive(200, REACTIVE_TIMEOUT_MS)
+        .expect("Settle after CDP hover");
+}
+
+fn assert_plus_button_metrics(
+    label: &str,
+    info: &serde_json::Value,
+    expected_bg: &str,
+    expected_icon_color: &str,
+    expected_nav_color: &str,
+) {
+    let btn_rect = info["btnRect"].as_array().expect("btnRect array");
+    let icon_rect = info["iconRect"].as_array().expect("iconRect array");
+    let btn_w = btn_rect[2].as_f64().unwrap();
+    let btn_h = btn_rect[3].as_f64().unwrap();
+    let icon_w = icon_rect[2].as_f64().unwrap();
+    let icon_h = icon_rect[3].as_f64().unwrap();
+    assert!(
+        (btn_w - 21.0).abs() <= 1.0 && (btn_h - 21.0).abs() <= 1.0,
+        "{label}: expected 21x21 plus button, got {btn_w}x{btn_h}"
+    );
+    assert!(
+        (icon_w - 12.0).abs() <= 1.0 && (icon_h - 12.0).abs() <= 1.0,
+        "{label}: expected 12x12 plus icon, got {icon_w}x{icon_h}"
+    );
+
+    let btn_center_x = btn_rect[0].as_f64().unwrap() + btn_w / 2.0;
+    let btn_center_y = btn_rect[1].as_f64().unwrap() + btn_h / 2.0;
+    let icon_center_x = icon_rect[0].as_f64().unwrap() + icon_w / 2.0;
+    let icon_center_y = icon_rect[1].as_f64().unwrap() + icon_h / 2.0;
+    assert!(
+        (btn_center_x - icon_center_x).abs() <= 1.0 && (btn_center_y - icon_center_y).abs() <= 1.0,
+        "{label}: plus icon must be centered (btn=({btn_center_x:.1},{btn_center_y:.1}), icon=({icon_center_x:.1},{icon_center_y:.1}))"
+    );
+    assert_eq!(info["wrapJustify"].as_str(), Some("center"), "{label}");
+    assert_eq!(info["wrapAlign"].as_str(), Some("center"), "{label}");
+    assert_eq!(info["btnBg"].as_str(), Some(expected_bg), "{label}");
+    assert_eq!(info["btnBorderWidth"].as_str(), Some("0px"), "{label}");
+    assert_eq!(info["btnRadius"].as_str(), Some("6px"), "{label}");
+    assert_eq!(
+        info["iconColor"].as_str(),
+        Some(expected_icon_color),
+        "{label}"
+    );
+    assert_eq!(info["hasIconMask"].as_bool(), Some(true), "{label}");
+    assert_eq!(
+        info["prevIconColor"].as_str(),
+        Some(expected_nav_color),
+        "{label}: previous nav arrow color"
+    );
+    assert_eq!(
+        info["nextIconColor"].as_str(),
+        Some(expected_nav_color),
+        "{label}: next nav arrow color"
+    );
+    assert_eq!(
+        info["prevIconMask"].as_bool(),
+        Some(true),
+        "{label}: previous nav arrow must use icon-tint mask"
+    );
+    assert_eq!(
+        info["nextIconMask"].as_bool(),
+        Some(true),
+        "{label}: next nav arrow must use icon-tint mask"
+    );
+
+    let btn_left = btn_rect[0].as_f64().unwrap();
+    let btn_right = btn_left + btn_w;
+    if let Some(sign_rect) = info["signRect"].as_array() {
+        let sign_left = sign_rect[0].as_f64().unwrap();
+        let sign_right = sign_left + sign_rect[2].as_f64().unwrap();
+        assert!(
+            btn_right <= sign_left || btn_left >= sign_right,
+            "{label}: plus button [{btn_left:.1}, {btn_right:.1}] overlaps diff sign [{sign_left:.1}, {sign_right:.1}]"
+        );
+    }
+    let code_rect = info["codeRect"].as_array().expect("codeRect array");
+    let code_left = code_rect[0].as_f64().unwrap();
+    assert!(
+        btn_right <= code_left,
+        "{label}: plus button right ({btn_right:.1}) overlaps diff code left ({code_left:.1})"
+    );
+}
+
+fn verify_plus_button_in_mode(
+    page: &Page<'_>,
+    label: &str,
+    want_dark: bool,
+    row_id: &str,
+    btn_id: &str,
+    icon_id: &str,
+) {
+    ensure_theme(page, want_dark);
+    page.mouse_move(2.0, 2.0)
+        .expect("Move mouse away before hover check");
+    page.wait_for_reactive(200, REACTIVE_TIMEOUT_MS)
+        .expect("Settle before hover");
+    let before = inspect_plus_button(page, row_id, btn_id, icon_id);
+    assert_eq!(
+        before["anchorOpacity"].as_str(),
+        Some("0"),
+        "{label}: plus button must stay hidden before hover"
+    );
+    assert_eq!(
+        before["anchorPointerEvents"].as_str(),
+        Some("none"),
+        "{label}: hidden plus button must ignore pointer events"
+    );
+
+    hover_row_with_cdp(page, row_id);
+    assert_rendered_control(page, &format!("#{btn_id}"));
+    let after = inspect_plus_button(page, row_id, btn_id, icon_id);
+    let (expected_bg, expected_icon, expected_nav) = if want_dark {
+        (
+            "rgb(250, 250, 250)",
+            "rgb(23, 23, 23)",
+            "rgb(250, 250, 250)",
+        )
+    } else {
+        ("rgb(23, 23, 23)", "rgb(250, 250, 250)", "rgb(23, 23, 23)")
+    };
+    assert_plus_button_metrics(label, &after, expected_bg, expected_icon, expected_nav);
+}
+
+#[test]
+fn diff_web_plus_button_styling_and_centering() {
+    let ctx = foundation_core::env::host();
+    let app = component_explorer::server::app(ctx.clone()).unwrap();
+    run_browser(app, ctx, |_, page, address| {
+        page.set_viewport(VIEWPORT_WIDTH, VIEWPORT_HEIGHT).unwrap();
+        open_component_route(page, address, "diff", "Diff");
+
+        verify_plus_button_in_mode(
+            page,
+            "unified-light",
+            false,
+            "diff-row-0-0-3-new",
+            "diff-add-comment-0-new-12",
+            "diff-add-comment-0-new-12-icon",
+        );
+        verify_plus_button_in_mode(
+            page,
+            "unified-dark",
+            true,
+            "diff-row-0-0-3-new",
+            "diff-add-comment-0-new-12",
+            "diff-add-comment-0-new-12-icon",
+        );
+
+        ensure_theme(page, false);
+        click(page, "diff-mode-split");
+        block_on_future_scoped(page.wait_for_observation(
+            "split diff rendered",
+            TIMEOUT,
+            POLL,
+            || {
+                page.eval("document.getElementById('diff-split-0-0-3') !== null")
+                    .map(|v| (v.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .expect("Wait for split diff");
+
+        let split_gap_ok = page
+            .eval(
+                "(() => { \
+                    const leftCode = document.getElementById('diff-code-0-old-13'); \
+                    const rightPane = document.getElementById('diff-split-right-0-0-4'); \
+                    if (!leftCode || !rightPane) return false; \
+                    const leftRightEdge = leftCode.getBoundingClientRect().right; \
+                    const rightLeftEdge = rightPane.getBoundingClientRect().left; \
+                    return leftRightEdge + 8 <= rightLeftEdge; \
+                })()",
+            )
+            .ok()
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        assert!(
+            split_gap_ok,
+            "Split view left-pane code must stay separated from right-pane line numbers"
+        );
+
+        verify_plus_button_in_mode(
+            page,
+            "split-unindented-light",
+            false,
+            "diff-split-right-0-0-0",
+            "diff-add-comment-0-new-9",
+            "diff-add-comment-0-new-9-icon",
+        );
+        verify_plus_button_in_mode(
+            page,
+            "split-unindented-dark",
+            true,
+            "diff-split-right-0-0-0",
+            "diff-add-comment-0-new-9",
+            "diff-add-comment-0-new-9-icon",
+        );
+        verify_plus_button_in_mode(
+            page,
+            "split-light",
+            false,
+            "diff-split-right-0-0-3",
+            "diff-add-comment-0-new-12",
+            "diff-add-comment-0-new-12-icon",
+        );
+        verify_plus_button_in_mode(
+            page,
+            "split-dark",
+            true,
+            "diff-split-right-0-0-3",
+            "diff-add-comment-0-new-12",
+            "diff-add-comment-0-new-12-icon",
+        );
+
+        verify_inline_comment_composer_unified(page);
+        verify_inline_comment_composer_split(page);
+    });
+}
+
+fn open_composer_on_row(page: &Page<'_>, row_id: &str, btn_id: &str) {
+    hover_row_with_cdp(page, row_id);
+    block_on_future_scoped(page.wait_for_observation(
+        &format!("hovered plus button #{btn_id} opaque"),
+        TIMEOUT,
+        POLL,
+        || {
+            page.eval(&format!(
+                "getComputedStyle(document.getElementById('{btn_id}')?.parentElement?.parentElement).opacity === '1'"
+            ))
+            .map(|v| (v.as_bool() == Some(true)).then_some(()))
+        },
+    ))
+    .expect("Hovered plus button must become opaque");
+    let center = page
+        .eval(&format!(
+            "(() => {{ \
+                const r = document.getElementById('{btn_id}')?.getBoundingClientRect(); \
+                return r ? [r.left + r.width / 2, r.top + r.height / 2] : null; \
+            }})()"
+        ))
+        .expect("Measure plus button center");
+    let coords = center.as_array().expect("plus button center array");
+    let x_pos = coords[0].as_f64().expect("btn center x");
+    let y_pos = coords[1].as_f64().expect("btn center y");
+    page.mouse_move(x_pos, y_pos)
+        .expect("Move mouse to plus button via CDP");
+    page.mouse_down(x_pos, y_pos)
+        .expect("Press plus button via CDP");
+    page.mouse_up(x_pos, y_pos)
+        .expect("Release plus button via CDP");
+    block_on_future_scoped(page.wait_for_observation(
+        "comment composer opened",
+        TIMEOUT,
+        POLL,
+        || {
+            page.eval("document.getElementById('diff-comment-input') !== null")
+                .map(|v| (v.as_bool() == Some(true)).then_some(()))
+        },
+    ))
+    .expect("Clicking plus button must open the inline comment composer");
+    assert_rendered_control(page, "#diff-comment-composer");
+    assert_rendered_control(page, "#diff-comment-input");
+    assert_rendered_control(page, "#diff-comment-cancel");
+    assert_rendered_control(page, "#diff-comment-submit");
+}
+
+fn page_frame_seq(page: &Page<'_>) -> u64 {
+    page.eval("window.__primalFrames?.seq ?? 0")
+        .ok()
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0)
+}
+
+fn wait_for_frame_gt(page: &Page<'_>, before: u64) {
+    let _ = block_on_future_scoped(page.wait_for_observation(
+        &format!("frame seq > {before}"),
+        TIMEOUT,
+        POLL,
+        || Ok((page_frame_seq(page) > before).then_some(())),
+    ));
+    page.wait_for_reactive(SETTLE_MS, REACTIVE_TIMEOUT_MS)
+        .expect("Settle after frame update");
+}
+
+fn fill_textarea_and_settle(page: &Page<'_>, value: &str) {
+    let before = page_frame_seq(page);
+    let input = page.locator("#diff-comment-input");
+    input.click().expect("Focus comment textarea via CDP");
+    input.fill(value).expect("Type comment draft via CDP");
+    wait_for_frame_gt(page, before);
+}
+
+fn verify_inline_comment_composer_unified(page: &Page<'_>) {
+    ensure_theme(page, false);
+    let before_unified = page_frame_seq(page);
+    click(page, "diff-mode-unified");
+    wait_for_frame_gt(page, before_unified);
+    block_on_future_scoped(page.wait_for_observation(
+        "unified diff restored",
+        TIMEOUT,
+        POLL,
+        || {
+            page.eval("document.getElementById('diff-row-0-0-3-new') !== null")
+                .map(|v| (v.as_bool() == Some(true)).then_some(()))
+        },
+    ))
+    .expect("Wait for unified diff");
+
+    open_composer_on_row(page, "diff-row-0-0-3-new", "diff-add-comment-0-new-12");
+    read(page, "diff-comment-composer-title", "Comment on line 12");
+
+    // Empty and whitespace-only submit must not add a comment or close the composer.
+    let before_empty = page_frame_seq(page);
+    click(page, "diff-comment-submit");
+    wait_for_frame_gt(page, before_empty);
+    fill_textarea_and_settle(page, "   ");
+    let before_ws = page_frame_seq(page);
+    click(page, "diff-comment-submit");
+    wait_for_frame_gt(page, before_ws);
+    assert_rendered_control(page, "#diff-comment-composer");
+    assert_eq!(
+        page.eval("document.getElementById('diff-review-1') === null")
+            .ok()
+            .and_then(|v| v.as_bool()),
+        Some(true),
+        "Whitespace-only submit must not add a review comment"
+    );
+
+    // Switching lines while composer is open moves the composer to the new line.
+    open_composer_on_row(page, "diff-row-0-0-4-new", "diff-add-comment-0-new-13");
+    read(page, "diff-comment-composer-title", "Comment on line 13");
+
+    // Cancel closes the composer without adding a comment.
+    let before_cancel = page_frame_seq(page);
+    click(page, "diff-comment-cancel");
+    wait_for_frame_gt(page, before_cancel);
+    block_on_future_scoped(page.wait_for_observation(
+        "unified composer canceled",
+        TIMEOUT,
+        POLL,
+        || {
+            page.eval("document.getElementById('diff-comment-composer') === null")
+                .map(|v| (v.as_bool() == Some(true)).then_some(()))
+        },
+    ))
+    .expect("Clicking Cancel must close the inline comment composer");
+    assert_eq!(
+        page.eval("document.getElementById('diff-review-1') === null")
+            .ok()
+            .and_then(|v| v.as_bool()),
+        Some(true),
+        "Canceling composer must not append a review comment"
+    );
+
+    // Reopen, type a real comment via CDP, and submit.
+    open_composer_on_row(page, "diff-row-0-0-3-new", "diff-add-comment-0-new-12");
+    fill_textarea_and_settle(page, "Retry cap looks good.");
+    let before_submit = page_frame_seq(page);
+    click(page, "diff-comment-submit");
+    wait_for_frame_gt(page, before_submit);
+    block_on_future_scoped(page.wait_for_observation(
+        "unified submitted comment rendered",
+        TIMEOUT,
+        POLL,
+        || {
+            page.eval(
+                "document.getElementById('diff-comment-composer') === null \
+                 && document.getElementById('diff-review-1-body') !== null",
+            )
+            .map(|v| (v.as_bool() == Some(true)).then_some(()))
+        },
+    ))
+    .expect("Submitting unified comment must close composer and render #diff-review-1-body");
+    assert_rendered_control(page, "#diff-review-1");
+    assert_rendered_control(page, "#diff-review-1-body");
+    read(page, "diff-review-1-body", "Retry cap looks good.");
+}
+
+fn verify_inline_comment_composer_split(page: &Page<'_>) {
+    ensure_theme(page, false);
+    let before_split = page_frame_seq(page);
+    click(page, "diff-mode-split");
+    wait_for_frame_gt(page, before_split);
+    block_on_future_scoped(
+        page.wait_for_observation("split diff restored", TIMEOUT, POLL, || {
+            page.eval("document.getElementById('diff-split-right-0-0-3') !== null")
+                .map(|v| (v.as_bool() == Some(true)).then_some(()))
+        }),
+    )
+    .expect("Wait for split diff");
+
+    open_composer_on_row(page, "diff-split-right-0-0-3", "diff-add-comment-0-new-12");
+    let before_cancel = page_frame_seq(page);
+    click(page, "diff-comment-cancel");
+    wait_for_frame_gt(page, before_cancel);
+    block_on_future_scoped(page.wait_for_observation(
+        "split composer canceled",
+        TIMEOUT,
+        POLL,
+        || {
+            page.eval("document.getElementById('diff-comment-composer') === null")
+                .map(|v| (v.as_bool() == Some(true)).then_some(()))
+        },
+    ))
+    .expect("Canceling split composer must close it");
+
+    open_composer_on_row(page, "diff-split-right-0-0-3", "diff-add-comment-0-new-12");
+    fill_textarea_and_settle(page, "Split review note.");
+    let before_submit = page_frame_seq(page);
+    click(page, "diff-comment-submit");
+    wait_for_frame_gt(page, before_submit);
+    block_on_future_scoped(page.wait_for_observation(
+        "split submitted comment rendered",
+        TIMEOUT,
+        POLL,
+        || {
+            page.eval(
+                "document.getElementById('diff-comment-composer') === null \
+                 && document.getElementById('diff-review-2-body') !== null",
+            )
+            .map(|v| (v.as_bool() == Some(true)).then_some(()))
+        },
+    ))
+    .expect("Submitting split comment must close composer and render #diff-review-2-body");
+    assert_rendered_control(page, "#diff-review-2");
+    assert_rendered_control(page, "#diff-review-2-body");
+    read(page, "diff-review-2-body", "Split review note.");
 }

@@ -113,7 +113,9 @@ impl<'a, P: LiveRegionPanel> LiveRegionSpec<'a, P> {
 
     pub(super) async fn read_initial_error_region(&mut self) {
         self.steps.open().await;
-        self.steps.expect_text("live-region-error-status", "").await;
+        self.steps
+            .expect_text("live-region-error-status", "")
+            .await;
     }
 
     pub(super) async fn activate_fail_save_with_keyboard(&mut self) {
@@ -141,7 +143,9 @@ impl<'a, P: LiveRegionPanel> LiveRegionSpec<'a, P> {
         self.steps
             .expect_text("live-region-save-status", "Saved 2 times")
             .await;
-        self.steps.expect_text("live-region-error-status", "").await;
+        self.steps
+            .expect_text("live-region-error-status", "")
+            .await;
     }
 
     pub(super) async fn recover_from_failure_before_first_save(&mut self) {
@@ -157,6 +161,8 @@ impl<'a, P: LiveRegionPanel> LiveRegionSpec<'a, P> {
         self.steps
             .expect_text("live-region-save-status", "Saved 1 time")
             .await;
-        self.steps.expect_text("live-region-error-status", "").await;
+        self.steps
+            .expect_text("live-region-error-status", "")
+            .await;
     }
 }
