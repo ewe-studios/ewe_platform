@@ -138,24 +138,117 @@ fn tooltip_placements_reveal_hide_delays_disabled_trigger_and_shortcuts_render()
 
 #[cfg(feature = "web")]
 mod web_tooltip_tests {
+    use std::{cell::RefCell, rc::Rc};
+
     use foundation_ui::web::{tooltip, PopoverSlots};
     use foundation_ui_traits::Html;
+    use foundation_ui_wire::{OperationT, UiOperationT, WebOperationT as Web};
     use foundation_wasm_ui::{html, App, Slot};
 
-    use super::{attr, find_by_id, has_class, text_by_id};
+    use super::has_class;
 
-    fn find_by_attr<'a>(node: &'a Html, key: &str, value: &str) -> Option<&'a Html> {
-        if attr(node, key) == Some(value) {
-            return Some(node);
+    fn wire_name<'a>(
+        id: u16,
+        custom: Option<&'a str>,
+        names: &'static [&'static str],
+    ) -> Option<&'a str> {
+        if id == 0 {
+            custom
+        } else {
+            names.get(usize::from(id) - 1).copied()
         }
-        node.children
-            .iter()
-            .find_map(|child| find_by_attr(child, key, value))
+    }
+
+    fn all_ops(sent: &Rc<RefCell<Vec<Vec<OperationT>>>>) -> Vec<OperationT> {
+        sent.borrow().iter().flatten().cloned().collect()
+    }
+
+    fn node_with_attr(ops: &[OperationT], attr_name: &str, expected: &str) -> Option<u32> {
+        ops.iter().find_map(|op| match op {
+            OperationT {
+                web: Web::WebSetAttribute(ref row),
+                ..
+            } if wire_name(
+                row.attr_id,
+                row.custom_attr.as_deref(),
+                foundation_ui_traits::ATTR_NAMES,
+            ) == Some(attr_name)
+                && row.value.as_deref() == Some(expected) =>
+            {
+                Some(row.node_id)
+            }
+            _ => None,
+        })
+    }
+
+    fn attr_for(ops: &[OperationT], node_id: u32, attr_name: &str) -> Option<String> {
+        let mut current = None;
+        for op in ops {
+            match op {
+                OperationT {
+                    web: Web::WebSetAttribute(ref row),
+                    ..
+                } if row.node_id == node_id
+                    && wire_name(
+                        row.attr_id,
+                        row.custom_attr.as_deref(),
+                        foundation_ui_traits::ATTR_NAMES,
+                    ) == Some(attr_name) =>
+                {
+                    current = row.value.clone();
+                }
+                OperationT {
+                    web: Web::WebRemoveAttribute(ref row),
+                    ..
+                } if row.node_id == node_id
+                    && wire_name(
+                        row.attr_id,
+                        row.custom_attr.as_deref(),
+                        foundation_ui_traits::ATTR_NAMES,
+                    ) == Some(attr_name) =>
+                {
+                    current = None;
+                }
+                _ => {}
+            }
+        }
+        current
+    }
+
+    fn has_listener(ops: &[OperationT], node_id: u32, event_name: &str) -> bool {
+        ops.iter().any(|op| {
+            matches!(
+                op,
+                OperationT {
+                    web: Web::WebAddListener(ref row),
+                    ..
+                } if row.node_id == node_id
+                    && wire_name(
+                        row.name_id,
+                        row.custom_name.as_deref(),
+                        foundation_ui_traits::ATTR_NAMES,
+                    ) == Some(event_name)
+            )
+        })
+    }
+
+    fn has_text(ops: &[OperationT], expected: &str) -> bool {
+        ops.iter().any(|op| match op {
+            OperationT {
+                web: Web::WebText(ref row),
+                ..
+            } => row.content.as_deref() == Some(expected),
+            OperationT {
+                ui: UiOperationT::SetText(ref row),
+                ..
+            } => row.text.as_deref() == Some(expected),
+            _ => false,
+        })
     }
 
     #[test]
     fn web_tooltip_supports_rich_content_shortcut_hints_and_hover_focus_signals() {
-        let (app, _sent) = App::mock();
+        let (app, sent) = App::mock();
         let (ctx, rcv) = app.context();
         let (open, set_open) = ctx.signal(false);
 
@@ -163,7 +256,7 @@ mod web_tooltip_tests {
             &ctx,
             &rcv,
             &open,
-            set_open,
+            set_open.clone(),
             PopoverSlots {
                 trigger: vec![Html::text("Inspect").into()],
                 children: vec![
@@ -177,31 +270,76 @@ mod web_tooltip_tests {
                 arrow: Some(Html::text("^").into()),
             },
         );
+        assert!(has_class(&view, "popover-root"));
+        app.stabilize().unwrap();
 
-        let trigger = find_by_attr(&view, "class", "popover-trigger").expect("Trigger exists");
-        let popup = find_by_attr(&view, "role", "tooltip").expect("Tooltip role exists");
-        let popup_id = attr(popup, "id").expect("Tooltip id exists");
-        assert_eq!(attr(trigger, "aria-describedby"), Some(popup_id));
-        assert_eq!(attr(trigger, "data-hover-delay"), Some("600"));
-        assert_eq!(attr(trigger, "data-hover-close-delay"), Some("0"));
-        assert!(has_class(popup, "tooltip"));
-        assert_eq!(attr(popup, "data-closed"), Some(""));
-        assert_eq!(attr(popup, "data-open"), None);
-        assert_eq!(text_by_id(&view, "rich-tip-label"), "Inspect element");
+        let ops = all_ops(&sent);
+        let trigger_id = ops
+            .iter()
+            .find_map(|op| match op {
+                OperationT {
+                    web: Web::WebElement(ref row),
+                    ..
+                } if row.class_name.as_deref() == Some("popover-trigger") => Some(row.node_id),
+                _ => None,
+            })
+            .expect("Trigger exists");
+        let popup_node_id = node_with_attr(&ops, "role", "tooltip").expect("Tooltip role exists");
+        let popup_id = attr_for(&ops, popup_node_id, "id").expect("Tooltip id exists");
         assert_eq!(
-            text_by_id(&view, "rich-tip-shortcut"),
-            "Control+Shift+Delete"
+            attr_for(&ops, trigger_id, "aria-describedby").as_deref(),
+            Some(popup_id.as_str())
         );
-        assert!(find_by_attr(&view, "data-arrow", "true").is_some());
+        assert_eq!(
+            attr_for(&ops, trigger_id, "data-hover-delay").as_deref(),
+            Some("600")
+        );
+        assert_eq!(
+            attr_for(&ops, trigger_id, "data-hover-close-delay").as_deref(),
+            Some("0")
+        );
+        assert_eq!(
+            attr_for(&ops, popup_node_id, "class").as_deref(),
+            Some("tooltip")
+        );
+        assert_eq!(
+            attr_for(&ops, popup_node_id, "data-closed").as_deref(),
+            Some("")
+        );
+        assert_eq!(attr_for(&ops, popup_node_id, "data-open"), None);
+        assert!(node_with_attr(&ops, "id", "rich-tip-label").is_some());
+        assert!(node_with_attr(&ops, "id", "rich-tip-shortcut").is_some());
+        assert!(has_text(&ops, "Inspect element"));
+        assert!(has_text(&ops, "Control+Shift+Delete"));
+        assert!(node_with_attr(&ops, "data-arrow", "true").is_some());
 
         // Hover open reveals the tooltip and dismiss hides it again.
-        let hover_open =
-            find_by_attr(&view, "data-hover-open", "true").expect("Hover open button exists");
-        assert!(attr(hover_open, "primal:onclick").is_some());
-        let dismiss =
-            find_by_attr(&view, "data-dismiss-action", "true").expect("Dismiss button exists");
-        assert!(attr(dismiss, "primal:onclick").is_some());
-        assert!(find_by_id(&view, "rich-tip-label").is_some());
+        let hover_open_id =
+            node_with_attr(&ops, "data-hover-open", "true").expect("Hover open button exists");
+        assert!(has_listener(&ops, hover_open_id, "click"));
+        assert!(attr_for(&ops, hover_open_id, "primal:setter").is_some());
+        let dismiss_id =
+            node_with_attr(&ops, "data-dismiss-action", "true").expect("Dismiss button exists");
+        assert!(has_listener(&ops, dismiss_id, "click"));
+        assert!(attr_for(&ops, dismiss_id, "primal:setter").is_some());
+
+        set_open.set(true);
+        app.stabilize().unwrap();
+        let opened_ops = all_ops(&sent);
+        assert_eq!(
+            attr_for(&opened_ops, popup_node_id, "data-open").as_deref(),
+            Some("")
+        );
+        assert_eq!(attr_for(&opened_ops, popup_node_id, "data-closed"), None);
+
+        set_open.set(false);
+        app.stabilize().unwrap();
+        let closed_ops = all_ops(&sent);
+        assert_eq!(
+            attr_for(&closed_ops, popup_node_id, "data-closed").as_deref(),
+            Some("")
+        );
+        assert_eq!(attr_for(&closed_ops, popup_node_id, "data-open"), None);
     }
 }
 

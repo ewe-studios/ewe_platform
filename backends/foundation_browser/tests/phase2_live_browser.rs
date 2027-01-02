@@ -25,6 +25,48 @@ struct LocalHtmlServer {
     handle: Option<std::thread::JoinHandle<()>>,
 }
 
+fn serve_html_connection(mut stream: std::net::TcpStream, html: &'static str) {
+    // Windows inherits non-blocking mode from the listener socket.
+    let _ = stream.set_nonblocking(false);
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+
+    // Read the request headers so Windows does not send TCP RST on close.
+    let mut request = Vec::with_capacity(1024);
+    let mut chunk = [0_u8; 1024];
+    while request.len() < 16 * 1024 {
+        match stream.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => {
+                request.extend_from_slice(&chunk[..n]);
+                if request.windows(4).any(|w| w == b"\r\n\r\n") {
+                    break;
+                }
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(_) => break,
+        }
+    }
+
+    let response = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{}",
+        html.len(),
+        html
+    );
+    let _ = stream.write_all(response.as_bytes());
+    let _ = stream.flush();
+    let _ = stream.shutdown(std::net::Shutdown::Write);
+
+    // Wait briefly for the peer FIN before closing the socket handle.
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(50)));
+    let mut drain = [0_u8; 256];
+    loop {
+        match stream.read(&mut drain) {
+            Ok(0) | Err(_) => break,
+            Ok(_) => {}
+        }
+    }
+}
+
 impl LocalHtmlServer {
     fn start(html: &'static str) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
@@ -35,17 +77,8 @@ impl LocalHtmlServer {
         let handle = std::thread::spawn(move || {
             while !stop_flag.load(Ordering::Acquire) {
                 match listener.accept() {
-                    Ok((mut stream, _)) => {
-                        let _ = stream.set_read_timeout(Some(Duration::from_millis(200)));
-                        let mut buf = [0_u8; 2048];
-                        let _ = stream.read(&mut buf);
-                        let response = format!(
-                            "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-                            html.len(),
-                            html
-                        );
-                        let _ = stream.write_all(response.as_bytes());
-                        let _ = stream.flush();
+                    Ok((stream, _)) => {
+                        std::thread::spawn(move || serve_html_connection(stream, html));
                     }
                     Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
                         std::thread::sleep(Duration::from_millis(5));
