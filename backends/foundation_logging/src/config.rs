@@ -36,6 +36,57 @@ pub enum LogInitError {
     InvalidFilter(#[error(not(source))] String),
 }
 
+/// Visibility flags for optional fields on formatted log events.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LogFieldVisibility {
+    flags: u8,
+}
+
+impl LogFieldVisibility {
+    const TARGET: u8 = 1 << 0;
+    const THREAD_IDS: u8 = 1 << 1;
+    const THREAD_NAMES: u8 = 1 << 2;
+    const LEVEL: u8 = 1 << 3;
+
+    /// Return whether log lines include the event target.
+    #[must_use]
+    pub const fn include_target(self) -> bool {
+        (self.flags & Self::TARGET) != 0
+    }
+
+    /// Return whether log lines include thread identifiers.
+    #[must_use]
+    pub const fn include_thread_ids(self) -> bool {
+        (self.flags & Self::THREAD_IDS) != 0
+    }
+
+    /// Return whether log lines include thread names.
+    #[must_use]
+    pub const fn include_thread_names(self) -> bool {
+        (self.flags & Self::THREAD_NAMES) != 0
+    }
+
+    /// Return whether log lines include the log level.
+    #[must_use]
+    pub const fn include_level(self) -> bool {
+        (self.flags & Self::LEVEL) != 0
+    }
+
+    const fn set_flag(&mut self, bit: u8, enabled: bool) {
+        if enabled {
+            self.flags |= bit;
+        } else {
+            self.flags &= !bit;
+        }
+    }
+}
+
+impl Default for LogFieldVisibility {
+    fn default() -> Self {
+        Self { flags: Self::LEVEL }
+    }
+}
+
 /// Configuration for [`init_with_config`] and [`try_init_with_config`].
 #[derive(Clone)]
 pub struct LogConfig {
@@ -43,14 +94,8 @@ pub struct LogConfig {
     pub format: LogFormat,
     /// Optional `EnvFilter` directive string (for example `"info,my_crate=debug"`).
     pub filter: Option<String>,
-    /// Include the event target in log output.
-    pub include_target: bool,
-    /// Include thread identifiers in log output.
-    pub include_thread_ids: bool,
-    /// Include thread names in log output.
-    pub include_thread_names: bool,
-    /// Include log levels in log output.
-    pub include_level: bool,
+    /// Visibility flags for optional log event fields.
+    pub fields: LogFieldVisibility,
     /// Optional transport-injected OTLP exporter.
     pub otlp_transport: Option<Arc<dyn OtlpTransport>>,
     /// Optional logical service name attached to exported OTLP span batches.
@@ -64,10 +109,10 @@ impl core::fmt::Debug for LogConfig {
         f.debug_struct("LogConfig")
             .field("format", &self.format)
             .field("filter", &self.filter)
-            .field("include_target", &self.include_target)
-            .field("include_thread_ids", &self.include_thread_ids)
-            .field("include_thread_names", &self.include_thread_names)
-            .field("include_level", &self.include_level)
+            .field("include_target", &self.fields.include_target())
+            .field("include_thread_ids", &self.fields.include_thread_ids())
+            .field("include_thread_names", &self.fields.include_thread_names())
+            .field("include_level", &self.fields.include_level())
             .field("has_otlp_transport", &self.otlp_transport.is_some())
             .field("service_name", &self.service_name)
             .field("has_clock", &self.clock.is_some())
@@ -80,10 +125,7 @@ impl Default for LogConfig {
         Self {
             format: LogFormat::Text,
             filter: None,
-            include_target: false,
-            include_thread_ids: false,
-            include_thread_names: false,
-            include_level: true,
+            fields: LogFieldVisibility::default(),
             otlp_transport: None,
             service_name: None,
             clock: None,
@@ -115,28 +157,29 @@ impl LogConfig {
     /// Control whether log lines include the event target.
     #[must_use]
     pub fn with_target(mut self, include: bool) -> Self {
-        self.include_target = include;
+        self.fields.set_flag(LogFieldVisibility::TARGET, include);
         self
     }
 
     /// Control whether log lines include thread identifiers.
     #[must_use]
     pub fn with_thread_ids(mut self, include: bool) -> Self {
-        self.include_thread_ids = include;
+        self.fields.set_flag(LogFieldVisibility::THREAD_IDS, include);
         self
     }
 
     /// Control whether log lines include thread names.
     #[must_use]
     pub fn with_thread_names(mut self, include: bool) -> Self {
-        self.include_thread_names = include;
+        self.fields
+            .set_flag(LogFieldVisibility::THREAD_NAMES, include);
         self
     }
 
     /// Control whether log lines include the log level.
     #[must_use]
     pub fn with_level(mut self, include: bool) -> Self {
-        self.include_level = include;
+        self.fields.set_flag(LogFieldVisibility::LEVEL, include);
         self
     }
 
@@ -225,7 +268,7 @@ fn build_otlp_layer(config: &LogConfig) -> Option<OtlpExportLayer> {
 /// Initialize the global logging subscriber using `config`.
 ///
 /// Ignores an error when a global subscriber is already installed.
-pub fn init_with_config(config: LogConfig) {
+pub fn init_with_config(config: &LogConfig) {
     let _ = try_init_with_config(config);
 }
 
@@ -237,14 +280,14 @@ pub fn init_with_config(config: LogConfig) {
 /// Returns [`LogInitError::InvalidFilter`] when `config.filter` cannot be
 /// parsed, or [`LogInitError::SubscriberAlreadySet`] when a global subscriber
 /// is already active.
-pub fn try_init_with_config(config: LogConfig) -> Result<(), LogInitError> {
+pub fn try_init_with_config(config: &LogConfig) -> Result<(), LogInitError> {
     #[cfg(feature = "tracing")]
     {
         use tracing_subscriber::layer::SubscriberExt;
         use tracing_subscriber::util::SubscriberInitExt;
 
-        let filter = build_env_filter(&config)?;
-        let otlp_layer = build_otlp_layer(&config);
+        let filter = build_env_filter(config)?;
+        let otlp_layer = build_otlp_layer(config);
 
         let result = match config.format {
             LogFormat::Text => tracing_subscriber::registry()
@@ -252,10 +295,10 @@ pub fn try_init_with_config(config: LogConfig) -> Result<(), LogInitError> {
                 .with(otlp_layer)
                 .with(
                     tracing_subscriber::fmt::layer()
-                        .with_target(config.include_target)
-                        .with_thread_ids(config.include_thread_ids)
-                        .with_thread_names(config.include_thread_names)
-                        .with_level(config.include_level),
+                        .with_target(config.fields.include_target())
+                        .with_thread_ids(config.fields.include_thread_ids())
+                        .with_thread_names(config.fields.include_thread_names())
+                        .with_level(config.fields.include_level()),
                 )
                 .try_init(),
             LogFormat::Json => tracing_subscriber::registry()
@@ -264,10 +307,10 @@ pub fn try_init_with_config(config: LogConfig) -> Result<(), LogInitError> {
                 .with(
                     tracing_subscriber::fmt::layer()
                         .json()
-                        .with_target(config.include_target)
-                        .with_thread_ids(config.include_thread_ids)
-                        .with_thread_names(config.include_thread_names)
-                        .with_level(config.include_level),
+                        .with_target(config.fields.include_target())
+                        .with_thread_ids(config.fields.include_thread_ids())
+                        .with_thread_names(config.fields.include_thread_names())
+                        .with_level(config.fields.include_level()),
                 )
                 .try_init(),
         };
@@ -309,10 +352,10 @@ where
                 .with(
                     tracing_subscriber::fmt::layer()
                         .with_ansi(false)
-                        .with_target(config.include_target)
-                        .with_thread_ids(config.include_thread_ids)
-                        .with_thread_names(config.include_thread_names)
-                        .with_level(config.include_level)
+                        .with_target(config.fields.include_target())
+                        .with_thread_ids(config.fields.include_thread_ids())
+                        .with_thread_names(config.fields.include_thread_names())
+                        .with_level(config.fields.include_level())
                         .with_writer(writer),
                 ),
         ),
@@ -323,10 +366,11 @@ where
                 .with(
                     tracing_subscriber::fmt::layer()
                         .json()
-                        .with_target(config.include_target)
-                        .with_thread_ids(config.include_thread_ids)
-                        .with_thread_names(config.include_thread_names)
-                        .with_level(config.include_level)
+                        .with_ansi(false)
+                        .with_target(config.fields.include_target())
+                        .with_thread_ids(config.fields.include_thread_ids())
+                        .with_thread_names(config.fields.include_thread_names())
+                        .with_level(config.fields.include_level())
                         .with_writer(writer),
                 ),
         ),

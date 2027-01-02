@@ -130,7 +130,7 @@ fn invalid_filter_directive_returns_typed_error() {
         foundation_logging::LogInitError::InvalidFilter(_)
     ));
 
-    let init_err = foundation_logging::try_init_with_config(config)
+    let init_err = foundation_logging::try_init_with_config(&config)
         .expect_err("invalid filter must fail try_init_with_config");
     assert!(matches!(
         init_err,

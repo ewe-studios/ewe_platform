@@ -191,7 +191,10 @@ impl OtlpTransport for InMemoryOtlpTransport {
 
 #[cfg(feature = "tracing")]
 mod export_layer {
-    use super::*;
+    use super::{
+        Arc, AtomicU64, Clock, MonotonicClock, Mutex, Ordering, OtlpTransport, SpanBatch,
+        SpanRecord, SystemTime,
+    };
     use tracing::field::{Field, Visit};
     use tracing::span::{Attributes, Id, Record};
     use tracing::Subscriber;
