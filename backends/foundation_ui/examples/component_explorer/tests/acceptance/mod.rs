@@ -128,8 +128,14 @@ mod link;
 #[path = "controls/live_region/live.rs"]
 mod live_region;
 #[cfg(feature = "server")]
+#[path = "controls/marker/live.rs"]
+mod marker;
+#[cfg(feature = "server")]
 #[path = "controls/menu/live.rs"]
 mod menu;
+#[cfg(feature = "server")]
+#[path = "controls/native_menu/live.rs"]
+mod native_menu;
 #[cfg(feature = "server")]
 #[path = "controls/notification/live.rs"]
 mod notification;
