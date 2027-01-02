@@ -147,7 +147,8 @@ Install the base CI build packages and `rustup` on the **target host** before yo
 
 ### Install base CI build packages
 
-`ewe_sandbox baremetal provision` installs these build packages and Docker plugins automatically by default.
+`ewe_sandbox baremetal provision` installs these build packages, `sccache`, and Docker plugins automatically by default.
+It also creates the shared `/var/cache/ewe-sccache` cache directory.
 To install or refresh them manually on the **target host**, run these commands:
 
 ```sh
@@ -155,8 +156,10 @@ sudo apt-get update
 sudo apt-get install -y --no-install-recommends \
   build-essential clang lld libclang-dev cmake ninja-build pkg-config \
   musl-tools protobuf-compiler libssl-dev git git-lfs python3 python3-venv \
-  unzip zip zstd xz-utils rsync iproute2 iptables \
+  unzip zip zstd xz-utils rsync iproute2 iptables sccache \
   docker.io docker-compose-v2 docker-buildx
+sudo mkdir -p /var/cache/ewe-sccache
+sudo chmod 1777 /var/cache/ewe-sccache
 ```
 
 ### Install `rustup` for the `ewe-runner` user
@@ -169,10 +172,13 @@ sudo usermod -aG docker,kvm ewe-runner
 sudo -u ewe-runner bash -c 'curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none'
 ```
 
-Ensure every runner `systemd` unit exports `/home/ewe-runner/.cargo/bin` on `PATH`:
+Ensure every runner `systemd` unit exports `/home/ewe-runner/.cargo/bin` on `PATH` and sets the shared `sccache` cache variables:
 
 ```ini
 Environment="PATH=/home/ewe-runner/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+Environment="RUSTC_WRAPPER=/usr/bin/sccache"
+Environment="SCCACHE_DIR=/var/cache/ewe-sccache"
+Environment="SCCACHE_CACHE_SIZE=20G"
 ```
 
 ## Deploy `linux-runner-1` and `kvm-runner-1` as systemd services
@@ -236,6 +242,9 @@ ewe_sandbox deploy systemd \
   --kill-mode process \
   --create-home \
   --env "PATH=/home/ewe-runner/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+  --env "RUSTC_WRAPPER=/usr/bin/sccache" \
+  --env "SCCACHE_DIR=/var/cache/ewe-sccache" \
+  --env "SCCACHE_CACHE_SIZE=20G" \
   --env-file /etc/ewe/linux-runner-1.env \
   --restart always
 ```
@@ -258,6 +267,9 @@ ewe_sandbox deploy systemd \
   --kill-mode process \
   --create-home \
   --env "PATH=/home/ewe-runner/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+  --env "RUSTC_WRAPPER=/usr/bin/sccache" \
+  --env "SCCACHE_DIR=/var/cache/ewe-sccache" \
+  --env "SCCACHE_CACHE_SIZE=20G" \
   --env-file /etc/ewe/kvm-runner-1.env \
   --restart always
 ```
