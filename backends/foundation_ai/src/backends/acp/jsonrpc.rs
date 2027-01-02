@@ -41,6 +41,9 @@ impl From<JsonRpcCodecError> for AcpError {
             }
             JsonRpcCodecError::FramingError { message } => Self::FramingError { message },
             JsonRpcCodecError::ProtocolViolation { message } => Self::ProtocolViolation { message },
+            JsonRpcCodecError::BatchTooLarge { actual, limit } => Self::ProtocolViolation {
+                message: format!("JSON-RPC batch size {actual} exceeds limit {limit}"),
+            },
         }
     }
 }

@@ -85,3 +85,40 @@ fn test_derive_json_schema_all_optional_empty_required() {
     let required = schema["required"].as_array().unwrap();
     assert_eq!(required.len(), 0);
 }
+
+#[derive(JsonSchema)]
+struct UserId(String);
+
+#[derive(JsonSchema)]
+struct Point2D(f64, f64);
+
+#[derive(JsonSchema)]
+struct EmptyMarker;
+
+#[derive(JsonSchema)]
+struct TimedEvent {
+    at: std::time::SystemTime,
+}
+
+#[test]
+fn test_derive_json_schema_struct_variants_and_validatable() {
+    use foundation_jsonschema::Validatable;
+    use serde_json::json;
+
+    assert_eq!(UserId::json_schema()["type"], "string");
+    assert!(UserId::validate_value(&json!("usr-1")).is_ok());
+    assert!(UserId::validate_value(&json!(42)).is_err());
+
+    let point_schema = Point2D::json_schema();
+    assert_eq!(point_schema["type"], "array");
+    assert_eq!(point_schema["prefixItems"].as_array().unwrap().len(), 2);
+    assert!(Point2D::validate_value(&json!([1.0, 2.0])).is_ok());
+    assert!(Point2D::validate_value(&json!([1.0])).is_err());
+
+    assert_eq!(EmptyMarker::json_schema()["type"], "null");
+    assert!(EmptyMarker::validate_value(&json!(null)).is_ok());
+
+    let timed = TimedEvent::json_schema();
+    assert_eq!(timed["properties"]["at"]["type"], "string");
+    assert_eq!(timed["properties"]["at"]["format"], "date-time");
+}

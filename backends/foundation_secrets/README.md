@@ -55,7 +55,7 @@ The remote client (`--url`) connects over Hypertext Transfer Protocol Secure (`H
 - Read the [Personal Cloudflare Vault Deployment Guide](./docs/deploy-personal-vault-cloudflare.md) for step-by-step operator setup, secret bindings, `ewe-studios-dev` creation, and `~/.userenv` import.
 - Read the [Thinking and Deployment Guide](./docs/thinking-and-deployment-guide.md) for boundary-injection design, `CLI` workflows, platform playbooks, and incident runbooks.
 - Read the [Production Guide](./docs/production-guide.md) for deployment modes, named vaults, manifests, key rotation, audit inspection, and security checks.
-- Read the [Cloudflare Secrets Vault Sandbox Guide](../foundation_sandbox/docs/guides/how-to-deploy-secrets-vault-cloudflare.md) to deploy `backends/foundation_secrets/worker/` with `ewe_sandbox` and copy `~/.userenv` non-destructively.
+- Read the [Cloudflare Secrets Vault Sandbox Guide](../foundation_sandbox/docs/guides/cloudflare/how-to-deploy-secrets-vault-cloudflare.md) to deploy `backends/foundation_secrets/worker/` with `ewe_sandbox` and copy `~/.userenv` non-destructively.
 - Inspect the thin Worker crate in [worker/src/lib.rs](./worker/src/lib.rs), [worker/Sandboxfile](./worker/Sandboxfile), [worker/wrangler.toml](./worker/wrangler.toml), and [test_do_vault.mjs](./worker/test_do_vault.mjs).
 - Inspect the D1 Service-Binding example in [cf-private-secrets-worker/src/lib.rs](./examples/cf-private-secrets-worker/src/lib.rs), [wrangler.toml](./examples/cf-private-secrets-worker/wrangler.toml), and [test_service_binding.mjs](./examples/cf-private-secrets-worker/test_service_binding.mjs).
 

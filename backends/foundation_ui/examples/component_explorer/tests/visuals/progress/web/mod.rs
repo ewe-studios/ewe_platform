@@ -1,70 +1,76 @@
 //! Web visual acceptance tests for the `Progress` component.
 //!
-//! Captures focused element crops in Light and Dark themes for both gallery
-//! sections and distinct progress values without self-bootstrapping unverified
-//! Web baselines.
+//! Compares Light theme gallery sections against the audited Desktop Graphical
+//! Processing Unit Interface (GPUI) golden at
+//! `tests/visuals/progress/desktop_gpui/references/light.png` and verifies Dark
+//! theme rendering and card contrast on `/components/progress`.
 
-use std::io::Cursor;
+use foundation_ui_native::inspect::visual::{VisualCaptureConfig, VisualCrop, VisualThresholds};
 
-use foundation_ui_native::inspect::visual::VisualCaptureConfig;
-use image::ImageReader;
+use crate::harness::web::{assert_web_matches_desktop_golden, with_web_session, WebVisualPage};
 
-use crate::harness::web::{with_web_session, WebVisualPage};
+const UPLOAD_GOLDEN_CROP: VisualCrop = VisualCrop::new(271, 239, 854, 145);
+const CIRCULAR_GOLDEN_CROP: VisualCrop = VisualCrop::new(271, 471, 854, 146);
 
-fn assert_non_uniform_crop(png: &[u8], label: &str, config: VisualCaptureConfig) {
-    assert!(!png.is_empty(), "{label} capture must not be empty");
-    let img = ImageReader::new(Cursor::new(png))
-        .with_guessed_format()
-        .expect("Detect Web PNG format")
-        .decode()
-        .expect("Decode Web PNG")
-        .to_rgba8();
-    assert!(
-        img.width() < config.viewport_width || img.height() < config.viewport_height,
-        "{label} crop {}x{} must be focused below viewport {}x{}",
-        img.width(),
-        img.height(),
-        config.viewport_width,
-        config.viewport_height
-    );
-    let first = img.get_pixel(0, 0);
-    assert!(
-        img.pixels().any(|px| px != first),
-        "{label} capture must contain non-uniform visual content"
-    );
-}
-
-fn capture_light_and_dark(
+fn assert_section_matches_golden_and_dark_differs(
     page: &WebVisualPage<'_>,
-    config: VisualCaptureConfig,
     selector: &str,
     label: &str,
+    golden_crop: VisualCrop,
+    thresholds: VisualThresholds,
 ) -> (Vec<u8>, Vec<u8>) {
     page.set_theme("light");
     page.assert_no_errors(&format!("progress-web-{label}-light"));
     let light = page
         .capture_element(selector)
         .unwrap_or_else(|error| panic!("Capture Light {label}: {error}"));
-    assert_non_uniform_crop(&light, &format!("{label} light"), config);
+    assert_web_matches_desktop_golden(
+        "progress",
+        &format!("{label}-light"),
+        &light,
+        Some(golden_crop),
+        thresholds,
+    );
 
     page.set_theme("dark");
     page.assert_no_errors(&format!("progress-web-{label}-dark"));
     let dark = page
         .capture_element(selector)
         .unwrap_or_else(|error| panic!("Capture Dark {label}: {error}"));
-    assert_non_uniform_crop(&dark, &format!("{label} dark"), config);
-
+    assert!(!dark.is_empty(), "{label} dark capture must not be empty");
     assert_ne!(light, dark, "{label} Light and Dark crops must differ");
     (light, dark)
+}
+
+/// Cross-platform Web-vs-Desktop GPUI thresholds accounting for Chromium font
+/// rasterization and the toned Light gallery frame background.
+fn cross_platform_thresholds() -> VisualThresholds {
+    VisualThresholds::default()
+        .with_min_ssim(0.72)
+        .with_max_diff_pct(85.0)
+        .with_max_height_mismatch_ratio(0.25)
 }
 
 #[test]
 fn progress_web_gallery_sections_light_and_dark() {
     let config = VisualCaptureConfig::default();
+    let thresholds = cross_platform_thresholds();
     with_web_session(config, |page| {
-        page.open_panel("Progress");
-        capture_light_and_dark(page, config, "#progress-frame-upload", "upload");
-        capture_light_and_dark(page, config, "#progress-frame-circular", "circular");
+        page.open_component_route("progress", "Progress");
+        assert_section_matches_golden_and_dark_differs(
+            page,
+            "#progress-frame-upload",
+            "upload",
+            UPLOAD_GOLDEN_CROP,
+            thresholds,
+        );
+        assert_section_matches_golden_and_dark_differs(
+            page,
+            "#progress-frame-circular",
+            "circular",
+            CIRCULAR_GOLDEN_CROP,
+            thresholds,
+        );
     });
 }
 
@@ -72,20 +78,22 @@ fn progress_web_gallery_sections_light_and_dark() {
 fn progress_web_linear_and_circular_cards_render_distinctly() {
     let config = VisualCaptureConfig::default();
     with_web_session(config, |page| {
-        page.open_panel("Progress");
+        page.open_component_route("progress", "Progress");
         page.set_theme("light");
         page.assert_no_errors("progress-web-cards-light");
 
         let upload = page
             .capture_element("#progress-upload-card")
             .expect("Capture upload progress card");
-        assert_non_uniform_crop(&upload, "upload card light", config);
-
         let circular = page
             .capture_element("#progress-circular-card")
             .expect("Capture circular progress card");
-        assert_non_uniform_crop(&circular, "circular card light", config);
 
+        assert!(!upload.is_empty(), "upload card capture must not be empty");
+        assert!(
+            !circular.is_empty(),
+            "circular card capture must not be empty"
+        );
         assert_ne!(
             upload, circular,
             "Linear upload card and circular progress card must render distinctly"

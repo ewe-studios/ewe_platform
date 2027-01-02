@@ -39,6 +39,7 @@ pub use foundation_iogate::ShutdownSignal;
 pub use foundation_netio::netcap::RawStream;
 
 pub use foundation_context::Ctx;
+pub use foundation_mcp;
 #[cfg(not(target_family = "wasm"))]
 pub use foundation_macros::{
     http_delete as delete, http_get as get, http_head as head, http_options as options,
@@ -46,6 +47,8 @@ pub use foundation_macros::{
 };
 #[cfg(not(target_family = "wasm"))]
 pub use native::serve::{Connection, Serve};
+pub use shared::mcp_http::{McpHttpHandler, McpMountable};
+pub use shared::openapi_docs::{DocsUi, OpenApiConfig, OpenApiDocsHandler, OpenApiMountable};
 pub use shared::router::{delete, get, head, options, patch, post, put};
-pub use shared::router::{Route, RouterHandle, WeakRouterHandle};
+pub use shared::router::{ParamError, Route, RouteParams, RouterHandle, WeakRouterHandle};
 pub use shared::serve::{ConnectionResult, ServeOutcome};

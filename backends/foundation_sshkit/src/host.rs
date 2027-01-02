@@ -31,6 +31,7 @@ impl Host {
     /// Parse from `user@host:port` or `host`, applying OpenSSH-style defaults
     /// (current OS user, port 22). Purely syntactic — no `~/.ssh/config` lookup;
     /// use [`Host::resolve`] for that.
+    #[must_use]
     pub fn parse(s: &str) -> Self {
         let (user, rest) = match s.split_once('@') {
             Some((u, r)) => (u.to_string(), r.to_string()),
@@ -49,7 +50,7 @@ impl Host {
             password: None,
             key_paths: Vec::new(),
             proxy: None,
-            properties: serde_json::Value::Object(Default::default()),
+            properties: serde_json::Value::Object(serde_json::Map::default()),
         }
     }
 
@@ -104,7 +105,7 @@ impl Host {
             password: None,
             key_paths,
             proxy: None,
-            properties: serde_json::Value::Object(Default::default()),
+            properties: serde_json::Value::Object(serde_json::Map::default()),
         }
     }
 

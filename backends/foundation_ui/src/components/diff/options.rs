@@ -197,6 +197,7 @@ pub struct DiffViewState {
     pub current_change: Option<Position>,
     /// Optional warning notice displayed as a toast below the patch.
     pub warning_notice: Option<String>,
+    mode_explicit: bool,
 }
 
 impl DiffViewState {
@@ -217,7 +218,14 @@ impl DiffViewState {
             query: String::new(),
             current_change: None,
             warning_notice: None,
+            mode_explicit: false,
         }
+    }
+
+    /// Return true when the user explicitly chose unified or split mode.
+    #[must_use]
+    pub const fn is_mode_explicit(&self) -> bool {
+        self.mode_explicit
     }
 
     /// Replace the document while preserving split mode and context count.
@@ -344,8 +352,14 @@ impl DiffViewState {
         match command {
             "next" => self.current_change = self.doc.next(self.current_change, true),
             "previous" => self.current_change = self.doc.next(self.current_change, false),
-            "mode-unified" => self.doc.split = false,
-            "mode-split" => self.doc.split = true,
+            "mode-unified" => {
+                self.doc.split = false;
+                self.mode_explicit = true;
+            }
+            "mode-split" => {
+                self.doc.split = true;
+                self.mode_explicit = true;
+            }
             "options" => {
                 self.options_open = !self.options_open;
                 if !self.options_open {

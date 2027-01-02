@@ -26,6 +26,8 @@ use syn::{
     Type, TypeParamBound,
 };
 
+use crate::mcp_tool::{build_schema_expr, McpToolAttr};
+
 // ── Attribute argument parser ──────────────────────────────────────────────
 
 /// Parsed arguments to `#[service(package = "…", codecs(json, arrow))]`.
@@ -96,6 +98,8 @@ struct MethodInfo {
     res_type: TokenStream,
     /// Which RPC shape the method represents.
     kind: MethodKind,
+    /// Optional parsed `#[mcp_tool(...)]` metadata for auto-registration.
+    mcp_tool: Option<McpToolAttr>,
     /// Span for error reporting.
     span: proc_macro2::Span,
 }
@@ -343,6 +347,36 @@ fn extract_res_type(ret: &ReturnType) -> TokenStream {
     }
 }
 
+/// Returns `true` when an attribute is a `#[mcp_tool(...)]` helper attribute.
+fn is_mcp_tool_attr(attr: &syn::Attribute) -> bool {
+    attr.path()
+        .segments
+        .last()
+        .is_some_and(|seg| seg.ident == "mcp_tool")
+}
+
+/// Extract and strip `#[mcp_tool(...)]` from a trait method's attributes.
+fn take_mcp_tool_attr(method: &mut syn::TraitItemFn) -> syn::Result<Option<McpToolAttr>> {
+    let mut found: Option<McpToolAttr> = None;
+    let mut kept = Vec::with_capacity(method.attrs.len());
+    for attr in std::mem::take(&mut method.attrs) {
+        if is_mcp_tool_attr(&attr) {
+            if found.is_some() {
+                return Err(syn::Error::new_spanned(
+                    attr,
+                    "duplicate `#[mcp_tool(...)]` attribute on service method",
+                ));
+            }
+            let parsed: McpToolAttr = attr.parse_args()?;
+            found = Some(parsed);
+        } else {
+            kept.push(attr);
+        }
+    }
+    method.attrs = kept;
+    Ok(found)
+}
+
 /// Extract method information from a trait method.
 fn extract_method_info(method: &syn::TraitItemFn) -> MethodInfo {
     use syn::spanned::Spanned;
@@ -369,6 +403,7 @@ fn extract_method_info(method: &syn::TraitItemFn) -> MethodInfo {
         req_type: request_type,
         res_type: response_type,
         kind,
+        mcp_tool: None,
         span,
     }
 }
@@ -613,15 +648,26 @@ pub fn expand_service(attr: TokenStream, item: TokenStream) -> TokenStream {
     let codecs = &attr_args.codecs;
     let crate_span = proc_macro2::Span::call_site();
 
-    // Collect method infos
-    let methods: Vec<MethodInfo> = input_trait
-        .items
-        .iter()
-        .filter_map(|item| match item {
-            TraitItem::Fn(m) => Some(extract_method_info(m)),
-            _ => None,
-        })
-        .collect();
+    // Collect method infos and strip helper `#[mcp_tool(...)]` attributes.
+    let mut methods: Vec<MethodInfo> = Vec::new();
+    for item in &mut input_trait.items {
+        if let TraitItem::Fn(m) = item {
+            let mcp_attr = match take_mcp_tool_attr(m) {
+                Ok(parsed) => parsed,
+                Err(err) => return err.to_compile_error(),
+            };
+            let mut info = extract_method_info(m);
+            if mcp_attr.is_some() && info.kind != MethodKind::Unary {
+                return syn::Error::new(
+                    info.span,
+                    "#[mcp_tool] on ConnectRPC service traits is only supported on unary methods",
+                )
+                .to_compile_error();
+            }
+            info.mcp_tool = mcp_attr;
+            methods.push(info);
+        }
+    }
 
     // Ensure Send + Sync + 'static bounds
     ensure_send_sync_static(&mut input_trait);
@@ -659,44 +705,171 @@ pub fn expand_service(attr: TokenStream, item: TokenStream) -> TokenStream {
         .collect();
 
     // ── Registration function ─────────────────────────────────────────────
-    let registration_arms: Vec<TokenStream> = methods
-        .iter()
-        .map(|m| {
-            let path_const = Ident::new(&m.snake.to_uppercase(), m.span);
-            let request_type = &m.req_type;
-            let response_type = &m.res_type;
-            let method_name = Ident::new(&m.snake, m.span);
-            let codec = codec_expr(codecs, request_type, response_type);
+    let mut registration_arms: Vec<TokenStream> = Vec::new();
+    for m in &methods {
+        let path_const = Ident::new(&m.snake.to_uppercase(), m.span);
+        let request_type = &m.req_type;
+        let response_type = &m.res_type;
+        let method_name = Ident::new(&m.snake, m.span);
+        let codec = codec_expr(codecs, request_type, response_type);
 
-            let register_call = match m.kind {
-                MethodKind::Unary => quote! { router.unary },
-                MethodKind::ServerStream => quote! { router.server_stream },
-                MethodKind::ClientStream => quote! { router.client_stream },
-                MethodKind::BidiStream => quote! { router.bidi_stream },
+        let register_call = match m.kind {
+            MethodKind::Unary => quote! { router.unary },
+            MethodKind::ServerStream => quote! { router.server_stream },
+            MethodKind::ClientStream => quote! { router.client_stream },
+            MethodKind::BidiStream => quote! { router.bidi_stream },
+        };
+
+        let handler_args = match m.kind {
+            MethodKind::Unary | MethodKind::ServerStream => {
+                quote! { move |ctx, req| { let svc = svc.clone(); async move { svc.#method_name(ctx, req).await } } }
+            }
+            MethodKind::ClientStream | MethodKind::BidiStream => {
+                quote! { move |ctx, reqs| { let svc = svc.clone(); async move { svc.#method_name(ctx, reqs).await } } }
+            }
+        };
+
+        let mcp_arm = if let Some(mcp_attr) = &m.mcp_tool {
+            let mcp_crate = quote!(foundation_connectrpc::foundation_mcp);
+            let tool_name = mcp_attr
+                .name
+                .as_ref()
+                .map_or_else(|| m.snake.clone(), LitStr::value);
+            let version = &mcp_attr.version;
+            let description = &mcp_attr.description;
+
+            let (input_defs, input_ref) = match &mcp_attr.schema {
+                Some(expr) => match build_schema_expr(expr, &mcp_crate, "__MCP_IN") {
+                    Ok(pair) => pair,
+                    Err(err) => return err.to_compile_error(),
+                },
+                None => {
+                    let def = quote!(
+                        static __MCP_IN_ROOT: #mcp_crate::ConstSchema =
+                            <#request_type as #mcp_crate::Validatable>::SCHEMA;
+                    );
+                    (def, quote!(&__MCP_IN_ROOT))
+                }
             };
 
-            let handler_args = match m.kind {
-                MethodKind::Unary | MethodKind::ServerStream => {
-                    quote! { move |ctx, req| { let svc = svc.clone(); async move { svc.#method_name(ctx, req).await } } }
-                }
-                MethodKind::ClientStream | MethodKind::BidiStream => {
-                    quote! { move |ctx, reqs| { let svc = svc.clone(); async move { svc.#method_name(ctx, reqs).await } } }
-                }
+            let (output_defs, output_ref) = match &mcp_attr.output_schema {
+                Some(expr) => match build_schema_expr(expr, &mcp_crate, "__MCP_OUT") {
+                    Ok((defs, expr_ref)) => (defs, quote!(::core::option::Option::Some(#expr_ref))),
+                    Err(err) => return err.to_compile_error(),
+                },
+                None => (quote!(), quote!(::core::option::Option::None)),
             };
 
+            let adapter_ident = format_ident!("__McpRpcTool_{}", m.snake);
             quote! {
                 {
-                    let svc = service.clone();
-                    #register_call(
-                        procedure::#path_const,
-                        #codec,
-                        #handler_args,
-                        foundation_connectrpc::HandlerOptions::new(),
-                    );
+                    #[allow(non_camel_case_types)]
+                    struct #adapter_ident<T> {
+                        service: ::std::sync::Arc<T>,
+                    }
+
+                    impl<T: #svc_ident> #mcp_crate::McpTool for #adapter_ident<T> {
+                        fn meta(&self) -> #mcp_crate::McpToolMeta {
+                            #input_defs
+                            #output_defs
+                            #mcp_crate::McpToolMeta {
+                                name: #tool_name,
+                                version: #version,
+                                description: #description,
+                                input_schema: #input_ref,
+                                output_schema: #output_ref,
+                            }
+                        }
+
+                        fn call(
+                            &self,
+                            ctx: #mcp_crate::Ctx,
+                            args: foundation_connectrpc::__serde_json::Value,
+                        ) -> #mcp_crate::BoxFuture<
+                            '_,
+                            #mcp_crate::McpResult<#mcp_crate::McpToolOutput>,
+                        > {
+                            let service = self.service.clone();
+                            ::std::boxed::Box::pin(async move {
+                                let req_msg: #request_type =
+                                    foundation_connectrpc::__serde_json::from_value(args)
+                                        .map_err(|err| {
+                                            #mcp_crate::ErrorTrace::new(
+                                                #mcp_crate::McpError::InvalidArguments {
+                                                    tool: ::std::string::String::from(#tool_name),
+                                                    message: ::std::format!("{err}"),
+                                                },
+                                            )
+                                        })?;
+                                let rpc_ctx = foundation_connectrpc::RpcCtx::server(ctx);
+                                let response = service
+                                    .#method_name(
+                                        rpc_ctx,
+                                        foundation_connectrpc::Request::new(req_msg),
+                                    )
+                                    .await
+                                    .map_err(|err| {
+                                        #mcp_crate::ErrorTrace::new(
+                                            #mcp_crate::McpError::ToolExecution {
+                                                tool: ::std::string::String::from(#tool_name),
+                                                message: ::std::format!("{err}"),
+                                            },
+                                        )
+                                    })?;
+                                let structured = foundation_connectrpc::__serde_json::to_value(
+                                    response.msg,
+                                )
+                                .map_err(|err| {
+                                    #mcp_crate::ErrorTrace::new(
+                                        #mcp_crate::McpError::Serialization {
+                                            message: ::std::format!(
+                                                "failed to serialize ConnectRPC MCP output: {err}"
+                                            ),
+                                        },
+                                    )
+                                })?;
+                                let text = foundation_connectrpc::__serde_json::to_string(
+                                    &structured,
+                                )
+                                .map_err(|err| {
+                                    #mcp_crate::ErrorTrace::new(
+                                        #mcp_crate::McpError::Serialization {
+                                            message: ::std::format!(
+                                                "failed to encode ConnectRPC MCP output text: {err}"
+                                            ),
+                                        },
+                                    )
+                                })?;
+                                ::core::result::Result::Ok(
+                                    #mcp_crate::McpToolOutput::text(text)
+                                        .with_structured(structured),
+                                )
+                            })
+                        }
+                    }
+
+                    router.register_mcp_tool_best_effort(::std::sync::Arc::new(#adapter_ident {
+                        service: service.clone(),
+                    }));
                 }
             }
-        })
-        .collect();
+        } else {
+            quote!()
+        };
+
+        registration_arms.push(quote! {
+            {
+                let svc = service.clone();
+                #register_call(
+                    procedure::#path_const,
+                    #codec,
+                    #handler_args,
+                    foundation_connectrpc::HandlerOptions::new(),
+                );
+            }
+            #mcp_arm
+        });
+    }
 
     // ── Client fields ─────────────────────────────────────────────────────
     let client_fields: Vec<TokenStream> = methods
@@ -1027,7 +1200,16 @@ impl Parse for GenerateInput {
         syn::braced!(content in input);
         let mut artifacts = Vec::new();
         while !content.is_empty() {
-            artifacts.push(content.parse::<Ident>()?);
+            let ident = content.parse::<Ident>()?;
+            if ident != "common" && ident != "server" && ident != "client" {
+                return Err(syn::Error::new(
+                    ident.span(),
+                    format!(
+                        "generate!: unknown artifact `{ident}`; expected `common`, `server`, or `client`"
+                    ),
+                ));
+            }
+            artifacts.push(ident);
             if !content.is_empty() {
                 content.parse::<Token![,]>()?;
             }
@@ -1050,25 +1232,26 @@ pub fn expand_generate(input: TokenStream) -> TokenStream {
     let mod_name = &gi.module_name;
     let path = &gi.path;
 
+    let has_common = gi.artifacts.iter().any(|a| a == "common");
     let has_server = gi.artifacts.iter().any(|a| a == "server");
     let has_client = gi.artifacts.iter().any(|a| a == "client");
 
     let mut invocations = TokenStream::new();
 
-    if has_server || has_client {
-        // Common artefacts (service name + procedure paths) are always needed
-        // when either group is requested.
-        invocations.extend(quote! { #path ! (common) ; });
-    }
-    if has_server {
-        invocations.extend(quote! { #path ! (server) ; });
-    }
-    if has_client {
-        invocations.extend(quote! { #path ! (client) ; });
-    }
-    // If neither was specified (empty `{}`), emit everything for backward compat.
-    if !has_server && !has_client {
+    if gi.artifacts.is_empty() {
         invocations.extend(quote! { #path ! () ; });
+    } else {
+        // Common artefacts (service name + procedure paths) are emitted when
+        // any valid artifact group is requested.
+        if has_common || has_server || has_client {
+            invocations.extend(quote! { #path ! (common) ; });
+        }
+        if has_server {
+            invocations.extend(quote! { #path ! (server) ; });
+        }
+        if has_client {
+            invocations.extend(quote! { #path ! (client) ; });
+        }
     }
 
     quote! {
@@ -1376,6 +1559,24 @@ mod tests {
         assert!(!out.contains("tokens ! (common)"));
         assert!(!out.contains("tokens ! (server)"));
         assert!(!out.contains("tokens ! (client)"));
+    }
+
+    /// WHY: Verify unknown artifact identifiers fail with a compile error
+    /// instead of falling back to `()`.
+    #[test]
+    fn test_generate_rejects_unknown_artifact() {
+        let input = quote! { api::tokens => mod m { bogus } };
+        let output = expand_generate(input);
+        let out = output.to_string();
+
+        assert!(
+            out.contains("compile_error"),
+            "unknown artifact must emit compile_error, got: {out}"
+        );
+        assert!(
+            out.contains("unknown artifact `bogus`"),
+            "error must name the invalid artifact, got: {out}"
+        );
     }
 
     /// WHY: Verify the `to_snake_case` conversion function.

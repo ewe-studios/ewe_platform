@@ -61,7 +61,7 @@ export PATH="$PWD/target/debug:$PATH"
 ## Step 2: Register or Provision the `cf-secrets` Control Plane Alias
 
 Check whether your workstation already holds the `cf-secrets` host alias.
-Follow [Run a Cloudflare sandbox](../../foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md) for host registration and Access session details.
+Follow [Run a Cloudflare sandbox](../../foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md) for host registration and Access session details.
 
 1. Check if `cf-secrets` already exists in your local host registry.
 
@@ -79,7 +79,7 @@ ewe_sandbox hosts add cloudflare cf-secrets \
 ```
 
 4. Complete the browser sign-in prompt when `ewe_sandbox` opens Cloudflare Access.
-5. If no personal Cloudflare control plane exists yet, provision one with [Provision a personal Cloudflare Worker](../../foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md).
+5. If no personal Cloudflare control plane exists yet, provision one with [Provision a personal Cloudflare Worker](../../foundation_sandbox/docs/guides/cloudflare/how-to-provision-a-personal-cloudflare-worker.md).
 
 ```sh
 ewe_sandbox create cloudflare \
@@ -120,7 +120,7 @@ ewe_sandbox deploy --host cf-secrets --name cf-secrets .
 4. Record the Worker script name (the subdomain prefix of `<your-worker-host>`, such as `ewe-wl-...`).
 
 If you prefer the Wrangler build container pathway, copy [Sandboxfile.wrangler](../worker/Sandboxfile.wrangler) over `Sandboxfile` before deploying.
-See [Deploy a secrets vault Worker on Cloudflare](../../foundation_sandbox/docs/guides/how-to-deploy-secrets-vault-cloudflare.md) for both build pathways.
+See [Deploy a secrets vault Worker on Cloudflare](../../foundation_sandbox/docs/guides/cloudflare/how-to-deploy-secrets-vault-cloudflare.md) for both build pathways.
 
 ---
 
@@ -310,6 +310,6 @@ ewe_sandbox list --host cf-secrets
 ## Related Documentation
 
 - [foundation_secrets README](../README.md) — Crate overview, features, and `CLI` commands.
-- [Cloudflare Secrets Vault Sandbox Guide](../../foundation_sandbox/docs/guides/how-to-deploy-secrets-vault-cloudflare.md) — Pathway comparison and local Miniflare verification summary.
+- [Cloudflare Secrets Vault Sandbox Guide](../../foundation_sandbox/docs/guides/cloudflare/how-to-deploy-secrets-vault-cloudflare.md) — Pathway comparison and local Miniflare verification summary.
 - [Thinking and Deployment Guide](./thinking-and-deployment-guide.md) — Boundary-injection architecture and rotation runbooks.
 - [Production Guide](./production-guide.md) — Internal routes, access control, and `KEK` custody reference.

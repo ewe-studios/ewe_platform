@@ -143,21 +143,32 @@ pub(super) fn popover_shadow(dark: bool, strength: f32) -> Vec<gpui::BoxShadow> 
 }
 
 /// Slide the menu into place. The shadow appears after the surface.
+///
+/// Key the entrance on the anchor and popup name inside `MotionRuntime` so
+/// server-driven subtree replacements keep the open popup at full opacity
+/// instead of restarting the slide-in animation.
 pub(super) fn dropdown(
     surface: gpui::Stateful<gpui::Div>,
     node: &DesktopNode,
+    anchor: &str,
+    motion: &super::motion::MotionRuntime,
     dark: bool,
 ) -> AnyElement {
-    use gpui::{Animation, AnimationExt};
-    let animation =
-        Animation::new(Duration::from_millis(150)).with_easing(|time| 1. - (1. - time).powi(3));
-    let id = ("foundation-dropdown", node.id() as usize);
+    let enter_key = format!(
+        "popup-dropdown:{anchor}:{}",
+        node.name()
+            .map_or_else(|| node.id().to_string(), str::to_owned)
+    );
+    let progress = motion.enter_progress(
+        enter_key,
+        Duration::from_millis(150),
+        super::motion::Easing::EaseOutCubic,
+    );
     popover_style(surface, dark)
-        .with_animation(id, animation, move |pane, progress| {
-            pane.top(px(-8. * (1. - progress)))
-                .opacity(progress)
-                .shadow(popover_shadow(dark, progress.powi(3)))
-        })
+        .relative()
+        .top(px(-8. * (1. - progress)))
+        .opacity(progress)
+        .shadow(popover_shadow(dark, progress.powi(3)))
         .into_any_element()
 }
 

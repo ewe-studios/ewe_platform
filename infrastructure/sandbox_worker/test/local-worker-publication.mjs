@@ -1,4 +1,4 @@
-// See ../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-worker-publication-authorization-locally.
+// See ../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md#check-worker-publication-authorization-locally.
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { realpath } from "node:fs/promises";

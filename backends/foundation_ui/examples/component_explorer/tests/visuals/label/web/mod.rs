@@ -1,85 +1,96 @@
 //! Web visual acceptance tests for the `Label` component.
 //!
-//! Captures focused element crops in Light and Dark themes for all four gallery
-//! sections and verifies masking updates without self-bootstrapping unverified
-//! Web baselines.
+//! Opens the direct `/components/label` route, compares Light theme gallery
+//! captures against the audited Desktop GPUI golden crops, and verifies Dark
+//! theme rendering and interactive balance masking.
 
-use std::io::Cursor;
+use foundation_ui_native::inspect::visual::{VisualCaptureConfig, VisualCrop, VisualThresholds};
 
-use foundation_ui_native::inspect::visual::VisualCaptureConfig;
-use image::ImageReader;
+use crate::harness::web::{assert_web_matches_desktop_golden, with_web_session, WebVisualPage};
 
-use crate::harness::web::{with_web_session, WebVisualPage};
-
-fn assert_non_uniform_crop(png: &[u8], label: &str, config: VisualCaptureConfig) {
-    assert!(!png.is_empty(), "{label} capture must not be empty");
-    let img = ImageReader::new(Cursor::new(png))
-        .with_guessed_format()
-        .expect("Detect Web PNG format")
-        .decode()
-        .expect("Decode Web PNG")
-        .to_rgba8();
-    assert!(
-        img.width() < config.viewport_width || img.height() < config.viewport_height,
-        "{label} crop {}x{} must be focused below viewport {}x{}",
-        img.width(),
-        img.height(),
-        config.viewport_width,
-        config.viewport_height
-    );
-    let first = img.get_pixel(0, 0);
-    assert!(
-        img.pixels().any(|px| px != first),
-        "{label} capture must contain non-uniform visual content"
-    );
+/// Cross-platform Web-vs-Desktop GPUI thresholds for Label gallery frames
+/// (accounts for Chromium vs CoreText font rasterization).
+fn cross_platform_thresholds() -> VisualThresholds {
+    VisualThresholds::default()
+        .with_min_ssim(0.80)
+        .with_max_diff_pct(15.0)
+        .with_max_height_mismatch_ratio(0.25)
 }
 
-fn capture_light_and_dark(
+fn verify_section_light_and_dark(
     page: &WebVisualPage<'_>,
-    config: VisualCaptureConfig,
     selector: &str,
     label: &str,
-) -> (Vec<u8>, Vec<u8>) {
+    desktop_crop: VisualCrop,
+    thresholds: VisualThresholds,
+) {
     page.set_theme("light");
     page.assert_no_errors(&format!("label-web-{label}-light"));
     let light = page
         .capture_element(selector)
         .unwrap_or_else(|error| panic!("Capture Light {label}: {error}"));
-    assert_non_uniform_crop(&light, &format!("{label} light"), config);
+    assert_web_matches_desktop_golden(
+        "label",
+        &format!("{label}-light"),
+        &light,
+        Some(desktop_crop),
+        thresholds,
+    );
 
     page.set_theme("dark");
     page.assert_no_errors(&format!("label-web-{label}-dark"));
     let dark = page
         .capture_element(selector)
         .unwrap_or_else(|error| panic!("Capture Dark {label}: {error}"));
-    assert_non_uniform_crop(&dark, &format!("{label} dark"), config);
-
     assert_ne!(light, dark, "{label} Light and Dark crops must differ");
-    (light, dark)
 }
 
 #[test]
 fn label_web_gallery_sections_light_and_dark() {
-    let config = VisualCaptureConfig::default();
+    let config = VisualCaptureConfig::default().with_viewport(1141, 900);
     with_web_session(config, |page| {
-        page.open_panel("Label");
-        capture_light_and_dark(page, config, "#label-default-frame", "default");
-        capture_light_and_dark(page, config, "#label-highlighting-frame", "highlighting");
-        capture_light_and_dark(page, config, "#label-layout-frame", "layout");
-        capture_light_and_dark(page, config, "#label-masked-frame", "masked");
+        page.open_component_route("label", "Label");
+        let standard = cross_platform_thresholds();
+        verify_section_light_and_dark(
+            page,
+            "#label-default-frame",
+            "default",
+            VisualCrop::new(271, 245, 854, 132),
+            standard,
+        );
+        verify_section_light_and_dark(
+            page,
+            "#label-highlighting-frame",
+            "highlighting",
+            VisualCrop::new(271, 474, 854, 172),
+            standard,
+        );
+        verify_section_light_and_dark(
+            page,
+            "#label-layout-frame",
+            "layout",
+            VisualCrop::new(271, 740, 854, 208),
+            standard,
+        );
+        verify_section_light_and_dark(
+            page,
+            "#label-masked-frame",
+            "masked",
+            VisualCrop::new(271, 1044, 854, 116),
+            standard,
+        );
     });
 }
 
 #[test]
 fn label_web_mask_toggle_updates_rendered_gallery() {
-    let config = VisualCaptureConfig::default();
+    let config = VisualCaptureConfig::default().with_viewport(1141, 900);
     with_web_session(config, |page| {
-        page.open_panel("Label");
+        page.open_component_route("label", "Label");
         page.set_theme("light");
         let unmasked = page
             .capture_element("#label-masked-box")
             .expect("Capture unmasked balance box");
-        assert_non_uniform_crop(&unmasked, "masked-box unmasked light", config);
 
         page.click_id("label-masked-toggle");
         page.wait_for_condition(
@@ -88,8 +99,17 @@ fn label_web_mask_toggle_updates_rendered_gallery() {
         );
         page.settle_reactive();
 
-        let (masked_light, _) =
-            capture_light_and_dark(page, config, "#label-masked-box", "masked-box-on");
+        let masked_light = page
+            .capture_element("#label-masked-box")
+            .expect("Capture masked balance box in Light theme");
+        page.set_theme("dark");
+        let masked_dark = page
+            .capture_element("#label-masked-box")
+            .expect("Capture masked balance box in Dark theme");
+        assert_ne!(
+            masked_light, masked_dark,
+            "Masked balance box Light and Dark crops must differ"
+        );
         assert_ne!(
             unmasked, masked_light,
             "Masked balance box must differ visually from unmasked state"

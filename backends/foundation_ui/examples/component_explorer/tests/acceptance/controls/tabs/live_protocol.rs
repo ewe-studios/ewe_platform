@@ -162,6 +162,9 @@ pub(super) trait LiveTabsPanel {
     fn supports_keyboard_roving(&self) -> bool {
         true
     }
+    fn sample_overflow_collapsed(&self) -> bool {
+        false
+    }
     fn act(&mut self, input: Input) -> impl Future<Output = ()>;
     fn verify(&mut self, check: Check) -> impl Future<Output = ()>;
 }

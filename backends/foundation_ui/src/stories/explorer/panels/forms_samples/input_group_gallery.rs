@@ -1889,7 +1889,7 @@ fn handle<const SERVER: bool, T>(
                     .submitted_search = Some(event.input_value.clone());
                 return site.replace::<SERVER>(ctx, document, "InputGroup");
             }
-            if event.event_name == "change" {
+            if matches!(event.event_name.as_str(), "input" | "change") {
                 document
                     .panel_state
                     .forms_samples
@@ -1899,7 +1899,7 @@ fn handle<const SERVER: bool, T>(
                 return Ok(());
             }
         }
-        if event.event_name != "change" {
+        if !matches!(event.event_name.as_str(), "input" | "change") {
             return Err(input_error("Edit or activate an InputGroup control"));
         }
         handle_change::<SERVER, _>(ctx, document, site, event)

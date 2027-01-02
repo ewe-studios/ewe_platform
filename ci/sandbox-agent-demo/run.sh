@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Boot the exported guest image twice and check both agent services.
-# Guide: backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md
+# Guide: backends/foundation_sandbox/docs/guides/local/how-to-run-guests-with-a-selected-kernel.md
 set -euo pipefail
 
 if [[ $# != 2 ]]; then

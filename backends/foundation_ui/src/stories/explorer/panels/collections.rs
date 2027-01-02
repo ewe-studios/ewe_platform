@@ -349,9 +349,10 @@ fn rows<const SERVER: bool, T>(ctx: &Context, token: &str, event: &Interaction<T
         let key = collection_key(value, owns);
         let site = Site::for_panel(document, key)?;
         if key == "Pagination" {
+            let mobile = crate::stories::explorer::document::is_mobile_context(ctx);
             if !matches!(event.event_name.as_str(), "tap" | "click")
                 || !owns(key, value)
-                || !document.panel_state.collections.pages.change(value)
+                || !document.panel_state.collections.pages.change(value, mobile)
             {
                 return Err(input_error("Activate a mounted page command"));
             }
@@ -738,8 +739,14 @@ fn render<const SERVER: bool>(
             return list.render::<SERVER>(ctx);
         }
         "List" => list::<SERVER>(state, ctx),
-        "Pagination" if gallery => return state.pages.render::<SERVER>(),
-        "Pagination" => state.pages.render::<SERVER>(),
+        "Pagination" if gallery => {
+            return state
+                .pages
+                .render::<SERVER>(crate::stories::explorer::document::is_mobile_platform(ctx));
+        }
+        "Pagination" => state
+            .pages
+            .render::<SERVER>(crate::stories::explorer::document::is_mobile_platform(ctx)),
         "Scrollbar" if gallery => return state.scrollbar_gallery.render::<SERVER>(ctx),
         "Scrollbar" => scrollbar::<SERVER>(state, ctx),
         "Table" if gallery => return state.table_gallery.render::<SERVER>(ctx),

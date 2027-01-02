@@ -25,6 +25,7 @@ foundation_context = { path = "../foundation_context", version = "0.0.6" }
 # pulled in by llamacpp/candle features via the native target gate below
 foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4", features = ["to_structured"] }
 foundation_jsonrpc = { workspace = true }
+foundation_mcp = { workspace = true }
 foundation_jsonschema = { path = "../foundation_jsonschema", version = "0.0.5" }
 foundation_compact = { path = "../foundation_compact", version = "0.2.7", features = ["serde", "crypto-blake3", "crypto-ed25519"] }
 foundation_arrow = { path = "../foundation_arrow", version = "0.0.6" }
@@ -174,6 +175,28 @@ required-features = ["testing"]
 [[test]]
 name = "memory_tests"
 path = "tests/memory/mod.rs"
+
+[[test]]
+name = "jev_decision_acceptance"
+path = "tests/jev_decision_acceptance.rs"
+
+[[test]]
+name = "decision_types_tests"
+path = "tests/units/decision_types_tests.rs"
+
+[[test]]
+name = "jev_provider_integration"
+path = "tests/integration/jev_provider_integration.rs"
+
+[[test]]
+name = "clef_qwen_decision_acceptance"
+path = "tests/clef_qwen_decision_acceptance.rs"
+required-features = ["testing-mock"]
+
+[[test]]
+name = "clef_qwen_decision_tests"
+path = "tests/units/clef_qwen_decision_tests.rs"
+required-features = ["testing-mock"]
 
 [features]
 default = ["llamacpp", "candle", "multi"]

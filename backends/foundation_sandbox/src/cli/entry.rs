@@ -148,6 +148,11 @@ fn run_with(runtime: Runtime) -> i32 {
         }
     }
 
+    #[cfg(all(feature = "control", feature = "baremetal"))]
+    if let Some(args) = match_baremetal_cli() {
+        return host_command(HostCommand::Baremetal(args), runtime);
+    }
+
     let matches = Cli::command().get_matches();
     #[cfg(feature = "deploy-cloudflare-cli")]
     let runtime = {
@@ -165,6 +170,10 @@ fn run_with(runtime: Runtime) -> i32 {
     #[cfg(feature = "deploy-cloudflare-cli")]
     if let Some(args) = matches.subcommand_matches("deploy") {
         return host_command(HostCommand::Deploy(args.clone()), runtime);
+    }
+    #[cfg(feature = "baremetal")]
+    if let Some(args) = matches.subcommand_matches("baremetal") {
+        return host_command(HostCommand::Baremetal(args.clone()), runtime);
     }
     let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
     #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
@@ -294,6 +303,8 @@ enum HostCommand {
     Install(clap::ArgMatches),
     #[cfg(feature = "deploy-cloudflare-cli")]
     Deploy(clap::ArgMatches),
+    #[cfg(feature = "baremetal")]
+    Baremetal(clap::ArgMatches),
 }
 
 #[cfg(feature = "control")]
@@ -426,6 +437,10 @@ fn host_command(command: HostCommand, runtime: Runtime) -> i32 {
     {
         ctx.store(foundation_tasks::TaskEnv::native(&ctx));
     }
+    #[cfg(feature = "baremetal")]
+    if matches!(&command, HostCommand::Baremetal(_)) {
+        ctx.store(foundation_tasks::TaskEnv::native(&ctx));
+    }
     run_host(ctx, env, command)
 }
 
@@ -446,12 +461,16 @@ async fn run_host(
         let installing = matches!(&command, HostCommand::Install(_));
         #[cfg(not(feature = "installer"))]
         let installing = false;
+        #[cfg(feature = "baremetal")]
+        let baremetal = matches!(&command, HostCommand::Baremetal(_));
+        #[cfg(not(feature = "baremetal"))]
+        let baremetal = false;
         let migrating = matches!(
             &command,
             HostCommand::Sandbox(command)
                 if matches!(command.as_ref(), SandboxCommand::MigrateNativeStorage(_))
         );
-        if !installing && !migrating {
+        if !installing && !migrating && !baremetal {
             if let Err(error) = package::use_private_runtime(&ctx).await {
                 eprintln!("ewe_sandbox: {error}");
                 return 125;
@@ -475,20 +494,65 @@ async fn run_host(
                     }
                 }
             }
-            run_task(ctx, "deploy", crate::cli::deploy::task_set, args).await
+            run_task(ctx, &["deploy"], crate::cli::deploy::task_set, args).await
         }
+        #[cfg(feature = "baremetal")]
+        HostCommand::Baremetal(args) => run_baremetal(ctx, args).await,
     }
 }
 
 #[cfg(feature = "installer")]
 async fn run_install(ctx: foundation_context::Ctx, args: clap::ArgMatches) -> i32 {
-    run_task(ctx, "install", crate::cli::install::task_set, args).await
+    run_task(ctx, &["install"], crate::cli::install::task_set, args).await
 }
 
-#[cfg(any(feature = "installer", feature = "deploy-cloudflare-cli"))]
+#[cfg(all(feature = "control", feature = "baremetal"))]
+fn match_baremetal_cli() -> Option<clap::ArgMatches> {
+    let raw: Vec<std::ffi::OsString> = std::env::args_os().collect();
+    let first = raw.get(1)?.to_str()?;
+    let mut argv = vec![std::ffi::OsString::from("ewe_sandbox baremetal")];
+    if first == "baremetal" {
+        argv.extend(raw.into_iter().skip(2));
+    } else if first == "help" && raw.get(2).and_then(|arg| arg.to_str()) == Some("baremetal") {
+        argv.extend(raw.into_iter().skip(3));
+        argv.push(std::ffi::OsString::from("--help"));
+    } else {
+        return None;
+    }
+    Some(crate::cli::baremetal::BaremetalCli::command().get_matches_from(argv))
+}
+
+#[cfg(feature = "baremetal")]
+async fn run_baremetal(ctx: foundation_context::Ctx, args: clap::ArgMatches) -> i32 {
+    if let Err(error) = crate::cli::baremetal::install_ssh_service(&ctx) {
+        eprintln!("agent_sandbox baremetal: {error}");
+        return 125;
+    }
+    let Some((subcommand, sub_args)) = args.subcommand() else {
+        eprintln!("agent_sandbox baremetal: missing subcommand");
+        return 64;
+    };
+    let Some(segment) = crate::cli::baremetal::subcommand_segment(subcommand) else {
+        eprintln!("agent_sandbox baremetal: unknown subcommand {subcommand}");
+        return 64;
+    };
+    run_task(
+        ctx,
+        &["baremetal", segment],
+        crate::cli::baremetal::task_set,
+        sub_args.clone(),
+    )
+    .await
+}
+
+#[cfg(any(
+    feature = "installer",
+    feature = "deploy-cloudflare-cli",
+    feature = "baremetal"
+))]
 async fn run_task(
     ctx: foundation_context::Ctx,
-    name: &'static str,
+    path: &[&'static str],
     register: fn() -> Result<foundation_tasks::TaskSet, foundation_tasks::TaskError>,
     args: clap::ArgMatches,
 ) -> i32 {
@@ -498,7 +562,7 @@ async fn run_task(
         let mut runner =
             TaskRunner::new(ctx, vec![]).with_name("agent_sandbox", "Manage sandboxes");
         runner.register(register()?)?;
-        runner.run_direct_matches(&[name], args).await
+        runner.run_direct_matches(path, args).await
     }
     .await;
     match result {

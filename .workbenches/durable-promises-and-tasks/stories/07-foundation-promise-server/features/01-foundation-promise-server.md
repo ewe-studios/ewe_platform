@@ -211,7 +211,7 @@ Host components:
   - Standalone crate (`[workspace]` in its `Cargo.toml`, `crate-type = ["cdylib", "rlib"]`).
   - `wrangler.toml` declaring `PROMISE_COORDINATOR` (`PromiseCoordinatorDo`, `new_sqlite_classes = ["PromiseCoordinatorDo"]` in migration `v1`), `PROMISE_WORKERS` (`PromiseWorkerDo`, 2 to 4 named worker instances such as `worker-1`..`worker-4`), and build command `worker-build --release`.
   - `Sandboxfile` deploying the Worker and Durable Objects to Cloudflare Workers via `ewe_sandbox` through the platform Cloudflare control plane.
-  - Matching user guide at `backends/foundation_sandbox/docs/guides/how-to-deploy-promise-workers-cloudflare.md`, linked from the demo README and the sandbox guide index.
+  - Matching user guide at `backends/foundation_sandbox/docs/guides/cloudflare/how-to-deploy-promise-workers-cloudflare.md`, linked from the demo README and the sandbox guide index.
 
 ### 8. Tests-first acceptance and transport-driver conformance plan
 

@@ -10,6 +10,7 @@ pub mod pushable_body;
 pub mod timeout;
 mod wire_serde;
 
+pub use crate::shared::multipart;
 pub use errors::*;
 pub use extensions::{ContentLengthEnforcingIterator, Extensions};
 pub use impls::*;

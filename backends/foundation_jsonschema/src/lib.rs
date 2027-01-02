@@ -67,9 +67,11 @@ extern crate std;
 
 // ── Schema Generation ──────────────────────────────────────────────
 
+mod const_schema;
 mod schema_type;
 
-pub use schema_type::JsonSchema;
+pub use const_schema::{ConstProperty, ConstSchema, ConstType};
+pub use schema_type::{validate_const_schema, JsonSchema, Validatable};
 
 // ── Core Types (Feature 0) ──────────────────────────────────────────
 

@@ -616,7 +616,7 @@ fn a_resolved_guest_exit_retains_the_process_exit_diagnostic() {
     );
 }
 
-/// See [the outbound guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#outbound-destinations).
+/// See [the outbound guide](../../docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#outbound-destinations).
 #[test]
 fn outbound_rejects_unverified_start_and_reattach() {
     use foundation_sandbox::shared::cloudflare::outbound::OutboundPolicy;

@@ -12,7 +12,10 @@ use super::{
     live_protocol::{Check, Input, LiveInputPanel},
     live_spec::{run_scenario, Scenario},
 };
-use crate::browser::{click, read, run_browser, wait_until_ready, POLL, TIMEOUT};
+use crate::browser::{
+    assert_no_browser_errors, assert_rendered_control, click, open_component_route, read,
+    run_browser, wait_until_ready, POLL, TIMEOUT,
+};
 
 const SIZE_IDS: [&str; 4] = [
     "input-story-size-xsmall",
@@ -523,4 +526,130 @@ fn context_menu_tokens_list_and_completion() {
 #[test]
 fn theme_toggle_switches_appearance_and_restores() {
     run_web_case(Scenario::ThemeToggle);
+}
+
+fn wait_for_input_value(page: &Page<'_>, id: &str, expected: &str) {
+    let expected_json = serde_json::to_string(expected).unwrap();
+    let script = format!("document.getElementById('{id}')?.value === {expected_json}");
+    block_on_future_scoped(page.wait_for_observation(
+        &format!("#{id} value == {expected:?}"),
+        TIMEOUT,
+        POLL,
+        || {
+            page.eval(&script)
+                .map(|value| (value.as_bool() == Some(true)).then_some(()))
+        },
+    ))
+    .unwrap_or_else(|error| {
+        let actual = page
+            .eval(&format!("document.getElementById('{id}')?.value ?? null"))
+            .ok();
+        panic!("Expected #{id} value {expected:?} (actual={actual:?}): {error}");
+    });
+}
+
+#[test]
+fn direct_route_currency_formatter_formats_and_rejects_invalid_input() {
+    let ctx = foundation_core::env::host();
+    let app = component_explorer::server::app(ctx.clone()).unwrap();
+    run_browser(app, ctx, |_, page, address| {
+        open_component_route(page, address, "input", "Input");
+        assert_rendered_control(page, "#input-currency");
+
+        let currency = page.locator("#input-currency");
+        currency.scroll_into_view().unwrap();
+        currency.click().unwrap();
+        currency.fill("1234.5").unwrap();
+        wait_for_input_value(page, "input-currency", "1,234.5");
+        read(page, "input-currency-value", "Value: \"1234.5\"");
+
+        // Reject non-numeric characters while keeping focus and formatted text.
+        currency.fill("abc").unwrap();
+        wait_for_input_value(page, "input-currency", "1,234.5");
+        read(page, "input-currency-value", "Value: \"1234.5\"");
+
+        // Allow up to 3 fraction digits and reject a 4th fraction digit.
+        currency.fill("67").unwrap();
+        wait_for_input_value(page, "input-currency", "1,234.567");
+        read(page, "input-currency-value", "Value: \"1234.567\"");
+        currency.fill("8").unwrap();
+        wait_for_input_value(page, "input-currency", "1,234.567");
+        read(page, "input-currency-value", "Value: \"1234.567\"");
+
+        // Backspace updates both the formatted display and the raw readout.
+        currency.press("Backspace").unwrap();
+        currency.press("Backspace").unwrap();
+        wait_for_input_value(page, "input-currency", "1,234.5");
+        read(page, "input-currency-value", "Value: \"1234.5\"");
+
+        assert_no_browser_errors(page, "currency formatter direct route");
+    });
+}
+
+#[test]
+fn direct_route_phone_pattern_alphanumeric_validation_and_escape_match_desktop() {
+    let ctx = foundation_core::env::host();
+    let app = component_explorer::server::app(ctx.clone()).unwrap();
+    run_browser(app, ctx, |_, page, address| {
+        open_component_route(page, address, "input", "Input");
+
+        // Phone mask formats display and ignores extra or non-digit keys.
+        assert_rendered_control(page, "#input-phone");
+        let phone = page.locator("#input-phone");
+        phone.click().unwrap();
+        phone.fill("4155550198xyz9").unwrap();
+        wait_for_input_value(page, "input-phone", "(415)-555-0198");
+        read(page, "input-phone-value", "Value: \"(415)-555-0198\"");
+        read(page, "input-phone-unmask", "Unmask Value: \"4155550198\"");
+
+        // Mask pattern inserts separators and rejects invalid slot characters.
+        assert_rendered_control(page, "#input-pattern");
+        let pattern = page.locator("#input-pattern");
+        pattern.click().unwrap();
+        pattern.fill("abc123def").unwrap();
+        wait_for_input_value(page, "input-pattern", "abc-123-def");
+        pattern.fill("9").unwrap();
+        wait_for_input_value(page, "input-pattern", "abc-123-def");
+        read(page, "input-pattern-value", "Value: \"abc-123-def\"");
+        read(page, "input-pattern-unmask", "Unmask Value: \"abc123def\"");
+
+        // Alphanumeric filter rejects punctuation.
+        assert_rendered_control(page, "#input-suffix");
+        let suffix = page.locator("#input-suffix");
+        suffix.click().unwrap();
+        suffix.fill("Ab9").unwrap();
+        wait_for_input_value(page, "input-suffix", "Ab9");
+        suffix.fill("!@#").unwrap();
+        wait_for_input_value(page, "input-suffix", "Ab9");
+
+        // Float validation rejects non-float characters.
+        assert_rendered_control(page, "#input-validation");
+        let validation = page.locator("#input-validation");
+        validation.click().unwrap();
+        validation.fill("12.5").unwrap();
+        wait_for_input_value(page, "input-validation", "12.5");
+        validation.fill("x").unwrap();
+        wait_for_input_value(page, "input-validation", "12.5");
+
+        // Escape clears the field and removes its clear button.
+        assert_rendered_control(page, "#input-escape");
+        let escape = page.locator("#input-escape");
+        escape.click().unwrap();
+        escape.fill("hello").unwrap();
+        wait_for_input_value(page, "input-escape", "hello");
+        escape.press("Escape").unwrap();
+        wait_for_input_value(page, "input-escape", "");
+        let driver = WebInput { page };
+        driver.verify_absent("input-escape-clear");
+
+        // Focused value readout tracks a public-draft field while focused.
+        assert_rendered_control(page, "#input-default-2");
+        let email = page.locator("#input-default-2");
+        email.click().unwrap();
+        email.fill("live draft").unwrap();
+        wait_for_input_value(page, "input-default-2", "live draft");
+        read(page, "input-focused-value", "live draft");
+
+        assert_no_browser_errors(page, "formatted input direct route");
+    });
 }

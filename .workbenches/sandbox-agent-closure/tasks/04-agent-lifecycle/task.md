@@ -244,7 +244,7 @@ On Apple Silicon macOS, all 37 accepted creation, control, and lifetime checks p
 Three checks replace the earlier control plane and retain its storage.
 They cover an interrupted launch, a cleanup failure during cancellation, and the ready guest before the terminal write.
 The local Worker and two real Kiri containers also pass the live disconnect, retry, explicit cancellation, and image class checks.
-See the [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#create-progress-and-disconnects).
+See the [operator guide](../../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#create-progress-and-disconnects).
 
 The Worker module has Secure Hash Algorithm 256 (SHA-256) digest `12046c5cc88220f5f5b822762b1373639b02689362189bfec47225ee60fbd2f3`.
 The build uses the offline Worker lock refresh for issue 2317.
@@ -294,6 +294,6 @@ Scenario: Apply the model policy
 ### Deployment status after acceptance on 16 December 2026
 
 The owner permits read-only receipt checks. The host must never deploy a second time through the same receipt.
-The [native host](../../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-an-activation-after-the-client-stops-waiting) rejects a second activation and exposes the running deployment through the list.
-The [Cloudflare Worker](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects) returns the saved result for a completed receipt.
+The [native host](../../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md#check-an-activation-after-the-client-stops-waiting) rejects a second activation and exposes the running deployment through the list.
+The [Cloudflare Worker](../../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects) returns the saved result for a completed receipt.
 Reading a historical result after stop must leave the workload stopped.

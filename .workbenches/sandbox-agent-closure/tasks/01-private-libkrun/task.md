@@ -85,7 +85,7 @@ The following paths start at `backends/foundation_sandbox/src/native/`.
 8. In `libkrun/driver.rs`, remove loader path injection. Give the probe and operator process the same verified paths.
 9. Activate the complete installation atomically after a successful probe. Keep the previous installation usable if any step fails.
 10. Reuse a valid installation. Repair missing or damaged files on the next install.
-11. Update the [local sandbox guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md) and its index with verified commands and cleanup.
+11. Update the [local sandbox guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-run-local-sandboxes.md) and its index with verified commands and cleanup.
 
 ## Checks
 
@@ -150,7 +150,7 @@ The real library uses the Linux system runtimes. The signed test library verifie
 
 The loader, diagnostic command, boot command, and package sources match integration revision `23031952f`.
 The workspace dependency graph changes on that revision. The Linux runtime result covers the exact master build.
-See the [private runtime guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-private-libkrun.md#linux-shared-runtime-verification).
+See the [private runtime guide](../../../../backends/foundation_sandbox/docs/guides/release/how-to-install-private-libkrun.md#linux-shared-runtime-verification).
 
 ## Done when
 

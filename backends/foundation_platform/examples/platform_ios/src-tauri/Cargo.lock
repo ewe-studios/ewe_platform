@@ -1657,6 +1657,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_logging"
+version = "0.0.4"
+dependencies = [
+ "async-trait",
+ "derive_more",
+ "foundation_compact",
+ "foundation_context",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "foundation_macros"
 version = "0.0.28"
 dependencies = [
@@ -1695,6 +1707,7 @@ dependencies = [
  "foundation_compact",
  "foundation_context",
  "foundation_core",
+ "foundation_logging",
  "foundation_macros",
  "foundation_nostd",
  "foundation_reactor",

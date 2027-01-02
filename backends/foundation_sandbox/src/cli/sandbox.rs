@@ -103,6 +103,9 @@ pub enum SandboxCommand {
     /// Install or check the tools for this host.
     #[cfg(feature = "installer")]
     Install(crate::cli::install::InstallArgs),
+    /// Provision, harden, and audit bare-metal Linux hosts.
+    #[cfg(feature = "baremetal")]
+    Baremetal(crate::cli::baremetal::BaremetalArgs),
     /// Create one sandbox, run one command in it and print the output.
     Run(RunArgs),
     /// Serve the control plane on a Unix domain socket or TCP.
@@ -917,7 +920,12 @@ async fn dispatch(ctx: Ctx, command: SandboxCommand) -> i32 {
     match command {
         #[cfg(feature = "deploy-cloudflare-cli")]
         SandboxCommand::Deploy(args) => {
-            match crate::cli::deploy::deploy(foundation_tasks::TaskContext::new(ctx), args).await {
+            match Box::pin(crate::cli::deploy::deploy(
+                foundation_tasks::TaskContext::new(ctx),
+                args,
+            ))
+            .await
+            {
                 Ok(()) => 0,
                 Err(error) => {
                     eprintln!("agent_sandbox deploy: {error}");
@@ -935,6 +943,10 @@ async fn dispatch(ctx: Ctx, command: SandboxCommand) -> i32 {
                     i32::from(error.exit_code())
                 }
             }
+        }
+        #[cfg(feature = "baremetal")]
+        SandboxCommand::Baremetal(_) => {
+            usage("run baremetal commands through the top-level CLI or TaskRunner")
         }
         #[cfg(feature = "deploy-cloudflare-cli")]
         SandboxCommand::Cloudflare(args) => {
@@ -1742,6 +1754,8 @@ async fn restore_workload_selection(
         pair.cache_files().clone(),
         host.config.artifact_limits.clone(),
     ));
+    #[cfg(all(target_os = "linux", feature = "systemd-deploy"))]
+    crate::native::workload_receive::install_systemd_runtime(ctx);
     workloads.restore(ctx, manager, limits).await?;
     drop(ctx.insert(workloads));
     Ok(())

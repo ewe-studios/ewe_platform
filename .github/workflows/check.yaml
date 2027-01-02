@@ -84,6 +84,63 @@ env:
   CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
 
 jobs:
+  ensure-runner:
+    name: Ensure bare-metal runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      linux_runner: ${{ steps.select.outputs.linux_runner }}
+      kvm_runner: ${{ steps.select.outputs.kvm_runner }}
+    steps:
+      - name: Authenticate to Google Cloud
+        id: gcp-auth
+        if: >-
+          vars.GCP_WIF_PROVIDER != '' &&
+          vars.GCP_RUNNER_SA != '' &&
+          vars.GCP_RUNNER_VM != '' &&
+          vars.GCP_RUNNER_ZONE != ''
+        continue-on-error: true
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_RUNNER_SA }}
+
+      - name: Set up gcloud
+        id: gcloud-setup
+        if: steps.gcp-auth.outcome == 'success'
+        continue-on-error: true
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Select runner labels
+        id: select
+        env:
+          GCLOUD_READY: ${{ steps.gcp-auth.outcome == 'success' && steps.gcloud-setup.outcome == 'success' && '1' || '0' }}
+          VM: ${{ vars.GCP_RUNNER_VM }}
+          ZONE: ${{ vars.GCP_RUNNER_ZONE }}
+        run: |
+          LINUX='["ubuntu-latest"]'
+          KVM='["ubuntu-latest"]'
+          if [ "$GCLOUD_READY" = "1" ]; then
+            STATUS=$(gcloud compute instances describe "$VM" --zone="$ZONE" --format="value(status)" 2>/dev/null || echo "UNKNOWN")
+            echo "Runner VM $VM ($ZONE) status: $STATUS"
+            if [ "$STATUS" = "RUNNING" ]; then
+              LINUX='["self-hosted","linux","x64","ewe-linux"]'
+              KVM='["self-hosted","linux","x64","ewe-kvm"]'
+            elif [ "$STATUS" = "TERMINATED" ] || [ "$STATUS" = "STOPPED" ]; then
+              if gcloud compute instances start "$VM" --zone="$ZONE"; then
+                sleep 25
+                LINUX='["self-hosted","linux","x64","ewe-linux"]'
+                KVM='["self-hosted","linux","x64","ewe-kvm"]'
+              fi
+            fi
+          fi
+          echo "Selected linux_runner=$LINUX kvm_runner=$KVM"
+          echo "linux_runner=$LINUX" >> "$GITHUB_OUTPUT"
+          echo "kvm_runner=$KVM" >> "$GITHUB_OUTPUT"
+
   image:
     name: CI image
     uses: ./.github/workflows/platform-images.yaml
@@ -96,7 +153,9 @@ jobs:
     name: Plan
     # Only reads `cargo metadata`, so it runs on the runner, in parallel with
     # the image job.
-    runs-on: ubuntu-latest
+    needs: ensure-runner
+    environment: ci-linux
+    runs-on: ${{ fromJSON(needs.ensure-runner.outputs.linux_runner) }}
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       count: ${{ steps.plan.outputs.count }}
@@ -179,8 +238,9 @@ jobs:
 
   foundation-ai-cuda:
     name: foundation_ai (CUDA)
-    needs: image-cuda
-    runs-on: ubuntu-latest
+    needs: [ensure-runner, image-cuda]
+    environment: ci-linux
+    runs-on: ${{ fromJSON(needs.ensure-runner.outputs.linux_runner) }}
     timeout-minutes: 120
     env:
       IMAGE: ${{ needs.image-cuda.outputs.image-ref }}
@@ -253,7 +313,7 @@ jobs:
 
   package:
     name: ${{ matrix.package }}
-    needs: [plan, image]
+    needs: [ensure-runner, plan, image]
     # The usual path: the image is in the registry (it existed, or the image
     # job just pushed it) and this run can pull it with credentials. A
     # Dependabot or fork pull request has no secrets, so `package-artifact`
@@ -262,7 +322,8 @@ jobs:
       needs.plan.outputs.count != '0' &&
       needs.image.outputs.image-source == 'registry' &&
       needs.image.outputs.registry-username != ''
-    runs-on: ubuntu-latest
+    environment: ci-linux
+    runs-on: ${{ fromJSON(needs.ensure-runner.outputs.linux_runner) }}
     container:
       image: ${{ needs.image.outputs.image-ref }}
       # This job runs only when the credentials are present.
@@ -554,7 +615,7 @@ jobs:
 
   package-artifact:
     name: ${{ matrix.package }}
-    needs: [plan, image]
+    needs: [ensure-runner, plan, image]
     # Pull requests without registry credentials (forks, Dependabot): the
     # image job built a new image as an artifact, or the image is already in
     # the registry. `container:` rejects an empty credential, so this job loads
@@ -564,7 +625,8 @@ jobs:
       needs.plan.outputs.count != '0' &&
       (needs.image.outputs.image-source == 'artifact' ||
        needs.image.outputs.registry-username == '')
-    runs-on: ubuntu-latest
+    environment: ci-linux
+    runs-on: ${{ fromJSON(needs.ensure-runner.outputs.linux_runner) }}
     timeout-minutes: ${{ matrix.timeout }}
     strategy:
       fail-fast: false
@@ -670,7 +732,7 @@ jobs:
 
       - name: Install a separate runner for its own tests
         if: matrix.package == 'foundation_ci'
-        run: docker exec ci cargo install --locked --profile uat --path backends/foundation_ci --root /tmp/foundation-ci
+        run: docker exec ci cargo install --locked --profile uat --path binaries/ewe_ci --root /tmp/foundation-ci
 
       - name: test
         if: matrix.package == 'foundation_ci'
@@ -838,7 +900,7 @@ jobs:
       - &ui-test-tool-manager
         name: Set up the browser test tool manager
         if: contains(format(' {0} ', matrix.packages), ' component_explorer ') || contains(format(' {0} ', matrix.packages), ' ui_todo ') || contains(format(' {0} ', matrix.packages), ' ui_gallery ')
-        uses: jdx/mise-action@v5.6.2
+        uses: jdx/mise-action@v5.7.1
         with:
           install: false
 
@@ -1046,9 +1108,10 @@ jobs:
 
   desktop-headless-linux:
     name: Desktop headless tests (Linux)
-    needs: plan
+    needs: [ensure-runner, plan]
     if: needs.plan.outputs.desktop-headless-packages != ''
-    runs-on: ubuntu-24.04
+    environment: ci-linux
+    runs-on: ${{ fromJSON(needs.ensure-runner.outputs.linux_runner) }}
     timeout-minutes: 60
     steps:
       - name: Checkout
@@ -1104,9 +1167,10 @@ jobs:
 
   desktop-linux:
     name: Desktop tests (Linux ${{ matrix.display }})
-    needs: plan
+    needs: [ensure-runner, plan]
     if: needs.plan.outputs.desktop-packages != ''
-    runs-on: ubuntu-24.04
+    environment: ci-linux
+    runs-on: ${{ fromJSON(needs.ensure-runner.outputs.linux_runner) }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -1178,7 +1242,9 @@ jobs:
     # four-direction owner matrix and a failing test fails the job.
     # The runner has Rust and Node; no CI image and no registry credentials
     # are needed, so the job works the same on a fork.
-    runs-on: ubuntu-latest
+    needs: ensure-runner
+    environment: ci-linux
+    runs-on: ${{ fromJSON(needs.ensure-runner.outputs.linux_runner) }}
     # The owner approved 30 minutes. The measured busy-host gate is 231.91 s,
     # and the added live MinIO run is seconds on a warm cache.
     timeout-minutes: 30
@@ -1316,8 +1382,9 @@ jobs:
     # when the protocol core changes, and `foundation-ci run` decides from the
     # change (rule 16). Each group is one matrix job, so a failing group names
     # itself and the job fails with it.
-    runs-on: ubuntu-latest
-    needs: [plan]
+    environment: ci-linux
+    runs-on: ${{ fromJSON(needs.ensure-runner.outputs.linux_runner) }}
+    needs: [ensure-runner, plan]
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -1371,12 +1438,14 @@ jobs:
   # every selected package passed, or when no package needed testing.
   checks-passed:
     name: Checks passed
-    needs: [image, plan, image-cuda, foundation-ai-cuda, package, package-artifact, windows, macos-test, windows-test, desktop-headless-linux, desktop-linux, durable-conformance, durable-valtron]
+    needs: [ensure-runner, image, plan, image-cuda, foundation-ai-cuda, package, package-artifact, windows, macos-test, windows-test, desktop-headless-linux, desktop-linux, durable-conformance, durable-valtron]
     if: always()
-    runs-on: ubuntu-latest
+    environment: ci-linux
+    runs-on: ${{ needs.ensure-runner.outputs.linux_runner != '' && fromJSON(needs.ensure-runner.outputs.linux_runner) || fromJSON('["ubuntu-latest"]') }}
     steps:
       - name: Evaluate
         env:
+          ENSURE_RUNNER: ${{ needs.ensure-runner.result }}
           IMAGE: ${{ needs.image.result }}
           PLAN: ${{ needs.plan.result }}
           IMAGE_CUDA: ${{ needs.image-cuda.result }}
@@ -1391,9 +1460,9 @@ jobs:
           DURABLE: ${{ needs.durable-conformance.result }}
           DURABLE_VALTRON: ${{ needs.durable-valtron.result }}
         run: |
-          echo "image: $IMAGE, plan: $PLAN, packages: $PACKAGES, packages (image artifact): $PACKAGES_ARTIFACT, windows: $WINDOWS, macOS tests: $MACOS_TESTS, Windows tests: $WINDOWS_TESTS, Linux desktop headless tests: $DESKTOP_HEADLESS_LINUX, Linux desktop tests: $DESKTOP_LINUX, durable conformance: $DURABLE, durable valtron: $DURABLE_VALTRON"
+          echo "ensure-runner: $ENSURE_RUNNER, image: $IMAGE, plan: $PLAN, packages: $PACKAGES, packages (image artifact): $PACKAGES_ARTIFACT, windows: $WINDOWS, macOS tests: $MACOS_TESTS, Windows tests: $WINDOWS_TESTS, Linux desktop headless tests: $DESKTOP_HEADLESS_LINUX, Linux desktop tests: $DESKTOP_LINUX, durable conformance: $DURABLE, durable valtron: $DURABLE_VALTRON"
           echo "CUDA image: $IMAGE_CUDA, foundation_ai CUDA checks: $FOUNDATION_AI_CUDA"
-          if [ "$IMAGE" != "success" ] || [ "$PLAN" != "success" ]; then exit 1; fi
+          if [ "$ENSURE_RUNNER" != "success" ] || [ "$IMAGE" != "success" ] || [ "$PLAN" != "success" ]; then exit 1; fi
           for result in "$IMAGE_CUDA" "$FOUNDATION_AI_CUDA" "$PACKAGES" "$PACKAGES_ARTIFACT" "$WINDOWS" "$MACOS_TESTS" "$WINDOWS_TESTS" "$DESKTOP_HEADLESS_LINUX" "$DESKTOP_LINUX" "$DURABLE" "$DURABLE_VALTRON"; do
             case "$result" in
               success|skipped) ;;
@@ -1403,11 +1472,12 @@ jobs:
 
   publish-dry-run:
     name: Publish dry-run
-    needs: image
+    needs: [ensure-runner, image]
     # Packaging the whole workspace is slow; run it where releases happen.
     # Non-PR events always have registry credentials, so the image is there.
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    environment: ci-linux
+    runs-on: ${{ fromJSON(needs.ensure-runner.outputs.linux_runner) }}
     container:
       image: ${{ needs.image.outputs.image-ref }}
       credentials:

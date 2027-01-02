@@ -79,6 +79,8 @@ import ewe.ui.EventId
 import ewe.ui.NodeKind
 import ewe.ui.PropId
 import ewe.ui.android.AndroidResourceSource
+import ewe.ui.compose.eweMaterialDarkColorScheme
+import ewe.ui.compose.eweMaterialLightColorScheme
 import ewe.ui.compose.EweDesignStyle
 import ewe.ui.compose.EweNotificationHost
 import ewe.ui.compose.EweStartupView
@@ -204,52 +206,59 @@ class MainActivity : ComponentActivity() {
                 LocalDarkTheme provides darkTheme,
                 LocalDesignStyle provides designStyle,
             ) {
-                MaterialTheme(colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()) {
-                    var address by rememberSaveable {
-                        mutableStateOf(intent.getStringExtra("server") ?: defaultServer)
-                    }
-                    val endpoint = address.toHttpUrlOrNull()
-                    if (endpoint == null) {
-                        EweStartupView(
-                            "Invalid server address. Use an http or https address.",
-                            Modifier.safeDrawingPadding(),
-                            actionLabel = "Use default server",
-                            onAction = { address = defaultServer },
-                        )
-                    } else if (actions.isEmpty()) {
-                        RemoteEweScreen(
-                            endpoint,
-                            indexPath,
-                            modifier = Modifier.safeDrawingPadding(),
-                            theme = theme,
-                        )
-                    } else {
-                        RemoteEweScreen(
-                            endpoint,
-                            indexPath,
-                            { transport ->
-                                NativeCore.remote(NativePlatform.ANDROID, actions, transport).also { core ->
-                                    core.installResources(AndroidResourceSource(assets))
-                                }
-                            },
-                            modifier = Modifier.fillMaxSize(),
-                            theme = theme,
-                        ) { store, bridge, renderNode ->
-                            MobileExplorerHost(
-                                store = store,
-                                bridge = bridge,
-                                darkTheme = darkTheme,
-                                onToggleTheme = { darkTheme = !darkTheme },
-                                designStyle = designStyle,
-                                onToggleStyle = {
-                                    designStyle = if (designStyle == EweDesignStyle.MATERIAL) {
-                                        EweDesignStyle.GPUIKIT
-                                    } else {
-                                        EweDesignStyle.MATERIAL
+                MaterialTheme(
+                    colorScheme = if (darkTheme) eweMaterialDarkColorScheme() else eweMaterialLightColorScheme(),
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = explorerCanvasColor(designStyle, darkTheme),
+                    ) {
+                        var address by rememberSaveable {
+                            mutableStateOf(intent.getStringExtra("server") ?: defaultServer)
+                        }
+                        val endpoint = address.toHttpUrlOrNull()
+                        if (endpoint == null) {
+                            EweStartupView(
+                                "Invalid server address. Use an http or https address.",
+                                Modifier.safeDrawingPadding(),
+                                actionLabel = "Use default server",
+                                onAction = { address = defaultServer },
+                            )
+                        } else if (actions.isEmpty()) {
+                            RemoteEweScreen(
+                                endpoint,
+                                indexPath,
+                                modifier = Modifier.safeDrawingPadding(),
+                                theme = theme,
+                            )
+                        } else {
+                            RemoteEweScreen(
+                                endpoint,
+                                indexPath,
+                                { transport ->
+                                    NativeCore.remote(NativePlatform.ANDROID, actions, transport).also { core ->
+                                        core.installResources(AndroidResourceSource(assets))
                                     }
                                 },
-                                renderNode = renderNode,
-                            )
+                                modifier = Modifier.fillMaxSize(),
+                                theme = theme,
+                            ) { store, bridge, renderNode ->
+                                MobileExplorerHost(
+                                    store = store,
+                                    bridge = bridge,
+                                    darkTheme = darkTheme,
+                                    onToggleTheme = { darkTheme = !darkTheme },
+                                    designStyle = designStyle,
+                                    onToggleStyle = {
+                                        designStyle = if (designStyle == EweDesignStyle.MATERIAL) {
+                                            EweDesignStyle.GPUIKIT
+                                        } else {
+                                            EweDesignStyle.MATERIAL
+                                        }
+                                    },
+                                    renderNode = renderNode,
+                                )
+                            }
                         }
                     }
                 }
@@ -327,8 +336,11 @@ private fun MobileExplorerHost(
                         ThemeToggleAction(darkTheme, onToggleTheme)
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = canvasColor,
-                        scrolledContainerColor = canvasColor,
+                        containerColor = if (designStyle == EweDesignStyle.GPUIKIT) canvasColor else MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = if (designStyle == EweDesignStyle.GPUIKIT) canvasColor else MaterialTheme.colorScheme.surfaceContainer,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                        actionIconContentColor = MaterialTheme.colorScheme.onSurface,
                     ),
                 )
             },
@@ -390,8 +402,11 @@ private fun MobileExplorerHost(
                         ThemeToggleAction(darkTheme, onToggleTheme)
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = canvasColor,
-                        scrolledContainerColor = canvasColor,
+                        containerColor = if (designStyle == EweDesignStyle.GPUIKIT) canvasColor else MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = if (designStyle == EweDesignStyle.GPUIKIT) canvasColor else MaterialTheme.colorScheme.surfaceContainer,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                        actionIconContentColor = MaterialTheme.colorScheme.onSurface,
                     ),
                 )
             },
@@ -471,8 +486,11 @@ private fun MobileExplorerHost(
                     ThemeToggleAction(darkTheme, onToggleTheme)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = canvasColor,
-                    scrolledContainerColor = canvasColor,
+                    containerColor = if (designStyle == EweDesignStyle.GPUIKIT) canvasColor else MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = if (designStyle == EweDesignStyle.GPUIKIT) canvasColor else MaterialTheme.colorScheme.surfaceContainer,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                    actionIconContentColor = MaterialTheme.colorScheme.onSurface,
                 ),
             )
         },

@@ -64,7 +64,14 @@ pub struct ProgramWorkloadCapability {
     pub runtime: CloudflareProgramRuntime,
 }
 
-/// The formats advertised for named deployment by an authenticated cloud host.
+/// Support for deploying native Linux `systemd` services on this host.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SystemdCapability {
+    /// Whether the host accepts native `systemd` service deployments.
+    pub supported: bool,
+}
+
+/// The formats advertised for named deployment by an authenticated host.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkloadCapabilities {
     /// The configured Linux program capability, when available.
@@ -73,6 +80,26 @@ pub struct WorkloadCapabilities {
     /// The prepared Worker module formats this project accepts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub workers: Vec<WorkerWorkloadFormat>,
+    /// The native Linux `systemd` service deployment capability, when available.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub systemd: Option<SystemdCapability>,
+}
+
+/// Return the default workload capabilities advertised by this native host build.
+#[must_use]
+pub fn native_host_capabilities() -> Option<WorkloadCapabilities> {
+    #[cfg(all(target_os = "linux", feature = "systemd-deploy"))]
+    {
+        Some(WorkloadCapabilities {
+            program: None,
+            workers: Vec::new(),
+            systemd: Some(SystemdCapability { supported: true }),
+        })
+    }
+    #[cfg(not(all(target_os = "linux", feature = "systemd-deploy")))]
+    {
+        None
+    }
 }
 
 impl WorkloadCapabilities {
@@ -109,6 +136,12 @@ impl WorkloadCapabilities {
             capability: "the selected named Worker recipe".into(),
         }
         .into())
+    }
+
+    /// Check whether this host advertises native Linux `systemd` service deployment.
+    #[must_use]
+    pub fn supports_systemd(&self) -> bool {
+        self.systemd.is_some_and(|capability| capability.supported)
     }
 
     /// Check the exact format before sending prepared modules to the project.

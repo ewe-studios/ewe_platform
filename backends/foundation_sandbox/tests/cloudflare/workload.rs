@@ -1,8 +1,8 @@
 //! Checks the receipt behind the ordinary named Cloudflare deployment.
 //!
-//! The [deployment guide](../../docs/guides/how-to-deploy-a-remote-workload.md)
+//! The [deployment guide](../../docs/guides/hosts/how-to-deploy-a-remote-workload.md)
 //! describes the operator path.
-//! See the [rejected upload check](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#check-a-rejected-upload).
+//! See the [rejected upload check](../../docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-a-rejected-upload).
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -737,7 +737,7 @@ fn workload_alarm_keeps_the_earlier_deadline_without_rewriting_container_expiry(
     });
 }
 
-/// See the [Cloudflare activation guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects).
+/// See the [Cloudflare activation guide](../../docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects).
 #[test]
 fn reopened_slot_rejects_a_second_claim_and_returns_the_saved_result_to_the_owner() {
     use foundation_sandbox::shared::error::SandboxError;
@@ -825,7 +825,7 @@ fn reopened_slot_rejects_a_second_claim_and_returns_the_saved_result_to_the_owne
     });
 }
 
-/// See the [Cloudflare activation guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects).
+/// See the [Cloudflare activation guide](../../docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects).
 #[test]
 fn reopened_slot_rejects_replay_after_activation_aborts() {
     use foundation_sandbox::shared::error::SandboxError;
@@ -876,7 +876,7 @@ fn reopened_slot_rejects_replay_after_activation_aborts() {
     });
 }
 
-// See ../../docs/guides/how-to-run-a-cloudflare-sandbox.md#read-a-workload-receipt.
+// See ../../docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#read-a-workload-receipt.
 #[test]
 fn receipt_history_retains_the_owner_and_result_after_cleanup_and_reopen() {
     use foundation_sandbox::shared::guest_deploy::WorkloadStatus;

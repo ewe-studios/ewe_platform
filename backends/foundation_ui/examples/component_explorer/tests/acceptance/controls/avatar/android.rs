@@ -92,6 +92,19 @@ impl LiveAvatarPanel for AndroidAvatar {
     fn act(&mut self, input: Input) -> impl Future<Output = ()> {
         match input {
             Input::Click(id) => {
+                if id == "avatar-current-size" {
+                    if let Ok(Some(backdrop)) = self.driver.node("ewe-popover-backdrop") {
+                        // Modal Dialog window occludes the trigger button while the size menu is
+                        // open. Tap the backdrop outside the menu to dismiss it.
+                        let x = backdrop.bounds.left + 20;
+                        let y = backdrop.bounds.top + 120;
+                        self.driver.ui().tap_point(x, y).unwrap_or_else(|error| {
+                            panic!("Tap Android ewe-popover-backdrop to close {id}: {error}")
+                        });
+                        let _ = self.driver.wait_for_settled();
+                        return ready(());
+                    }
+                }
                 let node = self.ensure_visible(id);
                 let (cx, cy) = node.bounds.center();
                 self.driver

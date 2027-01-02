@@ -79,7 +79,7 @@ None.
   - Added reusable `VaultRegistryDo`, `SecretsVaultDo`, and `SecretsEdgeRouter` in `backends/foundation_secrets/src/worker/mod.rs` under the `worker` feature (matching `foundation_promise::worker`).
   - Added thin `backends/foundation_secrets/worker/` crate (`Sandboxfile`, `Sandboxfile.wrangler`, `wrangler.toml` with `workers_dev = false`, zero D1 bindings, and SQLite `DO` migrations) with `test_do_vault.mjs` (`9/9` Miniflare SQLite `DO` tests pass).
   - Built `clap` 4.6 `foundation-secrets` CLI binary (`manifest check`, `import-env`, `run`, `export`, and `vault` subcommands). Supports remote `--url` Hypertext Transfer Protocol Secure (HTTPS), `--owner-token-env`, `--token-env`, `--cf-access-client-id`, `--cf-access-client-secret`, and `--cf-access-jwt`, passing `29/29` `foundation_secrets` tests.
-  - Added production docs (`README.md`, `thinking-and-deployment-guide.md`, `production-guide.md`) and Rule 20 sandbox guide (`backends/foundation_sandbox/docs/guides/how-to-deploy-secrets-vault-cloudflare.md`).
+  - Added production docs (`README.md`, `thinking-and-deployment-guide.md`, `production-guide.md`) and Rule 20 sandbox guide (`backends/foundation_sandbox/docs/guides/cloudflare/how-to-deploy-secrets-vault-cloudflare.md`).
 - Wave 6 (`task-01` feature matrix and story technical plans):
   - Completed `tasks/01-map-the-feature-matrix/feature-map.md` and `check.py` (passes for 20 features and 3 `wasm-runs`). Updated `WORKBENCH.md` runtime to `Valtron`, and created 6 story technical plans under `stories/{00,02,03}/plans/technicals/` mapping all 61 `#[scenario]` tests.
 - Wave 7 (live Cloudflare Edge checks and `foundation-secrets` CLI smoke verification):
@@ -99,7 +99,7 @@ None.
   - Added `backends/foundation_secrets/docs/deploy-personal-vault-cloudflare.md` with exact `ewe_sandbox` commands and non-destructive `import-env` steps.
   - Verified fresh across `foundation_auth`, `cf-multitenant-auth-app`, WebAssembly (Wasm) builds, and `foundation-ci plan` (`verify-wave9`, 9 of 9 checks pass).
 
-- Closed `ai-sdk-and-protocol-providers` (`edc41a2502`), fixed carried-over issue `#3080` (`b723c48f20`), logged follow-up issue `#3093` (`severity: low`), and completed the live Cloudflare Access check for the AI Worker (`db44b04e4c`, updated [how-to-deploy-ai-js-providers-cloudflare.md](../../backends/foundation_sandbox/docs/guides/how-to-deploy-ai-js-providers-cloudflare.md)).
+- Closed `ai-sdk-and-protocol-providers` (`edc41a2502`), fixed carried-over issue `#3080` (`b723c48f20`), logged follow-up issue `#3093` (`severity: low`), and completed the live Cloudflare Access check for the AI Worker (`db44b04e4c`, updated [how-to-deploy-ai-js-providers-cloudflare.md](../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-deploy-ai-js-providers-cloudflare.md)).
 - Wave 10 (`SecretBag`, `ewe_sandbox` `Sandboxfile`-only deploy, three-Worker hybrid stack, and live Cloudflare Edge verification):
   - Implemented `foundation_secrets::SecretBag` (`c144a11dea`) and hardened `http://` loopback validation and fail-closed partial Tier 2 config (`29/29` `foundation_secrets` tests, Clippy zero warnings, Wasm check passes).
   - Added `foundation_sandbox` `secrets.toml` and `secrets.yaml` auto-discovery plus `D1`, `SERVICE`, `NAME`, and `VAR` directives (`45de693e18`, `f19b661ee3`), removing `wrangler.toml` from all 4 auth example Workers.

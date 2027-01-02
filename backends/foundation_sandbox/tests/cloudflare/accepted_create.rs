@@ -364,7 +364,7 @@ impl RestartFixture {
     }
 }
 
-/// See the [accepted creation guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#create-progress-and-disconnects).
+/// See the [accepted creation guide](../../docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#create-progress-and-disconnects).
 #[test]
 fn a_retry_after_restart_cleans_up_and_returns_a_saved_failure() {
     use futures::StreamExt;

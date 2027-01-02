@@ -255,3 +255,114 @@ fn reads_the_same_service_entry_from_toml_and_json() {
     assert_eq!(actual, Manifest::parse(json).expect("JSON manifest"));
     assert_eq!(actual.entries[0].services.len(), 1);
 }
+
+#[test]
+fn systemd_manifest_without_optional_fields_uses_defaults() {
+    use foundation_installer::manifest::DeploySpec;
+
+    let manifest = parse("valid/deploy-systemd.json").expect("systemd fixture parses");
+    match &manifest.entries[0].deploy {
+        DeploySpec::Systemd {
+            working_dir,
+            supplementary_groups,
+            kill_mode,
+            create_home,
+            environment_file,
+            ..
+        } => {
+            assert!(working_dir.is_none());
+            assert_eq!(supplementary_groups.as_slice(), &[] as &[String]);
+            assert!(kill_mode.is_none());
+            assert!(!create_home);
+            assert!(environment_file.is_none());
+        }
+        other => panic!("expected systemd deploy, got {other:?}"),
+    }
+}
+
+#[test]
+fn systemd_manifest_parses_optional_service_fields() {
+    use foundation_installer::manifest::DeploySpec;
+
+    let text = r#"{
+        "manifest_version": 1,
+        "entries": [{
+            "name": "github-runner",
+            "version": "2.323.0",
+            "source": {
+                "kind": "url",
+                "url": "https://example.com/runner",
+                "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+            },
+            "deploy": {
+                "kind": "systemd",
+                "user": "runner",
+                "restart": "always",
+                "working_dir": "/opt/actions-runner",
+                "supplementary_groups": ["kvm", "docker"],
+                "kill_mode": "process",
+                "create_home": true,
+                "environment_file": "/etc/ewe/runner.env"
+            }
+        }]
+    }"#;
+    let manifest = Manifest::parse(text).expect("extended systemd manifest parses");
+    match &manifest.entries[0].deploy {
+        DeploySpec::Systemd {
+            working_dir,
+            supplementary_groups,
+            kill_mode,
+            create_home,
+            environment_file,
+            ..
+        } => {
+            assert_eq!(
+                working_dir.as_deref(),
+                Some(std::path::Path::new("/opt/actions-runner"))
+            );
+            assert_eq!(supplementary_groups, &vec!["kvm".to_string(), "docker".to_string()]);
+            assert_eq!(kill_mode.as_deref(), Some("process"));
+            assert!(*create_home);
+            assert_eq!(
+                environment_file.as_deref(),
+                Some(std::path::Path::new("/etc/ewe/runner.env"))
+            );
+        }
+        other => panic!("expected systemd deploy, got {other:?}"),
+    }
+}
+
+#[test]
+fn systemd_manifest_rejects_invalid_kill_mode_and_groups() {
+    let bad_kill_mode = r#"{
+        "manifest_version": 1,
+        "entries": [{
+            "name": "github-runner",
+            "version": "2.323.0",
+            "source": { "kind": "cargo", "crate": "x" },
+            "deploy": { "kind": "systemd", "kill_mode": "process\nbad" }
+        }]
+    }"#;
+    match Manifest::parse(bad_kill_mode) {
+        Err(InstallError::Parse(faults)) => {
+            assert_eq!(faults[0].path, "/entries/0/deploy/kill_mode");
+        }
+        other => panic!("expected parse error for kill_mode, got {other:?}"),
+    }
+
+    let bad_group = r#"{
+        "manifest_version": 1,
+        "entries": [{
+            "name": "github-runner",
+            "version": "2.323.0",
+            "source": { "kind": "cargo", "crate": "x" },
+            "deploy": { "kind": "systemd", "supplementary_groups": ["kvm docker"] }
+        }]
+    }"#;
+    match Manifest::parse(bad_group) {
+        Err(InstallError::Parse(faults)) => {
+            assert_eq!(faults[0].path, "/entries/0/deploy/supplementary_groups/0");
+        }
+        other => panic!("expected parse error for supplementary_groups, got {other:?}"),
+    }
+}

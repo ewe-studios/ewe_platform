@@ -26,5 +26,8 @@ pub mod h2_serve;
 #[cfg(feature = "h3")]
 pub mod h3_serve;
 
+/// WebSocket server connection-owner adapter (foundation_http `Serve`).
+pub mod ws_serve;
+
 /// Native client transports (HTTP/2 over h2c, HTTP/3 over QUIC).
 pub mod transport;

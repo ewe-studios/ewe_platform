@@ -64,7 +64,7 @@ The signing key stays in the configured vault. Logs give the check and asset nam
 8. Run the downloaded operator in a clean config. Verify `cache/verified-release/sandbox-release-catalog.json` matches the verified release catalog.
 9. Load the agent preset through the installed catalog. Check one valid selector for each target and reject the older schema.
 
-Use the installed operator path that the guide documents. Update `backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md` and `docs/release-signing.md` with the verified workflow. Keep an owner-approved public tag as a separate step.
+Use the installed operator path that the guide documents. Update `backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md` and `docs/release-signing.md` with the verified workflow. Keep an owner-approved public tag as a separate step.
 
 ## Acceptance checks
 

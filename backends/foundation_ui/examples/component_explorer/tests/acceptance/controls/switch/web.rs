@@ -23,6 +23,23 @@ struct WebSwitch<'a> {
 }
 
 impl WebSwitch<'_> {
+    fn frame_seq(&self) -> u64 {
+        self.page
+            .eval("window.__primalFrames?.seq ?? 0")
+            .ok()
+            .and_then(|value| value.as_u64())
+            .unwrap_or(0)
+    }
+
+    fn wait_for_frame_after(&self, before: u64) {
+        let _ = block_on_future_scoped(self.page.wait_for_observation(
+            &format!("frame seq > {before}"),
+            TIMEOUT,
+            POLL,
+            || Ok((self.frame_seq() > before).then_some(())),
+        ));
+    }
+
     fn settle(&self) {
         let _ = self.page.wait_for_reactive(25, 2_000);
     }
@@ -51,10 +68,12 @@ impl WebSwitch<'_> {
 
     fn click_id(&self, id: &str) {
         self.scroll_into_view(id);
+        let before = self.frame_seq();
         let locator = self.page.locator(&format!("#{id}"));
         locator
             .click()
             .unwrap_or_else(|error| panic!("Click #{id}: {error}"));
+        self.wait_for_frame_after(before);
         self.settle();
     }
 
@@ -82,10 +101,12 @@ impl WebSwitch<'_> {
             .and_then(|v| v.as_bool())
             .unwrap_or(false);
         assert!(focused, "Expected #{id} to accept focus before Space key");
+        let before = self.frame_seq();
         self.page
             .locator(&format!("#{id}"))
             .press(" ")
             .unwrap_or_else(|error| panic!("Press Space on #{id}: {error}"));
+        self.wait_for_frame_after(before);
         self.settle();
     }
 

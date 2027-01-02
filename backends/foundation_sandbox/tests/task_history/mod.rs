@@ -1,4 +1,4 @@
-//! Check the operator flow in [the task recovery guide](../../docs/guides/how-to-recover-a-sandbox-task.md).
+//! Check the operator flow in [the task recovery guide](../../docs/guides/local/how-to-recover-a-sandbox-task.md).
 
 use std::sync::Arc;
 

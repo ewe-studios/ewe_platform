@@ -1,39 +1,38 @@
-//! CORS middleware — handles Cross-Origin Resource Sharing headers and preflight requests.
+//! Cross-Origin Resource Sharing (CORS) middleware.
 //!
-//! WHY: Browsers require CORS headers for cross-origin requests. This middleware
-//! adds the necessary headers and handles OPTIONS preflight requests automatically.
-//!
-//! WHAT: Configurable CORS middleware with origin, method, header, and credential support.
+//! Answers `OPTIONS` preflight requests in [`HttpMiddleware::on_request`] and
+//! injects response CORS headers in [`HttpMiddleware::on_response_head`] for
+//! non-upgrade responses.
 
 use foundation_netio::shared::http::{
     SendSafeBody, SimpleHeader, SimpleIncomingRequest, SimpleMethod, SimpleOutgoingResponse, Status,
 };
 
 use crate::shared::context::Ctx;
-use crate::shared::middleware::{MiddlewareResult, RequestMiddleware};
+use crate::shared::middleware::{
+    append_vary_token, find_header_value, set_header_ci, BodyTransform, BoxFuture, HttpMiddleware,
+    RequestAction, RequestMeta, ResponseHead,
+};
 
-/// CORS middleware configuration.
-///
-/// Controls which origins, methods, headers, and credentials are allowed.
+/// Configuration for [`CorsMiddleware`].
 #[derive(Clone)]
 pub struct CorsConfig {
-    /// Allowed origins. Use "*" for any origin, or specific origins like "<https://example.com>".
-    /// Empty means no CORS (no Access-Control-Allow-Origin header).
+    /// Allowed origins. Use `"*"` for any origin, or exact origins such as `"https://example.com"`.
     pub allowed_origins: Vec<String>,
-    /// Allowed HTTP methods for preflight.
+    /// Allowed HTTP methods for preflight responses.
     pub allowed_methods: Vec<String>,
-    /// Allowed request headers for preflight.
+    /// Allowed request headers for preflight responses.
     pub allowed_headers: Vec<String>,
-    /// Headers exposed to the client in the response.
+    /// Headers exposed to browser scripts in normal responses.
     pub exposed_headers: Vec<String>,
-    /// Max age for preflight cache in seconds.
+    /// Preflight cache duration in seconds.
     pub max_age: u32,
-    /// Allow credentials (cookies, authorization headers).
+    /// Allow browser credentials (cookies and authorization headers).
     pub allow_credentials: bool,
 }
 
 impl CorsConfig {
-    /// Create permissive CORS config (allow all origins, common methods).
+    /// Create a permissive CORS configuration that allows all origins and common methods.
     #[must_use]
     pub fn permissive() -> Self {
         Self {
@@ -47,12 +46,12 @@ impl CorsConfig {
                 .map(String::from)
                 .collect(),
             exposed_headers: vec!["X-Request-Id".to_string()],
-            max_age: 86400,           // 24 hours
-            allow_credentials: false, // Cannot be true with wildcard origin
+            max_age: 86400,
+            allow_credentials: false,
         }
     }
 
-    /// Create restrictive CORS config (no CORS headers by default).
+    /// Create a restrictive CORS configuration with no allowed origins.
     #[must_use]
     pub fn restrictive() -> Self {
         Self {
@@ -72,42 +71,42 @@ impl CorsConfig {
         self
     }
 
-    /// Add an allowed method.
+    /// Add an allowed preflight method.
     #[must_use]
     pub fn with_method(mut self, method: impl Into<String>) -> Self {
         self.allowed_methods.push(method.into());
         self
     }
 
-    /// Add an allowed header.
+    /// Add an allowed preflight request header.
     #[must_use]
     pub fn with_header(mut self, header: impl Into<String>) -> Self {
         self.allowed_headers.push(header.into());
         self
     }
 
-    /// Add an exposed header.
+    /// Add a response header to expose to browser scripts.
     #[must_use]
     pub fn with_exposed_header(mut self, header: impl Into<String>) -> Self {
         self.exposed_headers.push(header.into());
         self
     }
 
-    /// Set max age for preflight cache.
+    /// Set the preflight cache max age in seconds.
     #[must_use]
     pub fn with_max_age(mut self, seconds: u32) -> Self {
         self.max_age = seconds;
         self
     }
 
-    /// Enable credentials.
+    /// Enable credentialed cross-origin requests.
     #[must_use]
     pub fn with_credentials(mut self) -> Self {
         self.allow_credentials = true;
         self
     }
 
-    /// Check if the origin is allowed.
+    /// Return `true` when `origin` matches the allowlist.
     #[must_use]
     pub fn is_origin_allowed(&self, origin: &str) -> bool {
         self.allowed_origins
@@ -122,9 +121,10 @@ impl Default for CorsConfig {
     }
 }
 
-/// CORS middleware.
+/// Cross-Origin Resource Sharing (CORS) middleware.
 ///
-/// Adds CORS headers to responses and handles OPTIONS preflight requests.
+/// Handles `OPTIONS` preflight requests in `on_request` and injects CORS
+/// response headers in `on_response_head` for non-`101` responses.
 pub struct CorsMiddleware {
     config: CorsConfig,
 }
@@ -136,42 +136,37 @@ impl CorsMiddleware {
         Self { config }
     }
 
-    /// Create a permissive CORS middleware (allow all origins).
+    /// Create a permissive CORS middleware that allows all origins.
     #[must_use]
     pub fn permissive() -> Self {
         Self::new(CorsConfig::permissive())
     }
 
-    /// Create a restrictive CORS middleware (no CORS by default).
+    /// Create a restrictive CORS middleware with no allowed origins.
     #[must_use]
     pub fn restrictive() -> Self {
         Self::new(CorsConfig::restrictive())
     }
 
-    /// Get a mutable reference to the config for customization.
+    /// Return a mutable reference to the configuration.
     pub fn config_mut(&mut self) -> &mut CorsConfig {
         &mut self.config
     }
 
-    /// Extract the Origin header value from the request.
     fn extract_origin(req: &SimpleIncomingRequest) -> Option<String> {
-        req.headers
-            .iter()
-            .find(|(k, _)| format!("{k}").eq_ignore_ascii_case("origin"))
-            .and_then(|(_, v)| v.first().cloned())
+        find_header_value(&req.headers, "origin")
     }
 
-    /// Build CORS headers for a response.
-    fn build_cors_headers(&self, origin: Option<&str>) -> Vec<(SimpleHeader, String)> {
+    fn build_preflight_headers(&self, origin: Option<&str>) -> Vec<(SimpleHeader, String)> {
         let mut headers = Vec::new();
 
-        // Access-Control-Allow-Origin
         if let Some(origin) = origin {
             if self.config.is_origin_allowed(origin) {
                 headers.push((
                     SimpleHeader::custom("Access-Control-Allow-Origin"),
                     origin.to_string(),
                 ));
+                headers.push((SimpleHeader::custom("Vary"), "Origin".to_string()));
             }
         } else if self.config.allowed_origins.iter().any(|o| o == "*") {
             headers.push((
@@ -180,34 +175,27 @@ impl CorsMiddleware {
             ));
         }
 
-        // Access-Control-Allow-Methods
         if !self.config.allowed_methods.is_empty() {
-            let methods = self.config.allowed_methods.join(", ");
             headers.push((
                 SimpleHeader::custom("Access-Control-Allow-Methods"),
-                methods,
+                self.config.allowed_methods.join(", "),
             ));
         }
 
-        // Access-Control-Allow-Headers
         if !self.config.allowed_headers.is_empty() {
-            let headers_list = self.config.allowed_headers.join(", ");
             headers.push((
                 SimpleHeader::custom("Access-Control-Allow-Headers"),
-                headers_list,
+                self.config.allowed_headers.join(", "),
             ));
         }
 
-        // Access-Control-Expose-Headers
         if !self.config.exposed_headers.is_empty() {
-            let exposed = self.config.exposed_headers.join(", ");
             headers.push((
                 SimpleHeader::custom("Access-Control-Expose-Headers"),
-                exposed,
+                self.config.exposed_headers.join(", "),
             ));
         }
 
-        // Access-Control-Max-Age
         if self.config.max_age > 0 {
             headers.push((
                 SimpleHeader::custom("Access-Control-Max-Age"),
@@ -215,7 +203,6 @@ impl CorsMiddleware {
             ));
         }
 
-        // Access-Control-Allow-Credentials
         if self.config.allow_credentials {
             headers.push((
                 SimpleHeader::custom("Access-Control-Allow-Credentials"),
@@ -227,45 +214,99 @@ impl CorsMiddleware {
     }
 }
 
-impl RequestMiddleware for CorsMiddleware {
-    fn handle(&self, _ctx: &Ctx, req: &mut SimpleIncomingRequest) -> MiddlewareResult {
-        // Handle OPTIONS preflight requests
+impl HttpMiddleware for CorsMiddleware {
+    fn on_request<'a>(
+        &'a self,
+        _ctx: &'a Ctx,
+        req: &'a mut SimpleIncomingRequest,
+    ) -> BoxFuture<'a, RequestAction> {
         if matches!(req.method, SimpleMethod::OPTIONS) {
             let origin = Self::extract_origin(req);
 
-            // Check if origin is allowed
             if let Some(ref origin_str) = origin {
                 if !self.config.is_origin_allowed(origin_str) {
-                    // Origin not allowed — return 403
                     let response = SimpleOutgoingResponse::builder()
                         .with_status(Status::Forbidden)
                         .with_body(SendSafeBody::Text("CORS: Origin not allowed".into()))
                         .build()
                         .expect("valid 403 response");
-                    return MiddlewareResult::Response(response);
+                    return Box::pin(std::future::ready(RequestAction::ShortCircuit(response)));
                 }
             }
 
-            // Build preflight response
             let mut builder = SimpleOutgoingResponse::builder()
                 .with_status(Status::OK)
                 .with_body(SendSafeBody::None);
 
-            // Add CORS headers
-            for (header, value) in self.build_cors_headers(origin.as_deref()) {
+            for (header, value) in self.build_preflight_headers(origin.as_deref()) {
                 builder = builder.add_header(header, value);
             }
 
             let response = builder.build().expect("valid preflight response");
-            return MiddlewareResult::Response(response);
+            return Box::pin(std::future::ready(RequestAction::ShortCircuit(response)));
         }
 
-        // For non-OPTIONS requests, just continue — CORS headers will be added
-        // to the actual response by the worker loop (which would need modification
-        // to support response header injection)
-        //
-        // NOTE: A full implementation would wrap the response writing to inject
-        // CORS headers. For now, we handle preflight and let the handler add headers.
-        MiddlewareResult::Continue
+        Box::pin(std::future::ready(RequestAction::Continue))
+    }
+
+    fn on_response_head(
+        &self,
+        _ctx: &Ctx,
+        req: &RequestMeta,
+        head: &mut ResponseHead,
+    ) -> BodyTransform {
+        // Never modify protocol upgrade responses (101 Switching Protocols).
+        if head.status == Status::SwitchingProtocols {
+            return BodyTransform::Passthrough;
+        }
+
+        let already_set =
+            find_header_value(&head.headers, "access-control-allow-origin").is_some();
+
+        if let Some(origin) = req.origin.as_deref() {
+            if self.config.is_origin_allowed(origin) {
+                if !already_set {
+                    set_header_ci(
+                        &mut head.headers,
+                        "Access-Control-Allow-Origin",
+                        origin.to_string(),
+                    );
+                }
+                append_vary_token(&mut head.headers, "Origin");
+                if self.config.allow_credentials {
+                    set_header_ci(
+                        &mut head.headers,
+                        "Access-Control-Allow-Credentials",
+                        "true".to_string(),
+                    );
+                }
+                if !self.config.exposed_headers.is_empty() {
+                    set_header_ci(
+                        &mut head.headers,
+                        "Access-Control-Expose-Headers",
+                        self.config.exposed_headers.join(", "),
+                    );
+                }
+            }
+        } else if self.config.allowed_origins.iter().any(|o| o == "*")
+            && !self.config.allow_credentials
+        {
+            if !already_set {
+                set_header_ci(
+                    &mut head.headers,
+                    "Access-Control-Allow-Origin",
+                    "*".to_string(),
+                );
+            }
+            if !self.config.exposed_headers.is_empty() {
+                set_header_ci(
+                    &mut head.headers,
+                    "Access-Control-Expose-Headers",
+                    self.config.exposed_headers.join(", "),
+                );
+            }
+        }
+
+        BodyTransform::Passthrough
     }
 }

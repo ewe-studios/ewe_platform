@@ -1,4 +1,4 @@
-// Guide: ../../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-named-workload-capabilities-locally
+// Guide: ../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-deploy-worker-to-project.md#check-named-workload-capabilities-locally
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { realpath } from "node:fs/promises";

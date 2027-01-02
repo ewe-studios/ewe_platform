@@ -2,18 +2,57 @@
 //! middleware and handler, returning a structured `WasmResponse`.
 
 use std::borrow::Borrow;
+use std::future::Future;
 use std::sync::Arc;
+#[cfg(target_family = "wasm")]
+use std::task::{Context, Poll, Waker};
 
 use foundation_errstacks::ErrorTrace;
-use foundation_netio::shared::http::{SendSafeBody, SimpleIncomingRequest};
+use foundation_netio::shared::http::{
+    Extensions, SendSafeBody, SimpleHeader, SimpleHeaders, SimpleIncomingRequest,
+};
 
 use crate::shared::app::HttpApp;
 use crate::shared::context::Ctx;
-use crate::shared::middleware::MiddlewareResult;
+use crate::shared::middleware::{
+    apply_response_head_hooks, notify_response_complete, RequestAction, RequestMeta, ResponseHead,
+    ResponseSummary,
+};
 use crate::shared::router::RouteMiss;
-use crate::shared::serve::{ConnectionResult, ServeError, ServeWriter};
+use crate::shared::serve::{status_from_code, ConnectionResult, ServeError, ServeWriter};
 use crate::wasm::response::WasmResponse;
 use crate::wasm::stream::WasmStream;
+
+/// Poll an `HttpMiddleware::on_request` future to completion in the synchronous
+/// writer path.
+///
+/// On native targets, uses `foundation_core::valtron::block_on_future_scoped` so
+/// async middlewares resolve properly. On wasm targets, polls immediately once
+/// without spinning.
+fn resolve_request_action<F: Future<Output = RequestAction>>(fut: F) -> RequestAction {
+    #[cfg(not(target_family = "wasm"))]
+    {
+        foundation_core::valtron::block_on_future_scoped(fut)
+    }
+    #[cfg(target_family = "wasm")]
+    {
+        let mut fut = Box::pin(fut);
+        let waker = Waker::noop();
+        let mut cx = Context::from_waker(waker);
+        match fut.as_mut().poll(&mut cx) {
+            Poll::Ready(action) => action,
+            Poll::Pending => RequestAction::ShortCircuit(
+                foundation_netio::shared::http::SimpleOutgoingResponse::builder()
+                    .with_status(foundation_netio::shared::http::Status::InternalServerError)
+                    .with_body(SendSafeBody::Text(
+                        "synchronous ServeWriter cannot await pending async middleware".into(),
+                    ))
+                    .build()
+                    .expect("valid 500 response"),
+            ),
+        }
+    }
+}
 
 /// The declared length of a sized request body, or `None` for a stream.
 fn declared_body_len(body: Option<&SendSafeBody>) -> Option<usize> {
@@ -52,15 +91,14 @@ pub fn handle_request_with_bag(
     app: &HttpApp<Arc<dyn ServeWriter>>,
     req: SimpleIncomingRequest,
 ) -> Result<WasmResponse, ErrorTrace<ServeError>> {
+    let ctx = ctx.borrow();
+    let start = ctx.clock().now();
     let method = req.method.clone();
     // Route on the path, not the full URL, exactly as the web and Cloudflare
-    // bridges do. The old form passed `request_url.url` (the whole URL) to the
-    // router, so every writer route missed.
+    // bridges do.
     let path = req.request_uri.path().to_string();
 
-    // The in-memory writer path refuses a sized body above its configured
-    // limit. A stream keeps the wasm bridge's own bound (spec 88 feature 02,
-    // case 18).
+    // The in-memory writer path refuses a sized body above its configured limit.
     if let Some(len) = declared_body_len(req.body.as_ref()) {
         if len > app.max_writer_body_bytes {
             return Ok(status_response(413, "Payload Too Large"));
@@ -68,15 +106,16 @@ pub fn handle_request_with_bag(
     }
 
     // Run middleware chain
-    let (req, short_circuit) = run_middleware_writer(app, ctx.borrow(), req);
+    let (mut req, short_circuit) = run_middleware_writer(app, ctx, req);
     if let Some(response) = short_circuit {
         return Ok(response);
     }
 
-    // Dispatch to router. A matched path with no handler for the method is a
-    // 405; a path that matches nothing is a 404.
-    let handler = match app.router.lookup(&method, &path) {
-        Ok(handler) => handler,
+    let req_meta = RequestMeta::from_request(&req);
+
+    // Dispatch to router and preserve extracted RouteParams in req.extensions.
+    let (handler, params) = match app.router.lookup_with_params(&method, &path) {
+        Ok(matched) => matched,
         Err(RouteMiss::MethodNotAllowed(allowed)) => {
             return Ok(
                 status_response(405, "Method Not Allowed").with_header("allow", allowed.join(", "))
@@ -84,18 +123,84 @@ pub fn handle_request_with_bag(
         }
         Err(_) => return Ok(status_response(404, "Not Found")),
     };
+    req.extensions
+        .get_or_insert_with(Extensions::default)
+        .insert(params);
 
     // Execute handler via serve_writer
     let mut stream = WasmStream::new();
-    let result = handler.serve_writer(ctx.borrow(), req, &mut stream);
+    let result = handler.serve_writer(ctx, req, &mut stream);
 
     match result {
-        ConnectionResult::Keep | ConnectionResult::Take => Ok(stream.into_wasm_response()),
+        ConnectionResult::Keep | ConnectionResult::Take => {
+            let mut response = stream.into_wasm_response();
+            if !app.middleware_chain().is_empty() {
+                let mut simple_headers = SimpleHeaders::new();
+                for (k, v) in &response.headers {
+                    simple_headers
+                        .entry(SimpleHeader::custom(k))
+                        .or_default()
+                        .push(v.clone());
+                }
+                let mut head = ResponseHead {
+                    status: status_from_code(response.status),
+                    headers: simple_headers,
+                };
+                if let Some(mut encoder) = apply_response_head_hooks(
+                    app.middleware_chain(),
+                    ctx,
+                    &req_meta,
+                    &mut head,
+                ) {
+                    if let Some(body) = response.body.take() {
+                        let mut encoded = encoder.encode(&body).map_err(|e| {
+                            ServeError::InternalError {
+                                status: 500,
+                                reason: e.to_string(),
+                            }
+                        })?;
+                        let tail = encoder.finish().map_err(|e| ServeError::InternalError {
+                            status: 500,
+                            reason: e.to_string(),
+                        })?;
+                        encoded.extend_from_slice(&tail);
+                        response.body = Some(encoded);
+                    }
+                }
+                response.status =
+                    u16::try_from(head.status.clone().into_usize()).unwrap_or(response.status);
+                response.headers = head
+                    .headers
+                    .iter()
+                    .map(|(k, vals)| (k.to_string(), vals.join(", ")))
+                    .collect();
+                let bytes_written = response.body.as_ref().map_or(0, |b| b.len() as u64);
+                let elapsed_ms = u64::try_from(
+                    ctx.clock()
+                        .now()
+                        .saturating_duration_since(start)
+                        .as_millis(),
+                )
+                .unwrap_or(u64::MAX);
+                notify_response_complete(
+                    app.middleware_chain(),
+                    ctx,
+                    &ResponseSummary {
+                        status: head.status,
+                        bytes_written,
+                        elapsed_ms,
+                        error: None,
+                    },
+                );
+            }
+            Ok(response)
+        }
         ConnectionResult::Close(err) => Err(err.unwrap_or_else(|| {
             ServeError::InternalError {
                 status: 500,
                 reason: "handler closed connection".into(),
-            }.into()
+            }
+            .into()
         })),
         // The wasm path is synchronous: it cannot drive an async continuation.
         ConnectionResult::Async(_) => Err(ServeError::InternalError {
@@ -113,16 +218,50 @@ pub fn run_middleware_writer(
     ctx: impl Borrow<Ctx>,
     mut req: SimpleIncomingRequest,
 ) -> (SimpleIncomingRequest, Option<WasmResponse>) {
-    for mw in app.middleware_chain() {
-        match mw.handle(ctx.borrow(), &mut req) {
-            MiddlewareResult::Continue | MiddlewareResult::InterimResponse(_) => {}
-            MiddlewareResult::Response(response) => {
+    let ctx = ctx.borrow();
+    let start = ctx.clock().now();
+    for (idx, mw) in app.middleware_chain().iter().enumerate() {
+        match resolve_request_action(mw.on_request(ctx, &mut req)) {
+            RequestAction::Continue | RequestAction::Interim(_) => {}
+            RequestAction::ShortCircuit(mut response) => {
+                let req_meta = RequestMeta::from_request(&req);
+                let mut head = ResponseHead {
+                    status: response.status.clone(),
+                    headers: response.headers.clone(),
+                };
+                let _ = apply_response_head_hooks(
+                    &app.middleware_chain()[..idx],
+                    ctx,
+                    &req_meta,
+                    &mut head,
+                );
+                response.status = head.status.clone();
+                response.headers = head.headers;
+
                 let status_code: usize = response.status.clone().into();
                 let body_bytes = match &response.body {
                     Some(SendSafeBody::Text(s)) => s.as_bytes().to_vec(),
                     Some(SendSafeBody::Bytes(b)) => b.clone(),
                     _ => Vec::new(),
                 };
+                let bytes_written = body_bytes.len() as u64;
+                let elapsed_ms = u64::try_from(
+                    ctx.clock()
+                        .now()
+                        .saturating_duration_since(start)
+                        .as_millis(),
+                )
+                .unwrap_or(u64::MAX);
+                notify_response_complete(
+                    app.middleware_chain(),
+                    ctx,
+                    &ResponseSummary {
+                        status: head.status,
+                        bytes_written,
+                        elapsed_ms,
+                        error: None,
+                    },
+                );
                 return (
                     req,
                     Some(WasmResponse {

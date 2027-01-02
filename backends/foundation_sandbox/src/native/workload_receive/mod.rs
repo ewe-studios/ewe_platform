@@ -6,10 +6,14 @@ mod pending;
 mod preset;
 mod relay;
 mod selection;
+#[cfg(feature = "systemd-deploy")]
+pub mod systemd;
 mod verify;
 
 pub(crate) use activate::remember_selected_stop;
 pub use activate::NativeWorkloads;
+#[cfg(feature = "systemd-deploy")]
+pub use systemd::{install_systemd_runtime, SystemdDeployRuntime};
 pub(crate) use pending::{
     activation_events, observe_activation, save_receipt_status, ActivationBudget, PendingWorkloads,
     WorkloadCaller,
@@ -138,7 +142,7 @@ async fn stage_archive<F: AsyncVfsFileSystem + 'static>(
         let (disk, kernel) = stage.guest_files();
         let result = verify::archive(&fs, &stage.archive(), &disk, &kernel, &metadata, &limits)
             .map(|base| {
-                stage.base = Some(base);
+                stage.base = base;
                 stage
             });
         let _ = send.send(result);

@@ -2,12 +2,12 @@
 
 use std::sync::LazyLock;
 
-use foundation_context::Ctx;
-use foundation_errstacks::ErrorTrace;
 use crate::components::{
-    editor_diff::{render_source_comparison, GutterLayout},
+    editor_diff::{render_source_comparison_for_mobile, GutterLayout},
     menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
 };
+use foundation_context::Ctx;
+use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
     action::ActionError,
     view::template_types::{Html, HtmlText},
@@ -86,7 +86,11 @@ pub(super) fn view<const SERVER: bool>(state: &State, ctx: &Ctx, site: Site) -> 
                 entry("gutters-left", left_label, !state.gutters.mirrored),
                 entry("gutters-center", center_label, state.gutters.mirrored),
                 MenuEntry::Separator,
-                entry("icons-before", icons_label, state.gutters.icons_before_numbers),
+                entry(
+                    "icons-before",
+                    icons_label,
+                    state.gutters.icons_before_numbers,
+                ),
             ],
         )
         .with_popup_anchor("editor-diff-options")
@@ -95,13 +99,14 @@ pub(super) fn view<const SERVER: bool>(state: &State, ctx: &Ctx, site: Site) -> 
         .with_separator_prefix("editor-diff-sep")
         .render_popup()
     });
-    let comparison = render_source_comparison(
+    let comparison = render_source_comparison_for_mobile(
         "editor-diff-revision",
         SOURCE,
         &MODIFIED,
         foundation_i18n::text!(ctx, "Original · editor_preview.rs"),
         foundation_i18n::text!(ctx, "Modified · editor_preview.rs"),
         state.gutters,
+        crate::stories::explorer::document::is_mobile_platform(ctx),
     );
     let comparison = if matches!(site, Site::Preview) {
         foundation_ui_runtime::html! { <Stack class="explorer-collection-rail" height="156">{comparison}</Stack> }

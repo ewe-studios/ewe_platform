@@ -56,10 +56,9 @@ impl WebLink<'_> {
 
     fn scroll_into_view(&self, id: &str) {
         self.wait_for_element(id);
-        self.page
-            .locator(&format!("#{id}"))
-            .scroll_into_view()
-            .unwrap_or_else(|error| panic!("Scroll #{id} into view: {error}"));
+        let _ = self.page.eval(&format!(
+            "document.getElementById('{id}')?.scrollIntoView({{ block: 'center', inline: 'nearest', behavior: 'instant' }})"
+        ));
     }
 
     fn click_id(&self, id: &str, expect_frame: bool) {

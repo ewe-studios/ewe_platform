@@ -24,16 +24,16 @@ The hosted Windows guest verifies the startup command. The physical Windows clie
 
 A missing file produces a typed error when the client reads the stream.
 Opening the stream alone cannot verify isolation.
-The [product guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-isolation-in-a-cloudflare-sandbox-product-image) verifies distinct files and cleanup.
+The [product guide](../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-isolation-in-a-cloudflare-sandbox-product-image) verifies distinct files and cleanup.
 Workerd counts index writes when it reports storage writes.
-The [central client test](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-the-central-worker-client-contract-locally) verifies changed rows and routing.
+The [central client test](../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md#check-the-central-worker-client-contract-locally) verifies changed rows and routing.
 
 ## Evidence boundaries on 20 December 2026
 
 The signed Mac candidate verifies the repaired installer on Apple Silicon.
 It gives no installation result for Windows or Linux.
 Both hosted owners run separate workloads and preserve separate histories.
-The [task recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md) describes the hosted read check.
+The [task recovery guide](../../backends/foundation_sandbox/docs/guides/local/how-to-recover-a-sandbox-task.md) describes the hosted read check.
 A repeated read preserves both event lists. Interrupted uploads have separate local tests.
 
 ## Closure evidence on 15 December 2026

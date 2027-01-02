@@ -160,7 +160,138 @@ pub enum JsonRpcMessage {
     Notification(JsonRpcNotification),
 }
 
+/// Ordered collection of JSON-RPC 2.0 messages carried in one batch array.
+pub type JsonRpcBatch = Vec<JsonRpcMessage>;
+
+/// Top-level JSON-RPC 2.0 wire payload: either one message or a non-empty batch array.
+#[derive(Debug, Clone, PartialEq)]
+pub enum JsonRpcPayload {
+    /// Single JSON-RPC 2.0 message object.
+    Single(JsonRpcMessage),
+    /// Non-empty JSON-RPC 2.0 batch array.
+    Batch(JsonRpcBatch),
+}
+
+impl JsonRpcPayload {
+    /// Parses a single JSON-RPC message or a non-empty batch array from UTF-8 JSON bytes.
+    ///
+    /// Rejects empty arrays `[]` per JSON-RPC 2.0 and rejects batches larger than
+    /// `max_batch_size`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`JsonRpcCodecError::FramingError`], [`JsonRpcCodecError::ProtocolViolation`],
+    /// or [`JsonRpcCodecError::BatchTooLarge`] when the payload is invalid.
+    pub fn from_json_slice_payload(
+        bytes: &[u8],
+        dialect: JsonRpcDialect,
+        max_batch_size: usize,
+    ) -> Result<Self, JsonRpcCodecError> {
+        let value: Value =
+            serde_json::from_slice(bytes).map_err(|error| JsonRpcCodecError::FramingError {
+                message: format!("invalid JSON-RPC payload: {error}"),
+            })?;
+
+        match value {
+            Value::Object(_) => Ok(Self::Single(
+                JsonRpcMessage::from_json_value_with_dialect(value, dialect)?,
+            )),
+            Value::Array(items) => {
+                if items.is_empty() {
+                    return Err(JsonRpcCodecError::ProtocolViolation {
+                        message: String::from("JSON-RPC batch array must not be empty"),
+                    });
+                }
+                if items.len() > max_batch_size {
+                    return Err(JsonRpcCodecError::BatchTooLarge {
+                        actual: items.len(),
+                        limit: max_batch_size,
+                    });
+                }
+                let mut messages = Vec::with_capacity(items.len());
+                for item in items {
+                    messages.push(JsonRpcMessage::from_json_value_with_dialect(item, dialect)?);
+                }
+                Ok(Self::Batch(messages))
+            }
+            _ => Err(JsonRpcCodecError::ProtocolViolation {
+                message: String::from(
+                    "JSON-RPC payload must be a JSON object or non-empty JSON array",
+                ),
+            }),
+        }
+    }
+
+    /// Serializes this payload into compact UTF-8 JSON bytes.
+    ///
+    /// Rejects empty batch payloads per JSON-RPC 2.0.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`JsonRpcCodecError::ProtocolViolation`] for an empty batch or
+    /// [`JsonRpcCodecError::FramingError`] when JSON serialization fails.
+    pub fn to_json_vec_payload(&self) -> Result<Vec<u8>, JsonRpcCodecError> {
+        match self {
+            Self::Single(message) => message.to_json_bytes(),
+            Self::Batch(messages) => {
+                if messages.is_empty() {
+                    return Err(JsonRpcCodecError::ProtocolViolation {
+                        message: String::from("JSON-RPC batch array must not be empty"),
+                    });
+                }
+                let mut values = Vec::with_capacity(messages.len());
+                for message in messages {
+                    values.push(message.to_json_value()?);
+                }
+                serde_json::to_vec(&values).map_err(|error| JsonRpcCodecError::FramingError {
+                    message: format!("failed to serialize JSON-RPC batch: {error}"),
+                })
+            }
+        }
+    }
+}
+
+/// Parses a single JSON-RPC message or a non-empty batch array from UTF-8 JSON bytes.
+///
+/// # Errors
+///
+/// Returns [`JsonRpcCodecError::FramingError`], [`JsonRpcCodecError::ProtocolViolation`],
+/// or [`JsonRpcCodecError::BatchTooLarge`] when the payload is invalid.
+pub fn from_json_slice_payload(
+    bytes: &[u8],
+    dialect: JsonRpcDialect,
+    max_batch_size: usize,
+) -> Result<JsonRpcPayload, JsonRpcCodecError> {
+    JsonRpcPayload::from_json_slice_payload(bytes, dialect, max_batch_size)
+}
+
+/// Serializes a [`JsonRpcPayload`] into compact UTF-8 JSON bytes.
+///
+/// # Errors
+///
+/// Returns [`JsonRpcCodecError::ProtocolViolation`] for an empty batch or
+/// [`JsonRpcCodecError::FramingError`] when JSON serialization fails.
+pub fn to_json_vec_payload(payload: &JsonRpcPayload) -> Result<Vec<u8>, JsonRpcCodecError> {
+    payload.to_json_vec_payload()
+}
+
 impl JsonRpcMessage {
+    /// Serializes this message into a [`serde_json::Value`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`JsonRpcCodecError::FramingError`] when JSON serialization fails.
+    pub fn to_json_value(&self) -> Result<Value, JsonRpcCodecError> {
+        let encoded = match self {
+            Self::Request(req) => serde_json::to_value(req),
+            Self::Response(resp) => serde_json::to_value(resp),
+            Self::Notification(note) => serde_json::to_value(note),
+        };
+        encoded.map_err(|error| JsonRpcCodecError::FramingError {
+            message: format!("failed to serialize JSON-RPC message: {error}"),
+        })
+    }
+
     /// Serializes this message into compact UTF-8 JSON bytes.
     ///
     /// # Errors
@@ -200,10 +331,22 @@ impl JsonRpcMessage {
         bytes: &[u8],
         dialect: JsonRpcDialect,
     ) -> Result<Self, JsonRpcCodecError> {
-        let mut value: Value =
+        let value: Value =
             serde_json::from_slice(bytes).map_err(|error| JsonRpcCodecError::FramingError {
                 message: format!("invalid JSON-RPC payload: {error}"),
             })?;
+        Self::from_json_value_with_dialect(value, dialect)
+    }
+
+    /// Parses one JSON-RPC message from an already-decoded [`serde_json::Value`] using `dialect`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`JsonRpcCodecError::ProtocolViolation`] when the value is not a valid JSON-RPC object.
+    pub fn from_json_value_with_dialect(
+        mut value: Value,
+        dialect: JsonRpcDialect,
+    ) -> Result<Self, JsonRpcCodecError> {
         let Some(obj) = value.as_object_mut() else {
             return Err(JsonRpcCodecError::ProtocolViolation {
                 message: String::from("JSON-RPC payload must be a JSON object"),

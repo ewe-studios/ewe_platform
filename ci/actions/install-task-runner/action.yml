@@ -7,5 +7,5 @@ runs:
       run: |
         set -euo pipefail
         root="$RUNNER_TEMP/foundation-ci"
-        cargo install --locked --profile uat --path "$GITHUB_ACTION_PATH/../../../backends/foundation_ci" --root "$root"
+        cargo install --locked --profile uat --path "$GITHUB_ACTION_PATH/../../../binaries/ewe_ci" --root "$root"
         echo "$root/bin" >> "$GITHUB_PATH"

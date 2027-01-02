@@ -2012,7 +2012,7 @@ The fixture must report the account, owner and plane. The negative case changes 
 
 The corrected fixture confirms Linux routing on the [rerun](https://github.com/ewe-studios/ewe_platform/actions/runs/50649758604).
 Issue #2720 is closed. Use the complete account, owner and plane key for each registration.
-The [remote workload guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) uses separate registered hosts.
+The [remote workload guide](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md) uses separate registered hosts.
 
 ## Operation history and lost confirmations
 
@@ -2074,7 +2074,7 @@ Use the configured program runtime for Linux support. Use the verified publicati
 An older probe can omit the format field. Require acceptance of the exact request in the authenticated preflight.
 A Wrangler recipe can produce JavaScript alone or include a separate WebAssembly module.
 Check the prepared bundle against the refreshed host response before upload. Stop if the advertised formats disappear.
-[Named workload capability check](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-named-workload-capabilities-locally)
+[Named workload capability check](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-deploy-worker-to-project.md#check-named-workload-capabilities-locally)
 
 
 ## Task timing follows existing evidence
@@ -2103,7 +2103,7 @@ A repeat read advances the client revision when it saves the synchronized record
 On both projects it advances from 10 to 11. Both event sequences, the remote revision, and the single server result stay the same.
 Keep timing separate for each writer. A writer reports the times that it observes.
 The hosted list check creates no workload and needs no recovery claim.
-[Hosted list history guide](../../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md#check-hosted-list-history)
+[Hosted list history guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-recover-a-sandbox-task.md#check-hosted-list-history)
 
 
 ## Acceptance boundaries for the current release
@@ -2156,7 +2156,7 @@ Both protected projects accept a new Worker version with their existing sessions
 The provider readback checks the exact previous active version and all existing resource identities.
 The alias-only command needs neither the owner email nor a new browser sign-in.
 A new plane still requires the owner email.
-[Protected update guide](../../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md)
+[Protected update guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-provision-a-personal-cloudflare-worker.md)
 
 
 ## Reconcile a confirmed provider publication
@@ -2181,7 +2181,7 @@ One command succeeds. The other cannot open the task for a concurrent operation.
 The control plane records one recovery claim and one completed selection.
 Independent client registries use separate local locks. The Workerd test verifies their shared control plane claim.
 A hosted independent-client test needs another verified registration for the same owner.
-[Recovery guide](../../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md#check-hosted-cancellation-and-contention)
+[Recovery guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-recover-a-sandbox-task.md#check-hosted-cancellation-and-contention)
 
 
 ## Owner identity acceptance boundaries

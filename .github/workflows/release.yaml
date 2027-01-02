@@ -902,7 +902,7 @@ jobs:
             dist/sandbox-named-host-slave-examples.tar.gz*
           if-no-files-found: error
 
-  # Guide: backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md
+  # Guide: backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md
   sandbox-proof:
     name: Boot installed sandbox release artifacts
     needs: [sandbox-plan, sandbox-catalog, sandbox-preset-inputs]

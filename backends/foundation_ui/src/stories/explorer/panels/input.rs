@@ -1642,6 +1642,9 @@ fn submit<const SERVER: bool, T>(
             );
         }
         if site.owns(document, "input-validation", event) {
+            if InputFormat::Float.display(&value).is_none() {
+                return site.refresh::<SERVER>(ctx, document, "Input", &["input-validation"]);
+            }
             document.panel_state.input.validation = value;
             return Ok(());
         }

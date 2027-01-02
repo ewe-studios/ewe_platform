@@ -192,6 +192,7 @@ impl Gallery {
         let hidden_controls = Self::render_hidden_controls::<SERVER>(ctx);
 
         let mut view = DiffView::new("diff-gallery", actions)
+            .with_mobile(crate::stories::explorer::document::is_mobile_platform(ctx))
             .with_toolbar_labels(labels)
             .with_custom_submenu(example_submenu)
             .with_header(example_title)
@@ -253,7 +254,7 @@ pub(super) fn field<const SERVER: bool, T>(
     event: &Interaction<T>,
 ) -> ActionResult {
     let site = Site::for_panel(document, "Diff")?;
-    if matches!(event.event_name.as_str(), "change" | "submit")
+    if matches!(event.event_name.as_str(), "input" | "change" | "submit")
         && site.owns(document, SEARCH_ID, event)
     {
         document

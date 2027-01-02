@@ -123,37 +123,38 @@ impl Gallery {
     pub(in crate::stories::explorer::panels) fn render<const SERVER: bool>(
         &self,
         detail: bool,
+        mobile: bool,
     ) -> Html {
         if !detail {
-            return self.render_growing::<SERVER>(true);
+            return self.render_growing::<SERVER>(true, mobile);
         }
         let nested = section(
             "nested",
             "Nested Panels",
             "Combines horizontal and vertical splits with constrained panel sizes.",
             None,
-            self.render_nested::<SERVER>(),
+            self.render_nested::<SERVER>(mobile),
         );
         let growing = section(
             "growing",
             "Growing Panel",
             "A flexible panel absorbs the space left by a constrained neighbor.",
             None,
-            self.render_growing::<SERVER>(false),
+            self.render_growing::<SERVER>(false, mobile),
         );
         let flex = section(
             "flex",
             "Flex Behavior",
             "Compare fixed and growing panels while toggling visibility.",
             Some(self.render_flex_toolbar::<SERVER>()),
-            self.render_flex::<SERVER>(),
+            self.render_flex::<SERVER>(mobile),
         );
         let prog = section(
             "programmatic",
             "Programmatic Resize",
             "Panel sizes can be changed by actions as well as dragging.",
             Some(Self::render_prog_toolbar::<SERVER>()),
-            self.render_prog::<SERVER>(),
+            self.render_prog::<SERVER>(mobile),
         );
         foundation_ui_runtime::html! {
             <Stack id="resizable-demo" class="kit-res-page" spacing="24">
@@ -162,20 +163,16 @@ impl Gallery {
         }
     }
 
-    fn render_nested<const SERVER: bool>(&self) -> Html {
+    fn render_nested<const SERVER: bool>(&self, mobile: bool) -> Html {
         let action = gesture_action::<SERVER>();
-        let top_row = self.render_nested_top_row::<SERVER>(&action);
+        let top_row = self.render_nested_top_row::<SERVER>(&action, mobile);
         let group = ResizableGroup::new("resizable-nested-group", ResizableAxis::Vertical)
+            .with_mobile(mobile)
             .with_classes("resizable kit-res-inner-frame kit-res-h-600")
             .render_with_dividers(
                 vec![
                     (
-                        ResizablePanel::bounded(
-                            "resizable-nested-top",
-                            100,
-                            440,
-                            self.nested_top,
-                        ),
+                        ResizablePanel::bounded("resizable-nested-top", 100, 440, self.nested_top),
                         top_row,
                     ),
                     (
@@ -221,8 +218,9 @@ impl Gallery {
         foundation_ui_runtime::html! { <Stack id="resizable-nested-box" class="kit-res-card">{group}</Stack> }
     }
 
-    fn render_nested_top_row<const SERVER: bool>(&self, action: &str) -> Html {
+    fn render_nested_top_row<const SERVER: bool>(&self, action: &str, mobile: bool) -> Html {
         ResizableGroup::new("resizable-nested-top-group", ResizableAxis::Horizontal)
+            .with_mobile(mobile)
             .with_classes("resizable kit-res-group-fill")
             .render_with_dividers(
                 vec![
@@ -277,7 +275,7 @@ impl Gallery {
             )
     }
 
-    fn render_growing<const SERVER: bool>(&self, preview: bool) -> Html {
+    fn render_growing<const SERVER: bool>(&self, preview: bool, mobile: bool) -> Html {
         let action = gesture_action::<SERVER>();
         let class = if preview {
             "resizable kit-res-inner-frame kit-res-h-140"
@@ -285,6 +283,7 @@ impl Gallery {
             "resizable kit-res-inner-frame kit-res-h-400"
         };
         let group = ResizableGroup::new("resizable-growing-group", ResizableAxis::Horizontal)
+            .with_mobile(mobile)
             .with_classes(class)
             .render_with_dividers(
                 vec![
@@ -342,7 +341,7 @@ impl Gallery {
         }
     }
 
-    fn render_flex<const SERVER: bool>(&self) -> Html {
+    fn render_flex<const SERVER: bool>(&self, mobile: bool) -> Html {
         let action = gesture_action::<SERVER>();
         let mut dividers = Vec::new();
         if self.flex_left_visible {
@@ -370,6 +369,7 @@ impl Gallery {
             true,
         ));
         let group = ResizableGroup::new("resizable-flex-group", ResizableAxis::Horizontal)
+            .with_mobile(mobile)
             .with_classes("resizable kit-res-inner-frame kit-res-h-200")
             .render_with_dividers(
                 vec![
@@ -414,9 +414,10 @@ impl Gallery {
         }
     }
 
-    fn render_prog<const SERVER: bool>(&self) -> Html {
+    fn render_prog<const SERVER: bool>(&self, mobile: bool) -> Html {
         let action = gesture_action::<SERVER>();
         let group = ResizableGroup::new("resizable-programmatic-group", ResizableAxis::Horizontal)
+            .with_mobile(mobile)
             .with_classes("resizable kit-res-inner-frame kit-res-h-200")
             .render_with_dividers(
                 vec![

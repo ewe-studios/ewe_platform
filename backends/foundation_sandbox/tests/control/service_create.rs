@@ -332,7 +332,7 @@ impl futures::task::ArcWake for WakeCount {
     }
 }
 
-/// [Check the encrypted Create response](../../docs/guides/how-to-connect-over-wireguard.md#what-the-verification-covers).
+/// [Check the encrypted Create response](../../docs/guides/hosts/how-to-connect-over-wireguard.md#what-the-verification-covers).
 #[test]
 fn create_stream_waits_for_each_progress_point_without_self_waking() {
     let available = Arc::new(AtomicUsize::new(0));

@@ -1,4 +1,4 @@
-// Guide: ../../../foundation_sandbox/docs/guides/how-to-verify-paired-personal-agent-workers.md
+// Guide: ../../../foundation_sandbox/docs/guides/cloudflare/how-to-verify-paired-personal-agent-workers.md
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";

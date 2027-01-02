@@ -130,9 +130,11 @@ impl Gallery {
                 ("bordered", "Bordered", !self.plain),
             ],
         );
+        let mobile = crate::stories::explorer::document::is_mobile_platform(ctx);
         let summary =
             DescriptionList::new("description-list-sample", NonZeroUsize::new(3).unwrap())
                 .with_appearance(self.vertical, !self.plain)
+                .with_mobile_layout(mobile)
                 .render_content(&entries::<SERVER>(), self.size.style());
         foundation_ui_runtime::html! {
             <Stack id="description-list-demo" class="description-demo" align="center">

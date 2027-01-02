@@ -33,10 +33,10 @@ impl AndroidCarousel {
         node.is_visible() && node.bounds.top >= 120 && node.bounds.bottom <= 2120
     }
 
-    fn ensure_visible(&self, id: &str) -> AndroidUiNode {
+    fn find_in_viewport(&self, id: &str) -> Option<AndroidUiNode> {
         if let Ok(Some(node)) = self.driver.node(id) {
             if Self::is_in_viewport(&node) {
-                return node;
+                return Some(node);
             }
             if node.is_visible() && node.bounds.top < 120 {
                 for _ in 0..ANDROID_SCROLL_STEPS {
@@ -44,22 +44,36 @@ impl AndroidCarousel {
                     let _ = self.driver.wait_for_settled();
                     if let Ok(Some(updated)) = self.driver.node(id) {
                         if Self::is_in_viewport(&updated) {
-                            return updated;
+                            return Some(updated);
                         }
                     }
                 }
             }
         }
-        let node = self
-            .driver
-            .scroll_to(id)
-            .unwrap_or_else(|error| panic!("Scroll to Android {id}: {error}"));
-        if Self::is_in_viewport(&node) {
-            return node;
+        let mut node = self.driver.scroll_to(id).ok()?;
+        for _ in 0..3 {
+            if Self::is_in_viewport(&node) {
+                return Some(node);
+            }
+            let dy = if node.bounds.top < 120 {
+                -((340 - node.bounds.top).clamp(160, 800))
+            } else {
+                (node.bounds.top - 340).clamp(160, 800)
+            };
+            let _ = self.driver.ui().swipe(540, 1400, 540, 1400 - dy, 650);
+            let _ = self.driver.wait_for_settled();
+            if let Ok(Some(updated)) = self.driver.node(id) {
+                if updated.is_visible() {
+                    node = updated;
+                }
+            }
         }
-        let _ = self.driver.ui().swipe(540, 1400, 540, 900, 400);
-        let _ = self.driver.wait_for_settled();
-        self.driver.node(id).ok().flatten().unwrap_or(node)
+        Self::is_in_viewport(&node).then_some(node)
+    }
+
+    fn ensure_visible(&self, id: &str) -> AndroidUiNode {
+        self.find_in_viewport(id)
+            .unwrap_or_else(|| panic!("Android element {id} remained outside viewport [120, 2120]"))
     }
 
     fn swipe_horizontal(&self, bounds: AndroidBounds, left_to_next: bool) {
@@ -165,15 +179,20 @@ impl AndroidCarousel {
                 self.swipe_horizontal(looped.bounds, true);
                 self.wait_present("carousel-looped-slide-1");
 
-                let controlled = self.ensure_visible("carousel-controlled");
+                self.ensure_visible("carousel-controlled");
+                self.ensure_visible("carousel-controlled-report");
                 self.driver
                     .wait_for_text("carousel-controlled-report", "Selected slide: 2")
                     .expect("Initial controlled report");
+                let controlled = self.ensure_visible("carousel-controlled");
                 self.swipe_horizontal(controlled.bounds, true);
+                self.ensure_visible("carousel-controlled-report");
                 self.driver
                     .wait_for_text("carousel-controlled-report", "Selected slide: 3")
                     .expect("Controlled report after swipe left");
+                let controlled = self.ensure_visible("carousel-controlled");
                 self.swipe_horizontal(controlled.bounds, false);
+                self.ensure_visible("carousel-controlled-report");
                 self.driver
                     .wait_for_text("carousel-controlled-report", "Selected slide: 2")
                     .expect("Controlled report after swipe right");

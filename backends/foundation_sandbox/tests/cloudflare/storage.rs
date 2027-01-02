@@ -1,5 +1,5 @@
 //! Exercise the Worker provider with persistent object storage and the existing recovery path.
-//! See the [personal host guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md).
+//! See the [personal host guide](../../docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md).
 
 use std::sync::Arc;
 

@@ -3,20 +3,20 @@
 use std::borrow::Cow;
 
 use crate::components::{
-    Button, CancelButton, Dialog, SheetTitle, TextInput,
     menus::{Menu, MenuCommand, MenuEntry},
     overlays::Notification,
     visuals::Avatar,
+    Button, CancelButton, Dialog, SheetTitle, TextInput,
 };
 use foundation_context::Ctx;
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
-    view::{RenderPlatform, template_types::Html, typed_action_reference},
+    view::{template_types::Html, typed_action_reference, RenderPlatform},
 };
 
 use crate::stories::explorer::document::{input_error, with_state};
 
-use super::super::{Site, sample_actions::with_class};
+use super::super::{sample_actions::with_class, Site};
 
 const OPEN: &str = "dialog-share-open";
 const ACCESS: &str = "dialog-share-access";
@@ -256,7 +256,7 @@ fn change<const SERVER: bool, T>(
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
         let site = Site::for_panel(document, "Dialog")?;
-        if matches!(event.event_name.as_str(), "change" | "submit")
+        if matches!(event.event_name.as_str(), "input" | "change" | "submit")
             && site.owns(document, NOTE, event)
         {
             let Some(form) = document.panel_state.dialog.share.form.as_mut() else {

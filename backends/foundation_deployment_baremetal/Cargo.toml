@@ -1,0 +1,31 @@
+[package]
+name = "foundation_deployment_baremetal"
+version = "0.1.0"
+description = "Reusable bare-metal Linux host provisioning, OpenSSH hardening, firewall setup, and auditing"
+autotests = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+foundation_sshkit = { path = "../foundation_sshkit", version = "0.1.8", default-features = false, features = ["cli"] }
+foundation_tasks = { workspace = true }
+foundation_context = { workspace = true }
+foundation_errstacks = { workspace = true }
+clap = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+futures-lite = { workspace = true }
+
+[[test]]
+name = "integration"
+path = "tests/mod.rs"
+
+[lints]
+workspace = true

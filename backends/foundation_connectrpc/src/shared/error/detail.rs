@@ -21,6 +21,8 @@
 
 use foundation_errstacks::StructuredErrorTrace;
 
+use crate::shared::error::{ConnectError, ConnectResult};
+
 /// The assigned well-known `type_url` for our errstacks rich-diagnostics detail.
 /// Standard clients ignore this unknown type; our clients decode the full trace.
 pub const ERRSTACKS_TYPE_URL: &str =
@@ -101,5 +103,92 @@ impl ErrorDetail {
     pub fn with_wire_json(mut self, json: impl Into<String>) -> Self {
         self.wire_json = Some(json.into());
         self
+    }
+
+    /// Encode a protobuf message into a structured error detail.
+    ///
+    /// # Errors
+    /// Returns a [`ConnectError`] if encoding fails.
+    pub fn from_message<M: buffa::Message>(
+        type_url: impl Into<String>,
+        msg: &M,
+    ) -> ConnectResult<Self> {
+        Ok(Self {
+            type_url: type_url.into(),
+            value: msg.encode_to_vec(),
+            wire_json: None,
+        })
+    }
+
+    /// Decode the detail bytes into a protobuf message.
+    ///
+    /// # Errors
+    /// Returns [`Code::InvalidArgument`](crate::Code::InvalidArgument) when the
+    /// payload cannot be decoded as `M`.
+    pub fn decode<M: buffa::Message + Default>(&self) -> ConnectResult<M> {
+        M::decode_from_slice(&self.value).map_err(|e| {
+            ConnectError::invalid_argument(format!(
+                "failed to decode error detail `{}`: {e}",
+                self.type_url
+            ))
+            .into()
+        })
+    }
+
+    /// Encode a protobuf message into a structured error detail.
+    ///
+    /// # Errors
+    /// Returns a [`ConnectError`] if encoding fails.
+    pub fn from_proto<M: buffa::Message>(
+        type_url: impl Into<String>,
+        msg: &M,
+    ) -> ConnectResult<Self> {
+        Self::from_message(type_url, msg)
+    }
+
+    /// Decode the detail bytes into a protobuf message.
+    ///
+    /// # Errors
+    /// Returns [`Code::InvalidArgument`](crate::Code::InvalidArgument) when the
+    /// payload cannot be decoded as `M`.
+    pub fn decode_proto<M: buffa::Message + Default>(&self) -> ConnectResult<M> {
+        self.decode()
+    }
+
+    /// Encode a serializable value as a JSON error detail.
+    ///
+    /// # Errors
+    /// Returns [`Code::Internal`](crate::Code::Internal) if serialization fails.
+    pub fn from_json<T: serde::Serialize>(
+        type_url: impl Into<String>,
+        value: &T,
+    ) -> ConnectResult<Self> {
+        let json = serde_json::to_string(value).map_err(|e| {
+            ConnectError::internal(format!("failed to encode JSON error detail: {e}"))
+        })?;
+        Ok(Self {
+            type_url: type_url.into(),
+            value: json.clone().into_bytes(),
+            wire_json: Some(json),
+        })
+    }
+
+    /// Decode a JSON error detail into a typed value.
+    ///
+    /// # Errors
+    /// Returns [`Code::InvalidArgument`](crate::Code::InvalidArgument) when the
+    /// detail bytes are not valid JSON for `T`.
+    pub fn decode_json<T: serde::de::DeserializeOwned>(&self) -> ConnectResult<T> {
+        let bytes = self
+            .wire_json
+            .as_deref()
+            .map_or(self.value.as_slice(), str::as_bytes);
+        serde_json::from_slice(bytes).map_err(|e| {
+            ConnectError::invalid_argument(format!(
+                "failed to decode JSON error detail `{}`: {e}",
+                self.type_url
+            ))
+            .into()
+        })
     }
 }

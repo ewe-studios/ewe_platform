@@ -846,7 +846,8 @@ impl SandboxService for ControlService {
             host_identity: self.host_identity.clone(),
             personal_host: None,
             guest_arch: self.guest_arch,
-            workload_capabilities: None,
+            workload_capabilities:
+                crate::shared::workload_capabilities::native_host_capabilities(),
         }))
     }
 

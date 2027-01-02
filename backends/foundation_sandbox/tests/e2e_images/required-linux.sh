@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# See docs/guides/how-to-import-a-sandbox-image.md#check-archive-size-and-file-ownership-on-linux.
+# See docs/guides/local/how-to-import-a-sandbox-image.md#check-archive-size-and-file-ownership-on-linux.
 set -euo pipefail
 
 if [[ $# != 4 ]]; then

@@ -1,4 +1,4 @@
-// See the local check in ../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md.
+// See the local check in ../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";

@@ -36,7 +36,7 @@ impl Command {
 
     #[must_use]
     pub fn args(mut self, args: impl IntoIterator<Item = impl Into<String>>) -> Self {
-        self.args.extend(args.into_iter().map(|a| a.into()));
+        self.args.extend(args.into_iter().map(Into::into));
         self
     }
 
@@ -83,6 +83,7 @@ impl Command {
     }
 
     /// Render to a shell command string.
+    #[must_use]
     pub fn to_shell_command(&self) -> String {
         let mut parts = Vec::new();
 
@@ -137,6 +138,7 @@ pub struct CommandResult {
 }
 
 impl CommandResult {
+    #[must_use]
     pub fn is_success(&self) -> bool {
         self.exit_code == 0
     }

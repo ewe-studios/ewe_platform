@@ -158,7 +158,7 @@ It reads the expected first file digest, owner, group, and mode.
 The read-only boot keeps the disk digest unchanged.
 
 Dark Tower keeps the logs in the assigned lane at `integration-baseline-00b57f359`.
-[Repeat the image check](stories/01-build-image/checks/01-native-image/check.md) · [Sandbox image guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md)
+[Repeat the image check](stories/01-build-image/checks/01-native-image/check.md) · [Sandbox image guide](../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md)
 
 ## Task 02 native archive metadata check
 

@@ -1,6 +1,6 @@
 # Disposable model routes for the paired personal agent proof
 
-See the [paired personal agents guide](../../../../../backends/foundation_sandbox/docs/guides/how-to-verify-paired-personal-agent-workers.md) for the owner checks.
+See the [paired personal agents guide](../../../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-verify-paired-personal-agent-workers.md) for the owner checks.
 
 Each [model Worker](worker.mjs) serves a fixed reply at `POST /v1/chat/completions`.
 It accepts only the `pair-fixture` model, its own bearer credential, and its expected synthetic prompt history.

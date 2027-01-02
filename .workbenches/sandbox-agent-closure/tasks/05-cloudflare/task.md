@@ -39,7 +39,7 @@ The account holds both projects. Each project uses a different approved Cloudfla
 5. Verify that neither user can change the other deployment.
 6. Remove the temporary resources and verify their absence.
 
-Follow the [remote workload guide](../../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#register-an-access-control-plane).
+Follow the [remote workload guide](../../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md#register-an-access-control-plane).
 Keep hosted acceptance open if either identity is unavailable.
 
 ## Existing applications
@@ -76,7 +76,7 @@ The deployment check confirms that Wrangler keeps each class pin and rejects inv
 - `cargo test --offline -p foundation_deployment_cloudflare --test deploy_product each_class_keeps_its_registry_digest` passes.
 - The changed Rust files pass the format check. Both manifest digests match the independent file check.
 
-See the [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes).
+See the [operator guide](../../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes).
 No hosted resources participate. See the shipped two-class Worker check below. Hosted verification remains open.
 
 ## Issue 953 local verification, 14 December 2026
@@ -84,7 +84,7 @@ No hosted resources participate. See the shipped two-class Worker check below. H
 On Apple Silicon macOS, `cloudflare::container::terminal_stream_and_disconnect_policy` passes with the `cloudflare,testing` features.
 The fixture checks input, output, a resize, process exit, late input, termination and transfer of a live session.
 Without a provider, the library returns a typed capability error before execution.
-The [guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#interactive-terminals) describes the required provider.
+The [guide](../../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#interactive-terminals) describes the required provider.
 The stock Worker has no terminal provider. Hosted acceptance remains open.
 
 ## Issue 954 local verification, 14 December 2026
@@ -92,7 +92,7 @@ The stock Worker has no terminal provider. Hosted acceptance remains open.
 The owner receives the service reply. Missing owners, anonymous callers, foreign owners and the guest control port fail before container access.
 The WebAssembly check passes with `cloudflare,cloudflare-grants` for `wasm32-unknown-unknown`.
 All 14 tests in `cloudflare::container::` pass on Apple Silicon macOS with `cloudflare,testing`.
-The all-target check passes. See [the guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md).
+The all-target check passes. See [the guide](../../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md).
 Hosted verification remains open.
 
 ## Issue 955 local verification, 14 December 2026
@@ -101,7 +101,7 @@ The fixture streams a split archive between independent guest handles and applie
 The restored file contains `hello`. Its owner and group match the fixture, and its mode is `0640`.
 The runtime request returns `UnsupportedCapability` before execution.
 All 15 tests in `cloudflare::container::` pass on Apple Silicon macOS with `cloudflare,testing`.
-The all-target check passes. See [the guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md).
+The all-target check passes. See [the guide](../../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md).
 Hosted verification remains open.
 
 ## Issue 956 local verification, 14 December 2026
@@ -111,7 +111,7 @@ The additional driver test rejects startup, wake and reattachment without confir
 The broader local suite passes 109 of 110 checks twice. `driver_ignores_cpu_and_memory` expects eight virtual processors despite the limit of one.
 Issue 872 requires the limit check. The resource test is outside Task 05.
 All 16 tests in `cloudflare::container::` pass on Apple Silicon macOS with `cloudflare,testing`.
-The all-target check passes. See [the guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md).
+The all-target check passes. See [the guide](../../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md).
 Hosted verification remains open.
 
 ## Issue 957 local verification, 14 December 2026
@@ -120,7 +120,7 @@ The host stores two archive parts, reopens its saved record and restores the fil
 Another owner cannot restore or delete the objects. Corrupt data fails the digest check. Cleanup empties the fixture bucket.
 The additional outbound driver test passes. The R2 adapter passes the `wasm32-unknown-unknown` check with `cloudflare,cloudflare-grants`.
 All 17 tests in `cloudflare::container::` pass on Apple Silicon macOS with `cloudflare,testing`.
-The all-target check passes. See [the guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md).
+The all-target check passes. See [the guide](../../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md).
 Hosted verification remains open.
 
 ## Final local check
@@ -147,7 +147,7 @@ The primary class returns `primary-fixture` from digest `sha256:e562bcf0061bf09d
 The Worker rejects an unknown digest. Both Stop calls return status 200.
 The Wasm check, Worker bundle build, 15 native routing and class tests, and deployment digest test pass.
 
-See the [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes) for the local check.
+See the [operator guide](../../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes) for the local check.
 
 ## Verify the merged 2321 source, 15 December 2026
 
@@ -190,7 +190,7 @@ Anonymous calls, another subject in the same project and another project cannot 
 The denied Stop calls leave both services ready. The owners stop both services with status 200.
 
 The test uses the Worker bundle built from the 2327 fix. Its digest is `sha256:12046c5cc88220f5f5b822762b1373639b02689362189bfec47225ee60fbd2f3`.
-See the [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#private-services).
+See the [operator guide](../../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#private-services).
 The hosted checks for issues 2167 and 1784 remain open.
 
 ## Verify named Cloudflare routes and publication scope, issue 1784

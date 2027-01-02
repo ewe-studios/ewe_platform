@@ -19,19 +19,59 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
 
 use super::sql_value::{js_to_value, value_to_js};
-use crate::wasm::bindgen::{D1Database, D1PreparedStatement};
+use crate::wasm::bindgen::{D1Database, D1DatabaseSession, D1PreparedStatement};
+
+#[derive(Clone)]
+enum D1ExecutorTarget {
+    Database(Arc<D1Database>),
+    Session {
+        db: Arc<D1Database>,
+        session: Arc<D1DatabaseSession>,
+    },
+}
+
+impl D1ExecutorTarget {
+    fn db(&self) -> &Arc<D1Database> {
+        match self {
+            Self::Database(db) | Self::Session { db, .. } => db,
+        }
+    }
+
+    fn prepare(&self, sql: &str) -> D1PreparedStatement {
+        match self {
+            Self::Database(db) => db.prepare(sql),
+            Self::Session { session, .. } => session.prepare(sql),
+        }
+    }
+
+    fn batch(&self, statements: Array) -> js_sys::Promise {
+        match self {
+            Self::Database(db) => db.batch(statements),
+            Self::Session { session, .. } => session.batch(statements),
+        }
+    }
+
+    fn bookmark(&self) -> Option<String> {
+        match self {
+            Self::Database(_) => None,
+            Self::Session { session, .. } => session.get_bookmark(),
+        }
+    }
+}
 
 /// A D1-backed executor.
 #[derive(Clone)]
 pub struct D1Executor {
-    db: Arc<D1Database>,
+    target: D1ExecutorTarget,
 }
 
 impl D1Executor {
     /// Build an executor from a D1 binding.
     #[must_use]
     pub fn new(db: Arc<D1Database>) -> Self {
-        Self { db }
+        Self {
+            target: D1ExecutorTarget::Database(db),
+        }
     }
 
     /// Extract the D1 binding from the Worker environment.
@@ -43,8 +83,28 @@ impl D1Executor {
         Ok(Self::new(Arc::new(D1Database::from_env(env, binding)?)))
     }
 
+    /// Start a D1 database session with an optional constraint or bookmark token.
+    ///
+    /// Pass `Some("first-primary")` or a bookmark token from [`Self::get_bookmark`]
+    /// to enforce read-your-writes consistency. Pass `None` or
+    /// `Some("first-unconstrained")` to allow replica reads.
+    #[must_use]
+    pub fn with_session(&self, constraint_or_bookmark: Option<&str>) -> Self {
+        let db = Arc::clone(self.target.db());
+        let session = Arc::new(db.with_session(constraint_or_bookmark));
+        Self {
+            target: D1ExecutorTarget::Session { db, session },
+        }
+    }
+
+    /// Return the latest bookmark token for this session, or `None` outside a session.
+    #[must_use]
+    pub fn get_bookmark(&self) -> Option<String> {
+        self.target.bookmark()
+    }
+
     fn prepare(&self, statement: &SqlStatement) -> D1PreparedStatement {
-        let prepared = self.db.prepare(&statement.sql);
+        let prepared = self.target.prepare(&statement.sql);
         if statement.params.is_empty() {
             return prepared;
         }
@@ -84,7 +144,7 @@ impl SqlExecutor for D1Executor {
                 let prepared = self.prepare(statement);
                 batch.push(&prepared.into());
             }
-            let result = JsFuture::from(self.db.batch(batch))
+            let result = JsFuture::from(self.target.batch(batch))
                 .await
                 .map_err(|error| js_error(&error))?;
             let results = result

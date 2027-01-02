@@ -45,6 +45,11 @@ impl DeployTargetAdapter for SystemdDeploy {
             env,
             user,
             restart,
+            working_dir,
+            supplementary_groups,
+            kill_mode,
+            create_home,
+            environment_file,
         } = &entry.deploy
         else {
             return Err(InstallError::Incompatible {
@@ -53,6 +58,8 @@ impl DeployTargetAdapter for SystemdDeploy {
                 artifact: artifact.class().to_string(),
             });
         };
+
+        validate_unit_options(entry, kill_mode.as_deref(), supplementary_groups)?;
 
         let (program, exec_path) = match artifact {
             Artifact::File { path, .. } => install_file(entry, path, ctx)?,
@@ -69,7 +76,7 @@ impl DeployTargetAdapter for SystemdDeploy {
 
         let user = user.clone().unwrap_or_else(|| DEFAULT_USER.to_string());
         let restart = restart.unwrap_or(SystemdRestart::OnFailure);
-        ensure_user(entry, &user, ctx).await?;
+        ensure_user(entry, &user, *create_home, ctx).await?;
 
         let unit = unit_name(entry);
         let unit_path = ctx.config().systemd_unit_dir.join(&unit);
@@ -82,7 +89,17 @@ impl DeployTargetAdapter for SystemdDeploy {
                 ),
             }
         })?;
-        render_unit(entry, &unit_path, &exec_start, &user, restart, env, ctx)?;
+        let options = UnitOptions {
+            exec_start: &exec_start,
+            user: &user,
+            restart,
+            env,
+            working_dir: working_dir.as_deref(),
+            supplementary_groups,
+            kill_mode: kill_mode.as_deref(),
+            environment_file: environment_file.as_deref(),
+        };
+        render_unit(entry, &unit_path, &options, ctx)?;
 
         run_systemctl(entry, ctx, &["daemon-reload"]).await?;
 
@@ -92,12 +109,12 @@ impl DeployTargetAdapter for SystemdDeploy {
             run_systemctl(entry, ctx, &["enable", "--now", &unit]).await
         };
         if let Err(err) = start {
-            rollback(entry, previous, &exec_start, &user, restart, env, ctx).await;
+            rollback(entry, previous, &options, ctx).await;
             return Err(err);
         }
 
         if !wait_active(entry, &unit, ctx).await? {
-            rollback(entry, previous, &exec_start, &user, restart, env, ctx).await;
+            rollback(entry, previous, &options, ctx).await;
             return Err(InstallError::StartTimeout {
                 entry: entry.name.to_string(),
                 timeout: ctx.config().start_timeout,
@@ -222,13 +239,54 @@ fn point_current(_link: &Path, _target: &Path) -> std::io::Result<()> {
     ))
 }
 
+struct UnitOptions<'a> {
+    exec_start: &'a str,
+    user: &'a str,
+    restart: SystemdRestart,
+    env: &'a std::collections::BTreeMap<String, String>,
+    working_dir: Option<&'a Path>,
+    supplementary_groups: &'a [String],
+    kill_mode: Option<&'a str>,
+    environment_file: Option<&'a Path>,
+}
+
+fn validate_unit_options(
+    entry: &Entry,
+    kill_mode: Option<&str>,
+    supplementary_groups: &[String],
+) -> Result<(), InstallError> {
+    if let Some(mode) = kill_mode {
+        if mode.trim().is_empty() || mode.contains(['\n', '\r']) {
+            return Err(InstallError::Apply {
+                entry: entry.name.to_string(),
+                reason: "kill_mode must be non-empty and contain no newlines".to_string(),
+            });
+        }
+    }
+    for group in supplementary_groups {
+        if group.is_empty() || group.chars().any(char::is_whitespace) {
+            return Err(InstallError::Apply {
+                entry: entry.name.to_string(),
+                reason: format!(
+                    "supplementary_groups entry {group:?} must be non-empty and contain no whitespace"
+                ),
+            });
+        }
+    }
+    Ok(())
+}
+
 #[derive(Debug, Serialize)]
 struct UnitParams {
     name: String,
     version: String,
     user: String,
+    supplementary_groups: Option<String>,
+    working_dir: Option<String>,
+    environment_file: Option<String>,
     exec_start: String,
     env: Vec<String>,
+    kill_mode: Option<String>,
     restart: String,
     start_timeout_secs: u64,
 }
@@ -236,10 +294,7 @@ struct UnitParams {
 fn render_unit(
     entry: &Entry,
     unit_path: &Path,
-    exec_start: &str,
-    user: &str,
-    restart: SystemdRestart,
-    env: &std::collections::BTreeMap<String, String>,
+    options: &UnitOptions<'_>,
     ctx: &InstallContext,
 ) -> Result<(), InstallError> {
     let rendered_version = escape(&entry.version);
@@ -251,16 +306,37 @@ fn render_unit(
             reason: format!("cannot load the systemd unit template: {err}"),
         })?;
     let content = FileContent::Jinja(SYSTEMD_TEMPLATE_NAME.to_string(), Arc::new(environment));
+    let supplementary_groups = if options.supplementary_groups.is_empty() {
+        None
+    } else {
+        Some(
+            options
+                .supplementary_groups
+                .iter()
+                .map(|group| escape(group))
+                .collect::<Vec<_>>()
+                .join(" "),
+        )
+    };
     let params = UnitParams {
         name: entry.name.to_string(),
         version: rendered_version,
-        user: escape(user),
-        exec_start: exec_start.to_string(),
-        env: env
+        user: escape(options.user),
+        supplementary_groups,
+        working_dir: options
+            .working_dir
+            .map(|dir| escape(&dir.display().to_string())),
+        environment_file: options
+            .environment_file
+            .map(|path| escape(&path.display().to_string())),
+        exec_start: options.exec_start.to_string(),
+        env: options
+            .env
             .iter()
             .map(|(key, value)| quote(&format!("{key}={value}")))
             .collect(),
-        restart: restart.as_str().to_string(),
+        kill_mode: options.kill_mode.map(escape),
+        restart: options.restart.as_str().to_string(),
         start_timeout_secs: ctx.config().start_timeout.as_secs(),
     };
     content
@@ -293,7 +369,12 @@ fn quote(value: &str) -> String {
     format!("\"{}\"", escape(value))
 }
 
-async fn ensure_user(entry: &Entry, user: &str, ctx: &InstallContext) -> Result<(), InstallError> {
+async fn ensure_user(
+    entry: &Entry,
+    user: &str,
+    create_home: bool,
+    ctx: &InstallContext,
+) -> Result<(), InstallError> {
     if user == "root" {
         return Ok(());
     }
@@ -304,13 +385,18 @@ async fn ensure_user(entry: &Entry, user: &str, ctx: &InstallContext) -> Result<
     match exists {
         Ok(output) if output.success() => Ok(()),
         _ => {
+            let home_flag = if create_home {
+                "--create-home"
+            } else {
+                "--no-create-home"
+            };
             let output = ctx
                 .commands()?
                 .run(
                     "useradd",
                     &[
                         "--system".to_string(),
-                        "--no-create-home".to_string(),
+                        home_flag.to_string(),
                         "--shell".to_string(),
                         "/usr/sbin/nologin".to_string(),
                         user.to_string(),
@@ -371,10 +457,7 @@ async fn wait_active(
 async fn rollback(
     entry: &Entry,
     previous: Option<&Deployed>,
-    exec_start: &str,
-    user: &str,
-    restart: SystemdRestart,
-    env: &std::collections::BTreeMap<String, String>,
+    options: &UnitOptions<'_>,
     ctx: &InstallContext,
 ) {
     let Some(Deployed::Systemd {
@@ -409,10 +492,7 @@ async fn rollback(
     if let Err(err) = render_unit(
         &previous_entry,
         &ctx.config().systemd_unit_dir.join(unit),
-        exec_start,
-        user,
-        restart,
-        env,
+        options,
         ctx,
     ) {
         tracing::error!(entry = %entry.name, error = %err, "cannot restore the old unit file");

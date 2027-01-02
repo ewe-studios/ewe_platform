@@ -17,6 +17,7 @@ mod http_route;
 mod include_data;
 mod json_hash;
 mod json_schema;
+mod mcp_tool;
 mod mobile_directory;
 mod platform_test;
 mod proxy;
@@ -904,6 +905,17 @@ mod view_http;
 #[proc_macro_attribute]
 pub fn ui_http_get(attr: TokenStream, item: TokenStream) -> TokenStream {
     view_http::expand(attr.into(), item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Defines a Model Context Protocol (MCP) tool from a function or struct.
+///
+/// Required attributes: `version = "..."`, `description = "..."`.
+/// Optional attributes: `name = "..."`, `schema = ...`, `output_schema = ...`.
+#[proc_macro_attribute]
+pub fn mcp_tool(attr: TokenStream, item: TokenStream) -> TokenStream {
+    mcp_tool::expand(attr.into(), item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

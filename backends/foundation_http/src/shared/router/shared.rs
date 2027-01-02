@@ -4,7 +4,7 @@ use std::sync::{Arc, PoisonError, RwLock, Weak};
 
 use foundation_netio::shared::http::SimpleMethod;
 
-use super::{IntoHandler, MethodHandler, Route, RouteOp, RouteResult, Router};
+use super::{IntoHandler, MethodHandler, Route, RouteOp, RouteParams, RouteResult, Router};
 
 /// Shared ownership of the live route table for an HTTP application.
 pub type RouterHandle<S> = Arc<RwLock<Router<S>>>;
@@ -109,10 +109,23 @@ impl<S: Clone> SharedRouter<S> {
             .dispatch(method, path)
     }
 
-    pub(crate) fn lookup(&self, method: &SimpleMethod, path: &str) -> Result<S, RouteMiss> {
+    /// Clone the matching handler with its extracted [`RouteParams`].
+    #[must_use]
+    pub fn dispatch_with_params(&self, method: &SimpleMethod, path: &str) -> Option<(S, RouteParams)> {
+        self.0
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .dispatch_with_params(method, path)
+    }
+
+    pub(crate) fn lookup_with_params(
+        &self,
+        method: &SimpleMethod,
+        path: &str,
+    ) -> Result<(S, RouteParams), RouteMiss> {
         let router = self.0.read().unwrap_or_else(PoisonError::into_inner);
-        match router.dispatch_result(method, path) {
-            Ok(handler) => Ok(handler),
+        match router.dispatch_result_with_params(method, path) {
+            Ok((handler, params)) => Ok((handler, params)),
             Err(RouteOp::MethodNotAllowed) => {
                 Err(RouteMiss::MethodNotAllowed(router.allowed_methods(path)))
             }
