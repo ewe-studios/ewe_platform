@@ -149,7 +149,7 @@ tempfile = "3"
 foundation_core = { path = "../foundation_core", version = "0.0.28", features = ["test-clock"] }
 foundation_testing = { path = "../foundation_testing" }
 # The workspace KMS deployment fixtures have no registry release (spec 92 feature 13).
-foundation_deployment_aws = { path = "../foundation_deployment_aws" }
+foundation_deployment_aws = { workspace = true }
 foundation_deployment_gcp = { path = "../foundation_deployment_gcp" }
 # File systems for key-loading tests and private live test state.
 foundation_nativeapis = { workspace = true, features = ["vfs", "vfs-native"] }
