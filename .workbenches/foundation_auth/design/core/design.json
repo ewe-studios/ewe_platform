@@ -1,0 +1,247 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2027-01-02T12:45:00Z",
+  "title": "Design System: Foundation Auth",
+  "extensions": {
+    "colorMeta": {
+      "ink-cta": {
+        "role": "primary",
+        "displayName": "Auth CTA Dark",
+        "tonalRamp": ["#020617", "#0F172A", "#1E293B", "#334155", "#475569", "#64748B", "#94A3B8", "#CBD5E1", "#E2E8F0"]
+      },
+      "accent-teal": {
+        "role": "primary",
+        "displayName": "Workspace Teal",
+        "tonalRamp": ["#042F2E", "#115E59", "#0F766E", "#0D9488", "#14B8A6", "#2DD4BF", "#99F6E4", "#CCFBF1", "#F0FDFA"]
+      },
+      "canvas-workspace": {
+        "role": "neutral",
+        "displayName": "Workspace Canvas",
+        "tonalRamp": ["#1F2937", "#374151", "#4B5563", "#6B7280", "#9CA3AF", "#E5E7EB", "#F3F4F6", "#F7F8FA"]
+      },
+      "surface-pure": {
+        "role": "neutral",
+        "displayName": "Pure Surface",
+        "tonalRamp": ["#111827", "#374151", "#525B6B", "#9CA3AF", "#E5E7EB", "#ECEEF2", "#F8F9FB", "#FFFFFF"]
+      },
+      "error-inline": {
+        "role": "semantic",
+        "displayName": "Inline Error Red",
+        "tonalRamp": ["#450A0A", "#7F1D1D", "#991B1B", "#B91C1C", "#DC2626", "#EF4444", "#FECACA", "#FEF2F2"]
+      },
+      "tile-amber": {
+        "role": "secondary",
+        "displayName": "KPI Tile Amber",
+        "tonalRamp": ["#451A03", "#78350F", "#B45309", "#D97706", "#F59E0B", "#FBBF24", "#FDE68A", "#FEF3C7"]
+      },
+      "tile-indigo": {
+        "role": "secondary",
+        "displayName": "KPI Tile Indigo",
+        "tonalRamp": ["#1E1B4B", "#312E81", "#3730A3", "#4F46E5", "#6366F1", "#818CF8", "#C7D2FE", "#E0E7FF"]
+      },
+      "tile-coral": {
+        "role": "secondary",
+        "displayName": "KPI Tile Coral",
+        "tonalRamp": ["#431407", "#7C2D12", "#C2410C", "#EA580C", "#F97316", "#FB923C", "#FED7AA", "#FFF7ED"]
+      },
+      "tile-green": {
+        "role": "secondary",
+        "displayName": "KPI Tile Green",
+        "tonalRamp": ["#1A2E05", "#365314", "#4D7C0F", "#65A30D", "#84CC16", "#A3E635", "#D9F99D", "#F0FDF4"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Authentication headings and showcase titles." },
+      "heading": { "displayName": "Heading", "purpose": "Workspace section titles such as Overview." },
+      "subheading": { "displayName": "Subheading", "purpose": "Card headers and table titles." },
+      "body": { "displayName": "Body", "purpose": "Subtitles, table cells, and descriptions." },
+      "control": { "displayName": "Control", "purpose": "Buttons, method tabs, and sidebar links." },
+      "label": { "displayName": "Label", "purpose": "Input labels and table column headers." },
+      "metric": { "displayName": "Metric", "purpose": "Overview KPI counters using tabular numerals." }
+    },
+    "roundedMeta": {
+      "micro-5": { "value": "5px", "role": "control" },
+      "micro-6": { "value": "6px", "role": "control" },
+      "micro-7": { "value": "7px", "role": "control" },
+      "sm": { "aliases": ["radius-sm"], "role": "control" },
+      "md": { "aliases": ["radius-md"], "role": "control" },
+      "lg": { "aliases": ["radius-lg"], "role": "surface" },
+      "xl": { "aliases": ["radius-xl"], "role": "surface" },
+      "showcase": { "aliases": ["radius-showcase"], "role": "surface" },
+      "pill": { "aliases": ["radius-pill"], "role": "pill" }
+    },
+    "shadows": [
+      {
+        "name": "constellation-node",
+        "value": "0 4px 14px rgba(15, 23, 42, 0.06)",
+        "purpose": "Floating authentication constellation tiles and central brand mark."
+      },
+      {
+        "name": "subtab-active",
+        "value": "0 1px 2px rgba(15, 23, 42, 0.06)",
+        "purpose": "Active segmented sub-tab pill inside admin cards."
+      },
+      {
+        "name": "drawer-edge",
+        "value": "-8px 0 28px rgba(15, 23, 42, 0.08)",
+        "purpose": "Slide-over invitation and tenant creation drawers."
+      },
+      {
+        "name": "modal-dialog",
+        "value": "0 16px 40px rgba(15, 23, 42, 0.14)",
+        "purpose": "Centered credential setup and vault write-only modals."
+      },
+      {
+        "name": "toast-notice",
+        "value": "0 6px 18px rgba(15, 23, 42, 0.16)",
+        "purpose": "Bottom-right status confirmation toasts."
+      },
+      {
+        "name": "stone-switcher",
+        "value": "0 1px 2px rgba(28, 25, 23, 0.04)",
+        "purpose": "Warm Stone Sheet workspace switcher dropdown pill."
+      },
+      {
+        "name": "stone-modal",
+        "value": "0 18px 42px rgba(28, 25, 23, 0.14)",
+        "purpose": "Warm Stone Sheet invite and provider setup modals."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Default ease-out transition for navigation panels and toggles."
+      },
+      {
+        "name": "duration-fast",
+        "value": "120ms",
+        "purpose": "Hover, focus, and button color changes."
+      },
+      {
+        "name": "duration-base",
+        "value": "150ms",
+        "purpose": "Switch thumb travel and inline state reveals."
+      },
+      {
+        "name": "duration-panel",
+        "value": "180ms",
+        "purpose": "Sidebar drawer open and collapse transition."
+      }
+    ],
+    "breakpoints": [
+      { "name": "mobile", "value": "960px" },
+      { "name": "tablet", "value": "1120px" },
+      { "name": "desktop", "value": "1440px" }
+    ],
+    "surfaces": {
+      "quiet-precision-paper": {
+        "normative": "design/core/DESIGN.md",
+        "derivedCss": "design/core/generated/quiet-precision-paper.tokens.css",
+        "derivedJson": "design/core/generated/quiet-precision-paper.tokens.json",
+        "prototypes": [
+          "design/screens/pages/01-signin-app/prototype.html",
+          "design/screens/pages/02-superadmin-portal/prototype.html",
+          "design/screens/pages/03-delegated-admin-portal/prototype.html"
+        ]
+      },
+      "warm-stone-sheet": {
+        "normative": "design/screens/pages/04-tenant-portal-stone/design.md",
+        "derivedCss": "design/core/generated/warm-stone-sheet.tokens.css",
+        "derivedJson": "design/core/generated/warm-stone-sheet.tokens.json",
+        "prototypes": [
+          "design/screens/pages/04-tenant-portal-stone/prototype.html"
+        ]
+      }
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Auth Button",
+      "kind": "button",
+      "refersTo": "button-auth-primary",
+      "description": "Primary full-width submit action on hosted sign-in and setup screens.",
+      "html": "<button class=\"ds-btn-auth-primary\">Continue with passkey</button>",
+      "css": ".ds-btn-auth-primary { width: 100%; height: 44px; padding: 11px 16px; border: 0; border-radius: var(--radius-sm); background: var(--color-ink-cta); color: var(--color-surface-pure); font-weight: 500; cursor: pointer; } .ds-btn-auth-primary:hover { opacity: 0.92; } .ds-btn-auth-primary:focus-visible { outline: 2px solid var(--color-ink-cta); outline-offset: 2px; }"
+    },
+    {
+      "name": "Primary Workspace Button",
+      "kind": "button",
+      "refersTo": "button-dashboard-primary",
+      "description": "Primary teal creation CTA inside SuperAdmin and DelegatedAdmin portals.",
+      "html": "<button class=\"ds-btn-workspace-primary\">Invite member</button>",
+      "css": ".ds-btn-workspace-primary { height: 36px; padding: 8px 14px; border: 0; border-radius: var(--radius-sm); background: var(--color-accent-teal); color: var(--color-surface-pure); font-weight: 500; cursor: pointer; } .ds-btn-workspace-primary:hover { background: var(--color-accent-teal-hover); } .ds-btn-workspace-primary:focus-visible { outline: 2px solid var(--color-accent-teal); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Standard hairline-bordered text control for forms.",
+      "html": "<input class=\"ds-input\" type=\"email\" placeholder=\"name@company.com\" />",
+      "css": ".ds-input { width: 100%; height: 40px; padding: 10px 12px; border: 1px solid var(--color-border-control); border-radius: var(--radius-sm); background: var(--color-surface-pure); color: var(--color-ink-primary); } .ds-input:hover { border-color: var(--color-ink-accessible); } .ds-input:focus-visible { outline: 2px solid var(--color-ink-cta); outline-offset: 0; }"
+    },
+    {
+      "name": "Flat Workspace Card",
+      "kind": "card",
+      "refersTo": "card-surface",
+      "description": "Flat white panel with hairline border over the cool workspace canvas.",
+      "html": "<div class=\"ds-card\">Overview metrics</div>",
+      "css": ".ds-card { padding: 20px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); background: var(--color-surface-pure); color: var(--color-ink-primary); } .ds-card:hover { border-color: var(--color-border-control); } .ds-card:focus-visible { outline: 2px solid var(--color-accent-teal); outline-offset: 2px; }"
+    },
+    {
+      "name": "Active Status Pill",
+      "kind": "badge",
+      "refersTo": "status-pill",
+      "description": "Full-pill semantic badge indicating active or always-on state.",
+      "html": "<span class=\"ds-pill-active\">Always on</span>",
+      "css": ".ds-pill-active { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: var(--radius-pill); background: var(--color-badge-active-bg); color: var(--color-badge-active-fg); font-size: 12px; font-weight: 500; } .ds-pill-active:hover { opacity: 0.92; } .ds-pill-active:focus-visible { outline: 2px solid var(--color-badge-active-fg); outline-offset: 2px; }"
+    },
+    {
+      "name": "Sidebar Navigation Item",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Active navigation row inside the fixed left sidebar.",
+      "html": "<button class=\"ds-nav-active\" aria-current=\"page\">Overview</button>",
+      "css": ".ds-nav-active { width: 100%; height: 38px; padding: 8px 12px; border: 0; border-radius: var(--radius-sm); background: var(--color-surface-nav-active); color: var(--color-ink-primary); font-weight: 500; text-align: left; cursor: pointer; } .ds-nav-active:hover { background: var(--color-border-control); } .ds-nav-active:focus-visible { outline: 2px solid var(--color-accent-teal); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Quiet Precision Paper",
+    "overview": "Foundation Auth uses a crisp, high-clarity light-mode interface across authentication and administration. Pure white foreground panes sit over cool neutral workspaces with thin hairline borders and restrained accent colors.",
+    "keyCharacteristics": [
+      "Pure white cards, sidebars, and form columns over cool #F7F8FA and #F8F9FB secondary planes.",
+      "Flat bordered surfaces instead of heavy drop shadows, reserving subtle shadow for floating authentication constellation nodes.",
+      "Dark #0F172A Call to Action (CTA) fills on authentication screens and focused #0F766E teal actions inside the workspace.",
+      "Clean 1.5px stroke inline Scalable Vector Graphics (SVG) icons throughout navigation, method selectors, and Key Performance Indicator (KPI) tiles."
+    ],
+    "rules": [
+      {
+        "name": "The Accessible Contrast Rule",
+        "section": "colors",
+        "body": "Readable text and form metadata maintain at least 4.5:1 contrast against #FFFFFF or #F7F8FA using #4B5563 or darker. Reserve #9CA3AF exclusively for large decorative dots or non-essential hints."
+      },
+      {
+        "name": "The Dual-Domain Action Rule",
+        "section": "colors",
+        "body": "Authentication pages use #0F172A for primary submission buttons, while the administrative workspace uses #0F766E teal for primary creation buttons."
+      },
+      {
+        "name": "The Tabular Numerals Rule",
+        "section": "typography",
+        "body": "Apply font-variant-numeric: tabular-nums to all KPI counters, timestamps, and pagination indices so columns stay vertically aligned."
+      }
+    ],
+    "dos": [
+      "Do use clean 1.5px stroke inline SVG icons for every control, navigation item, and metric tile.",
+      "Do keep typography geometric, headings direct without eyebrow kickers, and numerals tabular.",
+      "Do keep #0F766E teal scoped to primary administrative workspace buttons and positive highlight metrics.",
+      "Do keep interactive panels, validations, and captured email previews inline inside clean bordered containers."
+    ],
+    "donts": [
+      "Do not use dark-mode neon gradients, glassmorphism blurs, or decorative glow backgrounds.",
+      "Do not place small uppercase eyebrow kickers above section or page headings.",
+      "Do not nest bordered cards inside other bordered cards or stack double shadows.",
+      "Do not use emoji characters anywhere in buttons, headings, navigation items, or metric tiles."
+    ]
+  }
+}

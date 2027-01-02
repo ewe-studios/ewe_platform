@@ -504,9 +504,10 @@ impl SecretBag {
     /// # Errors
     /// Returns [`SecretBagError::MissingRequired`] when `key` is absent.
     pub fn require(&self, key: &str) -> Result<&str, SecretBagError> {
-        self.get(key).ok_or_else(|| SecretBagError::MissingRequired {
-            key: key.to_string(),
-        })
+        self.get(key)
+            .ok_or_else(|| SecretBagError::MissingRequired {
+                key: key.to_string(),
+            })
     }
 
     /// Verify that every key in `keys` is present in the bag.
@@ -731,15 +732,8 @@ impl SecretBag {
     ) -> Result<(), SecretBagError> {
         let transport = NativeHttpSecretTransport::from_config(&self.config);
         let env_lookup = |key: &str| std::env::var(key).ok();
-        self.refresh_with_providers(
-            manifest,
-            env_name,
-            ctx,
-            None,
-            Some(&transport),
-            &env_lookup,
-        )
-        .await
+        self.refresh_with_providers(manifest, env_name, ctx, None, Some(&transport), &env_lookup)
+            .await
     }
 
     /// Refresh this [`SecretBag`] on a native host only when
@@ -1105,8 +1099,11 @@ async fn resolve_with_providers(
     let plan = manifest.resolve_for_env(env_name)?;
     let route_path = resolve_route_path(&plan.vault);
     let body_json = build_resolve_request_json(manifest, env_name)?;
-    let vault_token =
-        lookup_secret_trimmed(config.vault_token.as_ref(), &config.vault_token_env, env_lookup);
+    let vault_token = lookup_secret_trimmed(
+        config.vault_token.as_ref(),
+        &config.vault_token_env,
+        env_lookup,
+    );
 
     // Tier 1: Cloudflare Worker Service Binding.
     if let Some(binding_transport) = service_binding {
@@ -1254,8 +1251,11 @@ async fn resolve_worker(
     let route_path = resolve_route_path(&plan.vault);
     let body_json = build_resolve_request_json(manifest, env_name)?;
     let env_lookup = |key: &str| worker_env_lookup(env, key);
-    let vault_token =
-        lookup_secret_trimmed(config.vault_token.as_ref(), &config.vault_token_env, &env_lookup);
+    let vault_token = lookup_secret_trimmed(
+        config.vault_token.as_ref(),
+        &config.vault_token_env,
+        &env_lookup,
+    );
 
     // Tier 1: Cloudflare Worker Service Binding.
     if let Ok(fetcher) = env.service(&config.service_binding) {
@@ -1318,7 +1318,9 @@ async fn resolve_worker(
             let response = worker::Fetch::Request(worker_req)
                 .send()
                 .await
-                .map_err(|err| SecretBagError::Transport(format!("worker HTTPS fetch failed: {err}")))?;
+                .map_err(|err| {
+                    SecretBagError::Transport(format!("worker HTTPS fetch failed: {err}"))
+                })?;
             let parsed = read_worker_resolve_response(response, config).await?;
             let values = parse_and_validate_resolve_response(&plan, &parsed)?;
             info!(

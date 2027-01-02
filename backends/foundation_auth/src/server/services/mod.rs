@@ -10,11 +10,13 @@ pub mod provider_service;
 pub mod provisioning_service;
 pub mod security_events_service;
 pub mod session_service;
+pub mod sign_in_policy_service;
 pub mod tenant_cedar;
 pub mod token_service;
 pub mod tos_service;
 pub mod upstream_identity_provider;
 pub mod user_service;
+pub mod vault_service;
 pub mod webauthn_service;
 
 pub use audit_service::{
@@ -31,10 +33,14 @@ pub use security_events_service::{
     SecurityEventPublisher, SecurityEventsService,
 };
 pub use session_service::{SessionService, SessionServiceError};
+pub use sign_in_policy_service::SignInPolicyService;
 pub use token_service::{TokenPair, TokenService, TokenServiceError};
 pub use tos_service::{TosAcceptError, TosChallenge, TosService};
 pub use upstream_identity_provider::UpstreamIdentityProvider;
 pub use user_service::{hash_password, validate_password, verify_password, UserServiceError};
+pub use vault_service::{
+    canonical_provider_slug, social_provider_vault_keys, vault_secret_aad, AuthVaultService,
+};
 pub use webauthn_service::{
     PasskeyLoginFinishRequest, PasskeyLoginStartRequest, WebAuthnAuthFinishRequest,
     WebAuthnAuthOptions, WebAuthnRegisterFinishRequest, WebAuthnRegistrationOptions,

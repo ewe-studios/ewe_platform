@@ -105,6 +105,10 @@ fn start_harness(
 ) -> Wave2Harness {
     let (ctx, clock) = new_sim_ctx();
     let storage = make_storage(ctx.clone());
+    crate::integration::tos_login_gate::enable_all_methods_and_open_registration(
+        &storage.query_store,
+        &ctx,
+    );
     let config = configure(
         IdpConfig::new(ISSUER.into(), &ctx)
             .expect("config")

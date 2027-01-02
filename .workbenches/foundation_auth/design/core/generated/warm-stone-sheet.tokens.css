@@ -1,0 +1,143 @@
+/* Generated from design/screens/pages/04-tenant-portal-stone/design.md and design/core/design.json. Do not edit. Regenerate after a system change. */
+:root {
+  /* Colors */
+  --color-stone-bg: #F9F7F4;
+  --color-stone-pill: #F5F2ED;
+  --color-stone-active: #EFECE7;
+  --color-stone-badge: #F2EFEA;
+  --color-stone-line: #EAE6E0;
+  --color-stone-line-ctrl: #E5E0D8;
+  --color-stone-line-pill: #DCD7CF;
+  --color-stone-divider: #EDE9E3;
+  --color-stone-row: #F0ECE6;
+  --color-stone-card-border: #E8E4DE;
+  --color-stone-switch-off: #D6D0C6;
+  --color-sheet: #FFFFFF;
+  --color-espresso: #1C1917;
+  --color-espresso-btn: #231F1D;
+  --color-espresso-hover: #3B2F2A;
+  --color-ink-sub: #57534E;
+  --color-ink-muted: #6E6862;
+  --color-dot-coral: #E11D48;
+  --color-trend-up: #15803D;
+  --color-ok-bg: #ECFDF5;
+  --color-ok-fg: #166534;
+  --color-warn-bg: #FEF3C7;
+  --color-warn-fg: #92400E;
+  --color-danger-bg: #FEF2F2;
+  --color-danger-fg: #B91C1C;
+  --color-danger-border: #FECACA;
+
+  /* Typography */
+  --font-family-primary: Plus Jakarta Sans, Inter, system-ui, -apple-system, sans-serif;
+  --font-size-kpi: 32px;
+  --font-weight-kpi: 500;
+  --line-height-kpi: 1.1;
+  --letter-spacing-kpi: -0.02em;
+  --font-size-metric: 24px;
+  --font-weight-metric: 500;
+  --line-height-metric: 1.15;
+  --letter-spacing-metric: -0.02em;
+  --font-size-sheet-title: 18px;
+  --font-weight-sheet-title: 500;
+  --line-height-sheet-title: 1.3;
+  --letter-spacing-sheet-title: -0.015em;
+  --font-size-sheet-date: 16px;
+  --font-weight-sheet-date: 400;
+  --line-height-sheet-date: 1.35;
+  --letter-spacing-sheet-date: 0em;
+  --font-size-brand: 15px;
+  --font-weight-brand: 500;
+  --line-height-brand: 1.3;
+  --letter-spacing-brand: -0.015em;
+  --font-size-nav: 14.5px;
+  --font-weight-nav: 400;
+  --line-height-nav: 1.4;
+  --letter-spacing-nav: 0em;
+  --font-size-body: 14px;
+  --font-weight-body: 400;
+  --line-height-body: 1.5;
+  --letter-spacing-body: 0em;
+  --font-size-control: 13.5px;
+  --font-weight-control: 500;
+  --line-height-control: 1.3;
+  --letter-spacing-control: 0em;
+  --font-size-label: 13px;
+  --font-weight-label: 400;
+  --line-height-label: 1.35;
+  --letter-spacing-label: 0em;
+  --font-size-meta: 12.5px;
+  --font-weight-meta: 500;
+  --line-height-meta: 1.3;
+  --letter-spacing-meta: 0em;
+  --font-size-pill: 12px;
+  --font-weight-pill: 500;
+  --line-height-pill: 1.25;
+  --letter-spacing-pill: 0em;
+
+  /* Radii */
+  --radius-edge-bar: 3px;
+  --radius-check: 5px;
+  --radius-brand: 8px;
+  --radius-menu-btn: 9px;
+  --radius-control: 10px;
+  --radius-switcher: 11px;
+  --radius-card: 14px;
+  --radius-sheet: 16px;
+  --radius-pill: 9999px;
+
+  /* Spacing */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 22px;
+  --space-xxl: 28px;
+
+  /* Shadows (from design/core/design.json) */
+  --shadow-stone-switcher: 0 1px 2px rgba(28, 25, 23, 0.04);
+  --shadow-stone-modal: 0 18px 42px rgba(28, 25, 23, 0.14);
+
+  /* Motion (from design/core/design.json) */
+  --motion-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-duration-fast: 120ms;
+  --motion-duration-base: 150ms;
+  --motion-duration-panel: 180ms;
+
+  /* Breakpoints (from design/core/design.json) */
+  --breakpoint-mobile: 960px;
+  --breakpoint-tablet: 1120px;
+  --breakpoint-desktop: 1440px;
+
+  /* Component bindings */
+  --component-button-primary-background-color: var(--color-espresso-btn);
+  --component-button-primary-color: var(--color-sheet);
+  --component-button-primary-border-radius: var(--radius-pill);
+  --component-button-primary-padding: 0 15px;
+  --component-button-primary-height: 36px;
+  --component-button-primary-hover-background-color: var(--color-espresso-hover);
+  --component-button-primary-hover-color: var(--color-sheet);
+  --component-button-secondary-background-color: var(--color-sheet);
+  --component-button-secondary-color: var(--color-espresso);
+  --component-button-secondary-border-radius: var(--radius-pill);
+  --component-button-secondary-padding: 0 12px;
+  --component-button-secondary-height: 34px;
+  --component-switcher-pill-background-color: var(--color-sheet);
+  --component-switcher-pill-color: var(--color-espresso);
+  --component-switcher-pill-border-radius: var(--radius-switcher);
+  --component-switcher-pill-padding: 0 13px;
+  --component-switcher-pill-height: 40px;
+  --component-inset-sheet-background-color: var(--color-sheet);
+  --component-inset-sheet-color: var(--color-espresso);
+  --component-inset-sheet-border-radius: var(--radius-sheet);
+  --component-inset-sheet-padding: 26px 30px;
+  --component-kpi-card-background-color: var(--color-sheet);
+  --component-kpi-card-color: var(--color-espresso);
+  --component-kpi-card-border-radius: var(--radius-card);
+  --component-kpi-card-padding: 22px 24px;
+  --component-nav-item-active-background-color: var(--color-stone-active);
+  --component-nav-item-active-color: var(--color-espresso);
+  --component-nav-item-active-border-radius: var(--radius-control);
+  --component-nav-item-active-padding: 0 12px;
+  --component-nav-item-active-height: 40px;
+}

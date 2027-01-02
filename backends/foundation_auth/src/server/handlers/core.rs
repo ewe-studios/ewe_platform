@@ -9,6 +9,8 @@ use super::multitenancy;
 use super::policy::{CallerIdentity, CredentialKind, RouteAccessPolicy};
 use super::provider_admin::{self, CreateProviderRequest, SetSecretRequest};
 use super::routes::{route_for, Route};
+use super::sign_in_policy;
+use super::vault;
 use crate::shared::credential_store::KvCredentialStore;
 use foundation_email::{EmailAddress, EmailMessage, EmailSender};
 use foundation_netio::shared::http::SendSafeBody;
@@ -16,14 +18,14 @@ use serde::{Deserialize, Serialize};
 use tracing::{debug, error, info, warn};
 
 use super::super::config::{normalize_origin, IdpConfig};
-use super::super::models::{DeviceCode, PendingLogin, User};
+use super::super::models::{DeviceCode, PendingLogin, RegistrationMode, SignInMethod, User};
 use super::super::services::provisioning_service::ProvisioningService;
 use super::super::services::user_service;
 use super::super::services::{
-    AuditOutcome, AuditRecord, AuditSink, EmailLoginError, EmailLoginService, MfaService,
-    NoopSecurityEventPublisher, PendingSignInStore, ProviderService, SecurityEventPublisher,
-    SecurityEventsService, SessionService, SqlAuditSink, TosAcceptError, TosService,
-    WebAuthnService,
+    AuditOutcome, AuditRecord, AuditSink, AuthVaultService, EmailLoginError, EmailLoginService,
+    MfaService, NoopSecurityEventPublisher, PendingSignInStore, ProviderService,
+    SecurityEventPublisher, SecurityEventsService, SessionService, SignInPolicyService,
+    SqlAuditSink, TosAcceptError, TosService, WebAuthnService,
 };
 use super::super::services::{
     PasskeyLoginFinishRequest, PasskeyLoginStartRequest, WebAuthnAuthFinishRequest,
@@ -76,6 +78,18 @@ impl HandlerResponse {
             status: 302,
             body: serde_json::json!({}),
             headers: vec![("Location".to_string(), url.to_string())],
+        }
+    }
+    /// Build a structured JSON error response with an HTTP status and machine-readable code.
+    #[must_use]
+    pub fn error(status: u16, code: &str, description: impl Into<String>) -> Self {
+        Self {
+            status,
+            body: serde_json::json!({
+                "error": code,
+                "error_description": description.into(),
+            }),
+            headers: vec![],
         }
     }
 }
@@ -156,6 +170,10 @@ pub struct LoginRequest {
     pub password: Option<String>,
     pub client_id: Option<String>,
     pub redirect_uri: Option<String>,
+    #[serde(default)]
+    pub tenant_id: Option<String>,
+    #[serde(default)]
+    pub tenant: Option<String>,
     /// Ignored. A user with a TOTP secret gets a `mfa_required` challenge and
     /// sends the code to `POST /auth/v1/mfa`. A code in the login body would
     /// let a caller guess codes with no per-challenge limit.
@@ -180,6 +198,12 @@ pub struct RegisterRequest {
     pub user_values: Option<serde_json::Value>,
     pub redirect_uri: Option<String>,
     pub pow: Option<String>,
+    #[serde(default)]
+    pub client_id: Option<String>,
+    #[serde(default)]
+    pub tenant_id: Option<String>,
+    #[serde(default)]
+    pub tenant: Option<String>,
 }
 
 /// Password reset request body for POST `/auth/v1/users/request_reset`
@@ -980,6 +1004,179 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
 
     // ─── F02: Login + MFA + Logout ─────────────────────────────────────────────
 
+    fn sign_in_policy_service(&self) -> SignInPolicyService {
+        SignInPolicyService::new(Arc::clone(&self.storage.query_store), self.ctx.clone())
+    }
+
+    fn vault_service(&self) -> AuthVaultService {
+        AuthVaultService::new(
+            Arc::clone(&self.storage.query_store),
+            self.config.vault_keys.clone(),
+            self.ctx.clone(),
+        )
+    }
+
+    async fn resolve_social_provider(
+        &self,
+        tenant_id: Option<&str>,
+        provider_id: &str,
+    ) -> Result<UpstreamProvider, IdpError> {
+        let mut provider = if let Some(tid) = tenant_id {
+            lookup_tenant_upstream_provider(self.storage.query_store.as_ref(), tid, provider_id)
+                .await
+                .map_err(|e| IdpError::Internal(format!("tenant provider lookup: {e}")))?
+                .ok_or_else(|| {
+                    IdpError::NotFound(format!(
+                        "unknown provider '{provider_id}' for tenant '{tid}'"
+                    ))
+                })?
+        } else {
+            lookup_upstream_provider(self.storage.query_store.as_ref(), provider_id)
+                .await
+                .map_err(|e| IdpError::Internal(format!("provider lookup: {e}")))?
+                .ok_or_else(|| IdpError::NotFound(format!("unknown provider: {provider_id}")))?
+        };
+        if !provider.is_active {
+            return Err(IdpError::Forbidden(format!(
+                "provider {} is not active",
+                provider.id
+            )));
+        }
+        if self.config.vault_keys.active().is_some() {
+            let scope = match tenant_id {
+                Some(tid) => crate::server::models::VaultScope::tenant(tid)
+                    .map_err(|e| IdpError::BadRequest(e.to_string()))?,
+                None => crate::server::models::VaultScope::Platform,
+            };
+            let (_canonical, client_id_key, _secret_key) =
+                crate::server::services::social_provider_vault_keys(&provider.id)
+                    .map_err(|e| IdpError::BadRequest(e.to_string()))?;
+            if let Some(cid) = self
+                .vault_service()
+                .get_secret_value(&scope, &client_id_key)
+                .await
+                .map_err(|e| IdpError::Internal(format!("vault client_id lookup: {e}")))?
+            {
+                provider.client_id = cid.to_string();
+            }
+        }
+        Ok(provider)
+    }
+
+    async fn resolve_social_client_secret(
+        &self,
+        tenant_id: Option<&str>,
+        provider: &UpstreamProvider,
+    ) -> Result<Option<zeroize::Zeroizing<String>>, IdpError> {
+        if self.config.vault_keys.active().is_some() {
+            let (_cid, vault_secret) = self
+                .vault_service()
+                .resolve_social_credentials(tenant_id, &provider.id)
+                .await
+                .map_err(|e| IdpError::Internal(format!("vault secret lookup: {e}")))?;
+            if vault_secret.is_some() {
+                return Ok(vault_secret);
+            }
+        }
+        // Tenant logins never fall back to platform vault or legacy provider secrets.
+        if tenant_id.is_some() {
+            return Ok(None);
+        }
+        match self.provider_service.as_ref() {
+            Some(service) => service
+                .decrypt_provider_secret(provider)
+                .map_err(|e| IdpError::Internal(format!("provider secret: {e}"))),
+            None if provider.client_secret_ciphertext.is_some() => Err(IdpError::Internal(
+                "the provider has a client secret, but the IdP holds no ProviderService".into(),
+            )),
+            None => Ok(None),
+        }
+    }
+
+    async fn resolve_request_tenant_id(
+        &self,
+        req: &SimpleIncomingRequest,
+        body_tenant: Option<&str>,
+        body_client_id: Option<&str>,
+    ) -> Result<Option<String>, IdpError> {
+        let query = extract_query(&req.request_url.url);
+        let explicit_tenant = body_tenant
+            .or_else(|| query_param(&query, "tenant"))
+            .or_else(|| query_param(&query, "tenant_id"))
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(String::from)
+            .or_else(|| {
+                request_header(req, "x-tenant-id")
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+            });
+
+        let policy_svc = self.sign_in_policy_service();
+        if let Some(raw_tenant) = explicit_tenant {
+            let tenant = policy_svc
+                .resolve_tenant_ref(&raw_tenant)
+                .await
+                .map_err(|e| IdpError::Internal(e.to_string()))?
+                .ok_or_else(|| IdpError::NotFound(format!("tenant not found: {raw_tenant}")))?;
+            return Ok(Some(tenant.id));
+        }
+
+        let client_id = body_client_id
+            .or_else(|| query_param(&query, "client_id"))
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        if let Some(cid) = client_id {
+            return policy_svc
+                .find_tenant_id_for_client_app(cid)
+                .await
+                .map_err(|e| IdpError::Internal(e.to_string()));
+        }
+
+        Ok(None)
+    }
+
+    async fn enforce_sign_in_method(
+        &self,
+        tenant_id: Option<&str>,
+        method: SignInMethod,
+    ) -> Result<Option<HandlerResponse>, IdpError> {
+        let enabled = self
+            .sign_in_policy_service()
+            .is_method_enabled(tenant_id, method)
+            .await
+            .map_err(|e| IdpError::Internal(e.to_string()))?;
+        if enabled {
+            Ok(None)
+        } else {
+            Ok(Some(HandlerResponse::error(
+                403,
+                "sign_in_method_disabled",
+                format!("Sign-in method '{}' is disabled", method.as_str()),
+            )))
+        }
+    }
+
+    async fn enforce_registration_allowed(
+        &self,
+        tenant_id: Option<&str>,
+    ) -> Result<Option<HandlerResponse>, IdpError> {
+        let mode = self
+            .sign_in_policy_service()
+            .effective_registration_mode(tenant_id)
+            .await
+            .map_err(|e| IdpError::Internal(e.to_string()))?;
+        if mode == RegistrationMode::Open {
+            Ok(None)
+        } else {
+            Ok(Some(HandlerResponse::error(
+                403,
+                "registration_invite_only",
+                "Self-registration is disabled; an invitation is required",
+            )))
+        }
+    }
+
     /// Unified multi-step login: POST /auth/v1/oidc/authorize
     /// Step 1 (email only): check if user exists, return "`password_required`" if no password
     /// Step 2 (email + password): verify credentials, create session or MFA challenge
@@ -995,6 +1192,17 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         let body = extract_body_text(req.body.as_ref());
         let login_req: LoginRequest = serde_json::from_str(&body)
             .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
+
+        let body_tenant = login_req.tenant_id.as_deref().or(login_req.tenant.as_deref());
+        let tenant_id = self
+            .resolve_request_tenant_id(req, body_tenant, login_req.client_id.as_deref())
+            .await?;
+        if let Some(denied) = self
+            .enforce_sign_in_method(tenant_id.as_deref(), SignInMethod::Password)
+            .await?
+        {
+            return Ok(denied);
+        }
 
         let email = login_req
             .email
@@ -1497,6 +1705,17 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         let body = extract_body_text(req.body.as_ref());
         let reg: RegisterRequest = serde_json::from_str(&body)
             .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
+
+        let body_tenant = reg.tenant_id.as_deref().or(reg.tenant.as_deref());
+        let tenant_id = self
+            .resolve_request_tenant_id(req, body_tenant, reg.client_id.as_deref())
+            .await?;
+        if let Some(denied) = self
+            .enforce_registration_allowed(tenant_id.as_deref())
+            .await?
+        {
+            return Ok(denied);
+        }
 
         let email = reg
             .email
@@ -2155,6 +2374,19 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         let body = extract_body_text(req.body.as_ref());
         let start_req: serde_json::Value = serde_json::from_str(&body)
             .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
+        let tenant_id = self
+            .resolve_request_tenant_id(
+                req,
+                json_tenant_field(&start_req),
+                start_req.get("client_id").and_then(|v| v.as_str()),
+            )
+            .await?;
+        if let Some(denied) = self
+            .enforce_sign_in_method(tenant_id.as_deref(), SignInMethod::Passkey)
+            .await?
+        {
+            return Ok(denied);
+        }
         let user_id = start_req
             .get("user_id")
             .and_then(|v| v.as_str())
@@ -2180,6 +2412,15 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
         let body = extract_body_text(req.body.as_ref());
+        let tenant_id = self
+            .resolve_request_tenant_id(req, None, None)
+            .await?;
+        if let Some(denied) = self
+            .enforce_sign_in_method(tenant_id.as_deref(), SignInMethod::Passkey)
+            .await?
+        {
+            return Ok(denied);
+        }
         let finish_req: WebAuthnAuthFinishRequest = serde_json::from_str(&body)
             .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
 
@@ -2203,6 +2444,15 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
         let body = extract_body_text(req.body.as_ref());
+        let tenant_id = self
+            .resolve_request_tenant_id(req, None, None)
+            .await?;
+        if let Some(denied) = self
+            .enforce_sign_in_method(tenant_id.as_deref(), SignInMethod::Passkey)
+            .await?
+        {
+            return Ok(denied);
+        }
         let start_req: PasskeyLoginStartRequest = serde_json::from_str(&body)
             .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
         let email = start_req
@@ -2229,6 +2479,15 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
         let body = extract_body_text(req.body.as_ref());
+        let tenant_id = self
+            .resolve_request_tenant_id(req, None, None)
+            .await?;
+        if let Some(denied) = self
+            .enforce_sign_in_method(tenant_id.as_deref(), SignInMethod::Passkey)
+            .await?
+        {
+            return Ok(denied);
+        }
         let finish_req: PasskeyLoginFinishRequest = serde_json::from_str(&body)
             .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
 
@@ -2454,11 +2713,47 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
     pub async fn social_providers(
         &self,
         _ctx: &Ctx,
-        _req: &SimpleIncomingRequest,
+        req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
         if !self.social_login_enabled {
             return Ok(HandlerResponse::ok(serde_json::json!({ "providers": [] })));
         }
+        let tenant_id = self.resolve_request_tenant_id(req, None, None).await?;
+        let policy_svc = self.sign_in_policy_service();
+        let mut raw_providers = Vec::new();
+        let mut seen_ids = std::collections::BTreeSet::new();
+
+        if let Some(tid) = tenant_id.as_deref() {
+            let mut t_stream = self
+                .storage
+                .query_store
+                .query(
+                    "SELECT provider_id, name, is_active FROM tenant_upstream_providers \
+                     WHERE tenant_id = ? ORDER BY provider_id ASC",
+                    &[DataValue::Text(tid.to_string())],
+                )
+                .await
+                .map_err(|e| IdpError::Internal(format!("tenant provider list: {e}")))?;
+            while let Some(item) = t_stream.next().await {
+                let row =
+                    item.map_err(|e| IdpError::Internal(format!("tenant provider row: {e}")))?;
+                let id: String = row
+                    .get_by_name("provider_id")
+                    .map_err(|e| IdpError::Internal(format!("provider id: {e}")))?;
+                let name: String = row
+                    .get_by_name("name")
+                    .map_err(|e| IdpError::Internal(format!("provider name: {e}")))?;
+                let is_active: i64 = row
+                    .get_by_name("is_active")
+                    .map_err(|e| IdpError::Internal(format!("provider is_active: {e}")))?;
+                seen_ids.insert(id.clone());
+                if is_active != 0 {
+                    raw_providers.push((id, name));
+                }
+            }
+            drop(t_stream);
+        }
+
         let mut stream = self
             .storage
             .query_store
@@ -2469,7 +2764,6 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             .await
             .map_err(|e| IdpError::Internal(format!("provider list: {e}")))?;
 
-        let mut providers = Vec::new();
         while let Some(item) = stream.next().await {
             let row = item.map_err(|e| IdpError::Internal(format!("provider row: {e}")))?;
             let id: String = row
@@ -2478,6 +2772,23 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             let name: String = row
                 .get_by_name("name")
                 .map_err(|e| IdpError::Internal(format!("provider name: {e}")))?;
+            if !seen_ids.contains(&id) {
+                raw_providers.push((id, name));
+            }
+        }
+        drop(stream);
+
+        let mut providers = Vec::new();
+        for (id, name) in raw_providers {
+            if let Some(method) = SignInMethod::from_social_provider(&id) {
+                let allowed = policy_svc
+                    .is_method_enabled(tenant_id.as_deref(), method)
+                    .await
+                    .map_err(|e| IdpError::Internal(e.to_string()))?;
+                if !allowed {
+                    continue;
+                }
+            }
             let encoded_id = urlencoding::encode(&id);
             providers.push(serde_json::json!({
                 "id": id,
@@ -2512,16 +2823,18 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         }
         let requested_id = extract_social_provider_param(&req.request_url.url)
             .ok_or_else(|| IdpError::BadRequest("Missing provider ID".into()))?;
-        let provider = lookup_upstream_provider(self.storage.query_store.as_ref(), &requested_id)
-            .await
-            .map_err(|e| IdpError::Internal(format!("provider lookup: {e}")))?
-            .ok_or_else(|| IdpError::NotFound(format!("unknown provider: {requested_id}")))?;
-        if !provider.is_active {
-            return Err(IdpError::Forbidden(format!(
-                "provider {} is not active",
-                provider.id
-            )));
+        let tenant_id = self.resolve_request_tenant_id(req, None, None).await?;
+        if let Some(method) = SignInMethod::from_social_provider(&requested_id) {
+            if let Some(denied) = self
+                .enforce_sign_in_method(tenant_id.as_deref(), method)
+                .await?
+            {
+                return Ok(denied);
+            }
         }
+        let provider = self
+            .resolve_social_provider(tenant_id.as_deref(), &requested_id)
+            .await?;
 
         let query = extract_query(&req.request_url.url);
         let return_to = query_param(&query, "return_to")
@@ -2565,16 +2878,20 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             .authorize_url_with_nonce(&upstream_state, nonce.as_deref())
             .map_err(|e| IdpError::Internal(format!("authorize url: {e}")))?;
 
+        let mut auth_session = UpstreamAuthSession::new(
+            upstream_state,
+            provider.id.clone(),
+            Some(pkce.code_verifier),
+            nonce,
+            Some(return_to),
+            self.config.social_auth_ttl.as_secs(),
+            &self.ctx,
+        );
+        if let Some(tid) = tenant_id {
+            auth_session = auth_session.with_tenant_id(tid);
+        }
         self.pending_sign_in_store
-            .insert(&UpstreamAuthSession::new(
-                upstream_state,
-                provider.id.clone(),
-                Some(pkce.code_verifier),
-                nonce,
-                Some(return_to),
-                self.config.social_auth_ttl.as_secs(),
-                &self.ctx,
-            ))
+            .insert(&auth_session)
             .await
             .map_err(|e| IdpError::Internal(format!("session store: {e}")))?;
 
@@ -2585,6 +2902,7 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
     /// fetch userinfo, and provision or link the local user account.
     async fn exchange_and_provision_social_user(
         &self,
+        tenant_id: Option<&str>,
         provider: &UpstreamProvider,
         callback_url: String,
         code: &str,
@@ -2609,20 +2927,12 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
                 .map_err(|e| IdpError::BadRequest(format!("oauth config: {e}")))?;
         }
 
-        // A confidential client proves its identity at the token endpoint with
-        // its secret. A public client (PKCE only) has none. The secret never
-        // enters a log line or an error message.
-        let client_secret = match self.provider_service.as_ref() {
-            Some(service) => service
-                .decrypt_provider_secret(provider)
-                .map_err(|e| IdpError::Internal(format!("provider secret: {e}")))?,
-            None if provider.client_secret_ciphertext.is_some() => {
-                return Err(IdpError::Internal(
-                    "the provider has a client secret, but the IdP holds no ProviderService".into(),
-                ));
-            }
-            None => None,
-        };
+        // Resolve the client secret from the tenant vault when a tenant context
+        // is present, falling back to platform vault or legacy provider storage
+        // only for platform login. The secret never enters logs or errors.
+        let client_secret = self
+            .resolve_social_client_secret(tenant_id, provider)
+            .await?;
         let token = client
             .exchange_code(
                 code,
@@ -2708,16 +3018,26 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             ));
         }
 
-        let provider =
-            lookup_upstream_provider(self.storage.query_store.as_ref(), &session.provider_id)
-                .await
-                .map_err(|e| IdpError::Internal(format!("provider lookup: {e}")))?
-                .ok_or_else(|| {
-                    IdpError::NotFound(format!("unknown provider: {}", session.provider_id))
-                })?;
+        let effective_tenant = match session.tenant_id.as_deref() {
+            Some(tid) => Some(tid.to_string()),
+            None => self.resolve_request_tenant_id(req, None, None).await?,
+        };
+        if let Some(method) = SignInMethod::from_social_provider(&session.provider_id) {
+            if let Some(denied) = self
+                .enforce_sign_in_method(effective_tenant.as_deref(), method)
+                .await?
+            {
+                return Ok(denied);
+            }
+        }
+
+        let provider = self
+            .resolve_social_provider(effective_tenant.as_deref(), &session.provider_id)
+            .await?;
 
         let user_id = self
             .exchange_and_provision_social_user(
+                effective_tenant.as_deref(),
                 &provider,
                 self.direct_social_callback_url(&provider.id),
                 code,
@@ -2812,6 +3132,17 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         // it must be one the client registered (exact match), like in `login`.
         let client_id = query_param(&query, "client_id")
             .ok_or_else(|| IdpError::BadRequest("Missing 'client_id' query param".into()))?;
+        let tenant_id = self
+            .resolve_request_tenant_id(req, None, Some(client_id))
+            .await?;
+        if let Some(method) = SignInMethod::from_social_provider(provider_id) {
+            if let Some(denied) = self
+                .enforce_sign_in_method(tenant_id.as_deref(), method)
+                .await?
+            {
+                return Ok(denied);
+            }
+        }
         let app_client = find_client_by_id(self.storage.query_store.as_ref(), client_id)
             .await?
             .ok_or_else(|| IdpError::BadRequest("Unknown client_id".into()))?;
@@ -2819,16 +3150,9 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             return Err(IdpError::BadRequest("redirect_uri not allowed".into()));
         }
 
-        let provider = lookup_upstream_provider(self.storage.query_store.as_ref(), provider_id)
-            .await
-            .map_err(|e| IdpError::Internal(format!("provider lookup: {e}")))?
-            .ok_or_else(|| IdpError::NotFound(format!("unknown provider: {provider_id}")))?;
-
-        if !provider.is_active {
-            return Err(IdpError::Forbidden(format!(
-                "provider {provider_id} is not active"
-            )));
-        }
+        let provider = self
+            .resolve_social_provider(tenant_id.as_deref(), provider_id)
+            .await?;
 
         let entropy = self
             .ctx
@@ -2869,24 +3193,26 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             .authorize_url_with_nonce(&upstream_state, nonce.as_deref())
             .map_err(|e| IdpError::Internal(format!("authorize url: {e}")))?;
 
+        let mut auth_session = UpstreamAuthSession::with_app_state(
+            upstream_state,
+            provider_id.to_string(),
+            Some(pkce.code_verifier),
+            nonce,
+            Some(app_redirect_uri.to_string()),
+            self.config.social_auth_ttl.as_secs(),
+            if app_state.is_empty() {
+                None
+            } else {
+                Some(app_state)
+            },
+            &self.ctx,
+        )
+        .with_client_id(client_id);
+        if let Some(tid) = tenant_id {
+            auth_session = auth_session.with_tenant_id(tid);
+        }
         self.pending_sign_in_store
-            .insert(
-                &UpstreamAuthSession::with_app_state(
-                    upstream_state,
-                    provider_id.to_string(),
-                    Some(pkce.code_verifier),
-                    nonce,
-                    Some(app_redirect_uri.to_string()),
-                    self.config.social_auth_ttl.as_secs(),
-                    if app_state.is_empty() {
-                        None
-                    } else {
-                        Some(app_state)
-                    },
-                    &self.ctx,
-                )
-                .with_client_id(client_id),
-            )
+            .insert(&auth_session)
             .await
             .map_err(|e| IdpError::Internal(format!("session store: {e}")))?;
 
@@ -2927,16 +3253,29 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             }
         }
 
-        let provider =
-            lookup_upstream_provider(self.storage.query_store.as_ref(), &session.provider_id)
-                .await
-                .map_err(|e| IdpError::Internal(format!("provider lookup: {e}")))?
-                .ok_or_else(|| {
-                    IdpError::NotFound(format!("unknown provider: {}", session.provider_id))
-                })?;
+        let effective_tenant = match session.tenant_id.as_deref() {
+            Some(tid) => Some(tid.to_string()),
+            None => {
+                self.resolve_request_tenant_id(req, None, session.client_id.as_deref())
+                    .await?
+            }
+        };
+        if let Some(method) = SignInMethod::from_social_provider(&session.provider_id) {
+            if let Some(denied) = self
+                .enforce_sign_in_method(effective_tenant.as_deref(), method)
+                .await?
+            {
+                return Ok(denied);
+            }
+        }
+
+        let provider = self
+            .resolve_social_provider(effective_tenant.as_deref(), &session.provider_id)
+            .await?;
 
         let user_id = self
             .exchange_and_provision_social_user(
+                effective_tenant.as_deref(),
                 &provider,
                 self.upstream_callback_url(&session.provider_id),
                 code,
@@ -2982,6 +3321,19 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         let body = extract_body_text(req.body.as_ref());
         let payload: serde_json::Value = serde_json::from_str(&body)
             .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
+        let tenant_id = self
+            .resolve_request_tenant_id(
+                req,
+                json_tenant_field(&payload),
+                payload.get("client_id").and_then(|v| v.as_str()),
+            )
+            .await?;
+        if let Some(denied) = self
+            .enforce_sign_in_method(tenant_id.as_deref(), SignInMethod::EmailMagicLink)
+            .await?
+        {
+            return Ok(denied);
+        }
         let email = payload
             .get("email")
             .and_then(|v| v.as_str())
@@ -3013,18 +3365,38 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
         let body = extract_body_text(req.body.as_ref());
-        let token = if body.trim().is_empty() {
+        let (token, body_tenant, body_client_id) = if body.trim().is_empty() {
             let query = extract_query(&req.request_url.url);
-            query_param(&query, "token").map(String::from)
+            (
+                query_param(&query, "token").map(String::from),
+                None,
+                None,
+            )
         } else {
             let payload: serde_json::Value = serde_json::from_str(&body)
                 .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
-            payload
-                .get("token")
-                .and_then(|v| v.as_str())
-                .map(String::from)
+            (
+                payload
+                    .get("token")
+                    .and_then(|v| v.as_str())
+                    .map(String::from),
+                json_tenant_field(&payload).map(String::from),
+                payload
+                    .get("client_id")
+                    .and_then(|v| v.as_str())
+                    .map(String::from),
+            )
+        };
+        let tenant_id = self
+            .resolve_request_tenant_id(req, body_tenant.as_deref(), body_client_id.as_deref())
+            .await?;
+        if let Some(denied) = self
+            .enforce_sign_in_method(tenant_id.as_deref(), SignInMethod::EmailMagicLink)
+            .await?
+        {
+            return Ok(denied);
         }
-        .ok_or_else(|| IdpError::BadRequest("Missing token".into()))?;
+        let token = token.ok_or_else(|| IdpError::BadRequest("Missing token".into()))?;
 
         let user = self.email_login_service().verify_magic_link(&token).await?;
 
@@ -3047,6 +3419,19 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         let body = extract_body_text(req.body.as_ref());
         let payload: serde_json::Value = serde_json::from_str(&body)
             .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
+        let tenant_id = self
+            .resolve_request_tenant_id(
+                req,
+                json_tenant_field(&payload),
+                payload.get("client_id").and_then(|v| v.as_str()),
+            )
+            .await?;
+        if let Some(denied) = self
+            .enforce_sign_in_method(tenant_id.as_deref(), SignInMethod::EmailOtp)
+            .await?
+        {
+            return Ok(denied);
+        }
         let email = payload
             .get("email")
             .and_then(|v| v.as_str())
@@ -3075,6 +3460,19 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         let body = extract_body_text(req.body.as_ref());
         let payload: serde_json::Value = serde_json::from_str(&body)
             .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
+        let tenant_id = self
+            .resolve_request_tenant_id(
+                req,
+                json_tenant_field(&payload),
+                payload.get("client_id").and_then(|v| v.as_str()),
+            )
+            .await?;
+        if let Some(denied) = self
+            .enforce_sign_in_method(tenant_id.as_deref(), SignInMethod::EmailOtp)
+            .await?
+        {
+            return Ok(denied);
+        }
         let email = payload
             .get("email")
             .and_then(|v| v.as_str())
@@ -3970,6 +4368,217 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
                 }))
                 .await
             }
+            Route::AdminSignInMethodsGet => {
+                sign_in_policy::admin_get_sign_in_methods(&self.storage, &caller, &self.ctx).await
+            }
+            Route::AdminSignInMethodsPut => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    sign_in_policy::admin_put_sign_in_methods(
+                        &self.storage,
+                        &caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::TenantSignInMethodsGet => {
+                sign_in_policy::tenant_get_sign_in_methods(
+                    &self.config,
+                    &self.storage,
+                    self.email_sender.as_ref(),
+                    &caller,
+                    &self.ctx,
+                    req,
+                )
+                .await
+            }
+            Route::TenantSignInMethodsPut => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    sign_in_policy::tenant_put_sign_in_methods(
+                        &self.config,
+                        &self.storage,
+                        self.email_sender.as_ref(),
+                        &caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::SignInMethodsDiscover => {
+                sign_in_policy::discover_sign_in_methods(&self.storage, &self.ctx, req).await
+            }
+            Route::AdminListVaults => {
+                vault::admin_list_vaults(&self.config, &self.storage, &caller, &self.ctx).await
+            }
+            Route::AdminVaultList => {
+                vault::admin_list_vault(&self.config, &self.storage, &caller, &self.ctx, req).await
+            }
+            Route::AdminVaultWrite => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    vault::admin_write_vault(&self.config, &self.storage, &caller, &self.ctx, req)
+                }))
+                .await
+            }
+            Route::AdminVaultDeleteQuery => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    vault::admin_delete_vault_query(
+                        &self.config,
+                        &self.storage,
+                        &caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::AdminVaultGetKey => {
+                vault::admin_get_vault_key(&self.config, &self.storage, &caller, &self.ctx, req)
+                    .await
+            }
+            Route::AdminVaultPutKey => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    vault::admin_put_vault_key(&self.config, &self.storage, &caller, &self.ctx, req)
+                }))
+                .await
+            }
+            Route::AdminVaultDeleteKey => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    vault::admin_delete_vault_key(
+                        &self.config,
+                        &self.storage,
+                        &caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::AdminPutProviderConfig => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    vault::admin_put_social_provider(
+                        &self.config,
+                        &self.storage,
+                        &caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::AdminDeleteProviderConfig => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    vault::admin_delete_social_provider(
+                        &self.config,
+                        &self.storage,
+                        &caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::TenantVaultList => {
+                vault::tenant_list_vault(
+                    &self.config,
+                    &self.storage,
+                    self.email_sender.as_ref(),
+                    &caller,
+                    &self.ctx,
+                    req,
+                )
+                .await
+            }
+            Route::TenantVaultWrite => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    vault::tenant_write_vault(
+                        &self.config,
+                        &self.storage,
+                        self.email_sender.as_ref(),
+                        &caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::TenantVaultDeleteQuery => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    vault::tenant_delete_vault_query(
+                        &self.config,
+                        &self.storage,
+                        self.email_sender.as_ref(),
+                        &caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::TenantVaultGetKey => {
+                vault::tenant_get_vault_key(
+                    &self.config,
+                    &self.storage,
+                    self.email_sender.as_ref(),
+                    &caller,
+                    &self.ctx,
+                    req,
+                )
+                .await
+            }
+            Route::TenantVaultPutKey => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    vault::tenant_put_vault_key(
+                        &self.config,
+                        &self.storage,
+                        self.email_sender.as_ref(),
+                        &caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::TenantVaultDeleteKey => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    vault::tenant_delete_vault_key(
+                        &self.config,
+                        &self.storage,
+                        self.email_sender.as_ref(),
+                        &caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::TenantPutProviderConfig => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    vault::tenant_put_social_provider(
+                        &self.config,
+                        &self.storage,
+                        self.email_sender.as_ref(),
+                        &caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::TenantDeleteProviderConfig => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    vault::tenant_delete_social_provider(
+                        &self.config,
+                        &self.storage,
+                        self.email_sender.as_ref(),
+                        &caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
         }
     }
 }
@@ -4051,6 +4660,21 @@ fn audit_resource_id(
         Route::AdminDelegatedAdminsUpdate | Route::AdminDelegatedAdminsRevoke => {
             extract_path_param(&req.request_url.url, "/auth/v1/admin/delegated-admins/")
         }
+        Route::TenantSignInMethodsPut
+        | Route::TenantVaultWrite
+        | Route::TenantVaultPutKey
+        | Route::TenantVaultDeleteQuery
+        | Route::TenantVaultDeleteKey
+        | Route::TenantPutProviderConfig
+        | Route::TenantDeleteProviderConfig => {
+            extract_path_param(&req.request_url.url, "/api/auth/tenants/")
+        }
+        Route::AdminVaultPutKey | Route::AdminVaultDeleteKey => {
+            extract_path_param(&req.request_url.url, "/api/auth/admin/vault/")
+        }
+        Route::AdminPutProviderConfig | Route::AdminDeleteProviderConfig => {
+            extract_path_param(&req.request_url.url, "/api/auth/admin/security/providers/")
+        }
         Route::Logout => caller
             .session_id
             .clone()
@@ -4061,6 +4685,13 @@ fn audit_resource_id(
 
 fn truncate_error(message: &str, max_chars: usize) -> String {
     message.chars().take(max_chars).collect()
+}
+
+fn json_tenant_field(payload: &serde_json::Value) -> Option<&str> {
+    payload
+        .get("tenant_id")
+        .or_else(|| payload.get("tenant"))
+        .and_then(serde_json::Value::as_str)
 }
 
 fn extract_query(url: &str) -> Vec<(String, String)> {
@@ -4152,6 +4783,86 @@ fn is_safe_relative_redirect(path: &str) -> bool {
         && !path.contains('\\')
         && !path.contains('\r')
         && !path.contains('\n')
+}
+
+async fn lookup_tenant_upstream_provider(
+    qs: &dyn QueryStore,
+    tenant_id: &str,
+    id: &str,
+) -> Result<Option<UpstreamProvider>, String> {
+    if let Some(found) = lookup_tenant_upstream_provider_exact(qs, tenant_id, id).await? {
+        return Ok(Some(found));
+    }
+    let alias = if id.eq_ignore_ascii_case("x") {
+        Some("twitter")
+    } else if id.eq_ignore_ascii_case("twitter") {
+        Some("x")
+    } else {
+        None
+    };
+    if let Some(alt) = alias {
+        return lookup_tenant_upstream_provider_exact(qs, tenant_id, alt).await;
+    }
+    Ok(None)
+}
+
+async fn lookup_tenant_upstream_provider_exact(
+    qs: &dyn QueryStore,
+    tenant_id: &str,
+    id: &str,
+) -> Result<Option<UpstreamProvider>, String> {
+    let mut stream = qs
+        .query(
+            "SELECT provider_id, name, provider_type, client_id, authorization_url, \
+             token_url, userinfo_url, discovery_url, scopes, is_active, mapping_config \
+             FROM tenant_upstream_providers WHERE tenant_id = ? AND provider_id = ?",
+            &[
+                DataValue::Text(tenant_id.to_string()),
+                DataValue::Text(id.to_string()),
+            ],
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let Some(item) = stream.next().await else {
+        return Ok(None);
+    };
+    let row = item.map_err(|e| format!("db: {e}"))?;
+    let get = |name: &str| -> Result<String, String> {
+        row.get_by_name::<String>(name)
+            .map_err(|e| format!("col {name}: {e}"))
+    };
+    let get_opt_str = |name: &str| -> Result<Option<String>, String> {
+        row.get_by_name::<Option<String>>(name)
+            .map_err(|e| format!("col {name}: {e}"))
+    };
+    let pt: String = get("provider_type")?;
+    let scopes_json: String = get("scopes")?;
+    let mapping_json: String = get("mapping_config")?;
+    let is_active_int: i64 = row
+        .get_by_name::<i64>("is_active")
+        .map_err(|e| format!("col is_active: {e}"))?;
+
+    let scopes: Vec<String> = serde_json::from_str(&scopes_json).unwrap_or_default();
+    let mapping_config: ProviderMapping = serde_json::from_str(&mapping_json).unwrap_or_default();
+
+    Ok(Some(UpstreamProvider {
+        id: get("provider_id")?,
+        name: get("name")?,
+        provider_type: ProviderType::from_str_lenient(&pt),
+        client_id: get("client_id")?,
+        client_secret_ciphertext: None,
+        encryption_key_id: "vault".to_string(),
+        authorization_url: get_opt_str("authorization_url")?,
+        token_url: get_opt_str("token_url")?,
+        userinfo_url: get_opt_str("userinfo_url")?,
+        discovery_url: get_opt_str("discovery_url")?,
+        scopes,
+        is_active: is_active_int != 0,
+        mapping_config,
+        created_at: 0,
+        updated_at: 0,
+    }))
 }
 
 /// Look up an upstream provider by slug from the `IdP` database, with

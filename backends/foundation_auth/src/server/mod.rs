@@ -13,14 +13,23 @@ pub use handlers::{
     OidcDiscoveryDocument, RouteAccessPolicy,
 };
 pub use idp_server::IdpServer;
-pub use models::{AuthorizationCode, DeviceCode, OAuthClient, RefreshToken, User};
+pub use models::{
+    AllVaultsResponse, AuthorizationCode, DeviceCode, DiscoverySignInMethod,
+    InstanceSignInMethodStatus, InstanceSignInPolicy, OAuthClient, RefreshToken, RegistrationMode,
+    SignInMethod, SignInMethodsDiscovery, SignInPolicyError, SocialProviderSetupResponse,
+    TenantBrandingSummary, TenantSignInMethodStatus, TenantSignInPolicy, UpdateSignInPolicyRequest,
+    UpdateVaultSecretRequest, UpsertSocialProviderRequest, User, VaultError, VaultScope,
+    VaultSecretMetadata, VaultSummary, WriteVaultSecretRequest, DEFAULT_SECRET_CATEGORY,
+    MASKED_SECRET_VALUE,
+};
 pub use services::{
-    create_client_record, hash_password, validate_password, verify_password, AuditError,
-    AuditOutcome, AuditRecord, AuditSink, ClientServiceError, EmailLoginError, EmailLoginService,
+    canonical_provider_slug, create_client_record, hash_password, social_provider_vault_keys,
+    validate_password, vault_secret_aad, verify_password, AuditError, AuditOutcome, AuditRecord,
+    AuditSink, AuthVaultService, ClientServiceError, EmailLoginError, EmailLoginService,
     InMemorySecurityEventPublisher, MemoryAuditSink, NoopAuditSink, NoopSecurityEventPublisher,
     PendingSignInStore, SecurityEventError, SecurityEventPublisher, SecurityEventsService,
-    SessionService, SessionServiceError, SqlAuditSink, TokenPair, TokenService, TokenServiceError,
-    UserServiceError,
+    SessionService, SessionServiceError, SignInPolicyService, SqlAuditSink, TokenPair,
+    TokenService, TokenServiceError, UserServiceError,
 };
 pub use storage::{
     count_active_admins, find_client_by_id, find_user_by_email, update_user_metadata,

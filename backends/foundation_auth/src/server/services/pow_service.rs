@@ -115,7 +115,7 @@ impl<KV: KeyValueStore> PowService<KV> {
             Ok(Some(e)) => e,
             Ok(None) => return false,
             Err(e) => {
-                eprintln!("PoW: failed to read challenge from cache: {e}");
+                tracing::warn!(error = %e, "PoW: failed to read challenge from cache");
                 return false;
             }
         };
@@ -124,7 +124,7 @@ impl<KV: KeyValueStore> PowService<KV> {
         if now_seconds(&self.ctx) >= entry.expires_at {
             // Best-effort eviction: the entry is already unusable.
             if let Err(e) = self.cache.delete(&key).await {
-                eprintln!("PoW: failed to evict expired challenge: {e}");
+                tracing::warn!(error = %e, "PoW: failed to evict expired challenge");
             }
             return false;
         }
@@ -149,7 +149,7 @@ impl<KV: KeyValueStore> PowService<KV> {
         if valid {
             entry.solved = true;
             if let Err(e) = self.cache.set(&key, entry).await {
-                eprintln!("cache error: {e}");
+                tracing::warn!(error = %e, "PoW: failed to store solved challenge in cache");
                 return false;
             }
         }

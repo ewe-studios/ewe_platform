@@ -1,0 +1,2033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Foundation Auth — SuperAdmin Portal</title>
+  <style>
+    :root {
+      --surface-pure: #FFFFFF;
+      --canvas: #F7F8FA;
+      --surface-subtle: #F3F4F6;
+      --surface-tint: #F8F9FB;
+      --border-subtle: #ECEEF2;
+      --border-control: #E5E7EB;
+      --row-divider: #F3F4F6;
+      --ink-primary: #111827;
+      --ink-cta: #0F172A;
+      --ink-label: #374151;
+      --ink-accessible: #4B5563;
+      --ink-secondary: #525B6B;
+      --ink-decorative: #9CA3AF;
+      --teal: #0F766E;
+      --teal-hover: #115E59;
+      --teal-soft: #CCFBF1;
+      --tile-amber: #B45309;
+      --tile-indigo: #4F46E5;
+      --tile-coral: #C2410C;
+      --tile-green: #4D7C0F;
+      --ok-bg: #DCFCE7;
+      --ok-fg: #15803D;
+      --warn-bg: #FEF3C7;
+      --warn-fg: #B45309;
+      --danger-bg: #FEE2E2;
+      --danger-fg: #B91C1C;
+      --info-bg: #E0E7FF;
+      --info-fg: #3730A3;
+      --error-inline: #B91C1C;
+      --radius-sm: 8px;
+      --radius-md: 10px;
+      --radius-lg: 12px;
+      --radius-pill: 9999px;
+      --font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    ::selection { background: #CCFBF1; color: var(--ink-primary); }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--canvas);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea { font-family: inherit; font-size: inherit; }
+    input, textarea { caret-color: var(--teal); }
+    :focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+    .hidden { display: none !important; }
+
+    /* Shell */
+    .app-shell {
+      display: grid;
+      grid-template-columns: 228px 1fr;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      background: var(--surface-pure);
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      z-index: 30;
+    }
+
+    .sidebar-brand {
+      height: 64px;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .brand-sq {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--ink-cta);
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-name {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink-primary);
+    }
+
+    .sidebar-nav {
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .nav-btn {
+      width: 100%;
+      height: 38px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--ink-accessible);
+      font-size: 13.5px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+
+    .nav-btn:hover { background: var(--surface-tint); color: var(--ink-primary); }
+
+    .nav-btn[aria-current="page"] {
+      background: var(--surface-subtle);
+      color: var(--ink-primary);
+      font-weight: 600;
+    }
+
+    .nav-count {
+      margin-left: auto;
+      padding: 1px 7px;
+      border-radius: var(--radius-pill);
+      background: var(--danger-bg);
+      color: var(--danger-fg);
+      font-size: 11.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sidebar-footer {
+      padding: 14px 16px;
+      border-top: 1px solid var(--border-subtle);
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+    }
+
+    .sidebar-footer-title {
+      font-weight: 600;
+      color: var(--ink-label);
+      margin-bottom: 2px;
+    }
+
+    /* Main column */
+    .main-col {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .topbar {
+      height: 64px;
+      background: var(--surface-pure);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+      max-width: 400px;
+    }
+
+    .mobile-menu-btn {
+      display: none;
+      width: 36px;
+      height: 36px;
+      border: 1px solid var(--border-control);
+      background: var(--surface-pure);
+      border-radius: var(--radius-sm);
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-primary);
+      cursor: pointer;
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1;
+      max-width: 320px;
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--ink-secondary);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 36px;
+      padding: 0 12px 0 34px;
+      border: 1px solid var(--border-control);
+      border-radius: var(--radius-sm);
+      background: var(--surface-pure);
+      color: var(--ink-primary);
+      font-size: 13.5px;
+    }
+
+    .search-input:focus { border-color: var(--teal); outline: 2px solid var(--teal); outline-offset: 0; }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .pill-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .pill-ok { background: var(--ok-bg); color: var(--ok-fg); }
+    .pill-warn { background: var(--warn-bg); color: var(--warn-fg); }
+    .pill-danger { background: var(--danger-bg); color: var(--danger-fg); }
+    .pill-neutral { background: var(--surface-subtle); color: var(--ink-label); }
+    .pill-info { background: var(--info-bg); color: var(--info-fg); }
+
+    .bell-btn {
+      position: relative;
+      width: 36px;
+      height: 36px;
+      border: 1px solid var(--border-control);
+      border-radius: var(--radius-sm);
+      background: var(--surface-pure);
+      color: var(--ink-label);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .bell-btn:hover { background: var(--surface-tint); color: var(--ink-primary); }
+
+    .bell-dot {
+      position: absolute;
+      top: 7px;
+      right: 8px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--error-inline);
+      border: 1.5px solid #FFFFFF;
+    }
+
+    .user-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-left: 6px;
+    }
+
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--ink-cta);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .user-meta { line-height: 1.25; }
+    .user-name { font-size: 13px; font-weight: 600; color: var(--ink-primary); }
+    .user-role { font-size: 11.5px; color: var(--ink-secondary); }
+
+    /* Buttons */
+    .btn-primary {
+      height: 36px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: var(--radius-sm);
+      background: var(--teal);
+      color: #FFFFFF;
+      font-size: 13.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 120ms ease;
+    }
+
+    .btn-primary:hover { background: var(--teal-hover); }
+
+    .btn-secondary {
+      height: 36px;
+      padding: 0 13px;
+      border: 1px solid var(--border-control);
+      border-radius: var(--radius-sm);
+      background: var(--surface-pure);
+      color: var(--ink-primary);
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-secondary:hover { background: var(--surface-tint); }
+
+    .btn-danger-ghost {
+      height: 30px;
+      padding: 0 10px;
+      border: 1px solid #FECACA;
+      border-radius: 6px;
+      background: #FFFFFF;
+      color: var(--danger-fg);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn-danger-ghost:hover { background: #FEF2F2; }
+
+    .btn-sm { height: 30px; padding: 0 10px; font-size: 12.5px; }
+
+    /* Workspace content */
+    .workspace {
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      max-width: 1440px;
+      width: 100%;
+    }
+
+    .page-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .page-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+      color: var(--ink-primary);
+    }
+
+    .page-sub {
+      margin: 3px 0 0;
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+    }
+
+    /* Flat bordered cards (zero resting shadow, never nested) */
+    .card {
+      background: var(--surface-pure);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+    }
+
+    .card-pad { padding: 20px; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .kpi-card {
+      background: var(--surface-pure);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .kpi-tile {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .kpi-label { font-size: 13.5px; font-weight: 500; color: var(--ink-accessible); }
+
+    .kpi-bottom {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .kpi-num {
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      color: var(--ink-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-delta {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--teal-hover);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-delta.muted { color: var(--ink-secondary); font-weight: 500; }
+
+    /* Charts row */
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1.65fr 1fr;
+      gap: 16px;
+    }
+
+    .card-header {
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--ink-primary);
+    }
+
+    .card-desc { margin: 2px 0 0; font-size: 13px; color: var(--ink-secondary); }
+
+    /* Bar breakdown rows (no nested bordered boxes) */
+    .share-list {
+      padding: 16px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .share-row-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+
+    .share-track {
+      height: 8px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-subtle);
+      overflow: hidden;
+    }
+
+    .share-fill {
+      height: 100%;
+      border-radius: var(--radius-pill);
+    }
+
+    /* Tables */
+    .table-toolbar {
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      flex-wrap: wrap;
+    }
+
+    .toolbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .table-wrap { width: 100%; overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 680px;
+    }
+
+    th {
+      padding: 11px 20px;
+      text-align: left;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-accessible);
+      background: var(--surface-tint);
+      border-bottom: 1px solid var(--border-subtle);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 13px 20px;
+      font-size: 13.5px;
+      color: var(--ink-primary);
+      border-bottom: 1px solid var(--row-divider);
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover td { background: var(--surface-tint); }
+
+    .cell-main { font-weight: 500; color: var(--ink-primary); }
+    .cell-sub { font-size: 12.5px; color: var(--ink-secondary); margin-top: 1px; }
+
+    /* Sub-tabs inside card */
+    .subtabs {
+      display: inline-flex;
+      gap: 4px;
+      padding: 3px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-subtle);
+    }
+
+    .subtab {
+      height: 30px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--ink-accessible);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .subtab[aria-selected="true"] {
+      background: var(--surface-pure);
+      color: var(--ink-primary);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+
+    /* Security method toggle list */
+    .method-list { display: flex; flex-direction: column; }
+
+    .method-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 15px 20px;
+      border-bottom: 1px solid var(--row-divider);
+    }
+
+    .method-row:last-child { border-bottom: 0; }
+
+    .method-row-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+
+    .method-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: var(--surface-subtle);
+      color: var(--ink-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .method-row-right { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+
+    /* Switch */
+    .switch {
+      position: relative;
+      display: inline-flex;
+      width: 40px;
+      height: 22px;
+      cursor: pointer;
+    }
+
+    .switch input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .switch-track {
+      width: 40px;
+      height: 22px;
+      border-radius: var(--radius-pill);
+      background: #CBD5E1;
+      transition: background-color 150ms ease;
+      position: relative;
+    }
+
+    .switch-track::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      transition: transform 150ms ease;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.16);
+    }
+
+    .switch input:checked + .switch-track { background: var(--teal); }
+    .switch input:checked + .switch-track::after { transform: translateX(18px); }
+    .switch input:disabled + .switch-track { opacity: 0.65; cursor: not-allowed; }
+    .switch input:focus-visible + .switch-track { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+    /* Key-value metadata rows */
+    .kv-list { display: flex; flex-direction: column; }
+
+    .kv-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 13px 20px;
+      border-bottom: 1px solid var(--row-divider);
+      flex-wrap: wrap;
+    }
+
+    .kv-row:last-child { border-bottom: 0; }
+    .kv-key { font-size: 13px; color: var(--ink-secondary); min-width: 160px; }
+    .kv-val { font-size: 13.5px; font-weight: 500; color: var(--ink-primary); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    /* Alert rows */
+    .alert-row {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--row-divider);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .alert-row:last-child { border-bottom: 0; }
+
+    /* Guard inline banner */
+    .inline-banner {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 11px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      margin: 0 20px 16px;
+    }
+
+    .inline-banner.error { background: #FEF2F2; color: var(--danger-fg); }
+    .inline-banner.ok { background: #F0FDF4; color: var(--ok-fg); }
+
+    /* Slide-over modal & centered dialog */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.34);
+      display: flex;
+      justify-content: flex-end;
+      z-index: 60;
+    }
+
+    .modal-backdrop.centered {
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+
+    .modal-dialog {
+      width: min(500px, 100%);
+      max-height: calc(100vh - 32px);
+      background: var(--surface-pure);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 16px 40px rgba(15, 23, 42, 0.14);
+      overflow: hidden;
+    }
+
+    .modal-intro {
+      margin: 0;
+      font-size: 13px;
+      color: var(--ink-secondary);
+      line-height: 1.45;
+    }
+
+    .copy-input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .copy-input-row .field-input {
+      background: var(--surface-tint);
+      color: var(--ink-label);
+      flex: 1;
+      min-width: 0;
+    }
+
+    .field-label-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .field-label-bar .field-label { margin-bottom: 0; }
+
+    .secret-note {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-tint);
+      color: var(--ink-accessible);
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+
+    .drawer-foot.split {
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .drawer-foot-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    .drawer {
+      width: min(440px, 100vw);
+      height: 100%;
+      background: var(--surface-pure);
+      border-left: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      box-shadow: -8px 0 28px rgba(15, 23, 42, 0.08);
+    }
+
+    .drawer-head {
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .drawer-title { margin: 0; font-size: 16px; font-weight: 600; }
+
+    .drawer-body {
+      padding: 20px 22px;
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .drawer-foot {
+      padding: 14px 22px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-label);
+      margin-bottom: 6px;
+    }
+
+    .field-input, .field-select {
+      width: 100%;
+      height: 38px;
+      padding: 0 11px;
+      border: 1px solid var(--border-control);
+      border-radius: var(--radius-sm);
+      background: var(--surface-pure);
+      color: var(--ink-primary);
+      font-size: 13.5px;
+    }
+
+    .check-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 14px;
+      background: var(--surface-tint);
+      border-radius: var(--radius-sm);
+    }
+
+    .check-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      font-size: 13px;
+      color: var(--ink-label);
+      cursor: pointer;
+    }
+
+    .check-row input { margin-top: 3px; accent-color: var(--teal); }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: var(--ink-cta);
+      color: #FFFFFF;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      z-index: 80;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
+    }
+
+    @media (max-width: 1120px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .split-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 960px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed;
+        left: -240px;
+        width: 228px;
+        transition: left 180ms ease;
+        box-shadow: 8px 0 24px rgba(15, 23, 42, 0.08);
+      }
+      .sidebar.open { left: 0; }
+      .mobile-menu-btn { display: inline-flex; }
+      .user-meta { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-brand">
+        <span class="brand-sq">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>
+          </svg>
+        </span>
+        <span class="brand-name">Foundation Auth</span>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebarNav"></nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-footer-title">Instance scope</div>
+        <div>prod-us-east · Single owner</div>
+      </div>
+    </aside>
+
+    <div class="main-col">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="menuBtn" aria-label="Toggle navigation">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div class="search-box">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input id="globalSearch" class="search-input" type="search" placeholder="Search tenants, members, events..." />
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <span class="pill pill-ok"><span class="pill-dot"></span>D1 healthy</span>
+          <button type="button" class="bell-btn" id="bellBtn" aria-label="Open platform alerts">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+            <span class="bell-dot" id="bellDot"></span>
+          </button>
+          <div class="user-cluster">
+            <span class="avatar">ER</span>
+            <div class="user-meta">
+              <div class="user-name">Elena Rostova</div>
+              <div class="user-role">SuperAdmin</div>
+            </div>
+          </div>
+          <button type="button" class="btn-secondary btn-sm" id="signOutBtn">Sign out</button>
+        </div>
+      </header>
+
+      <main class="workspace" id="workspace"></main>
+    </div>
+  </div>
+
+  <!-- Slide-over modal mount -->
+  <div id="modalMount" class="hidden"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const NAV_ITEMS = [
+        { id: "overview", label: "Overview", icon: '<path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-7h-6v7H4a1 1 0 01-1-1v-9.5z"/>' },
+        { id: "ownership", label: "Platform Ownership", icon: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>' },
+        { id: "tenants", label: "Tenants", icon: '<path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4"/>' },
+        { id: "members", label: "Members", icon: '<path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/>' },
+        { id: "security", label: "Security", icon: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>' },
+        { id: "vault", label: "Vault", icon: '<circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3M15 12v2"/>' },
+        { id: "audit", label: "Audit Log", icon: '<path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/>' },
+        { id: "alerts", label: "Alerts", icon: '<path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/>', badge: true }
+      ];
+
+      const MONTHLY_SIGNINS = [
+        { m: "Apr", v: 42 }, { m: "May", v: 78 }, { m: "Jun", v: 55 }, { m: "Jul", v: 36 },
+        { m: "Aug", v: 71 }, { m: "Sep", v: 59 }, { m: "Oct", v: 68 }, { m: "Nov", v: 88, peak: true },
+        { m: "Dec", v: 94 }, { m: "Jan", v: 64 }, { m: "Feb", v: 79 }, { m: "Mar", v: 51 }
+      ];
+
+      const state = {
+        view: "overview",
+        query: "",
+        tenantFilter: "all",
+        membersTab: "active",
+        activeVault: "platform",
+        securityError: "",
+        selfRegistration: false,
+        transferMsg: "",
+        tenants: [
+          { id: "ten_nw01", name: "Northwind Labs", slug: "northwind", owner: "marcus.vance@northwind.io", members: 34, methods: 1, apps: 2, status: "Active", created: "2026-08-14" },
+          { id: "ten_hf02", name: "Harbor Freight Data", slug: "harbor", owner: "priya.nair@harbordata.com", members: 19, methods: 1, apps: 1, status: "Active", created: "2026-09-22" },
+          { id: "ten_mc03", name: "Meridian Cloud", slug: "meridian", owner: "david.okafor@meridian.dev", members: 47, methods: 1, apps: 2, status: "Active", created: "2026-10-08" },
+          { id: "ten_sl04", name: "Solstice Retail", slug: "solstice", owner: "hannah.lindqvist@solstice.se", members: 12, methods: 1, apps: 1, status: "Pending", created: "2026-12-19" }
+        ],
+        members: [
+          { id: "adm_1", name: "Elena Rostova", email: "elena.rostova@foundation.local", role: "SuperAdmin", scopes: "All tenants and platform settings", mfa: "Passkey", active: "2027-01-02 10:42", status: "Active" },
+          { id: "adm_2", name: "Kenji Takahashi", email: "kenji.t@foundation.local", role: "Platform Admin", scopes: "Tenants, Members, Audit Log, Alerts", mfa: "Passkey", active: "2027-01-02 09:18", status: "Active" },
+          { id: "adm_3", name: "Sofia Morales", email: "sofia.morales@foundation.local", role: "DelegatedAdmin", scopes: "2 assigned tenants (Northwind, Harbor)", mfa: "Passkey", active: "2027-01-01 18:05", status: "Active" },
+          { id: "adm_4", name: "Owen Gallagher", email: "owen.g@foundation.local", role: "DelegatedAdmin", scopes: "1 assigned tenant (Meridian Cloud)", mfa: "Passkey", active: "2026-12-30 14:27", status: "Active" }
+        ],
+        pendingInvites: [
+          { id: "inv_101", email: "nadia.haddad@foundation.local", role: "DelegatedAdmin", scopes: "Solstice Retail", sent: "2027-01-01", status: "Pending" },
+          { id: "inv_102", email: "liam.brooks@foundation.local", role: "Platform Admin", scopes: "Tenants, Audit Log", sent: "2026-12-29", status: "Pending" }
+        ],
+        methods: [
+          { id: "passkey", name: "Passkeys (WebAuthn)", desc: "Always-on default method. Cannot be disabled at instance or tenant level.", status: "Always on", enabled: true, locked: true, icon: '<path d="M12 10a2 2 0 00-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 01.34-2"/><path d="M9 6.8a6 6 0 019 5.2v2"/>' },
+          { id: "password", name: "Password", desc: "Optional. Starts disabled until the instance owner enables it.", status: "Disabled", enabled: false, icon: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>' },
+          { id: "magic_link", name: "Email Magic Link", desc: "Optional single-use sign-in link delivered by email.", status: "Disabled", enabled: false, icon: '<path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/>' },
+          { id: "email_code", name: "Email 6-Digit Code", desc: "Optional short-lived numeric code delivered by email.", status: "Disabled", enabled: false, icon: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 7l10 6 10-6"/>' },
+          { id: "google", name: "Google OAuth", desc: "Optional federated sign-in. Requires Google client credentials.", status: "Not configured", enabled: false, isSocial: true, configured: false, clientId: "", redirectUri: "https://auth.foundation.example/api/auth/social/google/callback", scopes: "openid, email, profile", instruction: "Create a Web application OAuth client in Google Cloud Console and enter its credentials below.", icon: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>' },
+          { id: "facebook", name: "Facebook Login", desc: "Optional federated sign-in. Requires Meta client credentials.", status: "Not configured", enabled: false, isSocial: true, configured: false, clientId: "", redirectUri: "https://auth.foundation.example/api/auth/social/facebook/callback", scopes: "email, public_profile", instruction: "Create a Facebook Login app in Meta for Developers and enter its App ID and App Secret below.", icon: '<path d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z"/>' },
+          { id: "x", name: "X (OAuth 2.0)", desc: "Optional federated sign-in. Requires X app credentials.", status: "Not configured", enabled: false, isSocial: true, configured: false, clientId: "", redirectUri: "https://auth.foundation.example/api/auth/social/x/callback", scopes: "tweet.read, users.read, offline.access", instruction: "Create an OAuth 2.0 app in the X Developer Portal and enter its client credentials below.", icon: '<path d="M4 4l16 16M20 4L4 20"/>' }
+        ],
+        tenantMethods: [
+          { id: "passkey", name: "Passkeys (WebAuthn)", desc: "Always-on default. Every tenant sees and requires passkeys.", allowed: true, locked: true, icon: '<path d="M12 10a2 2 0 00-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 01.34-2"/><path d="M9 6.8a6 6 0 019 5.2v2"/>' },
+          { id: "password", name: "Password", desc: "When off, tenants do not see Password in their Tenant Portal.", allowed: false, icon: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>' },
+          { id: "magic_link", name: "Email Magic Link", desc: "Single-use sign-in link option for tenants.", allowed: false, icon: '<path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/>' },
+          { id: "email_code", name: "Email 6-Digit Code", desc: "Short-lived numeric email code option for tenants.", allowed: false, icon: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 7l10 6 10-6"/>' },
+          { id: "google", name: "Google OAuth", desc: "Policy toggle only. Each tenant adds its own Google credentials.", allowed: false, icon: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>' },
+          { id: "facebook", name: "Facebook Login", desc: "Policy toggle only. Each tenant adds its own Meta credentials.", allowed: false, icon: '<path d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z"/>' },
+          { id: "x", name: "X (OAuth 2.0)", desc: "Policy toggle only. Each tenant adds its own X credentials.", allowed: false, icon: '<path d="M4 4l16 16M20 4L4 20"/>' }
+        ],
+        audit: [
+          { ts: "2027-01-02 10:41:12", actor: "elena.rostova@foundation.local", action: "security.method.updated", scope: "Platform", target: "facebook (disabled)", outcome: "Success" },
+          { ts: "2027-01-02 09:16:04", actor: "kenji.t@foundation.local", action: "tenant.member.invited", scope: "Northwind Labs", target: "devon.park@northwind.io", outcome: "Success" },
+          { ts: "2027-01-01 18:03:49", actor: "sofia.morales@foundation.local", action: "tenant.viewed", scope: "Harbor Freight Data", target: "ten_hf02", outcome: "Success" },
+          { ts: "2027-01-01 15:22:18", actor: "owen.g@foundation.local", action: "security.override.attempted", scope: "Platform", target: "global_methods", outcome: "Denied" },
+          { ts: "2026-12-31 20:10:02", actor: "system@foundation.local", action: "oidc.key.rotated", scope: "Platform", target: "kid: fa-2027-q1", outcome: "Success" },
+          { ts: "2026-12-30 11:48:33", actor: "marcus.vance@northwind.io", action: "app.client.updated", scope: "Northwind Labs", target: "tenantapp-embedded", outcome: "Success" }
+        ],
+        alerts: [
+          { id: "al_1", title: "Facebook OAuth client secret missing", detail: "Configure Meta client credentials before enabling Facebook Login for platform administrators.", severity: "Warning", ts: "2027-01-02 08:15", unread: true },
+          { id: "al_2", title: "Denied platform security write by DelegatedAdmin", detail: "owen.g@foundation.local tried to modify global sign-in methods outside assigned scope.", severity: "High", ts: "2027-01-01 15:22", unread: true },
+          { id: "al_3", title: "JWKS key rotation completed", detail: "Signing key fa-2027-q1 is active. Prior key fa-2026-q4 remains valid for 24 hours.", severity: "Info", ts: "2026-12-31 20:10", unread: true },
+          { id: "al_4", title: "New tenant awaiting owner setup", detail: "Solstice Retail owner hannah.lindqvist@solstice.se has not accepted the setup invitation.", severity: "Info", ts: "2026-12-29 12:04", unread: false }
+        ],
+        vaultItems: [
+          { id: "v_1", vault: "platform", key: "OIDC_SIGNING_KEY_ES256", category: "Signing", updated: "2026-12-31 20:10", status: "Active" },
+          { id: "v_2", vault: "platform", key: "EMAIL_PROVIDER_API_KEY", category: "Email", updated: "2026-12-14 09:30", status: "Active" },
+          { id: "v_3", vault: "platform", key: "SESSION_HMAC_MASTER", category: "Signing", updated: "2026-11-28 16:04", status: "Rotated" },
+          { id: "v_4", vault: "ten_nw01", key: "NORTHWIND_WEBHOOK_SECRET", category: "Webhook", updated: "2027-01-01 12:15", status: "Active" },
+          { id: "v_5", vault: "ten_nw01", key: "NORTHWIND_SMTP_RELAY_KEY", category: "Email", updated: "2026-12-20 08:42", status: "Active" },
+          { id: "v_6", vault: "ten_hf02", key: "HARBOR_WEBHOOK_SECRET", category: "Webhook", updated: "2026-12-18 17:05", status: "Active" },
+          { id: "v_7", vault: "ten_mc03", key: "MERIDIAN_AUDIT_EXPORT_KEY", category: "API Key", updated: "2026-12-27 11:22", status: "Rotated" }
+        ]
+      };
+
+      const workspace = document.getElementById("workspace");
+      const sidebarNav = document.getElementById("sidebarNav");
+      const modalMount = document.getElementById("modalMount");
+      const toastEl = document.getElementById("toast");
+      let toastTimer = null;
+      let lastFocusEl = null;
+
+      function esc(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove("hidden");
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toastEl.classList.add("hidden"); }, 2800);
+      }
+
+      function copyText(label, text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(function () {});
+        }
+        showToast("Copied " + label);
+      }
+
+      function unreadAlertCount() {
+        return state.alerts.filter(function (a) { return a.unread; }).length;
+      }
+
+      function renderNav() {
+        const unread = unreadAlertCount();
+        document.getElementById("bellDot").classList.toggle("hidden", unread === 0);
+        sidebarNav.innerHTML = NAV_ITEMS.map(function (item) {
+          const active = state.view === item.id;
+          return '<button type="button" class="nav-btn" data-nav="' + item.id + '" aria-current="' + (active ? "page" : "false") + '">' +
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + item.icon + '</svg>' +
+            '<span>' + esc(item.label) + '</span>' +
+            (item.badge && unread > 0 ? '<span class="nav-count">' + unread + '</span>' : '') +
+          '</button>';
+        }).join("");
+
+        sidebarNav.querySelectorAll("[data-nav]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            state.view = btn.getAttribute("data-nav");
+            document.getElementById("sidebar").classList.remove("open");
+            render();
+          });
+        });
+      }
+
+      function statusPill(status) {
+        const map = {
+          "Always on": "pill-ok",
+          Active: "pill-ok",
+          "Invite only": "pill-ok",
+          Configured: "pill-ok",
+          Success: "pill-ok",
+          Pending: "pill-warn",
+          Warning: "pill-warn",
+          "Needs credentials": "pill-warn",
+          "Not configured": "pill-warn",
+          "Allowed for tenants": "pill-ok",
+          "Hidden from tenants": "pill-neutral",
+          Rotated: "pill-info",
+          Denied: "pill-danger",
+          High: "pill-danger",
+          Disabled: "pill-neutral",
+          Off: "pill-neutral",
+          Info: "pill-info"
+        };
+        const cls = map[status] || "pill-neutral";
+        return '<span class="pill ' + cls + '"><span class="pill-dot"></span>' + esc(status) + '</span>';
+      }
+
+      function chartSvg() {
+        const w = 600, h = 210, padL = 36, padB = 26, padT = 14, innerH = h - padB - padT;
+        const barW = 28, step = (w - padL - 10) / MONTHLY_SIGNINS.length;
+        const bars = MONTHLY_SIGNINS.map(function (d, i) {
+          const bh = Math.round((d.v / 100) * innerH);
+          const x = padL + i * step + (step - barW) / 2;
+          const y = h - padB - bh;
+          const fill = d.peak ? "#0F766E" : "url(#diagHatch)";
+          return '<rect x="' + x.toFixed(1) + '" y="' + y + '" width="' + barW + '" height="' + bh + '" rx="4" fill="' + fill + '" />' +
+            '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" font-size="11" fill="#4B5563">' + d.m + '</text>';
+        }).join("");
+
+        return '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto;display:block" role="img" aria-label="Monthly sign-in volume bar chart">' +
+          '<defs><pattern id="diagHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
+            '<rect width="8" height="8" fill="#F0FDFA"/><line x1="0" y1="0" x2="0" y2="8" stroke="#99F6E4" stroke-width="3"/></pattern></defs>' +
+          '<line x1="' + padL + '" y1="' + padT + '" x2="' + w + '" y2="' + padT + '" stroke="#F3F4F6"/>' +
+          '<line x1="' + padL + '" y1="' + (padT + innerH * 0.33) + '" x2="' + w + '" y2="' + (padT + innerH * 0.33) + '" stroke="#F3F4F6"/>' +
+          '<line x1="' + padL + '" y1="' + (padT + innerH * 0.66) + '" x2="' + w + '" y2="' + (padT + innerH * 0.66) + '" stroke="#F3F4F6"/>' +
+          '<line x1="' + padL + '" y1="' + (h - padB) + '" x2="' + w + '" y2="' + (h - padB) + '" stroke="#E5E7EB"/>' +
+          '<text x="28" y="' + (padT + 4) + '" text-anchor="end" font-size="11" fill="#525B6B">100k</text>' +
+          '<text x="28" y="' + (padT + innerH * 0.33 + 4) + '" text-anchor="end" font-size="11" fill="#525B6B">66k</text>' +
+          '<text x="28" y="' + (padT + innerH * 0.66 + 4) + '" text-anchor="end" font-size="11" fill="#525B6B">33k</text>' +
+          '<text x="28" y="' + (h - padB + 4) + '" text-anchor="end" font-size="11" fill="#525B6B">0</text>' +
+          bars +
+        '</svg>';
+      }
+
+      function filteredTenants() {
+        const q = state.query.toLowerCase();
+        return state.tenants.filter(function (t) {
+          if (state.tenantFilter !== "all" && t.status !== state.tenantFilter) return false;
+          if (!q) return true;
+          return (t.name + " " + t.slug + " " + t.owner).toLowerCase().includes(q);
+        });
+      }
+
+      function tenantTableCard(title) {
+        const rows = filteredTenants();
+        return '<section class="card">' +
+          '<div class="table-toolbar">' +
+            '<h2 class="card-title">' + esc(title) + '</h2>' +
+            '<div class="toolbar-actions">' +
+              '<select id="tenantFilterSel" class="field-select" style="width:auto;height:36px">' +
+                '<option value="all"' + (state.tenantFilter === "all" ? " selected" : "") + '>All statuses</option>' +
+                '<option value="Active"' + (state.tenantFilter === "Active" ? " selected" : "") + '>Active</option>' +
+                '<option value="Pending"' + (state.tenantFilter === "Pending" ? " selected" : "") + '>Pending</option>' +
+              '</select>' +
+              '<button type="button" class="btn-primary" id="newTenantBtn">' +
+                '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>' +
+                'Create tenant' +
+              '</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="table-wrap"><table>' +
+            '<thead><tr><th>Tenant</th><th>Owner</th><th>Members</th><th>Methods</th><th>Apps</th><th>Created</th><th>Status</th></tr></thead>' +
+            '<tbody>' +
+              rows.map(function (t) {
+                return '<tr>' +
+                  '<td><div class="cell-main">' + esc(t.name) + '</div><div class="cell-sub mono">' + esc(t.id) + '</div></td>' +
+                  '<td>' + esc(t.owner) + '</td>' +
+                  '<td class="tabular">' + t.members + '</td>' +
+                  '<td class="tabular">' + t.methods + ' enabled</td>' +
+                  '<td class="tabular">' + t.apps + '</td>' +
+                  '<td class="tabular">' + esc(t.created) + '</td>' +
+                  '<td>' + statusPill(t.status) + '</td>' +
+                '</tr>';
+              }).join("") +
+              (rows.length === 0 ? '<tr><td colspan="7" style="text-align:center;color:#525B6B;padding:24px">No tenants match the current filter.</td></tr>' : '') +
+            '</tbody>' +
+          '</table></div>' +
+        '</section>';
+      }
+
+      function buildShareRows() {
+        const active = state.methods.filter(function (m) { return m.enabled; });
+        const colors = { passkey: "#0F766E", password: "#4F46E5", email_code: "#B45309", magic_link: "#C2410C", google: "#4D7C0F", facebook: "#3730A3", x: "#334155" };
+        if (active.length === 1) {
+          return '<div><div class="share-row-top"><span>Passkeys (WebAuthn)</span><strong class="tabular">100%</strong></div><div class="share-track"><div class="share-fill" style="width:100%;background:#0F766E"></div></div></div>' +
+            '<div style="font-size:12.5px;color:#525B6B;padding-top:4px">All six optional methods start off. Enable optional methods in Security to allow tenants to adopt them.</div>';
+        }
+        const pct = Math.floor(100 / active.length);
+        return active.map(function (m, idx) {
+          const val = idx === 0 ? (100 - pct * (active.length - 1)) : pct;
+          return '<div><div class="share-row-top"><span>' + esc(m.name) + '</span><strong class="tabular">' + val + '%</strong></div><div class="share-track"><div class="share-fill" style="width:' + val + '%;background:' + (colors[m.id] || "#0F766E") + '"></div></div></div>';
+        }).join("");
+      }
+
+      function renderOverview() {
+        const totalMembers = state.tenants.reduce(function (s, t) { return s + t.members; }, 0);
+        const enabledMethods = state.methods.filter(function (m) { return m.enabled; }).length;
+        workspace.innerHTML =
+          '<div class="page-header"><div><h1 class="page-title">Overview</h1><p class="page-sub">Platform-wide identity health, tenants, and sign-in policy.</p></div></div>' +
+          '<section class="kpi-grid">' +
+            '<div class="kpi-card"><div class="kpi-top"><span class="kpi-tile" style="background:var(--tile-amber)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><span class="kpi-label">Platform ownership</span></div><div class="kpi-bottom"><span class="kpi-num">Locked</span><span class="kpi-delta muted">1 owner</span></div></div>' +
+            '<div class="kpi-card"><div class="kpi-top"><span class="kpi-tile" style="background:var(--tile-indigo)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4"/></svg></span><span class="kpi-label">Active tenants</span></div><div class="kpi-bottom"><span class="kpi-num">' + state.tenants.length + '</span><span class="kpi-delta">+1 this month</span></div></div>' +
+            '<div class="kpi-card"><div class="kpi-top"><span class="kpi-tile" style="background:var(--tile-coral)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span><span class="kpi-label">Total users</span></div><div class="kpi-bottom"><span class="kpi-num">' + totalMembers + '</span><span class="kpi-delta">+11.4%</span></div></div>' +
+            '<div class="kpi-card"><div class="kpi-top"><span class="kpi-tile" style="background:var(--tile-green)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></span><span class="kpi-label">Enabled methods</span></div><div class="kpi-bottom"><span class="kpi-num">' + enabledMethods + '</span><span class="kpi-delta muted">of ' + state.methods.length + ' total</span></div></div>' +
+          '</section>' +
+          '<section class="split-grid">' +
+            '<div class="card"><div class="card-header"><div><h2 class="card-title">Monthly sign-in volume</h2><p class="card-desc">Synthetic platform metrics for design preview.</p></div><span class="pill pill-neutral tabular">Last 12 months</span></div><div style="padding:18px 20px 14px">' + chartSvg() + '</div></div>' +
+            '<div class="card"><div class="card-header"><div><h2 class="card-title">Method share</h2><p class="card-desc">Reflects currently enabled instance methods.</p></div><span class="pill pill-ok"><span class="pill-dot"></span>' + (state.selfRegistration ? "Open" : "Invite only") + '</span></div>' +
+              '<div class="share-list">' + buildShareRows() + '</div>' +
+            '</div>' +
+          '</section>' +
+          tenantTableCard("Tenants");
+
+        bindTenantControls();
+      }
+
+      function renderOwnership() {
+        workspace.innerHTML =
+          '<div class="page-header"><div><h1 class="page-title">Platform Ownership</h1><p class="page-sub">Single immutable SuperAdmin identity controlling this Auth Service instance.</p></div></div>' +
+          '<section class="card">' +
+            '<div class="card-header"><div><h2 class="card-title">Current instance owner</h2><p class="card-desc">Bootstrap setup is closed and cannot be replayed.</p></div>' + statusPill("Active") + '</div>' +
+            '<div class="kv-list">' +
+              '<div class="kv-row"><span class="kv-key">Owner email</span><span class="kv-val">elena.rostova@foundation.local</span></div>' +
+              '<div class="kv-row"><span class="kv-key">Role</span><span class="kv-val"><span class="pill pill-info">SuperAdmin</span></span></div>' +
+              '<div class="kv-row"><span class="kv-key">Instance identifier</span><span class="kv-val mono">fa_prod_us_east_01</span></div>' +
+              '<div class="kv-row"><span class="kv-key">Setup completed</span><span class="kv-val tabular">2026-08-10 14:02 UTC</span></div>' +
+              '<div class="kv-row"><span class="kv-key">Primary factor</span><span class="kv-val">Passkey (MacBook Pro · Touch ID)</span></div>' +
+            '</div>' +
+          '</section>' +
+          '<section class="card">' +
+            '<div class="card-header"><div><h2 class="card-title">Transfer ownership</h2><p class="card-desc">Send an ownership transfer request to another verified administrator email.</p></div></div>' +
+            '<div class="card-pad" style="max-width:520px;display:flex;flex-direction:column;gap:14px">' +
+              '<div><label class="field-label" for="transferTarget">Recipient administrator email</label><input id="transferTarget" class="field-input" type="email" placeholder="successor@company.com" /></div>' +
+              '<div><label class="field-label" for="transferConfirm">Type current owner email to confirm</label><input id="transferConfirm" class="field-input" type="email" placeholder="elena.rostova@foundation.local" /></div>' +
+              (state.transferMsg ? '<div style="font-size:13px;color:' + (state.transferMsg.startsWith("Transfer") ? "#15803D" : "#B91C1C") + '">' + esc(state.transferMsg) + '</div>' : '') +
+              '<div><button type="button" class="btn-secondary" id="transferBtn">Start ownership transfer</button></div>' +
+            '</div>' +
+          '</section>';
+
+        document.getElementById("transferBtn").addEventListener("click", function () {
+          const target = document.getElementById("transferTarget").value.trim();
+          const confirm = document.getElementById("transferConfirm").value.trim();
+          if (!target.includes("@") || confirm !== "elena.rostova@foundation.local") {
+            state.transferMsg = "Enter a valid recipient email and match the current owner email.";
+          } else {
+            state.transferMsg = "Transfer verification email queued for " + target + ".";
+            state.audit.unshift({ ts: "2027-01-02 10:58:00", actor: "elena.rostova@foundation.local", action: "ownership.transfer.requested", scope: "Platform", target: target, outcome: "Success" });
+          }
+          renderOwnership();
+        });
+      }
+
+      function renderTenants() {
+        workspace.innerHTML =
+          '<div class="page-header"><div><h1 class="page-title">Tenants</h1><p class="page-sub">Manage isolated tenant workspaces and assigned owners.</p></div></div>' +
+          tenantTableCard("All tenants");
+        bindTenantControls();
+      }
+
+      function bindTenantControls() {
+        const filter = document.getElementById("tenantFilterSel");
+        if (filter) {
+          filter.addEventListener("change", function (e) { state.tenantFilter = e.target.value; render(); });
+        }
+        const btn = document.getElementById("newTenantBtn");
+        if (btn) btn.addEventListener("click", openCreateTenantDrawer);
+      }
+
+      function renderMembers() {
+        const q = state.query.toLowerCase();
+        const activeRows = state.members.filter(function (m) {
+          return !q || (m.name + " " + m.email + " " + m.role + " " + m.scopes).toLowerCase().includes(q);
+        });
+        const inviteRows = state.pendingInvites.filter(function (inv) {
+          return !q || (inv.email + " " + inv.role + " " + inv.scopes).toLowerCase().includes(q);
+        });
+
+        workspace.innerHTML =
+          '<div class="page-header">' +
+            '<div><h1 class="page-title">Members</h1><p class="page-sub">Platform administrators and scoped DelegatedAdmin accounts.</p></div>' +
+            '<button type="button" class="btn-primary" id="inviteMemberBtn">' +
+              '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>' +
+              'Invite member' +
+            '</button>' +
+          '</div>' +
+          '<section class="card">' +
+            '<div class="table-toolbar">' +
+              '<div class="subtabs" role="tablist">' +
+                '<button type="button" class="subtab" role="tab" aria-selected="' + (state.membersTab === "active") + '" data-mtab="active">Active (' + state.members.length + ')</button>' +
+                '<button type="button" class="subtab" role="tab" aria-selected="' + (state.membersTab === "pending") + '" data-mtab="pending">Pending invitations (' + state.pendingInvites.length + ')</button>' +
+              '</div>' +
+            '</div>' +
+            (state.membersTab === "active"
+              ? '<div class="table-wrap"><table><thead><tr><th>Member</th><th>Role</th><th>Delegated scope</th><th>Primary factor</th><th>Last active</th><th>Status</th></tr></thead><tbody>' +
+                activeRows.map(function (m) {
+                  const roleCls = m.role === "SuperAdmin" ? "pill-info" : "pill-neutral";
+                  return '<tr><td><div class="cell-main">' + esc(m.name) + '</div><div class="cell-sub">' + esc(m.email) + '</div></td>' +
+                    '<td><span class="pill ' + roleCls + '">' + esc(m.role) + '</span></td>' +
+                    '<td>' + esc(m.scopes) + '</td>' +
+                    '<td>' + esc(m.mfa) + '</td>' +
+                    '<td class="tabular">' + esc(m.active) + '</td>' +
+                    '<td>' + statusPill(m.status) + '</td></tr>';
+                }).join("") + '</tbody></table></div>'
+              : '<div class="table-wrap"><table><thead><tr><th>Recipient</th><th>Role</th><th>Assigned scope</th><th>Sent</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+                inviteRows.map(function (inv) {
+                  return '<tr><td class="cell-main">' + esc(inv.email) + '</td>' +
+                    '<td><span class="pill pill-neutral">' + esc(inv.role) + '</span></td>' +
+                    '<td>' + esc(inv.scopes) + '</td>' +
+                    '<td class="tabular">' + esc(inv.sent) + '</td>' +
+                    '<td>' + statusPill(inv.status) + '</td>' +
+                    '<td><div style="display:flex;gap:6px"><button type="button" class="btn-secondary btn-sm" data-resend="' + inv.id + '">Resend</button><button type="button" class="btn-danger-ghost" data-revoke="' + inv.id + '">Revoke</button></div></td></tr>';
+                }).join("") +
+                (inviteRows.length === 0 ? '<tr><td colspan="6" style="text-align:center;color:#525B6B;padding:24px">No pending invitations.</td></tr>' : '') +
+                '</tbody></table></div>') +
+          '</section>';
+
+        document.getElementById("inviteMemberBtn").addEventListener("click", openInviteDrawer);
+        workspace.querySelectorAll("[data-mtab]").forEach(function (tab) {
+          tab.addEventListener("click", function () { state.membersTab = tab.getAttribute("data-mtab"); renderMembers(); });
+        });
+        workspace.querySelectorAll("[data-resend]").forEach(function (btn) {
+          btn.addEventListener("click", function () { showToast("Invitation email resent."); });
+        });
+        workspace.querySelectorAll("[data-revoke]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const id = btn.getAttribute("data-revoke");
+            state.pendingInvites = state.pendingInvites.filter(function (i) { return i.id !== id; });
+            showToast("Invitation revoked.");
+            renderMembers();
+          });
+        });
+      }
+
+      function renderSecurity() {
+        const enabledCount = state.methods.filter(function (m) { return m.enabled; }).length;
+        const allowedCount = state.tenantMethods.filter(function (m) { return m.allowed; }).length;
+        workspace.innerHTML =
+          '<div class="page-header"><div><h1 class="page-title">Security</h1><p class="page-sub">Separate platform admin sign-in from the policy ceiling for tenants.</p></div></div>' +
+          '<section class="card">' +
+            '<div class="card-header"><div><h2 class="card-title">Platform Admin Sign-In</h2><p class="card-desc">Controls how SuperAdmin and DelegatedAdmin sign in. Social credentials save write-only to the Platform Vault.</p></div><span class="pill pill-neutral tabular">' + enabledCount + ' of ' + state.methods.length + ' enabled</span></div>' +
+            (state.securityError ? '<div class="inline-banner error" role="alert" style="margin-top:14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg><span>' + esc(state.securityError) + '</span></div>' : '') +
+            '<div class="method-list">' +
+              state.methods.map(function (m) {
+                const badge = m.locked
+                  ? "Always on"
+                  : m.isSocial
+                    ? (m.configured ? (m.enabled ? "Active" : "Configured") : "Not configured")
+                    : (m.enabled ? "Active" : "Disabled");
+                const cfgBtn = m.isSocial
+                  ? '<button type="button" class="btn-secondary btn-sm" data-config-provider="' + m.id + '">' + (m.configured ? "Edit credentials" : "Configure") + '</button>'
+                  : '';
+                return '<div class="method-row">' +
+                  '<div class="method-row-left">' +
+                    '<span class="method-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + m.icon + '</svg></span>' +
+                    '<div><div class="cell-main">' + esc(m.name) + '</div><div class="cell-sub">' + esc(m.desc) + '</div></div>' +
+                  '</div>' +
+                  '<div class="method-row-right">' +
+                    statusPill(badge) +
+                    cfgBtn +
+                    '<label class="switch" aria-label="Toggle platform admin ' + esc(m.name) + '">' +
+                      '<input type="checkbox" data-toggle-method="' + m.id + '"' + (m.enabled ? " checked" : "") + (m.locked ? " disabled" : "") + ' />' +
+                      '<span class="switch-track"></span>' +
+                    '</label>' +
+                  '</div>' +
+                '</div>';
+              }).join("") +
+            '</div>' +
+          '</section>' +
+          '<section class="card">' +
+            '<div class="card-header"><div><h2 class="card-title">Allowed Methods for Tenants</h2><p class="card-desc">Policy toggles only. Methods switched off here are hidden from tenants. Tenants store their own social secrets write-only in backend storage.</p></div><span class="pill pill-neutral tabular">' + allowedCount + ' of ' + state.tenantMethods.length + ' allowed</span></div>' +
+            '<div class="method-list">' +
+              state.tenantMethods.map(function (m) {
+                const badge = m.locked ? "Always on" : (m.allowed ? "Allowed for tenants" : "Hidden from tenants");
+                return '<div class="method-row">' +
+                  '<div class="method-row-left">' +
+                    '<span class="method-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + m.icon + '</svg></span>' +
+                    '<div><div class="cell-main">' + esc(m.name) + '</div><div class="cell-sub">' + esc(m.desc) + '</div></div>' +
+                  '</div>' +
+                  '<div class="method-row-right">' +
+                    statusPill(badge) +
+                    '<label class="switch" aria-label="Allow ' + esc(m.name) + ' for tenants">' +
+                      '<input type="checkbox" data-toggle-tenant-method="' + m.id + '"' + (m.allowed ? " checked" : "") + (m.locked ? " disabled" : "") + ' />' +
+                      '<span class="switch-track"></span>' +
+                    '</label>' +
+                  '</div>' +
+                '</div>';
+              }).join("") +
+              '<div class="method-row">' +
+                '<div class="method-row-left">' +
+                  '<span class="method-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg></span>' +
+                  '<div><div class="cell-main">Allow tenants to enable open public registration</div><div class="cell-sub">Off by default (invite only). When off, tenants cannot turn on public sign-up.</div></div>' +
+                '</div>' +
+                '<div class="method-row-right">' +
+                  statusPill(state.selfRegistration ? "Allowed for tenants" : "Invite only") +
+                  '<label class="switch" aria-label="Allow tenants to enable open public registration">' +
+                    '<input type="checkbox" id="selfRegToggle"' + (state.selfRegistration ? " checked" : "") + ' />' +
+                    '<span class="switch-track"></span>' +
+                  '</label>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+          '</section>' +
+          '<section class="card">' +
+            '<div class="card-header"><div><h2 class="card-title">OIDC Discovery and JWKS</h2><p class="card-desc">Public metadata endpoints used by client applications to verify identity tokens.</p></div><span class="pill pill-ok"><span class="pill-dot"></span>Active key fa-2027-q1</span></div>' +
+            '<div class="kv-list">' +
+              '<div class="kv-row"><span class="kv-key">Issuer URL</span><span class="kv-val"><span class="mono">https://auth.foundation.local</span><button type="button" class="btn-secondary btn-sm" data-copy="issuer URL" data-val="https://auth.foundation.local">Copy</button></span></div>' +
+              '<div class="kv-row"><span class="kv-key">Discovery document</span><span class="kv-val"><span class="mono">/.well-known/openid-configuration</span><button type="button" class="btn-secondary btn-sm" data-copy="discovery endpoint" data-val="https://auth.foundation.local/.well-known/openid-configuration">Copy</button></span></div>' +
+              '<div class="kv-row"><span class="kv-key">JWKS endpoint</span><span class="kv-val"><span class="mono">/.well-known/jwks.json</span><button type="button" class="btn-secondary btn-sm" data-copy="JWKS endpoint" data-val="https://auth.foundation.local/.well-known/jwks.json">Copy</button></span></div>' +
+              '<div class="kv-row"><span class="kv-key">Signing algorithm</span><span class="kv-val"><span class="mono">ES256</span> · Rotation every 90 days</span></div>' +
+            '</div>' +
+          '</section>';
+
+        workspace.querySelectorAll("[data-toggle-method]").forEach(function (inp) {
+          inp.addEventListener("change", function () {
+            const id = inp.getAttribute("data-toggle-method");
+            const method = state.methods.find(function (m) { return m.id === id; });
+            if (method.locked) {
+              inp.checked = true;
+              state.securityError = "Passkeys stay always on and cannot be disabled.";
+              renderSecurity();
+              return;
+            }
+            if (inp.checked && mIsUnconfiguredSocial(method)) {
+              inp.checked = false;
+              state.securityError = "";
+              openProviderModal(method.id);
+              return;
+            }
+            state.securityError = "";
+            method.enabled = inp.checked;
+            showToast(method.name + (method.enabled ? " enabled for platform admins." : " disabled for platform admins."));
+            renderSecurity();
+          });
+        });
+
+        workspace.querySelectorAll("[data-toggle-tenant-method]").forEach(function (inp) {
+          inp.addEventListener("change", function () {
+            const id = inp.getAttribute("data-toggle-tenant-method");
+            const method = state.tenantMethods.find(function (m) { return m.id === id; });
+            if (method.locked) {
+              inp.checked = true;
+              return;
+            }
+            method.allowed = inp.checked;
+            state.audit.unshift({ ts: "2027-01-02 11:55:00", actor: "elena.rostova@foundation.local", action: "security.tenant_policy.updated", scope: "Platform", target: method.id + (method.allowed ? " (allowed)" : " (hidden)"), outcome: "Success" });
+            showToast(method.name + (method.allowed ? " allowed for tenants." : " hidden from tenants."));
+            renderSecurity();
+          });
+        });
+
+        workspace.querySelectorAll("[data-config-provider]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            openProviderModal(btn.getAttribute("data-config-provider"));
+          });
+        });
+
+        document.getElementById("selfRegToggle").addEventListener("change", function (e) {
+          state.selfRegistration = e.target.checked;
+          showToast(state.selfRegistration ? "Public self-registration enabled." : "Registration set to invite only.");
+          renderSecurity();
+        });
+
+        workspace.querySelectorAll("[data-copy]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            copyText(btn.getAttribute("data-copy"), btn.getAttribute("data-val"));
+          });
+        });
+      }
+
+      function renderVault() {
+        const vaults = [{ id: "platform", label: "Platform Vault" }].concat(
+          state.tenants.map(function (t) { return { id: t.id, label: t.name + " Vault" }; })
+        );
+        if (!vaults.some(function (v) { return v.id === state.activeVault; })) {
+          state.activeVault = "platform";
+        }
+        const q = state.query.toLowerCase();
+        const rows = state.vaultItems.filter(function (item) {
+          if (item.vault !== state.activeVault) return false;
+          return !q || (item.key + " " + item.category + " " + item.status).toLowerCase().includes(q);
+        });
+        const currentLabel = vaults.find(function (v) { return v.id === state.activeVault; }).label;
+
+        workspace.innerHTML =
+          '<div class="page-header">' +
+            '<div><h1 class="page-title">Vault</h1><p class="page-sub">Write-only secret vaults managed by foundation_secrets. Only SuperAdmin can view all vaults.</p></div>' +
+            '<button type="button" class="btn-primary" id="addSecretBtn">' +
+              '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>' +
+              'Add secret' +
+            '</button>' +
+          '</div>' +
+          '<section class="card">' +
+            '<div class="table-toolbar">' +
+              '<div class="subtabs" role="tablist" aria-label="Vault selector" style="flex-wrap:wrap">' +
+                vaults.map(function (v) {
+                  const count = state.vaultItems.filter(function (i) { return i.vault === v.id; }).length;
+                  return '<button type="button" class="subtab" role="tab" aria-selected="' + (state.activeVault === v.id) + '" data-vault-tab="' + esc(v.id) + '">' + esc(v.label) + ' (' + count + ')</button>';
+                }).join("") +
+              '</div>' +
+              '<span class="pill pill-neutral"><span class="pill-dot"></span>Write-only</span>' +
+            '</div>' +
+            '<div class="table-wrap"><table>' +
+              '<thead><tr><th>Key name</th><th>Category</th><th>Value</th><th>Last updated (UTC)</th><th>Status</th><th>Actions</th></tr></thead>' +
+              '<tbody>' +
+                rows.map(function (item) {
+                  return '<tr>' +
+                    '<td class="mono" style="font-weight:600">' + esc(item.key) + '</td>' +
+                    '<td><span class="pill pill-neutral">' + esc(item.category) + '</span></td>' +
+                    '<td class="mono" style="color:#4B5563">••••••••</td>' +
+                    '<td class="tabular">' + esc(item.updated) + '</td>' +
+                    '<td>' + statusPill(item.status) + '</td>' +
+                    '<td><div style="display:flex;gap:6px">' +
+                      '<button type="button" class="btn-secondary btn-sm" data-rotate-secret="' + esc(item.id) + '">Rotate</button>' +
+                      '<button type="button" class="btn-danger-ghost" data-delete-secret="' + esc(item.id) + '">Delete</button>' +
+                    '</div></td>' +
+                  '</tr>';
+                }).join("") +
+                (rows.length === 0 ? '<tr><td colspan="6" style="text-align:center;color:#525B6B;padding:24px">No secrets stored in ' + esc(currentLabel) + '.</td></tr>' : '') +
+              '</tbody>' +
+            '</table></div>' +
+          '</section>';
+
+        document.getElementById("addSecretBtn").addEventListener("click", function () { openAddSecretModal(vaults); });
+        workspace.querySelectorAll("[data-vault-tab]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            state.activeVault = btn.getAttribute("data-vault-tab");
+            renderVault();
+          });
+        });
+        workspace.querySelectorAll("[data-rotate-secret]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            openRotateSecretModal(btn.getAttribute("data-rotate-secret"));
+          });
+        });
+        workspace.querySelectorAll("[data-delete-secret]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const id = btn.getAttribute("data-delete-secret");
+            const victim = state.vaultItems.find(function (x) { return x.id === id; });
+            if (!victim) return;
+            state.vaultItems = state.vaultItems.filter(function (x) { return x.id !== id; });
+            if (victim.vault === "platform" && victim.providerId) {
+              const prov = state.methods.find(function (m) { return m.id === victim.providerId; });
+              if (prov) {
+                prov.configured = false;
+                prov.enabled = false;
+                prov.clientId = "";
+                prov.status = "Not configured";
+              }
+              state.vaultItems = state.vaultItems.filter(function (x) { return !(x.vault === "platform" && x.providerId === victim.providerId); });
+            }
+            state.audit.unshift({ ts: "2027-01-02 11:52:00", actor: "elena.rostova@foundation.local", action: "vault.secret.deleted", scope: victim.vault === "platform" ? "Platform" : victim.vault, target: victim.key, outcome: "Success" });
+            showToast(victim.key + " deleted from vault.");
+            renderVault();
+          });
+        });
+      }
+
+      function upsertVaultSecret(vaultId, key, category, providerId) {
+        const ts = "2027-01-02 11:52";
+        const existing = state.vaultItems.find(function (x) { return x.vault === vaultId && x.key === key; });
+        if (existing) {
+          existing.updated = ts;
+          existing.status = "Rotated";
+          existing.category = category;
+          if (providerId) existing.providerId = providerId;
+        } else {
+          state.vaultItems.unshift({
+            id: "v_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+            vault: vaultId,
+            key: key,
+            category: category,
+            updated: ts,
+            status: "Active",
+            providerId: providerId || ""
+          });
+        }
+      }
+
+      function openAddSecretModal(vaults) {
+        lastFocusEl = document.activeElement;
+        modalMount.classList.remove("hidden");
+        modalMount.innerHTML =
+          '<div class="modal-backdrop centered" id="backdrop">' +
+            '<div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="addSecretTitle">' +
+              '<div class="drawer-head"><h2 class="drawer-title" id="addSecretTitle">Add secret</h2><button type="button" class="btn-secondary btn-sm" id="closeSecBtn">Close</button></div>' +
+              '<form id="addSecretForm" novalidate style="display:flex;flex-direction:column;flex:1;min-height:0">' +
+                '<div class="drawer-body">' +
+                  '<div><label class="field-label" for="secVault">Target vault</label><select id="secVault" class="field-select">' +
+                    vaults.map(function (v) { return '<option value="' + esc(v.id) + '"' + (v.id === state.activeVault ? " selected" : "") + '>' + esc(v.label) + '</option>'; }).join("") +
+                  '</select></div>' +
+                  '<div><label class="field-label" for="secKey">Key name</label><input id="secKey" class="field-input mono" placeholder="WEBHOOK_SIGNING_SECRET" /></div>' +
+                  '<div><label class="field-label" for="secCat">Category</label><select id="secCat" class="field-select"><option>Social OAuth</option><option>Email</option><option>Signing</option><option>Webhook</option><option>API Key</option></select></div>' +
+                  '<div><label class="field-label" for="secVal">Secret value</label><input id="secVal" class="field-input mono" type="password" autocomplete="new-password" placeholder="Paste write-only secret value" /></div>' +
+                  '<div class="secret-note">Stored write-only in <span class="mono">foundation_secrets</span>. Raw values never return to the browser after save.</div>' +
+                  '<div id="secErr" role="alert" style="font-size:13px;color:var(--danger-fg);display:none"></div>' +
+                '</div>' +
+                '<div class="drawer-foot"><button type="button" class="btn-secondary" id="cancelSecBtn">Cancel</button><button type="submit" class="btn-primary">Save secret</button></div>' +
+              '</form>' +
+            '</div>' +
+          '</div>';
+        document.getElementById("closeSecBtn").addEventListener("click", closeModal);
+        document.getElementById("cancelSecBtn").addEventListener("click", closeModal);
+        document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") closeModal(); });
+        trapOpenModal();
+        document.getElementById("addSecretForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          const vId = document.getElementById("secVault").value;
+          const key = document.getElementById("secKey").value.trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
+          const cat = document.getElementById("secCat").value;
+          const valInput = document.getElementById("secVal");
+          const errEl = document.getElementById("secErr");
+          if (!key || !valInput.value.trim()) {
+            errEl.textContent = "Enter both a key name and a secret value.";
+            errEl.style.display = "block";
+            return;
+          }
+          valInput.value = "";
+          upsertVaultSecret(vId, key, cat, "");
+          state.activeVault = vId;
+          state.audit.unshift({ ts: "2027-01-02 11:52:30", actor: "elena.rostova@foundation.local", action: "vault.secret.created", scope: vId === "platform" ? "Platform" : vId, target: key, outcome: "Success" });
+          closeModal();
+          showToast(key + " stored write-only.");
+          renderVault();
+        });
+      }
+
+      function openRotateSecretModal(secretId) {
+        const item = state.vaultItems.find(function (x) { return x.id === secretId; });
+        if (!item) return;
+        lastFocusEl = document.activeElement;
+        modalMount.classList.remove("hidden");
+        modalMount.innerHTML =
+          '<div class="modal-backdrop centered" id="backdrop">' +
+            '<div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="rotTitle">' +
+              '<div class="drawer-head"><h2 class="drawer-title" id="rotTitle">Rotate ' + esc(item.key) + '</h2><button type="button" class="btn-secondary btn-sm" id="closeRotBtn">Close</button></div>' +
+              '<form id="rotForm" novalidate style="display:flex;flex-direction:column;flex:1;min-height:0">' +
+                '<div class="drawer-body">' +
+                  '<p class="modal-intro">Enter a replacement secret value. The previous value is overwritten and never displayed again.</p>' +
+                  '<div><label class="field-label" for="rotVal">New secret value</label><input id="rotVal" class="field-input mono" type="password" autocomplete="new-password" placeholder="Enter new write-only secret" /></div>' +
+                  '<div id="rotErr" role="alert" style="font-size:13px;color:var(--danger-fg);display:none"></div>' +
+                '</div>' +
+                '<div class="drawer-foot"><button type="button" class="btn-secondary" id="cancelRotBtn">Cancel</button><button type="submit" class="btn-primary">Rotate secret</button></div>' +
+              '</form>' +
+            '</div>' +
+          '</div>';
+        document.getElementById("closeRotBtn").addEventListener("click", closeModal);
+        document.getElementById("cancelRotBtn").addEventListener("click", closeModal);
+        document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") closeModal(); });
+        trapOpenModal();
+        document.getElementById("rotForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          const valInput = document.getElementById("rotVal");
+          const errEl = document.getElementById("rotErr");
+          if (!valInput.value.trim()) {
+            errEl.textContent = "Enter a new secret value to rotate.";
+            errEl.style.display = "block";
+            return;
+          }
+          valInput.value = "";
+          item.updated = "2027-01-02 11:52";
+          item.status = "Rotated";
+          state.audit.unshift({ ts: "2027-01-02 11:52:45", actor: "elena.rostova@foundation.local", action: "vault.secret.rotated", scope: item.vault === "platform" ? "Platform" : item.vault, target: item.key, outcome: "Success" });
+          closeModal();
+          showToast(item.key + " rotated.");
+          renderVault();
+        });
+      }
+
+      function renderAudit() {
+        const q = state.query.toLowerCase();
+        const rows = state.audit.filter(function (r) {
+          return !q || (r.actor + " " + r.action + " " + r.scope + " " + r.target).toLowerCase().includes(q);
+        });
+        workspace.innerHTML =
+          '<div class="page-header"><div><h1 class="page-title">Audit Log</h1><p class="page-sub">Chronological record of platform and tenant security events.</p></div></div>' +
+          '<section class="card">' +
+            '<div class="table-wrap"><table><thead><tr><th>Timestamp (UTC)</th><th>Action</th><th>Actor</th><th>Scope</th><th>Target</th><th>Outcome</th></tr></thead><tbody>' +
+              rows.map(function (r) {
+                return '<tr><td class="tabular">' + esc(r.ts) + '</td>' +
+                  '<td class="mono">' + esc(r.action) + '</td>' +
+                  '<td>' + esc(r.actor) + '</td>' +
+                  '<td>' + esc(r.scope) + '</td>' +
+                  '<td>' + esc(r.target) + '</td>' +
+                  '<td>' + statusPill(r.outcome) + '</td></tr>';
+              }).join("") +
+            '</tbody></table></div>' +
+          '</section>';
+      }
+
+      function renderAlerts() {
+        workspace.innerHTML =
+          '<div class="page-header">' +
+            '<div><h1 class="page-title">Alerts</h1><p class="page-sub">Operational notices and policy events requiring review.</p></div>' +
+            '<button type="button" class="btn-secondary" id="markAllReadBtn">Mark all read</button>' +
+          '</div>' +
+          '<section class="card">' +
+            state.alerts.map(function (a) {
+              return '<div class="alert-row">' +
+                '<div>' +
+                  '<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">' +
+                    statusPill(a.severity) +
+                    '<strong style="color:#111827">' + esc(a.title) + '</strong>' +
+                    (a.unread ? '<span class="pill pill-neutral">Unread</span>' : '') +
+                  '</div>' +
+                  '<div class="cell-sub" style="font-size:13.5px">' + esc(a.detail) + '</div>' +
+                  '<div class="cell-sub tabular" style="margin-top:4px">' + esc(a.ts) + ' UTC</div>' +
+                '</div>' +
+                '<button type="button" class="btn-secondary btn-sm" data-ack="' + a.id + '">' + (a.unread ? "Acknowledge" : "Resolved") + '</button>' +
+              '</div>';
+            }).join("") +
+          '</section>';
+
+        document.getElementById("markAllReadBtn").addEventListener("click", function () {
+          state.alerts.forEach(function (a) { a.unread = false; });
+          render();
+          showToast("All alerts marked read.");
+        });
+        workspace.querySelectorAll("[data-ack]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const al = state.alerts.find(function (x) { return x.id === btn.getAttribute("data-ack"); });
+            if (al) al.unread = false;
+            render();
+          });
+        });
+      }
+
+      function mIsUnconfiguredSocial(method) {
+        return !!(method.isSocial && !method.configured);
+      }
+
+      function closeModal() {
+        modalMount.classList.add("hidden");
+        modalMount.innerHTML = "";
+        if (lastFocusEl && typeof lastFocusEl.focus === "function") {
+          lastFocusEl.focus();
+          lastFocusEl = null;
+        }
+      }
+
+      function trapOpenModal() {
+        const focusable = modalMount.querySelector("input, select, button");
+        if (focusable) focusable.focus();
+      }
+
+      function openProviderModal(providerId) {
+        const method = state.methods.find(function (m) { return m.id === providerId; });
+        if (!method) return;
+        lastFocusEl = document.activeElement;
+        modalMount.classList.remove("hidden");
+        modalMount.innerHTML =
+          '<div class="modal-backdrop centered" id="backdrop">' +
+            '<div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="providerModalTitle">' +
+              '<div class="drawer-head">' +
+                '<h2 class="drawer-title" id="providerModalTitle">Configure ' + esc(method.name) + '</h2>' +
+                '<button type="button" class="btn-secondary btn-sm" id="closeModalBtn">Close</button>' +
+              '</div>' +
+              '<form id="providerForm" novalidate style="display:flex;flex-direction:column;flex:1;min-height:0">' +
+                '<div class="drawer-body">' +
+                  '<p class="modal-intro">' + esc(method.instruction) + '</p>' +
+                  '<div>' +
+                    '<label class="field-label" for="provRedirect">Authorized Redirect URI</label>' +
+                    '<div class="copy-input-row">' +
+                      '<input id="provRedirect" class="field-input mono" type="text" readonly value="' + esc(method.redirectUri) + '" />' +
+                      '<button type="button" class="btn-secondary" id="copyRedirectBtn">Copy</button>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div>' +
+                    '<label class="field-label" for="provClientId">Client ID</label>' +
+                    '<input id="provClientId" class="field-input mono" type="text" autocomplete="off" placeholder="Paste OAuth client ID" value="' + esc(method.clientId) + '" />' +
+                  '</div>' +
+                  '<div>' +
+                    '<div class="field-label-bar">' +
+                      '<label class="field-label" for="provClientSecret">Client Secret</label>' +
+                      (method.configured ? '<span class="pill pill-ok"><span class="pill-dot"></span>Configured (write-only)</span>' : '') +
+                    '</div>' +
+                    '<input id="provClientSecret" class="field-input mono" type="password" autocomplete="new-password" placeholder="' + (method.configured ? "Enter new secret to rotate" : "Paste client secret") + '" />' +
+                  '</div>' +
+                  '<div>' +
+                    '<label class="field-label" for="provScopes">Requested Scopes</label>' +
+                    '<input id="provScopes" class="field-input mono" type="text" readonly value="' + esc(method.scopes) + '" style="background:var(--surface-tint);color:var(--ink-label)" />' +
+                  '</div>' +
+                  '<div class="secret-note">Only the Client Secret is stored write-only in <span class="mono">foundation_secrets</span>. Client ID stays visible configuration metadata.</div>' +
+                  '<div id="provError" role="alert" style="font-size:13px;color:var(--danger-fg);display:none"></div>' +
+                '</div>' +
+                '<div class="drawer-foot split">' +
+                  (method.configured ? '<button type="button" class="btn-danger-ghost" id="removeCredsBtn">Remove credentials</button>' : '<span></span>') +
+                  '<div class="drawer-foot-right">' +
+                    '<button type="button" class="btn-secondary" id="cancelModalBtn">Cancel</button>' +
+                    '<button type="submit" class="btn-primary">Save &amp; enable</button>' +
+                  '</div>' +
+                '</div>' +
+              '</form>' +
+            '</div>' +
+          '</div>';
+
+        const close = function () { closeModal(); };
+        document.getElementById("closeModalBtn").addEventListener("click", close);
+        document.getElementById("cancelModalBtn").addEventListener("click", close);
+        document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") close(); });
+        document.getElementById("copyRedirectBtn").addEventListener("click", function () {
+          copyText("redirect URI", method.redirectUri);
+        });
+        trapOpenModal();
+
+        const removeBtn = document.getElementById("removeCredsBtn");
+        if (removeBtn) {
+          removeBtn.addEventListener("click", function () {
+            method.configured = false;
+            method.enabled = false;
+            method.clientId = "";
+            method.status = "Not configured";
+            state.vaultItems = state.vaultItems.filter(function (x) { return !(x.vault === "platform" && x.providerId === method.id); });
+            state.audit.unshift({ ts: "2027-01-02 11:42:00", actor: "elena.rostova@foundation.local", action: "security.provider.removed", scope: "Platform", target: method.id, outcome: "Success" });
+            closeModal();
+            showToast(method.name + " credentials removed and disabled.");
+            renderSecurity();
+          });
+        }
+
+        document.getElementById("providerForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          const clientId = document.getElementById("provClientId").value.trim();
+          const secretInput = document.getElementById("provClientSecret");
+          const secretVal = secretInput.value.trim();
+          const errEl = document.getElementById("provError");
+
+          if (!clientId) {
+            errEl.textContent = "Enter a valid Client ID before saving.";
+            errEl.style.display = "block";
+            return;
+          }
+          if (!method.configured && !secretVal) {
+            errEl.textContent = "Enter a Client Secret to configure this provider.";
+            errEl.style.display = "block";
+            return;
+          }
+
+          method.clientId = clientId;
+          method.configured = true;
+          method.enabled = true;
+          method.status = "Configured";
+          // Clear secret immediately so raw value is never retained in browser state
+          secretInput.value = "";
+          const pKey = method.id.toUpperCase();
+          upsertVaultSecret("platform", "SOCIAL_" + pKey + "_CLIENT_SECRET", "Social OAuth", method.id);
+          state.securityError = "";
+          state.audit.unshift({ ts: "2027-01-02 11:42:10", actor: "elena.rostova@foundation.local", action: "security.provider.configured", scope: "Platform", target: method.id, outcome: "Success" });
+          closeModal();
+          showToast(method.name + " secret saved write-only to Platform Vault.");
+          renderSecurity();
+        });
+      }
+
+      function openInviteDrawer() {
+        lastFocusEl = document.activeElement;
+        modalMount.classList.remove("hidden");
+        modalMount.innerHTML =
+          '<div class="modal-backdrop" id="backdrop">' +
+            '<div class="drawer" role="dialog" aria-modal="true" aria-labelledby="inviteTitle">' +
+              '<div class="drawer-head"><h2 class="drawer-title" id="inviteTitle">Invite platform member</h2><button type="button" class="btn-secondary btn-sm" id="closeDrawerBtn">Close</button></div>' +
+              '<form id="inviteForm" style="display:flex;flex-direction:column;flex:1">' +
+                '<div class="drawer-body">' +
+                  '<div><label class="field-label" for="invEmail">Email address</label><input id="invEmail" class="field-input" type="email" required placeholder="teammate@company.com" /></div>' +
+                  '<div><label class="field-label" for="invRole">Role</label><select id="invRole" class="field-select"><option value="DelegatedAdmin">DelegatedAdmin</option><option value="Platform Admin">Platform Admin</option></select></div>' +
+                  '<div id="scopeSection">' +
+                    '<label class="field-label">Assigned tenants</label>' +
+                    '<div class="check-group">' +
+                      state.tenants.map(function (t, i) {
+                        return '<label class="check-row"><input type="checkbox" name="tenantScope" value="' + esc(t.name) + '"' + (i === 0 ? " checked" : "") + ' /><span>' + esc(t.name) + '</span></label>';
+                      }).join("") +
+                    '</div>' +
+                    '<label class="field-label" style="margin-top:14px">Delegated permissions</label>' +
+                    '<div class="check-group">' +
+                      '<label class="check-row"><input type="checkbox" name="cap" checked /><span>View assigned tenants and applications</span></label>' +
+                      '<label class="check-row"><input type="checkbox" name="cap" checked /><span>Invite and manage tenant members</span></label>' +
+                      '<label class="check-row"><input type="checkbox" name="cap" checked /><span>Read scoped audit logs and alerts</span></label>' +
+                      '<label class="check-row"><input type="checkbox" name="cap" value="vaults" /><span>Manage assigned tenant vaults</span></label>' +
+                      '<label class="check-row"><input type="checkbox" name="cap" value="security_read" /><span>Read platform security posture (read-only)</span></label>' +
+                    '</div>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="drawer-foot"><button type="button" class="btn-secondary" id="cancelDrawerBtn">Cancel</button><button type="submit" class="btn-primary">Send invitation</button></div>' +
+              '</form>' +
+            '</div>' +
+          '</div>';
+
+        const close = function () { closeModal(); };
+        document.getElementById("closeDrawerBtn").addEventListener("click", close);
+        document.getElementById("cancelDrawerBtn").addEventListener("click", close);
+        document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") close(); });
+        document.getElementById("invRole").addEventListener("change", function (e) {
+          document.getElementById("scopeSection").classList.toggle("hidden", e.target.value !== "DelegatedAdmin");
+        });
+        trapOpenModal();
+        document.getElementById("inviteForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          const email = document.getElementById("invEmail").value.trim();
+          const role = document.getElementById("invRole").value;
+          const selectedTenants = Array.from(document.querySelectorAll('input[name="tenantScope"]:checked')).map(function (c) { return c.value; });
+          const hasVaultGrant = !!document.querySelector('input[name="cap"][value="vaults"]:checked');
+          const scopeLabel = role === "Platform Admin"
+            ? "Tenants, Members, Audit Log"
+            : ((selectedTenants.join(", ") || "No tenants selected") + (hasVaultGrant ? " + assigned vaults" : ""));
+          state.pendingInvites.unshift({
+            id: "inv_" + Date.now(),
+            email: email,
+            role: role,
+            scopes: scopeLabel,
+            sent: "2027-01-02",
+            status: "Pending"
+          });
+          state.membersTab = "pending";
+          closeModal();
+          showToast("Invitation sent to " + email + ".");
+          renderMembers();
+        });
+      }
+
+      function openCreateTenantDrawer() {
+        lastFocusEl = document.activeElement;
+        modalMount.classList.remove("hidden");
+        modalMount.innerHTML =
+          '<div class="modal-backdrop" id="backdrop">' +
+            '<div class="drawer" role="dialog" aria-modal="true" aria-labelledby="tenantTitle">' +
+              '<div class="drawer-head"><h2 class="drawer-title" id="tenantTitle">Create tenant</h2><button type="button" class="btn-secondary btn-sm" id="closeDrawerBtn">Close</button></div>' +
+              '<form id="tenantForm" style="display:flex;flex-direction:column;flex:1">' +
+                '<div class="drawer-body">' +
+                  '<div><label class="field-label" for="tenName">Tenant name</label><input id="tenName" class="field-input" required placeholder="Cobalt Systems" /></div>' +
+                  '<div><label class="field-label" for="tenSlug">Tenant slug</label><input id="tenSlug" class="field-input mono" required placeholder="cobalt" /></div>' +
+                  '<div><label class="field-label" for="tenOwner">Initial TenantOwner email</label><input id="tenOwner" class="field-input" type="email" required placeholder="owner@cobalt.io" /></div>' +
+                '</div>' +
+                '<div class="drawer-foot"><button type="button" class="btn-secondary" id="cancelDrawerBtn">Cancel</button><button type="submit" class="btn-primary">Create tenant</button></div>' +
+              '</form>' +
+            '</div>' +
+          '</div>';
+
+        const close = function () { closeModal(); };
+        document.getElementById("closeDrawerBtn").addEventListener("click", close);
+        document.getElementById("cancelDrawerBtn").addEventListener("click", close);
+        document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") close(); });
+        trapOpenModal();
+        document.getElementById("tenantForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          const name = document.getElementById("tenName").value.trim();
+          const slug = document.getElementById("tenSlug").value.trim().toLowerCase();
+          const owner = document.getElementById("tenOwner").value.trim();
+          state.tenants.unshift({
+            id: "ten_" + slug.slice(0, 4) + "09",
+            name: name,
+            slug: slug,
+            owner: owner,
+            members: 1,
+            methods: 1,
+            apps: 0,
+            status: "Pending",
+            created: "2027-01-02"
+          });
+          closeModal();
+          showToast("Tenant " + name + " created.");
+          render();
+        });
+      }
+
+      function render() {
+        renderNav();
+        if (state.view === "overview") renderOverview();
+        else if (state.view === "ownership") renderOwnership();
+        else if (state.view === "tenants") renderTenants();
+        else if (state.view === "members") renderMembers();
+        else if (state.view === "security") renderSecurity();
+        else if (state.view === "vault") renderVault();
+        else if (state.view === "audit") renderAudit();
+        else if (state.view === "alerts") renderAlerts();
+      }
+
+      document.getElementById("globalSearch").addEventListener("input", function (e) {
+        state.query = e.target.value;
+        render();
+      });
+      document.getElementById("bellBtn").addEventListener("click", function () {
+        state.view = "alerts";
+        render();
+      });
+      document.getElementById("menuBtn").addEventListener("click", function () {
+        document.getElementById("sidebar").classList.toggle("open");
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && !modalMount.classList.contains("hidden")) {
+          e.preventDefault();
+          closeModal();
+        }
+      });
+
+      document.getElementById("signOutBtn").addEventListener("click", function () {
+        showToast("Signed out of SuperAdmin session (prototype).");
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

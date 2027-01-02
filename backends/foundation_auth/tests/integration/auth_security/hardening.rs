@@ -84,6 +84,10 @@ fn make_storage(ctx: Ctx) -> Arc<HandlerStorage<MemoryStorage>> {
 fn start_harness(configure: impl FnOnce(IdpConfig) -> IdpConfig, use_sql_audit: bool) -> Harness {
     let ctx = new_ctx();
     let storage = make_storage(ctx.clone());
+    crate::integration::tos_login_gate::enable_all_methods_and_open_registration(
+        &storage.query_store,
+        &ctx,
+    );
     let config = configure(
         IdpConfig::new(ISSUER.into(), &ctx)
             .expect("config")

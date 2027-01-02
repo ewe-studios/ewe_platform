@@ -501,6 +501,21 @@ impl TestHarness {
             MemoryStorage::new(),
             ctx.clone(),
         ));
+        let mut methods = BTreeMap::new();
+        for method in foundation_auth::server::SignInMethod::ALL {
+            methods.insert(method.as_str().to_string(), true);
+        }
+        foundation_auth::server::SignInPolicyService::new(Arc::clone(&query_store), ctx.clone())
+            .update_instance_policy(
+                "test-setup",
+                &foundation_auth::server::UpdateSignInPolicyRequest {
+                    methods: Some(methods),
+                    registration_mode: Some(foundation_auth::server::RegistrationMode::Open),
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("enable sign-in methods for social e2e test");
         let provider_service: Arc<ProviderService<dyn QueryStore>> =
             Arc::new(ProviderService::new(
                 Arc::clone(&query_store),

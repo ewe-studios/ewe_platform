@@ -74,6 +74,21 @@ async fn http_routes_cover_ownership_tenants_invitations_members_and_authorizati
         MemoryStorage::new(),
         ctx.clone(),
     ));
+    let mut methods = BTreeMap::new();
+    for method in foundation_auth::server::SignInMethod::ALL {
+        methods.insert(method.as_str().to_string(), true);
+    }
+    foundation_auth::server::SignInPolicyService::new(Arc::clone(&store), ctx.clone())
+        .update_instance_policy(
+            "test-setup",
+            &foundation_auth::server::UpdateSignInPolicyRequest {
+                methods: Some(methods),
+                registration_mode: Some(foundation_auth::server::RegistrationMode::Open),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("enable sign-in methods for http route test");
     let core = IdpHandlerCore::new(Arc::clone(&config), Arc::clone(&storage), ctx.clone())
         .with_email_sender(email_stub.sender());
 
@@ -439,6 +454,22 @@ async fn ownership_routes_fail_closed_when_owner_email_is_missing_or_mismatched(
         MemoryStorage::new(),
         ctx_missing.clone(),
     ));
+    let mut methods_m = BTreeMap::new();
+    methods_m.insert("password".to_string(), true);
+    foundation_auth::server::SignInPolicyService::new(
+        Arc::clone(&store_missing),
+        ctx_missing.clone(),
+    )
+    .update_instance_policy(
+        "test-setup",
+        &foundation_auth::server::UpdateSignInPolicyRequest {
+            methods: Some(methods_m),
+            registration_mode: Some(foundation_auth::server::RegistrationMode::Open),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("enable password and open registration for test");
     let core_missing = IdpHandlerCore::new(config_missing, storage_missing, ctx_missing.clone())
         .with_email_sender(email_stub_m.sender());
 
@@ -522,6 +553,19 @@ async fn ownership_routes_fail_closed_when_owner_email_is_missing_or_mismatched(
         MemoryStorage::new(),
         ctx_cfg.clone(),
     ));
+    let mut methods_c = BTreeMap::new();
+    methods_c.insert("password".to_string(), true);
+    foundation_auth::server::SignInPolicyService::new(Arc::clone(&store_cfg), ctx_cfg.clone())
+        .update_instance_policy(
+            "test-setup",
+            &foundation_auth::server::UpdateSignInPolicyRequest {
+                methods: Some(methods_c),
+                registration_mode: Some(foundation_auth::server::RegistrationMode::Open),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("enable password and open registration for test");
     let core_cfg = IdpHandlerCore::new(config_cfg, storage_cfg, ctx_cfg.clone())
         .with_email_sender(email_stub_c.sender());
 

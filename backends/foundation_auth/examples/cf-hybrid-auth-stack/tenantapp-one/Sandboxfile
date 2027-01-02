@@ -1,0 +1,13 @@
+FROM ewe/Cloudflare:0.5.0
+NAME cf-hybrid-tenantapp-one
+COMPATIBILITY_DATE 2026-05-12
+MAIN build/worker/shim.mjs
+# Isolated app security zone: owns only its dedicated APP_VAULT Durable Object.
+# Zero shared bindings with auth-core (no D1, no SEND_EMAIL, no SECRETS_VAULT,
+# and no AUTH_CORE Service Binding).
+ENV AUTH_ISSUER_URL=https://cf-hybrid-auth-core.trinoxf.workers.dev
+ENV OIDC_CLIENT_ID=tenantapp-one-client
+ENV TENANT_ID=tenant-one
+ENV TENANT_NAME="TenantApp One"
+BIND DO APP_VAULT TenantAppOneVault
+MIGRATE v1 sqlite TenantAppOneVault

@@ -129,6 +129,10 @@ fn memory_storage(ctx: Ctx) -> Arc<HandlerStorage<MemoryStorage>> {
         crate::integration::turso_provider(dir.path().join("s.db").to_str().unwrap().into());
     std::mem::forget(dir);
     let query_store: Arc<dyn QueryStore> = Arc::new(provider);
+    crate::integration::tos_login_gate::enable_all_methods_and_open_registration(
+        &query_store,
+        &ctx,
+    );
     Arc::new(HandlerStorage::new(query_store, MemoryStorage::new(), ctx))
 }
 
@@ -176,6 +180,10 @@ fn session_survives_restart_with_a_persistent_store() {
     }
     .block();
     let ctx = test_clock();
+    crate::integration::tos_login_gate::enable_all_methods_and_open_registration(
+        &query_store,
+        &ctx,
+    );
     let storage = Arc::new(HandlerStorage::new(query_store, cache, ctx.clone()));
     // A stable key, as a deployment reads it from its secret store.
     let make_config = || config().with_session_key(vec![0x5A; 32]);

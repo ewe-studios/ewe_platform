@@ -170,6 +170,22 @@ impl OwnershipProtocolDriver {
     }
 
     async fn register_and_sign_in_http(&mut self, email: &str, username: &str) -> (UserId, String) {
+        let mut methods = BTreeMap::new();
+        methods.insert("password".to_string(), true);
+        foundation_auth::server::SignInPolicyService::new(
+            Arc::clone(&self.inner.store),
+            self.inner.ctx.clone(),
+        )
+        .update_instance_policy(
+            "test-setup",
+            &foundation_auth::server::UpdateSignInPolicyRequest {
+                methods: Some(methods),
+                registration_mode: Some(foundation_auth::server::RegistrationMode::Open),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("enable password and open registration for ownership HTTP test");
         self.ensure_http_core();
         let core = self.http_core.as_ref().expect("http core");
         let reg = core
@@ -264,7 +280,9 @@ impl OwnershipProtocolDriver {
     pub async fn start_setup_for_lee_with_incorrect_secret(
         &self,
     ) -> Result<SetupStarted, SetupError> {
-        self.inner.start_setup(&self.lee, "wrong-setup-secret").await
+        self.inner
+            .start_setup(&self.lee, "wrong-setup-secret")
+            .await
     }
 
     pub async fn start_setup_for_jo_with_correct_secret(&self) -> Result<SetupStarted, SetupError> {
@@ -382,7 +400,11 @@ impl OwnershipProtocolDriver {
     }
 
     /// Evaluate the web entry gate using the real `/auth/v1/platform/ownership` HTTP route.
-    pub async fn request_web_entry_routes(&self, paths: &[&str], authenticated: bool) -> Vec<WebGateDecision> {
+    pub async fn request_web_entry_routes(
+        &self,
+        paths: &[&str],
+        authenticated: bool,
+    ) -> Vec<WebGateDecision> {
         let core = self.build_http_core();
         let status = core
             .dispatch(
@@ -412,7 +434,11 @@ impl OwnershipProtocolDriver {
                         }
                     }
                 } else if *path == "/setup" {
-                    let target = if authenticated { "/dashboard" } else { "/login" };
+                    let target = if authenticated {
+                        "/dashboard"
+                    } else {
+                        "/login"
+                    };
                     WebGateDecision {
                         path: (*path).to_string(),
                         status: 308,
@@ -937,7 +963,9 @@ impl OwnershipDsl {
     }
 
     async fn and_web_app_renders_neither_login_page_nor_registration_page(&self) {
-        assert!(self.driver.none_render_login_or_register(&self.web_decisions));
+        assert!(self
+            .driver
+            .none_render_login_or_register(&self.web_decisions));
     }
 
     async fn then_web_app_redirects_permanently_from_setup_to_dashboard(&self) {
@@ -1141,9 +1169,7 @@ impl<'a> OwnershipSpec<'a> {
         &mut self,
     ) {
         self.dsl.given_lee_is_owner_of_platform().await;
-        self.dsl
-            .when_unauthenticated_visitor_requests_setup()
-            .await;
+        self.dsl.when_unauthenticated_visitor_requests_setup().await;
         self.dsl
             .then_web_app_redirects_permanently_from_setup_to_login()
             .await;

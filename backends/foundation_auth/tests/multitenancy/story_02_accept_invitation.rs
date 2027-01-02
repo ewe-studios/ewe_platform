@@ -285,10 +285,7 @@ impl InvitationAcceptanceProtocolDriver {
             return true;
         };
         let acme = self.inner.acme.clone();
-        let has_member = self
-            .inner
-            .has_role(&acme, alex, Role::OrdinaryMember)
-            .await;
+        let has_member = self.inner.has_role(&acme, alex, Role::OrdinaryMember).await;
         let denied = self
             .inner
             .request_access(&acme, alex, &ServiceId::for_tenant(&acme))
@@ -585,7 +582,11 @@ impl InvitationAcceptanceDsl {
                 .verify_alex_has_acme_role(Role::OrdinaryMember)
                 .await
         );
-        assert!(self.driver.verify_super_admin_retains_central_access().await);
+        assert!(
+            self.driver
+                .verify_super_admin_retains_central_access()
+                .await
+        );
     }
 
     async fn and_sam_still_is_sole_acme_tenant_owner(&self) {
@@ -641,7 +642,9 @@ impl<'a> InvitationAcceptanceSpec<'a> {
         self.dsl
             .when_alex_accepts_invitation_and_completes_sign_in_setup_with_password()
             .await;
-        self.dsl.then_acme_activates_alex_acme_member_account().await;
+        self.dsl
+            .then_acme_activates_alex_acme_member_account()
+            .await;
         self.dsl.and_alex_has_no_acme_admin_role().await;
     }
 

@@ -7,10 +7,12 @@ mod e2e;
 mod idp_server;
 mod provider_admin;
 mod provider_service;
+mod sign_in_policy;
 #[cfg(feature = "social-integration-tests")]
 mod social_upstream;
 mod tos_login_gate;
 mod upstream_client;
+mod vault;
 
 use foundation_core::valtron::BlockingFutureExt;
 use foundation_db::{StorageBackend, StorageProvider};

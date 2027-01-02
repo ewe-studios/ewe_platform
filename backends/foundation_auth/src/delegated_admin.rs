@@ -1286,7 +1286,9 @@ impl<QS: QueryStore + ?Sized + 'static> DelegatedAdminService for SqlDelegatedAd
         let is_sa = self
             .authorize_tenant_operation(tenant, actor, "remove_member")
             .await?;
-        let _ = self.check_target_not_protected(tenant, target, is_sa).await?;
+        let _ = self
+            .check_target_not_protected(tenant, target, is_sa)
+            .await?;
 
         let now = now_millis(&self.ctx);
         self.store
@@ -1318,7 +1320,9 @@ impl<QS: QueryStore + ?Sized + 'static> DelegatedAdminService for SqlDelegatedAd
         let is_sa = self
             .authorize_tenant_operation(tenant, actor, "remove_member")
             .await?;
-        let _ = self.check_target_not_protected(tenant, target, is_sa).await?;
+        let _ = self
+            .check_target_not_protected(tenant, target, is_sa)
+            .await?;
 
         let now = now_millis(&self.ctx);
         self.store
@@ -1359,7 +1363,9 @@ impl<QS: QueryStore + ?Sized + 'static> DelegatedAdminService for SqlDelegatedAd
             return Err(DelegatedAdminError::NotAuthorized);
         }
 
-        let _ = self.check_target_not_protected(tenant, target, is_sa).await?;
+        let _ = self
+            .check_target_not_protected(tenant, target, is_sa)
+            .await?;
 
         let now = now_millis(&self.ctx);
         self.store

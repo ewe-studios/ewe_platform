@@ -88,11 +88,42 @@ pub(crate) fn start(config: IdpConfig) -> Env {
     start_raw(config.with_totp_keys(test_keys()))
 }
 
+pub(crate) fn enable_all_methods_and_open_registration(
+    query_store: &Arc<dyn QueryStore>,
+    ctx: &Ctx,
+) {
+    use foundation_auth::server::models::{
+        RegistrationMode, SignInMethod, UpdateSignInPolicyRequest,
+    };
+    use foundation_auth::server::services::SignInPolicyService;
+    use std::collections::BTreeMap;
+
+    let store = Arc::clone(query_store);
+    let ctx = ctx.clone();
+    async move {
+        let mut methods = BTreeMap::new();
+        for method in SignInMethod::ALL {
+            methods.insert(method.as_str().to_string(), true);
+        }
+        let req = UpdateSignInPolicyRequest {
+            methods: Some(methods),
+            registration_mode: Some(RegistrationMode::Open),
+            ..Default::default()
+        };
+        SignInPolicyService::new(store, ctx)
+            .update_instance_policy("test-setup", &req)
+            .await
+            .expect("enable all sign-in methods for test harness");
+    }
+    .block();
+}
+
 /// A server with exactly this config (dev mode on).
 pub(crate) fn start_raw(config: IdpConfig) -> Env {
     let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
     ctx.store(foundation_testing::dst::simulated_env(&ctx, 1));
     let storage = make_storage(ctx.clone());
+    enable_all_methods_and_open_registration(&storage.query_store, &ctx);
     let shutdown = Arc::new(ShutdownSignal::new());
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind failed");
     let addr = listener.local_addr().expect("local_addr failed");

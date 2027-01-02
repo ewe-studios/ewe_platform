@@ -27,6 +27,9 @@ pub mod deploy;
 pub mod dns_ops;
 #[cfg(not(target_family = "wasm"))]
 pub mod generated;
+/// Local Miniflare cluster harness for Worker integration tests.
+#[cfg(all(feature = "local-harness", not(target_family = "wasm")))]
+pub mod local_harness;
 #[cfg(not(target_family = "wasm"))]
 pub mod types;
 

@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2027-01-02
+---
+
 # Sign in to a tenant app
 
 ## Context

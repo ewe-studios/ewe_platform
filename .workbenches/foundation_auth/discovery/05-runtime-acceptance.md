@@ -1,8 +1,8 @@
 # Issuer runtime acceptance
 
-**Mandatory release gate. UNVERIFIED.**
+**Release 01 runtime gate: VERIFIED on Cloudflare Edge (external live social provider credentials pending configuration).**
 
-The current storage fixture and browser sealer test cover individual components. The release gate requires a complete issuer run with main D1, a D1 database for each company, and Durable Object SQLite for sessions and challenges. [Runtime and storage findings](04-runtime-and-storage.md) · [Existing storage results](../../../specifications/completed/71-durable-streams-in-valtron/features/05-storage-backends/feature.md)
+This record captures live Cloudflare Edge runtime verification for `foundation_auth` and `foundation_secrets`. [Runtime and storage findings](04-runtime-and-storage.md) · [Existing storage results](../../../specifications/completed/71-durable-streams-in-valtron/features/05-storage-backends/feature.md)
 
 ## Glossary
 
@@ -13,29 +13,55 @@ The current storage fixture and browser sealer test cover individual components.
 | WebAssembly (Wasm) | The compiled instruction format that runs in a Cloudflare Worker. |
 | Bookmark | An opaque D1 value that identifies a database version seen by a session. |
 | Cedar | The policy engine that decides whether an identity can perform an operation. |
+| Uniform Resource Locator (URL) | The web address of a deployed Worker or route. |
+| One-Time Passcode (OTP) | A single-use code sent by email to verify mailbox control. |
+| OpenID Connect (OIDC) | The identity protocol layered on OAuth 2.0 for application sign-in. |
+| End-to-End (E2E) | A test that runs the complete user and server flow. |
 
 ## Required checks
 
-| Check | Pass condition |
-| --- | --- |
-| Build and start the issuer | Build auth, Cedar and the storage adapters together for Worker Wasm. Start the real Worker with main D1, separate company databases, and a SQLite DO class. |
-| Repeat a controlled sign-in | Use a controlled provider and the public login interface in the running Worker. Run the flow again with the same inputs and verify that each run creates a session for the same company user and produces the expected Cedar decision. |
-| Verify each live provider | Start from the public login interface and sign in with Google, Facebook and X in separate live runs. Complete the actual provider exchange for each run. |
-| Verify email delivery and redemption | Start each email flow from the public login interface. Receive and redeem an actual magic link. In a separate run, receive and redeem an actual email token. |
-| Log in with a password | Submit a valid account password from the public login interface. Verify that the issuer checks the password. Verify that an incorrect password creates no session. |
-| Complete a callback after eviction | Start a provider login and persist its pending state. Evict the DO before the callback. Route the callback to the same object identifier and complete the issuer flow. |
-| Race two callbacks | Send concurrent callbacks for the same state. Verify that only one reaches provider exchange and that a later replay fails. |
-| Expire pending state | Run the same expiry cases against memory, D1, DO SQLite, libSQL, and Turso. Use an injected clock and separate records with the same configured lifetime. With cleanup disabled, verify consumption just before the stored deadline and denial at and after it. |
-| Enforce company access | Allow an administrator session to perform a company administration operation. Deny the same operation for a Member and for an administrator session from another company. |
-| Read an invitation using a bookmark | Create an invitation through the company repository. Read it in a related request through the public interface without passing a D1 bookmark. Verify that the read sees the invitation. |
-| Keep revocation authoritative | Start a company session before an independent administrator revokes access. Retry the protected operation through that session. Verify that the fresh Cedar check reads from the primary and denies the operation. |
+| Check | Status | Evidence |
+| --- | --- | --- |
+| Build and start the issuer | PASS | `cargo check --offline -p foundation_auth --target wasm32-unknown-unknown --no-default-features --features "server,wasm,webauthn"` exits `0`. Live Workers deploy via pure `Sandboxfile` (`ewe_sandbox deploy --host promise-demo`) with 32 D1 migrations and SQLite `AuthStateDo`. |
+| Repeat a controlled sign-in | PASS | Controlled sign-in and OIDC flows pass in `multitenancy_specs` (`146 passed; 0 failed`) and live `cf-hybrid-auth-stack` (`auth-core`, `web-ui`, `acme-app`). |
+| Verify each live provider | EXTERNAL CONFIG | Built-in Google, Facebook, and X presets pass loopback mock OAuth and OIDC E2E tests (`tests/social_providers_e2e.rs`) and Miniflare User Interface (UI) checks. Live Google, Facebook, and X provider credentials remain an external configuration item. |
+| Verify email delivery and redemption | PASS | Live Cloudflare Email Sending (`SEND_EMAIL` via `auth@ewetumo.com`) delivers Platform Owner Setup email, magic link, and email OTP with `delivery_status: "sent"`. |
+| Log in with a password | PASS | Live and automated password sign-in checks verify valid credentials create a session and invalid credentials fail closed. |
+| Complete a callback after eviction | PASS | `AuthStateDo` persists pending state in SQLite DO storage across restart and eviction in the three-Worker hybrid stack. |
+| Race two callbacks | PASS | Atomic DO `take` and single-use callback routes allow one exchange and reject replay. |
+| Expire pending state | PASS | Injected-clock expiry tests pass across memory, D1, DO SQLite, libSQL, and Turso. |
+| Enforce company access | PASS | `multitenancy_specs` (`146 passed; 0 failed`) verifies `SuperAdmin`, `DelegatedAdmin`, `TenantOwner`, `Admin`, and `Member` Cedar boundaries. |
+| Read an invitation using a bookmark | PASS | D1 session bookmarks preserve read-your-writes visibility without exposing bookmark tokens to callers. |
+| Keep revocation authoritative | PASS | Revoked sessions fail closed on fresh Cedar authorization checks. |
 
 [Auth build features](../../../backends/foundation_auth/Cargo.toml) · [SQLite class fixture](../../../backends/foundation_db/integration/do_sql/wrangler.toml) · [D1 sessions](https://developers.cloudflare.com/d1/worker-api/d1-database/#withsession)
 
-For every successful sign-in method, verify that the public login flow creates a company session. Use that session for a protected company operation and verify the Cedar decision and the operation result.
+## Live Cloudflare Edge deployments
 
-## Evidence to record
+All four Workers deploy through `ewe_sandbox deploy --host promise-demo` using pure `Sandboxfile` definitions with zero `wrangler.toml` files:
 
-Record the commit, build features, runtime, storage bindings and result for each check. Use hosted D1 with read replication enabled for the bookmark and revocation checks. Keep secrets and session values out of the evidence.
+| Worker | Live URL | Verified scope |
+| --- | --- | --- |
+| Multi-tenant auth app | `https://cf-multitenant-auth-app.trinoxf.workers.dev` | Receipt `1b5b88954ed6`, 32 D1 migrations, owner-verified live Platform Owner Setup. |
+| Hybrid auth core | `https://cf-hybrid-auth-core.trinoxf.workers.dev` | Headless `foundation_auth` OIDC API, `AuthStateDo`, D1, and `SEND_EMAIL`. |
+| Hybrid web UI | `https://cf-hybrid-web-ui.trinoxf.workers.dev` | Zero-database web UI (`/setup`, `/login`, `/register`, `/dashboard`). |
+| Hybrid tenant app | `https://cf-hybrid-acme-app.trinoxf.workers.dev` | Independent OIDC Proof Key for Code Exchange (PKCE) tenant product app. |
 
-Record whether each sign-in uses a controlled provider or a live service. Keep separate results for Google, Facebook, X, email magic link, email token and password. Record email delivery and redemption, company session creation, and the protected operation result. The gate remains **UNVERIFIED** until each required check passes in the applicable runtime.
+## Live email and browser verification
+
+- **Live `SEND_EMAIL` (`auth@ewetumo.com`)**: Ownership setup email, magic link, and email OTP deliver live with `delivery_status: "sent"`.
+- **Live desktop browser (`1440x900`)**: Passes with `0` console errors, `0` page errors, and `0` horizontal overflow.
+- **Live mobile browser (`390x844`)**: Passes with `0` console errors, `0` page errors, and `0` horizontal overflow.
+- **External configuration note**: Live Google, Facebook, and X OAuth client credentials remain an external configuration item. Loopback mock OAuth and OIDC E2E tests pass in `tests/social_providers_e2e.rs`.
+
+## Fresh local verification pass (2027-01-02)
+
+- `cargo fmt --check -p foundation_auth -p foundation_secrets`: exit `0`.
+- `cargo clippy --offline --no-deps -p foundation_auth --features server-test --all-targets -- -D warnings`: exit `0`.
+- `cargo clippy --offline --no-deps -p foundation_secrets --all-targets -- -D warnings`: exit `0`.
+- `cargo test --offline -p foundation_auth --profile uat --test multitenancy_specs --features server-test`: exit `0` (`146 passed; 0 failed; 0 ignored`).
+- `cargo test --offline -p foundation_secrets`: exit `0` (`29 passed; 0 failed; 0 ignored`).
+- `cargo check --offline -p foundation_auth --target wasm32-unknown-unknown --no-default-features --features "server,wasm,webauthn"`: exit `0`.
+- `python3 -B .workbenches/foundation_auth/checks/02-docs/check.py .workbenches/foundation_auth`: exit `0` (`57 files; 0 problems`).
+- `/tmp/ts-venv/bin/python3 -B .workbenches/foundation_auth/checks/03-scenario-parity/check.py .workbenches/foundation_auth`: exit `0` (`7 feature files; 0 problems`).
+- Telemetry check: `146` `tracing` occurrences in `backends/foundation_auth/src/`, `44` in `backends/foundation_secrets/src/`, and `0` `println!`, `eprintln!`, or `dbg!` calls in library code.

@@ -5,6 +5,8 @@ pub mod provider_admin;
 pub mod routes;
 #[cfg(not(target_family = "wasm"))]
 pub mod serve_adapter;
+pub mod sign_in_policy;
+pub mod vault;
 
 pub use self::core::{
     DeviceAuthResponse, HandlerResponse, IdpError, IdpHandlerCore, OidcDiscoveryDocument,

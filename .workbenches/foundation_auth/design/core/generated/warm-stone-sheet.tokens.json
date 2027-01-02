@@ -1,0 +1,469 @@
+{
+  "$description": "Generated from design/screens/pages/04-tenant-portal-stone/design.md and design/core/design.json. Normative source: design/screens/pages/04-tenant-portal-stone/design.md. Do not edit.",
+  "color": {
+    "stone-bg": {
+      "$type": "color",
+      "$value": "#F9F7F4"
+    },
+    "stone-pill": {
+      "$type": "color",
+      "$value": "#F5F2ED"
+    },
+    "stone-active": {
+      "$type": "color",
+      "$value": "#EFECE7"
+    },
+    "stone-badge": {
+      "$type": "color",
+      "$value": "#F2EFEA"
+    },
+    "stone-line": {
+      "$type": "color",
+      "$value": "#EAE6E0"
+    },
+    "stone-line-ctrl": {
+      "$type": "color",
+      "$value": "#E5E0D8"
+    },
+    "stone-line-pill": {
+      "$type": "color",
+      "$value": "#DCD7CF"
+    },
+    "stone-divider": {
+      "$type": "color",
+      "$value": "#EDE9E3"
+    },
+    "stone-row": {
+      "$type": "color",
+      "$value": "#F0ECE6"
+    },
+    "stone-card-border": {
+      "$type": "color",
+      "$value": "#E8E4DE"
+    },
+    "stone-switch-off": {
+      "$type": "color",
+      "$value": "#D6D0C6"
+    },
+    "sheet": {
+      "$type": "color",
+      "$value": "#FFFFFF"
+    },
+    "espresso": {
+      "$type": "color",
+      "$value": "#1C1917"
+    },
+    "espresso-btn": {
+      "$type": "color",
+      "$value": "#231F1D"
+    },
+    "espresso-hover": {
+      "$type": "color",
+      "$value": "#3B2F2A"
+    },
+    "ink-sub": {
+      "$type": "color",
+      "$value": "#57534E"
+    },
+    "ink-muted": {
+      "$type": "color",
+      "$value": "#6E6862"
+    },
+    "dot-coral": {
+      "$type": "color",
+      "$value": "#E11D48"
+    },
+    "trend-up": {
+      "$type": "color",
+      "$value": "#15803D"
+    },
+    "ok-bg": {
+      "$type": "color",
+      "$value": "#ECFDF5"
+    },
+    "ok-fg": {
+      "$type": "color",
+      "$value": "#166534"
+    },
+    "warn-bg": {
+      "$type": "color",
+      "$value": "#FEF3C7"
+    },
+    "warn-fg": {
+      "$type": "color",
+      "$value": "#92400E"
+    },
+    "danger-bg": {
+      "$type": "color",
+      "$value": "#FEF2F2"
+    },
+    "danger-fg": {
+      "$type": "color",
+      "$value": "#B91C1C"
+    },
+    "danger-border": {
+      "$type": "color",
+      "$value": "#FECACA"
+    }
+  },
+  "typography": {
+    "kpi": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Plus Jakarta Sans, Inter, system-ui, -apple-system, sans-serif",
+        "fontSize": "32px",
+        "fontWeight": 500,
+        "lineHeight": 1.1,
+        "letterSpacing": "-0.02em"
+      }
+    },
+    "metric": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Plus Jakarta Sans, Inter, system-ui, -apple-system, sans-serif",
+        "fontSize": "24px",
+        "fontWeight": 500,
+        "lineHeight": 1.15,
+        "letterSpacing": "-0.02em"
+      }
+    },
+    "sheet-title": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Plus Jakarta Sans, Inter, system-ui, -apple-system, sans-serif",
+        "fontSize": "18px",
+        "fontWeight": 500,
+        "lineHeight": 1.3,
+        "letterSpacing": "-0.015em"
+      }
+    },
+    "sheet-date": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Plus Jakarta Sans, Inter, system-ui, -apple-system, sans-serif",
+        "fontSize": "16px",
+        "fontWeight": 400,
+        "lineHeight": 1.35,
+        "letterSpacing": "0em"
+      }
+    },
+    "brand": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Plus Jakarta Sans, Inter, system-ui, -apple-system, sans-serif",
+        "fontSize": "15px",
+        "fontWeight": 500,
+        "lineHeight": 1.3,
+        "letterSpacing": "-0.015em"
+      }
+    },
+    "nav": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Plus Jakarta Sans, Inter, system-ui, -apple-system, sans-serif",
+        "fontSize": "14.5px",
+        "fontWeight": 400,
+        "lineHeight": 1.4,
+        "letterSpacing": "0em"
+      }
+    },
+    "body": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Plus Jakarta Sans, Inter, system-ui, -apple-system, sans-serif",
+        "fontSize": "14px",
+        "fontWeight": 400,
+        "lineHeight": 1.5,
+        "letterSpacing": "0em"
+      }
+    },
+    "control": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Plus Jakarta Sans, Inter, system-ui, -apple-system, sans-serif",
+        "fontSize": "13.5px",
+        "fontWeight": 500,
+        "lineHeight": 1.3,
+        "letterSpacing": "0em"
+      }
+    },
+    "label": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Plus Jakarta Sans, Inter, system-ui, -apple-system, sans-serif",
+        "fontSize": "13px",
+        "fontWeight": 400,
+        "lineHeight": 1.35,
+        "letterSpacing": "0em"
+      }
+    },
+    "meta": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Plus Jakarta Sans, Inter, system-ui, -apple-system, sans-serif",
+        "fontSize": "12.5px",
+        "fontWeight": 500,
+        "lineHeight": 1.3,
+        "letterSpacing": "0em"
+      }
+    },
+    "pill": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Plus Jakarta Sans, Inter, system-ui, -apple-system, sans-serif",
+        "fontSize": "12px",
+        "fontWeight": 500,
+        "lineHeight": 1.25,
+        "letterSpacing": "0em"
+      }
+    }
+  },
+  "radius": {
+    "edge-bar": {
+      "$type": "dimension",
+      "$value": "3px"
+    },
+    "check": {
+      "$type": "dimension",
+      "$value": "5px"
+    },
+    "brand": {
+      "$type": "dimension",
+      "$value": "8px"
+    },
+    "menu-btn": {
+      "$type": "dimension",
+      "$value": "9px"
+    },
+    "control": {
+      "$type": "dimension",
+      "$value": "10px"
+    },
+    "switcher": {
+      "$type": "dimension",
+      "$value": "11px"
+    },
+    "card": {
+      "$type": "dimension",
+      "$value": "14px"
+    },
+    "sheet": {
+      "$type": "dimension",
+      "$value": "16px"
+    },
+    "pill": {
+      "$type": "dimension",
+      "$value": "9999px"
+    }
+  },
+  "space": {
+    "xs": {
+      "$type": "dimension",
+      "$value": "4px"
+    },
+    "sm": {
+      "$type": "dimension",
+      "$value": "8px"
+    },
+    "md": {
+      "$type": "dimension",
+      "$value": "12px"
+    },
+    "lg": {
+      "$type": "dimension",
+      "$value": "16px"
+    },
+    "xl": {
+      "$type": "dimension",
+      "$value": "22px"
+    },
+    "xxl": {
+      "$type": "dimension",
+      "$value": "28px"
+    }
+  },
+  "shadow": {
+    "stone-switcher": {
+      "$type": "shadow",
+      "$value": "0 1px 2px rgba(28, 25, 23, 0.04)",
+      "$description": "Warm Stone Sheet workspace switcher dropdown pill."
+    },
+    "stone-modal": {
+      "$type": "shadow",
+      "$value": "0 18px 42px rgba(28, 25, 23, 0.14)",
+      "$description": "Warm Stone Sheet invite and provider setup modals."
+    }
+  },
+  "motion": {
+    "ease-standard": {
+      "$type": "cubicBezier",
+      "$value": "cubic-bezier(0.22, 1, 0.36, 1)",
+      "$description": "Default ease-out transition for navigation panels and toggles."
+    },
+    "duration-fast": {
+      "$type": "duration",
+      "$value": "120ms",
+      "$description": "Hover, focus, and button color changes."
+    },
+    "duration-base": {
+      "$type": "duration",
+      "$value": "150ms",
+      "$description": "Switch thumb travel and inline state reveals."
+    },
+    "duration-panel": {
+      "$type": "duration",
+      "$value": "180ms",
+      "$description": "Sidebar drawer open and collapse transition."
+    }
+  },
+  "breakpoint": {
+    "mobile": {
+      "$type": "dimension",
+      "$value": "960px"
+    },
+    "tablet": {
+      "$type": "dimension",
+      "$value": "1120px"
+    },
+    "desktop": {
+      "$type": "dimension",
+      "$value": "1440px"
+    }
+  },
+  "component": {
+    "button-primary": {
+      "backgroundColor": {
+        "$type": "color",
+        "$value": "{color.espresso-btn}"
+      },
+      "textColor": {
+        "$type": "color",
+        "$value": "{color.sheet}"
+      },
+      "rounded": {
+        "$type": "dimension",
+        "$value": "{radius.pill}"
+      },
+      "padding": {
+        "$type": "string",
+        "$value": "0 15px"
+      },
+      "height": {
+        "$type": "dimension",
+        "$value": "36px"
+      }
+    },
+    "button-primary-hover": {
+      "backgroundColor": {
+        "$type": "color",
+        "$value": "{color.espresso-hover}"
+      },
+      "textColor": {
+        "$type": "color",
+        "$value": "{color.sheet}"
+      }
+    },
+    "button-secondary": {
+      "backgroundColor": {
+        "$type": "color",
+        "$value": "{color.sheet}"
+      },
+      "textColor": {
+        "$type": "color",
+        "$value": "{color.espresso}"
+      },
+      "rounded": {
+        "$type": "dimension",
+        "$value": "{radius.pill}"
+      },
+      "padding": {
+        "$type": "string",
+        "$value": "0 12px"
+      },
+      "height": {
+        "$type": "dimension",
+        "$value": "34px"
+      }
+    },
+    "switcher-pill": {
+      "backgroundColor": {
+        "$type": "color",
+        "$value": "{color.sheet}"
+      },
+      "textColor": {
+        "$type": "color",
+        "$value": "{color.espresso}"
+      },
+      "rounded": {
+        "$type": "dimension",
+        "$value": "{radius.switcher}"
+      },
+      "padding": {
+        "$type": "string",
+        "$value": "0 13px"
+      },
+      "height": {
+        "$type": "dimension",
+        "$value": "40px"
+      }
+    },
+    "inset-sheet": {
+      "backgroundColor": {
+        "$type": "color",
+        "$value": "{color.sheet}"
+      },
+      "textColor": {
+        "$type": "color",
+        "$value": "{color.espresso}"
+      },
+      "rounded": {
+        "$type": "dimension",
+        "$value": "{radius.sheet}"
+      },
+      "padding": {
+        "$type": "string",
+        "$value": "26px 30px"
+      }
+    },
+    "kpi-card": {
+      "backgroundColor": {
+        "$type": "color",
+        "$value": "{color.sheet}"
+      },
+      "textColor": {
+        "$type": "color",
+        "$value": "{color.espresso}"
+      },
+      "rounded": {
+        "$type": "dimension",
+        "$value": "{radius.card}"
+      },
+      "padding": {
+        "$type": "string",
+        "$value": "22px 24px"
+      }
+    },
+    "nav-item-active": {
+      "backgroundColor": {
+        "$type": "color",
+        "$value": "{color.stone-active}"
+      },
+      "textColor": {
+        "$type": "color",
+        "$value": "{color.espresso}"
+      },
+      "rounded": {
+        "$type": "dimension",
+        "$value": "{radius.control}"
+      },
+      "padding": {
+        "$type": "string",
+        "$value": "0 12px"
+      },
+      "height": {
+        "$type": "dimension",
+        "$value": "40px"
+      }
+    }
+  }
+}

@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2027-01-02
+---
+
 # Give people access to their tenant
 
 ## Context

@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Foundation Auth — DelegatedAdmin Portal</title>
+  <style>
+    :root {
+      --surface-pure: #FFFFFF;
+      --canvas: #F7F8FA;
+      --surface-subtle: #F3F4F6;
+      --surface-tint: #F8F9FB;
+      --border-subtle: #ECEEF2;
+      --border-control: #E5E7EB;
+      --row-divider: #F3F4F6;
+      --ink-primary: #111827;
+      --ink-cta: #0F172A;
+      --ink-label: #374151;
+      --ink-accessible: #4B5563;
+      --ink-secondary: #525B6B;
+      --teal: #0F766E;
+      --teal-hover: #115E59;
+      --tile-amber: #B45309;
+      --tile-indigo: #4F46E5;
+      --tile-coral: #C2410C;
+      --tile-green: #4D7C0F;
+      --ok-bg: #DCFCE7;
+      --ok-fg: #15803D;
+      --warn-bg: #FEF3C7;
+      --warn-fg: #B45309;
+      --danger-bg: #FEE2E2;
+      --danger-fg: #B91C1C;
+      --info-bg: #E0E7FF;
+      --info-fg: #3730A3;
+      --error-inline: #B91C1C;
+      --radius-sm: 8px;
+      --radius-lg: 12px;
+      --radius-pill: 9999px;
+      --font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    ::selection { background: #CCFBF1; color: var(--ink-primary); }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--canvas);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select { font-family: inherit; font-size: inherit; }
+    input { caret-color: var(--teal); }
+    :focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; }
+    .hidden { display: none !important; }
+
+    .app-shell { display: grid; grid-template-columns: 228px 1fr; min-height: 100vh; }
+
+    .sidebar {
+      background: var(--surface-pure);
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      z-index: 30;
+    }
+
+    .sidebar-brand {
+      height: 64px;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .brand-sq {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--ink-cta);
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-name { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink-primary); }
+
+    .sidebar-nav {
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .nav-btn {
+      width: 100%;
+      height: 38px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--ink-accessible);
+      font-size: 13.5px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+
+    .nav-btn:hover { background: var(--surface-tint); color: var(--ink-primary); }
+    .nav-btn[aria-current="page"] { background: var(--surface-subtle); color: var(--ink-primary); font-weight: 600; }
+
+    .nav-count {
+      margin-left: auto;
+      padding: 1px 7px;
+      border-radius: var(--radius-pill);
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      font-size: 11.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sidebar-footer {
+      padding: 14px 16px;
+      border-top: 1px solid var(--border-subtle);
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+    }
+
+    .sidebar-footer-title { font-weight: 600; color: var(--ink-label); margin-bottom: 2px; }
+
+    .main-col { display: flex; flex-direction: column; min-width: 0; }
+
+    .topbar {
+      height: 64px;
+      background: var(--surface-pure);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .topbar-left { display: flex; align-items: center; gap: 12px; flex: 1; max-width: 400px; }
+
+    .mobile-menu-btn {
+      display: none;
+      width: 36px;
+      height: 36px;
+      border: 1px solid var(--border-control);
+      background: var(--surface-pure);
+      border-radius: var(--radius-sm);
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-primary);
+      cursor: pointer;
+    }
+
+    .search-box { position: relative; flex: 1; max-width: 320px; }
+    .search-box svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--ink-secondary); pointer-events: none; }
+
+    .search-input {
+      width: 100%;
+      height: 36px;
+      padding: 0 12px 0 34px;
+      border: 1px solid var(--border-control);
+      border-radius: var(--radius-sm);
+      background: var(--surface-pure);
+      color: var(--ink-primary);
+      font-size: 13.5px;
+    }
+
+    .search-input:focus { border-color: var(--teal); outline: 2px solid var(--teal); outline-offset: 0; }
+
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .pill-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .pill-ok { background: var(--ok-bg); color: var(--ok-fg); }
+    .pill-warn { background: var(--warn-bg); color: var(--warn-fg); }
+    .pill-danger { background: var(--danger-bg); color: var(--danger-fg); }
+    .pill-neutral { background: var(--surface-subtle); color: var(--ink-label); }
+    .pill-info { background: var(--info-bg); color: var(--info-fg); }
+
+    .bell-btn {
+      position: relative;
+      width: 36px;
+      height: 36px;
+      border: 1px solid var(--border-control);
+      border-radius: var(--radius-sm);
+      background: var(--surface-pure);
+      color: var(--ink-label);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .bell-btn:hover { background: var(--surface-tint); color: var(--ink-primary); }
+
+    .bell-dot {
+      position: absolute;
+      top: 7px;
+      right: 8px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--error-inline);
+      border: 1.5px solid #FFFFFF;
+    }
+
+    .user-cluster { display: flex; align-items: center; gap: 8px; padding-left: 6px; }
+
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: #334155;
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .user-meta { line-height: 1.25; }
+    .user-name { font-size: 13px; font-weight: 600; color: var(--ink-primary); }
+    .user-role { font-size: 11.5px; color: var(--ink-secondary); }
+
+    .btn-primary {
+      height: 36px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: var(--radius-sm);
+      background: var(--teal);
+      color: #FFFFFF;
+      font-size: 13.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-primary:hover { background: var(--teal-hover); }
+
+    .btn-secondary {
+      height: 36px;
+      padding: 0 13px;
+      border: 1px solid var(--border-control);
+      border-radius: var(--radius-sm);
+      background: var(--surface-pure);
+      color: var(--ink-primary);
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-secondary:hover { background: var(--surface-tint); }
+
+    .btn-danger-ghost {
+      height: 30px;
+      padding: 0 10px;
+      border: 1px solid #FECACA;
+      border-radius: 6px;
+      background: #FFFFFF;
+      color: var(--danger-fg);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn-sm { height: 30px; padding: 0 10px; font-size: 12.5px; }
+
+    .workspace {
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      max-width: 1440px;
+      width: 100%;
+    }
+
+    .page-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .page-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+      color: var(--ink-primary);
+    }
+
+    .page-sub { margin: 3px 0 0; font-size: 13.5px; color: var(--ink-secondary); }
+
+    .card { background: var(--surface-pure); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+
+    .kpi-card {
+      background: var(--surface-pure);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .kpi-top { display: flex; align-items: center; gap: 10px; }
+
+    .kpi-tile {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .kpi-label { font-size: 13.5px; font-weight: 500; color: var(--ink-accessible); }
+    .kpi-bottom { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .kpi-num { font-size: 26px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .kpi-delta { font-size: 12.5px; font-weight: 500; color: var(--ink-secondary); }
+
+    .split-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; }
+
+    .card-header {
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      flex-wrap: wrap;
+    }
+
+    .card-title { margin: 0; font-size: 15.5px; font-weight: 600; letter-spacing: -0.01em; }
+    .card-desc { margin: 2px 0 0; font-size: 13px; color: var(--ink-secondary); }
+
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 640px; }
+
+    th {
+      padding: 11px 20px;
+      text-align: left;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-accessible);
+      background: var(--surface-tint);
+      border-bottom: 1px solid var(--border-subtle);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 13px 20px;
+      font-size: 13.5px;
+      color: var(--ink-primary);
+      border-bottom: 1px solid var(--row-divider);
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover td { background: var(--surface-tint); }
+
+    .cell-main { font-weight: 500; color: var(--ink-primary); }
+    .cell-sub { font-size: 12.5px; color: var(--ink-secondary); margin-top: 1px; }
+
+    .kv-list { display: flex; flex-direction: column; }
+
+    .kv-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 13px 20px;
+      border-bottom: 1px solid var(--row-divider);
+      flex-wrap: wrap;
+    }
+
+    .kv-row:last-child { border-bottom: 0; }
+    .kv-key { font-size: 13px; color: var(--ink-secondary); }
+    .kv-val { font-size: 13.5px; font-weight: 500; color: var(--ink-primary); display: flex; align-items: center; gap: 8px; }
+
+    .subtabs {
+      display: inline-flex;
+      gap: 4px;
+      padding: 3px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-subtle);
+    }
+
+    .subtab {
+      height: 30px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--ink-accessible);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .subtab[aria-selected="true"] {
+      background: var(--surface-pure);
+      color: var(--ink-primary);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+
+    .alert-row {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--row-divider);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .alert-row:last-child { border-bottom: 0; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.34);
+      display: flex;
+      justify-content: flex-end;
+      z-index: 60;
+    }
+
+    .drawer {
+      width: min(430px, 100vw);
+      height: 100%;
+      background: var(--surface-pure);
+      border-left: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      box-shadow: -8px 0 28px rgba(15, 23, 42, 0.08);
+    }
+
+    .drawer-head {
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .drawer-title { margin: 0; font-size: 16px; font-weight: 600; }
+
+    .drawer-body {
+      padding: 20px 22px;
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .drawer-foot {
+      padding: 14px 22px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .field-label { display: block; font-size: 13px; font-weight: 500; color: var(--ink-label); margin-bottom: 6px; }
+
+    .field-input, .field-select {
+      width: 100%;
+      height: 38px;
+      padding: 0 11px;
+      border: 1px solid var(--border-control);
+      border-radius: var(--radius-sm);
+      background: var(--surface-pure);
+      color: var(--ink-primary);
+      font-size: 13.5px;
+    }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: var(--ink-cta);
+      color: #FFFFFF;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      z-index: 80;
+    }
+
+    @media (max-width: 1120px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .split-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 960px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed;
+        left: -240px;
+        width: 228px;
+        transition: left 180ms ease;
+        box-shadow: 8px 0 24px rgba(15, 23, 42, 0.08);
+      }
+      .sidebar.open { left: 0; }
+      .mobile-menu-btn { display: inline-flex; }
+      .user-meta { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Scoped navigation">
+      <div class="sidebar-brand">
+        <span class="brand-sq">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>
+          </svg>
+        </span>
+        <span class="brand-name">Foundation Auth</span>
+      </div>
+      <nav class="sidebar-nav" id="sidebarNav"></nav>
+      <div class="sidebar-footer">
+        <div class="sidebar-footer-title">Delegated scope</div>
+        <div>2 assigned tenants</div>
+      </div>
+    </aside>
+
+    <div class="main-col">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="menuBtn" aria-label="Toggle navigation">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div class="search-box">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input id="globalSearch" class="search-input" type="search" placeholder="Search assigned tenants or members..." />
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span class="pill pill-info">Scoped access</span>
+          <button type="button" class="bell-btn" id="bellBtn" aria-label="Open scoped alerts">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+            <span class="bell-dot" id="bellDot"></span>
+          </button>
+          <div class="user-cluster">
+            <span class="avatar">SM</span>
+            <div class="user-meta">
+              <div class="user-name">Sofia Morales</div>
+              <div class="user-role">DelegatedAdmin</div>
+            </div>
+          </div>
+          <button type="button" class="btn-secondary btn-sm" id="signOutBtn">Sign out</button>
+        </div>
+      </header>
+      <main class="workspace" id="workspace"></main>
+    </div>
+  </div>
+
+  <div id="modalMount" class="hidden"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const NAV_ITEMS = [
+        { id: "overview", label: "Overview", icon: '<path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-7h-6v7H4a1 1 0 01-1-1v-9.5z"/>' },
+        { id: "tenants", label: "My Tenants", icon: '<path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4"/>' },
+        { id: "members", label: "Members", icon: '<path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/>' },
+        { id: "vault", label: "Vault", icon: '<circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3M15 12v2"/>' },
+        { id: "audit", label: "Audit Log", icon: '<path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/>' },
+        { id: "alerts", label: "Alerts", icon: '<path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/>', badge: true },
+        { id: "scope", label: "Access Scope", icon: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>' }
+      ];
+
+      const state = {
+        view: "overview",
+        query: "",
+        membersTab: "active",
+        activeVault: "ten_nw01",
+        tenants: [
+          { id: "ten_nw01", name: "Northwind Labs", slug: "northwind", owner: "marcus.vance@northwind.io", members: 34, methods: ["Passkeys (Always on)"], apps: ["tenantapp-one", "tenantapp-two"], status: "Active" },
+          { id: "ten_hf02", name: "Harbor Freight Data", slug: "harbor", owner: "priya.nair@harbordata.com", members: 19, methods: ["Passkeys (Always on)"], apps: ["tenantapp-one"], status: "Active" }
+        ],
+        members: [
+          { id: "mem_1", name: "Marcus Vance", email: "marcus.vance@northwind.io", tenant: "Northwind Labs", role: "TenantOwner", factor: "Passkey", status: "Active" },
+          { id: "mem_2", name: "Linnea Berg", email: "linnea.berg@northwind.io", tenant: "Northwind Labs", role: "Admin", factor: "Passkey", status: "Active" },
+          { id: "mem_3", name: "Priya Nair", email: "priya.nair@harbordata.com", tenant: "Harbor Freight Data", role: "TenantOwner", factor: "Passkey", status: "Active" },
+          { id: "mem_4", name: "Tomas Herrera", email: "tomas.h@harbordata.com", tenant: "Harbor Freight Data", role: "Member", factor: "Passkey", status: "Active" }
+        ],
+        invites: [
+          { id: "inv_21", email: "devon.park@northwind.io", tenant: "Northwind Labs", role: "Member", sent: "2027-01-01", status: "Pending" }
+        ],
+        audit: [
+          { ts: "2027-01-02 09:16:04", actor: "sofia.morales@foundation.local", action: "tenant.member.invited", tenant: "Northwind Labs", target: "devon.park@northwind.io", outcome: "Success" },
+          { ts: "2027-01-01 18:03:49", actor: "sofia.morales@foundation.local", action: "tenant.viewed", tenant: "Harbor Freight Data", target: "ten_hf02", outcome: "Success" },
+          { ts: "2026-12-30 11:48:33", actor: "marcus.vance@northwind.io", action: "app.client.updated", tenant: "Northwind Labs", target: "tenantapp-two", outcome: "Success" }
+        ],
+        alerts: [
+          { id: "da_1", title: "Pending member invite in Northwind Labs", detail: "devon.park@northwind.io has not activated their passkey invitation yet.", severity: "Warning", ts: "2027-01-02 08:20", unread: true }
+        ],
+        vaultItems: [
+          { id: "dv_1", vault: "ten_nw01", key: "NORTHWIND_WEBHOOK_SECRET", category: "Webhook", updated: "2027-01-01 12:15", status: "Active" },
+          { id: "dv_2", vault: "ten_nw01", key: "NORTHWIND_SMTP_RELAY_KEY", category: "Email", updated: "2026-12-20 08:42", status: "Active" },
+          { id: "dv_3", vault: "ten_hf02", key: "HARBOR_WEBHOOK_SECRET", category: "Webhook", updated: "2026-12-18 17:05", status: "Active" }
+        ]
+      };
+
+      const workspace = document.getElementById("workspace");
+      const sidebarNav = document.getElementById("sidebarNav");
+      const modalMount = document.getElementById("modalMount");
+      const toastEl = document.getElementById("toast");
+      let toastTimer = null;
+      let lastFocusEl = null;
+
+      function esc(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove("hidden");
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toastEl.classList.add("hidden"); }, 2600);
+      }
+
+      function statusPill(status) {
+        const map = { Active: "pill-ok", Success: "pill-ok", Pending: "pill-warn", Warning: "pill-warn", Allowed: "pill-ok", Restricted: "pill-neutral", Rotated: "pill-info", TenantOwner: "pill-info", Admin: "pill-neutral", Member: "pill-neutral" };
+        return '<span class="pill ' + (map[status] || "pill-neutral") + '"><span class="pill-dot"></span>' + esc(status) + '</span>';
+      }
+
+      function unreadCount() { return state.alerts.filter(function (a) { return a.unread; }).length; }
+
+      function renderNav() {
+        const unread = unreadCount();
+        document.getElementById("bellDot").classList.toggle("hidden", unread === 0);
+        sidebarNav.innerHTML = NAV_ITEMS.map(function (item) {
+          const active = state.view === item.id;
+          return '<button type="button" class="nav-btn" data-nav="' + item.id + '" aria-current="' + (active ? "page" : "false") + '">' +
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + item.icon + '</svg>' +
+            '<span>' + esc(item.label) + '</span>' +
+            (item.badge && unread > 0 ? '<span class="nav-count">' + unread + '</span>' : '') +
+          '</button>';
+        }).join("");
+        sidebarNav.querySelectorAll("[data-nav]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            state.view = btn.getAttribute("data-nav");
+            document.getElementById("sidebar").classList.remove("open");
+            render();
+          });
+        });
+      }
+
+      function tenantsTableHtml(title) {
+        const q = state.query.toLowerCase();
+        const rows = state.tenants.filter(function (t) { return !q || (t.name + " " + t.slug + " " + t.owner).toLowerCase().includes(q); });
+        return '<section class="card">' +
+          '<div class="card-header"><div><h2 class="card-title">' + esc(title) + '</h2><p class="card-desc">Unassigned tenants are hidden outside your delegated grant.</p></div></div>' +
+          '<div class="table-wrap"><table><thead><tr><th>Tenant</th><th>Owner</th><th>Members</th><th>Apps</th><th>Status</th><th>Inspect</th></tr></thead><tbody>' +
+            rows.map(function (t) {
+              return '<tr><td><div class="cell-main">' + esc(t.name) + '</div><div class="cell-sub mono">' + esc(t.slug) + '</div></td>' +
+                '<td>' + esc(t.owner) + '</td>' +
+                '<td class="tabular">' + t.members + '</td>' +
+                '<td class="tabular">' + t.apps.length + '</td>' +
+                '<td>' + statusPill(t.status) + '</td>' +
+                '<td><button type="button" class="btn-secondary btn-sm" data-inspect="' + t.id + '">Inspect</button></td></tr>';
+            }).join("") +
+          '</tbody></table></div>' +
+        '</section>';
+      }
+
+      function bindInspect() {
+        workspace.querySelectorAll("[data-inspect]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const t = state.tenants.find(function (x) { return x.id === btn.getAttribute("data-inspect"); });
+            if (t) openTenantDrawer(t);
+          });
+        });
+      }
+
+      function renderOverview() {
+        const totalMembers = state.tenants.reduce(function (s, t) { return s + t.members; }, 0);
+        workspace.innerHTML =
+          '<div class="page-header"><div><h1 class="page-title">Overview</h1><p class="page-sub">Delegated workspace limited to your assigned tenants.</p></div>' +
+            '<button type="button" class="btn-primary" id="quickInviteBtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Invite member</button>' +
+          '</div>' +
+          '<section class="kpi-grid">' +
+            '<div class="kpi-card"><div class="kpi-top"><span class="kpi-tile" style="background:var(--tile-indigo)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4"/></svg></span><span class="kpi-label">Assigned tenants</span></div><div class="kpi-bottom"><span class="kpi-num">' + state.tenants.length + '</span><span class="kpi-delta">of 4 instance</span></div></div>' +
+            '<div class="kpi-card"><div class="kpi-top"><span class="kpi-tile" style="background:var(--tile-coral)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span><span class="kpi-label">Members in scope</span></div><div class="kpi-bottom"><span class="kpi-num">' + totalMembers + '</span><span class="kpi-delta">Invite only</span></div></div>' +
+            '<div class="kpi-card"><div class="kpi-top"><span class="kpi-tile" style="background:var(--tile-amber)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 7l10 6 10-6"/></svg></span><span class="kpi-label">Open invitations</span></div><div class="kpi-bottom"><span class="kpi-num">' + state.invites.length + '</span><span class="kpi-delta">Pending setup</span></div></div>' +
+            '<div class="kpi-card"><div class="kpi-top"><span class="kpi-tile" style="background:var(--tile-green)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></span><span class="kpi-label">Sign-in default</span></div><div class="kpi-bottom"><span class="kpi-num">Passkey</span><span class="kpi-delta">Always on</span></div></div>' +
+          '</section>' +
+          tenantsTableHtml("Assigned tenants");
+        document.getElementById("quickInviteBtn").addEventListener("click", openInviteDrawer);
+        bindInspect();
+      }
+
+      function renderTenants() {
+        workspace.innerHTML =
+          '<div class="page-header"><div><h1 class="page-title">My Tenants</h1><p class="page-sub">Inspect tenants covered by your delegated administrator grant.</p></div></div>' +
+          tenantsTableHtml("Assigned tenants");
+        bindInspect();
+      }
+
+      function renderMembers() {
+        const q = state.query.toLowerCase();
+        const activeRows = state.members.filter(function (m) { return !q || (m.name + " " + m.email + " " + m.tenant).toLowerCase().includes(q); });
+        const invRows = state.invites.filter(function (i) { return !q || (i.email + " " + i.tenant).toLowerCase().includes(q); });
+        workspace.innerHTML =
+          '<div class="page-header"><div><h1 class="page-title">Members</h1><p class="page-sub">Invite and review members inside your assigned tenants only.</p></div>' +
+            '<button type="button" class="btn-primary" id="inviteBtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Invite member</button>' +
+          '</div>' +
+          '<section class="card">' +
+            '<div class="card-header"><div class="subtabs" role="tablist">' +
+              '<button type="button" class="subtab" role="tab" aria-selected="' + (state.membersTab === "active") + '" data-tab="active">Active (' + state.members.length + ')</button>' +
+              '<button type="button" class="subtab" role="tab" aria-selected="' + (state.membersTab === "pending") + '" data-tab="pending">Pending invitations (' + state.invites.length + ')</button>' +
+            '</div></div>' +
+            (state.membersTab === "active"
+              ? '<div class="table-wrap"><table><thead><tr><th>Member</th><th>Tenant</th><th>Role</th><th>Factor</th><th>Status</th></tr></thead><tbody>' +
+                activeRows.map(function (m) {
+                  return '<tr><td><div class="cell-main">' + esc(m.name) + '</div><div class="cell-sub">' + esc(m.email) + '</div></td><td>' + esc(m.tenant) + '</td><td>' + statusPill(m.role) + '</td><td>' + esc(m.factor) + '</td><td>' + statusPill(m.status) + '</td></tr>';
+                }).join("") + '</tbody></table></div>'
+              : '<div class="table-wrap"><table><thead><tr><th>Recipient</th><th>Tenant</th><th>Role</th><th>Sent</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+                invRows.map(function (i) {
+                  return '<tr><td class="cell-main">' + esc(i.email) + '</td><td>' + esc(i.tenant) + '</td><td>' + statusPill(i.role) + '</td><td class="tabular">' + esc(i.sent) + '</td><td>' + statusPill(i.status) + '</td><td><button type="button" class="btn-danger-ghost" data-revoke="' + i.id + '">Revoke</button></td></tr>';
+                }).join("") + (invRows.length === 0 ? '<tr><td colspan="6" style="text-align:center;color:#525B6B;padding:24px">No pending invitations.</td></tr>' : '') + '</tbody></table></div>') +
+          '</section>';
+
+        document.getElementById("inviteBtn").addEventListener("click", openInviteDrawer);
+        workspace.querySelectorAll("[data-tab]").forEach(function (btn) {
+          btn.addEventListener("click", function () { state.membersTab = btn.getAttribute("data-tab"); renderMembers(); });
+        });
+        workspace.querySelectorAll("[data-revoke]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const id = btn.getAttribute("data-revoke");
+            state.invites = state.invites.filter(function (x) { return x.id !== id; });
+            showToast("Invitation revoked.");
+            renderMembers();
+          });
+        });
+      }
+
+      function renderAudit() {
+        workspace.innerHTML =
+          '<div class="page-header"><div><h1 class="page-title">Audit Log</h1><p class="page-sub">Events filtered strictly to Northwind Labs and Harbor Freight Data.</p></div></div>' +
+          '<section class="card"><div class="table-wrap"><table><thead><tr><th>Timestamp (UTC)</th><th>Action</th><th>Actor</th><th>Tenant</th><th>Target</th><th>Outcome</th></tr></thead><tbody>' +
+            state.audit.map(function (r) {
+              return '<tr><td class="tabular">' + esc(r.ts) + '</td><td class="mono">' + esc(r.action) + '</td><td>' + esc(r.actor) + '</td><td>' + esc(r.tenant) + '</td><td>' + esc(r.target) + '</td><td>' + statusPill(r.outcome) + '</td></tr>';
+            }).join("") +
+          '</tbody></table></div></section>';
+      }
+
+      function renderAlerts() {
+        workspace.innerHTML =
+          '<div class="page-header"><div><h1 class="page-title">Alerts</h1><p class="page-sub">Notices scoped to your assigned tenants.</p></div></div>' +
+          '<section class="card">' +
+            state.alerts.map(function (a) {
+              return '<div class="alert-row"><div><div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">' + statusPill(a.severity) + '<strong>' + esc(a.title) + '</strong></div><div class="cell-sub" style="font-size:13.5px">' + esc(a.detail) + '</div><div class="cell-sub tabular" style="margin-top:4px">' + esc(a.ts) + ' UTC</div></div><button type="button" class="btn-secondary btn-sm" data-ack="' + a.id + '">' + (a.unread ? "Acknowledge" : "Resolved") + '</button></div>';
+            }).join("") +
+          '</section>';
+        workspace.querySelectorAll("[data-ack]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const al = state.alerts.find(function (x) { return x.id === btn.getAttribute("data-ack"); });
+            if (al) al.unread = false;
+            render();
+          });
+        });
+      }
+
+      function renderVault() {
+        const vaults = state.tenants.map(function (t) { return { id: t.id, label: t.name + " Vault" }; });
+        if (!vaults.some(function (v) { return v.id === state.activeVault; })) state.activeVault = vaults[0].id;
+        const q = state.query.toLowerCase();
+        const rows = state.vaultItems.filter(function (item) {
+          return item.vault === state.activeVault && (!q || (item.key + " " + item.category + " " + item.status).toLowerCase().includes(q));
+        });
+        workspace.innerHTML =
+          '<div class="page-header">' +
+            '<div><h1 class="page-title">Vault</h1><p class="page-sub">Assigned tenant vaults only. Platform Vault and unassigned tenant vaults are hidden.</p></div>' +
+            '<button type="button" class="btn-primary" id="addVaultBtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add secret</button>' +
+          '</div>' +
+          '<section class="card">' +
+            '<div class="card-header"><div class="subtabs" role="tablist" aria-label="Assigned tenant vaults">' +
+              vaults.map(function (v) {
+                const cnt = state.vaultItems.filter(function (i) { return i.vault === v.id; }).length;
+                return '<button type="button" class="subtab" role="tab" aria-selected="' + (state.activeVault === v.id) + '" data-vtab="' + esc(v.id) + '">' + esc(v.label) + ' (' + cnt + ')</button>';
+              }).join("") +
+            '</div><span class="pill pill-neutral"><span class="pill-dot"></span>Write-only</span></div>' +
+            '<div class="table-wrap"><table><thead><tr><th>Key name</th><th>Category</th><th>Value</th><th>Last updated (UTC)</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+              rows.map(function (item) {
+                return '<tr><td class="mono" style="font-weight:600">' + esc(item.key) + '</td><td><span class="pill pill-neutral">' + esc(item.category) + '</span></td><td class="mono" style="color:var(--ink-accessible)">••••••••</td><td class="tabular">' + esc(item.updated) + '</td><td>' + statusPill(item.status) + '</td><td><div style="display:flex;gap:6px"><button type="button" class="btn-secondary btn-sm" data-rot="' + esc(item.id) + '">Rotate</button><button type="button" class="btn-danger-ghost" data-del="' + esc(item.id) + '">Delete</button></div></td></tr>';
+              }).join("") +
+              (rows.length === 0 ? '<tr><td colspan="6" style="text-align:center;color:var(--ink-secondary);padding:24px">No secrets match the current filter.</td></tr>' : '') +
+            '</tbody></table></div>' +
+          '</section>';
+        document.getElementById("addVaultBtn").addEventListener("click", function () { openAddSecretModal(vaults); });
+        workspace.querySelectorAll("[data-vtab]").forEach(function (b) {
+          b.addEventListener("click", function () { state.activeVault = b.getAttribute("data-vtab"); renderVault(); });
+        });
+        workspace.querySelectorAll("[data-rot]").forEach(function (b) {
+          b.addEventListener("click", function () { openRotateModal(b.getAttribute("data-rot")); });
+        });
+        workspace.querySelectorAll("[data-del]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            const victim = state.vaultItems.find(function (x) { return x.id === b.getAttribute("data-del"); });
+            state.vaultItems = state.vaultItems.filter(function (x) { return x.id !== b.getAttribute("data-del"); });
+            if (victim) showToast(victim.key + " deleted.");
+            renderVault();
+          });
+        });
+      }
+
+      function renderScope() {
+        workspace.innerHTML =
+          '<div class="page-header"><div><h1 class="page-title">Access Scope</h1><p class="page-sub">Read-only view of permissions assigned by the SuperAdmin.</p></div></div>' +
+          '<section class="card">' +
+            '<div class="card-header"><div><h2 class="card-title">Delegated capabilities</h2><p class="card-desc">Contact the platform SuperAdmin to change tenant assignments.</p></div>' + statusPill("Active") + '</div>' +
+            '<div class="kv-list">' +
+              '<div class="kv-row"><span class="kv-key">Assigned tenants</span><span class="kv-val">Northwind Labs, Harbor Freight Data</span></div>' +
+              '<div class="kv-row"><span class="kv-key">Invite members (scoped)</span>' + statusPill("Allowed") + '</div>' +
+              '<div class="kv-row"><span class="kv-key">Manage assigned tenant vaults</span>' + statusPill("Allowed") + '</div>' +
+              '<div class="kv-row"><span class="kv-key">Read tenant audit logs</span>' + statusPill("Allowed") + '</div>' +
+              '<div class="kv-row"><span class="kv-key">View Platform Vault</span>' + statusPill("Restricted") + '</div>' +
+              '<div class="kv-row"><span class="kv-key">Manage platform ownership</span>' + statusPill("Restricted") + '</div>' +
+              '<div class="kv-row"><span class="kv-key">Modify instance sign-in methods</span>' + statusPill("Restricted") + '</div>' +
+              '<div class="kv-row"><span class="kv-key">View unassigned tenants and vaults</span>' + statusPill("Restricted") + '</div>' +
+            '</div>' +
+          '</section>';
+      }
+
+      function closeModal() {
+        modalMount.classList.add("hidden");
+        modalMount.innerHTML = "";
+        if (lastFocusEl && typeof lastFocusEl.focus === "function") {
+          lastFocusEl.focus();
+          lastFocusEl = null;
+        }
+      }
+
+      function focusModal() {
+        const el = modalMount.querySelector("input, select, button");
+        if (el) el.focus();
+      }
+
+      function openTenantDrawer(t) {
+        lastFocusEl = document.activeElement;
+        modalMount.classList.remove("hidden");
+        modalMount.innerHTML =
+          '<div class="modal-backdrop" id="backdrop"><div class="drawer" role="dialog" aria-modal="true" aria-labelledby="tenantDrawerTitle">' +
+            '<div class="drawer-head"><h2 class="drawer-title" id="tenantDrawerTitle">' + esc(t.name) + '</h2><button type="button" class="btn-secondary btn-sm" id="closeBtn">Close</button></div>' +
+            '<div class="drawer-body"><div class="kv-list">' +
+              '<div class="kv-row" style="padding-left:0;padding-right:0"><span class="kv-key">Slug</span><span class="kv-val mono">' + esc(t.slug) + '</span></div>' +
+              '<div class="kv-row" style="padding-left:0;padding-right:0"><span class="kv-key">Owner</span><span class="kv-val">' + esc(t.owner) + '</span></div>' +
+              '<div class="kv-row" style="padding-left:0;padding-right:0"><span class="kv-key">Members</span><span class="kv-val tabular">' + t.members + '</span></div>' +
+              '<div class="kv-row" style="padding-left:0;padding-right:0"><span class="kv-key">Sign-in methods</span><span class="kv-val">' + esc(t.methods.join(", ")) + '</span></div>' +
+              '<div class="kv-row" style="padding-left:0;padding-right:0"><span class="kv-key">Connected apps</span><span class="kv-val">' + esc(t.apps.join(", ")) + '</span></div>' +
+            '</div></div>' +
+            '<div class="drawer-foot"><button type="button" class="btn-secondary" id="doneBtn">Done</button></div>' +
+          '</div></div>';
+        document.getElementById("closeBtn").addEventListener("click", closeModal);
+        document.getElementById("doneBtn").addEventListener("click", closeModal);
+        document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") closeModal(); });
+        focusModal();
+      }
+
+      function openAddSecretModal(vaults) {
+        lastFocusEl = document.activeElement;
+        modalMount.classList.remove("hidden");
+        modalMount.innerHTML =
+          '<div class="modal-backdrop" id="backdrop"><div class="drawer" role="dialog" aria-modal="true" aria-labelledby="addSecTitle">' +
+            '<div class="drawer-head"><h2 class="drawer-title" id="addSecTitle">Add tenant secret</h2><button type="button" class="btn-secondary btn-sm" id="closeBtn">Close</button></div>' +
+            '<form id="secForm" novalidate style="display:flex;flex-direction:column;flex:1">' +
+              '<div class="drawer-body">' +
+                '<div><label class="field-label" for="secVault">Assigned tenant vault</label><select id="secVault" class="field-select">' +
+                  vaults.map(function (v) { return '<option value="' + esc(v.id) + '"' + (v.id === state.activeVault ? " selected" : "") + '>' + esc(v.label) + '</option>'; }).join("") +
+                '</select></div>' +
+                '<div><label class="field-label" for="secKey">Key name</label><input id="secKey" class="field-input mono" placeholder="WEBHOOK_SECRET" /></div>' +
+                '<div><label class="field-label" for="secCat">Category</label><select id="secCat" class="field-select"><option>Webhook</option><option>Email</option><option>API Key</option></select></div>' +
+                '<div><label class="field-label" for="secVal">Secret value</label><input id="secVal" class="field-input mono" type="password" autocomplete="new-password" placeholder="Paste write-only secret" /></div>' +
+                '<div id="secErr" role="alert" style="font-size:13px;color:var(--danger-fg);display:none"></div>' +
+              '</div>' +
+              '<div class="drawer-foot"><button type="button" class="btn-secondary" id="cancelBtn">Cancel</button><button type="submit" class="btn-primary">Save secret</button></div>' +
+            '</form>' +
+          '</div></div>';
+        document.getElementById("closeBtn").addEventListener("click", closeModal);
+        document.getElementById("cancelBtn").addEventListener("click", closeModal);
+        document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") closeModal(); });
+        document.getElementById("secForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          const key = document.getElementById("secKey").value.trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
+          const valEl = document.getElementById("secVal");
+          const errEl = document.getElementById("secErr");
+          if (!key || !valEl.value.trim()) {
+            errEl.textContent = "Enter both key name and secret value.";
+            errEl.style.display = "block";
+            return;
+          }
+          valEl.value = "";
+          state.activeVault = document.getElementById("secVault").value;
+          state.vaultItems.unshift({ id: "dv_" + Date.now(), vault: state.activeVault, key: key, category: document.getElementById("secCat").value, updated: "2027-01-02 12:30", status: "Active" });
+          closeModal();
+          showToast(key + " stored write-only.");
+          renderVault();
+        });
+        focusModal();
+      }
+
+      function openRotateModal(id) {
+        const item = state.vaultItems.find(function (x) { return x.id === id; });
+        if (!item) return;
+        lastFocusEl = document.activeElement;
+        modalMount.classList.remove("hidden");
+        modalMount.innerHTML =
+          '<div class="modal-backdrop" id="backdrop"><div class="drawer" role="dialog" aria-modal="true" aria-labelledby="rotTitle">' +
+            '<div class="drawer-head"><h2 class="drawer-title" id="rotTitle">Rotate ' + esc(item.key) + '</h2><button type="button" class="btn-secondary btn-sm" id="closeBtn">Close</button></div>' +
+            '<form id="rotForm" novalidate style="display:flex;flex-direction:column;flex:1">' +
+              '<div class="drawer-body">' +
+                '<div><label class="field-label" for="rotVal">Replacement secret value</label><input id="rotVal" class="field-input mono" type="password" autocomplete="new-password" placeholder="Enter new write-only secret" /></div>' +
+                '<div id="rotErr" role="alert" style="font-size:13px;color:var(--danger-fg);display:none"></div>' +
+              '</div>' +
+              '<div class="drawer-foot"><button type="button" class="btn-secondary" id="cancelBtn">Cancel</button><button type="submit" class="btn-primary">Rotate secret</button></div>' +
+            '</form>' +
+          '</div></div>';
+        document.getElementById("closeBtn").addEventListener("click", closeModal);
+        document.getElementById("cancelBtn").addEventListener("click", closeModal);
+        document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") closeModal(); });
+        document.getElementById("rotForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          const valEl = document.getElementById("rotVal");
+          const errEl = document.getElementById("rotErr");
+          if (!valEl.value.trim()) {
+            errEl.textContent = "Enter a new secret value to rotate.";
+            errEl.style.display = "block";
+            return;
+          }
+          valEl.value = "";
+          item.updated = "2027-01-02 12:30";
+          item.status = "Rotated";
+          closeModal();
+          showToast(item.key + " rotated.");
+          renderVault();
+        });
+        focusModal();
+      }
+
+      function openInviteDrawer() {
+        lastFocusEl = document.activeElement;
+        modalMount.classList.remove("hidden");
+        modalMount.innerHTML =
+          '<div class="modal-backdrop" id="backdrop"><div class="drawer" role="dialog" aria-modal="true" aria-labelledby="invTitle">' +
+            '<div class="drawer-head"><h2 class="drawer-title" id="invTitle">Invite tenant member</h2><button type="button" class="btn-secondary btn-sm" id="closeBtn">Close</button></div>' +
+            '<form id="invForm" style="display:flex;flex-direction:column;flex:1">' +
+              '<div class="drawer-body">' +
+                '<div><label class="field-label" for="invTenant">Assigned tenant</label><select id="invTenant" class="field-select">' +
+                  state.tenants.map(function (t) { return '<option value="' + esc(t.name) + '">' + esc(t.name) + '</option>'; }).join("") +
+                '</select></div>' +
+                '<div><label class="field-label" for="invEmail">Email address</label><input id="invEmail" class="field-input" type="email" required placeholder="member@company.com" /></div>' +
+                '<div><label class="field-label" for="invRole">Role</label><select id="invRole" class="field-select"><option value="Member">Member</option><option value="Admin">Admin</option></select></div>' +
+              '</div>' +
+              '<div class="drawer-foot"><button type="button" class="btn-secondary" id="cancelBtn">Cancel</button><button type="submit" class="btn-primary">Send invitation</button></div>' +
+            '</form>' +
+          '</div></div>';
+        document.getElementById("closeBtn").addEventListener("click", closeModal);
+        document.getElementById("cancelBtn").addEventListener("click", closeModal);
+        document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") closeModal(); });
+        document.getElementById("invForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          const email = document.getElementById("invEmail").value.trim();
+          const tenant = document.getElementById("invTenant").value;
+          const role = document.getElementById("invRole").value;
+          state.invites.unshift({ id: "inv_" + Date.now(), email: email, tenant: tenant, role: role, sent: "2027-01-02", status: "Pending" });
+          state.membersTab = "pending";
+          closeModal();
+          showToast("Invitation queued for " + email + ".");
+          state.view = "members";
+          render();
+        });
+        focusModal();
+      }
+
+      function render() {
+        renderNav();
+        if (state.view === "overview") renderOverview();
+        else if (state.view === "tenants") renderTenants();
+        else if (state.view === "members") renderMembers();
+        else if (state.view === "vault") renderVault();
+        else if (state.view === "audit") renderAudit();
+        else if (state.view === "alerts") renderAlerts();
+        else if (state.view === "scope") renderScope();
+      }
+
+      document.getElementById("globalSearch").addEventListener("input", function (e) { state.query = e.target.value; render(); });
+      document.getElementById("bellBtn").addEventListener("click", function () { state.view = "alerts"; render(); });
+      document.getElementById("menuBtn").addEventListener("click", function () { document.getElementById("sidebar").classList.toggle("open"); });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && !modalMount.classList.contains("hidden")) {
+          e.preventDefault();
+          closeModal();
+        }
+      });
+      document.getElementById("signOutBtn").addEventListener("click", function () { showToast("Signed out of DelegatedAdmin session (prototype)."); });
+      render();
+    })();
+  </script>
+</body>
+</html>

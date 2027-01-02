@@ -123,6 +123,21 @@ action "edit_local_rules" appliesTo {
     resource: [Tenant]
 };
 
+action "manage_sign_in_methods" appliesTo {
+    principal: [User],
+    resource: [Tenant]
+};
+
+action "read_vault" appliesTo {
+    principal: [User],
+    resource: [Tenant]
+};
+
+action "manage_vault" appliesTo {
+    principal: [User],
+    resource: [Tenant]
+};
+
 action "access_tenant_app" appliesTo {
     principal: [User],
     resource: [Service]
@@ -725,6 +740,7 @@ pub fn render_delegated_admin_base_policy(tenant: &TenantId, actor: &AccountId) 
          Action::\"create_tenant_app\", \
          Action::\"update_tenant_app\", \
          Action::\"delete_tenant_app\", \
+         Action::\"manage_sign_in_methods\", \
          Action::\"view_linked_methods\"], \
          resource == Tenant::\"{tid}\");\n"
     )
@@ -752,8 +768,8 @@ pub async fn is_delegated_admin_action_allowed<QS: QueryStore + ?Sized>(
         policy_text.push_str(&local_rules);
         policy_text.push('\n');
     }
-    let engine = CedarEngine::from_str(TENANT_CEDAR_SCHEMA, &policy_text)
-        .map_err(|e| e.to_string())?;
+    let engine =
+        CedarEngine::from_str(TENANT_CEDAR_SCHEMA, &policy_text).map_err(|e| e.to_string())?;
     let request = CedarRequest::builder()
         .principal_str("User", actor.as_str())
         .map_err(|e| e.to_string())?

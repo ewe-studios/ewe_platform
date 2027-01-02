@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>tenantapp-two — Embedded Sign-In Showcase</title>
+  <style>
+    :root {
+      --bar-bg: #FFFFFF;
+      --bar-line: #E5E7EB;
+      --ink: #111827;
+      --ink-sub: #4B5563;
+      --font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-serif: "Iowan Old Style", "Palatino Linotype", Georgia, Cambria, serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --radius-pill: 9999px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--ink);
+      background: #F3F4F6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select { font-family: inherit; font-size: inherit; }
+    :focus-visible { outline: 2px solid #0F172A; outline-offset: 2px; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: var(--font-mono); font-size: 12px; }
+    .hidden { display: none !important; }
+
+    /* Top prototype control bar */
+    .proto-bar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: var(--bar-bg);
+      border-bottom: 1px solid var(--bar-line);
+      padding: 9px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .pb-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pb-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-sub);
+      padding-right: 4px;
+    }
+
+    .pb-pill {
+      height: 29px;
+      padding: 0 11px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-pill);
+      background: #F3F4F6;
+      color: #374151;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .pb-pill:hover { color: #111827; }
+    .pb-pill[aria-pressed="true"] { background: #0F172A; color: #FFFFFF; }
+
+    /* Stage container */
+    .stage-wrap {
+      min-height: calc(100vh - 48px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 20px;
+      transition: background-color 220ms ease;
+    }
+
+    .stage-wrap.theme-versa { background: #F1F3F5; }
+    .stage-wrap.theme-havenly {
+      background:
+        radial-gradient(circle at 18% 20%, rgba(147, 197, 212, 0.45), transparent 45%),
+        radial-gradient(circle at 82% 80%, rgba(20, 69, 61, 0.16), transparent 50%),
+        linear-gradient(160deg, #E8EFF1 0%, #D9E4E7 100%);
+    }
+    .stage-wrap.theme-bloomly {
+      background:
+        radial-gradient(circle at 15% 15%, rgba(244, 214, 206, 0.55), transparent 46%),
+        radial-gradient(circle at 85% 85%, rgba(216, 204, 248, 0.5), transparent 48%),
+        #FAF5F0;
+    }
+
+    /* Split shell card */
+    .split-frame {
+      width: min(1040px, 100%);
+      min-height: 610px;
+      border-radius: 24px;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.12);
+      background: #FFFFFF;
+    }
+
+    .split-frame.havenly-split {
+      background: transparent;
+      box-shadow: none;
+      gap: 20px;
+      grid-template-columns: 1.08fr 0.92fr;
+    }
+
+    .split-frame.bloomly-split {
+      background: linear-gradient(135deg, #FDF8F4 0%, #F7EFF6 100%);
+      border: 1px solid #EFE4DC;
+      padding: 24px;
+      gap: 24px;
+      grid-template-columns: 1.06fr 0.94fr;
+      align-items: center;
+    }
+
+    /* Versa left obsidian showcase */
+    .versa-left {
+      position: relative;
+      background:
+        radial-gradient(circle at 82% 16%, rgba(16, 185, 129, 0.24), transparent 44%),
+        radial-gradient(circle at 14% 88%, rgba(16, 185, 129, 0.1), transparent 42%),
+        #0B0F14;
+      color: #F9FAFB;
+      padding: 36px 38px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 28px;
+    }
+
+    .versa-brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .versa-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-serif);
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .versa-sq {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: #10B981;
+      color: #052E22;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .versa-live-pill {
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6EE7B7;
+      font-size: 11px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .versa-h1 {
+      margin: 0 0 12px;
+      font-family: var(--font-serif);
+      font-size: 46px;
+      line-height: 1.04;
+      letter-spacing: -0.02em;
+      font-weight: 700;
+      color: #FFFFFF;
+    }
+
+    .versa-h1 em {
+      font-style: italic;
+      color: #E9D28A;
+      font-weight: 600;
+    }
+
+    .versa-copy {
+      margin: 0;
+      max-width: 38ch;
+      font-size: 14px;
+      color: #CBD5E1;
+      line-height: 1.55;
+    }
+
+    .versa-kpis {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .versa-kpi { padding: 14px 16px; border-right: 1px solid rgba(255, 255, 255, 0.08); }
+    .versa-kpi:last-child { border-right: 0; }
+    .versa-kpi-num { font-family: var(--font-serif); font-size: 22px; font-weight: 700; color: #FFFFFF; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 4px; }
+    .versa-kpi-lbl { font-size: 11.5px; color: #94A3B8; margin-top: 2px; }
+
+    .versa-chart-lbl { display: flex; justify-content: space-between; font-size: 11px; color: #94A3B8; margin-bottom: 8px; }
+    .versa-bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; align-items: end; height: 58px; }
+    .v-bar { border-radius: 4px 4px 2px 2px; }
+    .versa-months { display: flex; justify-content: space-between; font-size: 11px; color: #94A3B8; margin-top: 6px; }
+
+    /* Havenly left editorial architecture card */
+    .havenly-left {
+      position: relative;
+      border-radius: 24px;
+      overflow: hidden;
+      min-height: 580px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 28px 30px;
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      box-shadow: 0 20px 44px rgba(15, 23, 42, 0.14);
+      background: #1B3B48;
+    }
+
+    .havenly-scene {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .havenly-overlay { position: relative; z-index: 2; }
+
+    .havenly-guest-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 12px 6px 8px;
+      border-radius: var(--radius-pill);
+      background: rgba(15, 23, 42, 0.34);
+      backdrop-filter: blur(8px);
+      font-size: 12px;
+      color: #FFFFFF;
+    }
+
+    .havenly-h1 {
+      margin: 26px 0 10px;
+      font-family: var(--font-serif);
+      font-size: 42px;
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      font-weight: 400;
+      color: #FFFFFF;
+    }
+
+    .havenly-h1 span { color: #CBE6DE; font-weight: 600; }
+
+    .havenly-sub {
+      margin: 0;
+      max-width: 34ch;
+      font-size: 14px;
+      color: #E2ECE9;
+    }
+
+    /* Bloomly left warm studio vector card */
+    .bloomly-left {
+      padding: 16px 10px 16px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 20px;
+      color: #2A2438;
+    }
+
+    .bloomly-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 19px;
+      font-weight: 700;
+      color: #312847;
+    }
+
+    .bloomly-h1 {
+      margin: 14px 0 8px;
+      font-size: 32px;
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+      font-weight: 700;
+      color: #2A2438;
+    }
+
+    .bloomly-copy {
+      margin: 0;
+      max-width: 34ch;
+      font-size: 14.5px;
+      color: #564D68;
+    }
+
+    /* Right sign-in card across all 3 brands */
+    .right-pane {
+      background: #FFFFFF;
+      padding: 36px 40px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .havenly-right {
+      border-radius: 24px;
+      border: 1px solid #E5ECE9;
+      box-shadow: 0 20px 44px rgba(15, 23, 42, 0.08);
+      padding: 34px 36px;
+      background:
+        radial-gradient(circle at 96% 4%, rgba(20, 69, 61, 0.09) 0%, rgba(20, 69, 61, 0.09) 24%, transparent 25%),
+        radial-gradient(circle at 92% 96%, rgba(20, 69, 61, 0.08) 0%, rgba(20, 69, 61, 0.08) 20%, transparent 21%),
+        #FFFFFF;
+    }
+
+    .bloomly-right {
+      border-radius: 24px;
+      border: 1px solid #EFE5F5;
+      box-shadow: 0 20px 48px rgba(109, 76, 212, 0.09);
+      padding: 34px 34px;
+    }
+
+    .embed-strategy-bar {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: var(--radius-pill);
+      background: #F3F4F6;
+      gap: 2px;
+      width: fit-content;
+      flex-wrap: wrap;
+    }
+
+    .es-btn {
+      height: 27px;
+      padding: 0 11px;
+      border: 0;
+      border-radius: var(--radius-pill);
+      background: transparent;
+      color: #4B5563;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .es-btn[aria-selected="true"] {
+      background: #FFFFFF;
+      color: #111827;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    .auth-h2 {
+      margin: 0;
+      font-size: 27px;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      color: #111827;
+    }
+
+    .auth-h2.serif { font-family: var(--font-serif); font-weight: 700; }
+    .auth-h2.pine-sub span { display: block; color: #14453D; font-weight: 600; }
+    .auth-sub { margin: -8px 0 0; font-size: 13.5px; color: #4B5563; }
+
+    .f-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 5px;
+    }
+
+    .f-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .f-icon {
+      position: absolute;
+      left: 12px;
+      color: #525B6B;
+      pointer-events: none;
+      display: inline-flex;
+    }
+
+    .f-input {
+      width: 100%;
+      height: 42px;
+      padding: 0 12px 0 38px;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+      background: #F9FAFB;
+      color: #111827;
+      font-size: 13.5px;
+    }
+
+    .havenly-right .f-input { border-radius: var(--radius-pill); background: #FFFFFF; }
+    .bloomly-right .f-input { border-radius: 12px; background: #FCFBFF; border-color: #DCD3EE; }
+
+    .cta-btn {
+      width: 100%;
+      height: 44px;
+      border: 0;
+      border-radius: 10px;
+      color: #FFFFFF;
+      font-size: 14px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .cta-versa { background: #0F1117; }
+    .cta-havenly { background: #14453D; border-radius: var(--radius-pill); }
+    .cta-bloomly { background: #6D4CD4; border-radius: 12px; }
+
+    .social-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .social-btn {
+      height: 40px;
+      padding: 0 14px;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+      background: #FFFFFF;
+      color: #111827;
+      font-size: 13.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      cursor: pointer;
+    }
+
+    .havenly-right .social-btn { border-radius: var(--radius-pill); }
+    .bloomly-right .social-btn { border-radius: 12px; }
+
+    .or-div {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: #525B6B;
+    }
+
+    .or-div::before, .or-div::after { content: ""; flex: 1; height: 1px; background: #E5E7EB; }
+
+    .invite-note {
+      font-size: 12.5px;
+      color: #4B5563;
+      text-align: center;
+      margin: 2px 0 0;
+    }
+
+    .trust-strip {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding-top: 12px;
+      border-top: 1px solid #EEF0F3;
+      font-size: 11.5px;
+      color: #525B6B;
+    }
+
+    .trust-item { display: inline-flex; align-items: center; gap: 5px; }
+
+    /* Embedded frame wrappers (Hosted Popup & Sandboxed Iframe) */
+    .popup-shell {
+      border: 1px solid #CBD5E1;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #FFFFFF;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.14);
+    }
+
+    .iframe-shell {
+      border: 1.5px dashed #94A3B8;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #FFFFFF;
+    }
+
+    .chrome-strip {
+      padding: 7px 12px;
+      background: #F1F5F9;
+      border-bottom: 1px solid #E2E8F0;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: #475569;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .embed-inner-pad { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+
+    /* Authenticated workspace & Local Admin Vault views */
+    .app-sheet {
+      width: min(1040px, 100%);
+      background: #FFFFFF;
+      border: 1px solid #E5E7EB;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 16px 40px rgba(15, 23, 42, 0.08);
+    }
+
+    .app-sheet-bar {
+      padding: 18px 24px;
+      border-bottom: 1px solid #EEF0F3;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .app-sheet-body { padding: 24px; display: flex; flex-direction: column; gap: 20px; }
+
+    .ws-table { width: 100%; border-collapse: collapse; }
+    .ws-table th { text-align: left; font-size: 12px; font-weight: 600; color: #4B5563; padding: 10px 14px; border-bottom: 1px solid #E5E7EB; background: #F9FAFB; }
+    .ws-table td { padding: 12px 14px; border-bottom: 1px solid #F3F4F6; font-size: 13.5px; }
+    .ws-table tr:last-child td { border-bottom: 0; }
+
+    .status-pill { display: inline-flex; padding: 2px 9px; border-radius: var(--radius-pill); font-size: 11.5px; font-weight: 600; background: #DCFCE7; color: #166534; }
+    .status-pill.warn { background: #FEF3C7; color: #92400E; }
+
+    .toast {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      background: #0F172A;
+      color: #FFFFFF;
+      padding: 10px 15px;
+      border-radius: 10px;
+      font-size: 13px;
+      z-index: 80;
+    }
+
+    @media (max-width: 900px) {
+      .split-frame, .split-frame.havenly-split, .split-frame.bloomly-split {
+        grid-template-columns: 1fr;
+      }
+      .havenly-left { min-height: 360px; }
+      .right-pane { padding: 26px 22px; }
+      .versa-h1, .havenly-h1 { font-size: 34px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="proto-bar" aria-label="Embedded sign-in prototype controls">
+    <div class="pb-group">
+      <span class="pb-label">Brand world</span>
+      <button type="button" class="pb-pill" data-brand="versa" aria-pressed="true">Versa Obsidian</button>
+      <button type="button" class="pb-pill" data-brand="havenly" aria-pressed="false">Havenly Coastal</button>
+      <button type="button" class="pb-pill" data-brand="bloomly" aria-pressed="false">Bloomly Studio</button>
+    </div>
+    <div class="pb-group">
+      <span class="pb-label">View</span>
+      <button type="button" class="pb-pill" data-view="signin" aria-pressed="true">Embedded Sign-In</button>
+      <button type="button" class="pb-pill" data-view="workspace" aria-pressed="false">Workspace</button>
+      <button type="button" class="pb-pill" data-view="admin" aria-pressed="false">Local Admin &amp; Vault</button>
+    </div>
+    <div class="pb-group" id="policyGroup">
+      <span class="pb-label">Tenant methods</span>
+      <button type="button" class="pb-pill" data-policy="passkeys" aria-pressed="true">Passkeys only</button>
+      <button type="button" class="pb-pill" data-policy="multi" aria-pressed="false">Passkeys + Password + Google</button>
+    </div>
+  </header>
+
+  <main class="stage-wrap theme-versa" id="stage"></main>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const BRANDS = {
+        versa: {
+          name: "Versa",
+          slug: "versa-finance",
+          vault: "versa-finance-vault",
+          accent: "#0F1117",
+          ctaClass: "cta-versa",
+          rows: [
+            ["EQ-102", "Northwind Treasury", "$2,410,000", "Synced"],
+            ["EQ-108", "Euro Operating Pool", "$842,300", "Synced"],
+            ["EQ-114", "Reserve T-Bills", "$1,150,000", "Pending"]
+          ],
+          roles: [
+            ["Portfolio Admin", "Manage allocations and app vault", "2"],
+            ["Analyst", "Read-only forecasts and alerts", "7"]
+          ]
+        },
+        havenly: {
+          name: "Havenly",
+          slug: "havenly-stays",
+          vault: "havenly-stays-vault",
+          accent: "#14453D",
+          ctaClass: "cta-havenly",
+          rows: [
+            ["ST-401", "Como Glass Pavilion", "Oct 14 – Oct 19", "Confirmed"],
+            ["ST-409", "Sognefjord Retreat", "Nov 02 – Nov 06", "Hold"],
+            ["ST-412", "Big Sur Cedar House", "Nov 18 – Nov 22", "Confirmed"]
+          ],
+          roles: [
+            ["Curator", "Approve listings and manage app vault", "3"],
+            ["Concierge", "Manage guest bookings", "11"]
+          ]
+        },
+        bloomly: {
+          name: "Bloomly",
+          slug: "bloomly-studio",
+          vault: "bloomly-studio-vault",
+          accent: "#6D4CD4",
+          ctaClass: "cta-bloomly",
+          rows: [
+            ["PRJ-21", "Autumn Brand Launch", "12 tasks open", "Active"],
+            ["PRJ-24", "Newsletter Refresh", "4 tasks open", "Review"],
+            ["PRJ-29", "Packaging Mockups", "7 tasks open", "Active"]
+          ],
+          roles: [
+            ["Studio Lead", "Manage projects and app vault", "2"],
+            ["Creator", "Edit assigned boards", "9"]
+          ]
+        }
+      };
+
+      const state = {
+        brand: "versa",
+        view: "signin",
+        embed: "inline",
+        policy: "passkeys",
+        email: "alex@northwind.io"
+      };
+
+      const stage = document.getElementById("stage");
+      const toastEl = document.getElementById("toast");
+      let toastTimer = null;
+
+      function esc(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove("hidden");
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toastEl.classList.add("hidden"); }, 2600);
+      }
+
+      function passkeyIcon() {
+        return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 00-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 01.34-2"/><path d="M9 6.8a6 6 0 019 5.2v2"/></svg>';
+      }
+
+      function versaLeftHtml() {
+        const heights = [16, 22, 30, 26, 34, 24, 42, 30, 26, 38, 32, 54];
+        const bars = heights.map(function (h, i) {
+          const lit = i === 2 || i === 6 || i === 11;
+          return '<div class="v-bar" style="height:' + h + 'px;background:' + (lit ? "#10B981" : (i % 3 === 0 ? "#1D4A42" : "#1F2933")) + '"></div>';
+        }).join("");
+        return '<section class="versa-left">' +
+          '<div class="versa-brand-row">' +
+            '<span class="versa-brand"><span class="versa-sq"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg></span>Versa</span>' +
+            '<span class="versa-live-pill"><span style="width:6px;height:6px;border-radius:50%;background:#10B981"></span>Live portfolio</span>' +
+          '</div>' +
+          '<div>' +
+            '<h1 class="versa-h1">Your money,<br/><em>fully</em><br/>in view.</h1>' +
+            '<p class="versa-copy">Real-time analytics, smart alerts, and portfolio tracking built for modern company teams.</p>' +
+          '</div>' +
+          '<div style="display:flex;flex-direction:column;gap:18px">' +
+            '<div class="versa-kpis">' +
+              '<div class="versa-kpi"><div class="versa-kpi-num">$2.4B</div><div class="versa-kpi-lbl">Tracked</div></div>' +
+              '<div class="versa-kpi"><div class="versa-kpi-num">98k</div><div class="versa-kpi-lbl">Users</div></div>' +
+              '<div class="versa-kpi"><div class="versa-kpi-num">4.9<svg width="14" height="14" viewBox="0 0 24 24" fill="#E9D28A"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></svg></div><div class="versa-kpi-lbl">Rating</div></div>' +
+            '</div>' +
+            '<div>' +
+              '<div class="versa-chart-lbl"><span>Portfolio performance · 12 months (synthetic)</span><span style="color:#6EE7B7;font-weight:600">+34.2%</span></div>' +
+              '<div class="versa-bars">' + bars + '</div>' +
+              '<div class="versa-months"><span>Jan</span><span>Apr</span><span>Jul</span><span>Dec</span></div>' +
+            '</div>' +
+          '</div>' +
+        '</section>';
+      }
+
+      function havenlyLeftHtml() {
+        return '<section class="havenly-left">' +
+          '<svg class="havenly-scene" viewBox="0 0 560 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+            '<defs>' +
+              '<linearGradient id="skyH" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3F7496"/><stop offset="46%" stop-color="#99BFD0"/><stop offset="100%" stop-color="#DCE6DF"/></linearGradient>' +
+              '<linearGradient id="lakeH" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#5B889E"/><stop offset="100%" stop-color="#264758"/></linearGradient>' +
+              '<linearGradient id="glowH" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FDE6A8"/><stop offset="100%" stop-color="#E6A15C"/></linearGradient>' +
+            '</defs>' +
+            '<rect width="560" height="620" fill="url(#skyH)"/>' +
+            '<path d="M0 320 L95 235 L195 290 L315 205 L445 268 L560 220 L560 400 L0 400 Z" fill="#5E7E94" opacity="0.58"/>' +
+            '<path d="M0 350 L130 278 L250 322 L380 250 L500 302 L560 272 L560 415 L0 415 Z" fill="#3B5B6E" opacity="0.72"/>' +
+            '<rect x="0" y="340" width="560" height="280" fill="url(#lakeH)"/>' +
+            '<path d="M0 420 Q180 390 360 425 T560 410 L560 620 L0 620 Z" fill="#183133"/>' +
+            '<path d="M0 470 Q210 430 410 480 L560 460 L560 620 L0 620 Z" fill="#0F2322"/>' +
+            /* Modernist twilight glass pavilion */
+            '<rect x="82" y="428" width="236" height="10" rx="2" fill="#2A2622"/>' +
+            '<rect x="104" y="438" width="186" height="62" fill="#1E2528"/>' +
+            '<rect x="114" y="446" width="66" height="44" fill="url(#glowH)" opacity="0.92"/>' +
+            '<rect x="190" y="446" width="46" height="44" fill="url(#glowH)" opacity="0.82"/>' +
+            '<rect x="246" y="446" width="34" height="44" fill="#94B5BC" opacity="0.75"/>' +
+            '<rect x="74" y="498" width="254" height="8" rx="1" fill="#39342E"/>' +
+            '<polygon points="150,516 294,516 322,554 128,554" fill="#4696A1" opacity="0.82"/>' +
+            '<rect x="148" y="514" width="148" height="3" fill="#B6E1E5"/>' +
+          '</svg>' +
+          '<div class="havenly-overlay">' +
+            '<div class="havenly-guest-row">' +
+              '<span style="display:inline-flex">' +
+                '<span style="width:22px;height:22px;border-radius:50%;background:#14453D;border:1.5px solid #FFFFFF;display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:700">AL</span>' +
+                '<span style="width:22px;height:22px;border-radius:50%;background:#3B5B6E;border:1.5px solid #FFFFFF;margin-left:-6px;display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:700">MK</span>' +
+                '<span style="width:22px;height:22px;border-radius:50%;background:#7C5D3B;border:1.5px solid #FFFFFF;margin-left:-6px;display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:700">SR</span>' +
+              '</span>' +
+              '<strong>12k+</strong><span>Verified guest teams</span>' +
+            '</div>' +
+            '<h1 class="havenly-h1">Extraordinary<br/>Stays, Made<br/><span>Simple.</span></h1>' +
+            '<p class="havenly-sub">Curated homes and private retreats, coordinated cleanly across your workspace.</p>' +
+          '</div>' +
+          '<div class="havenly-overlay" style="font-size:12px;color:#E2ECE9">Better Stays · Brighter Days</div>' +
+        '</section>';
+      }
+
+      function bloomlyLeftHtml() {
+        return '<section class="bloomly-left">' +
+          '<div>' +
+            '<span class="bloomly-brand">' +
+              '<svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">' +
+                '<circle cx="14" cy="7.5" r="5" fill="#A78BFA"/>' +
+                '<circle cx="20.2" cy="12" r="5" fill="#9B7BF0"/>' +
+                '<circle cx="17.8" cy="19.5" r="5" fill="#8B6CE8"/>' +
+                '<circle cx="10.2" cy="19.5" r="5" fill="#A78BFA"/>' +
+                '<circle cx="7.8" cy="12" r="5" fill="#B59DFC"/>' +
+                '<circle cx="14" cy="14" r="3.6" fill="#FFFFFF"/>' +
+              '</svg>' +
+              'Bloomly' +
+            '</span>' +
+            '<h1 class="bloomly-h1">Welcome back</h1>' +
+            '<p class="bloomly-copy">Sign in to open your team boards, drafts, and calm daily schedule.</p>' +
+          '</div>' +
+          /* Crisp geometric studio workspace SVG (zero emoji, zero doodle paths) */
+          '<svg viewBox="0 0 460 320" width="100%" style="display:block;border-radius:18px" aria-hidden="true">' +
+            '<rect width="460" height="320" rx="18" fill="#F8EFE8"/>' +
+            /* Arched sunlit window */
+            '<path d="M292 225 V105 A66 66 0 0 1 424 105 V225 Z" fill="#DCECF7" stroke="#E4C8B0" stroke-width="10"/>' +
+            '<rect x="355" y="42" width="6" height="184" fill="#E4C8B0"/>' +
+            '<rect x="292" y="138" width="132" height="6" fill="#E4C8B0"/>' +
+            '<circle cx="328" cy="96" r="14" fill="#FFFFFF" opacity="0.88"/>' +
+            '<circle cx="342" cy="99" r="10" fill="#FFFFFF" opacity="0.82"/>' +
+            /* Floating board card */
+            '<rect x="196" y="72" width="70" height="86" rx="12" fill="#E2D7FA" stroke="#FFFFFF" stroke-width="2"/>' +
+            '<rect x="218" y="64" width="26" height="14" rx="6" fill="#B59DFC"/>' +
+            '<rect x="212" y="96" width="38" height="6" rx="3" fill="#6D4CD4" opacity="0.7"/>' +
+            '<rect x="212" y="112" width="30" height="6" rx="3" fill="#6D4CD4" opacity="0.45"/>' +
+            '<rect x="212" y="128" width="36" height="6" rx="3" fill="#6D4CD4" opacity="0.45"/>' +
+            /* Shelf & books */
+            '<rect x="38" y="118" width="108" height="9" rx="4.5" fill="#E2C2A6"/>' +
+            '<rect x="98" y="76" width="14" height="42" rx="4" fill="#F2AFA7"/>' +
+            '<rect x="115" y="84" width="13" height="34" rx="4" fill="#F6D59B"/>' +
+            /* Minimal botanical cylinders */
+            '<rect x="52" y="92" width="34" height="26" rx="7" fill="#D5B89E"/>' +
+            '<ellipse cx="62" cy="80" rx="8" ry="12" fill="#7FB07A"/>' +
+            '<ellipse cx="76" cy="83" rx="8" ry="11" fill="#699E64"/>' +
+            /* Studio desk */
+            '<rect x="24" y="230" width="412" height="22" rx="9" fill="#E7C8A9"/>' +
+            '<rect x="44" y="252" width="372" height="68" fill="#DFBC9B" opacity="0.45"/>' +
+            /* Laptop silhouette */
+            '<rect x="128" y="158" width="128" height="82" rx="12" fill="#D7D5DC" stroke="#FFFFFF" stroke-width="2"/>' +
+            '<circle cx="192" cy="199" r="10" fill="#FFFFFF"/>' +
+            '<rect x="112" y="236" width="160" height="10" rx="5" fill="#C4C1CB"/>' +
+            /* Ceramic mug */
+            '<rect x="284" y="196" width="30" height="38" rx="9" fill="#F4C1BD"/>' +
+            '<path d="M314 205 h7 a7 7 0 0 1 0 16 h-7" fill="none" stroke="#F4C1BD" stroke-width="5"/>' +
+            /* Stacked books */
+            '<rect x="336" y="216" width="84" height="18" rx="6" fill="#B59DFC"/>' +
+            '<rect x="342" y="198" width="76" height="18" rx="6" fill="#F6D59B"/>' +
+            /* Desk planter */
+            '<rect x="48" y="194" width="44" height="40" rx="9" fill="#C4B5FD"/>' +
+            '<ellipse cx="62" cy="176" rx="9" ry="17" fill="#699E64"/>' +
+            '<ellipse cx="78" cy="172" rx="9" ry="20" fill="#7FB07A"/>' +
+          '</svg>' +
+        '</section>';
+      }
+
+      function authFormInner(brand) {
+        const showMulti = state.policy === "multi";
+        const heading = state.brand === "versa"
+          ? '<h2 class="auth-h2 serif">Welcome back</h2><p class="auth-sub">Sign in to your Versa workspace.</p>'
+          : state.brand === "havenly"
+            ? '<h2 class="auth-h2 pine-sub">Welcome back,<span>find your next stay.</span></h2><p class="auth-sub">Sign in to manage curated team stays.</p>'
+            : '<h2 class="auth-h2" style="text-align:center">Log in to your account</h2><p class="auth-sub" style="text-align:center">Continue cleanly with your verified passkey.</p>';
+
+        const socialBlock = showMulti
+          ? '<div class="social-row"><button type="button" class="social-btn" id="googleBtn">' +
+              '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>' +
+              '<span>Continue with Google</span></button></div><div class="or-div">or</div>'
+          : '';
+
+        const pwField = showMulti
+          ? '<div><label class="f-label" for="pwIn">Password</label><div class="f-input-wrap"><span class="f-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></span><input id="pwIn" class="f-input" type="password" placeholder="Optional password" /></div></div>'
+          : '';
+
+        return heading +
+          socialBlock +
+          '<div><label class="f-label" for="emIn">Email</label><div class="f-input-wrap"><span class="f-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 7l10 6 10-6"/></svg></span><input id="emIn" class="f-input" type="email" value="' + esc(state.email) + '" /></div></div>' +
+          pwField +
+          '<button type="button" class="cta-btn ' + brand.ctaClass + '" id="passkeyGoBtn">' + passkeyIcon() + '<span>Continue with passkey</span></button>' +
+          '<p class="invite-note">Need access? Ask your workspace admin for an invite.</p>';
+      }
+
+      function renderRightPane(brand) {
+        const tabs = '<div class="embed-strategy-bar" role="tablist" aria-label="Embedding strategy">' +
+          '<button type="button" role="tab" class="es-btn" data-embed="inline" aria-selected="' + (state.embed === "inline") + '">Inline Component</button>' +
+          '<button type="button" role="tab" class="es-btn" data-embed="popup" aria-selected="' + (state.embed === "popup") + '">Hosted Popup</button>' +
+          '<button type="button" role="tab" class="es-btn" data-embed="iframe" aria-selected="' + (state.embed === "iframe") + '">Sandboxed Iframe</button>' +
+        '</div>';
+
+        const core = authFormInner(brand);
+        let wrapped = core;
+        if (state.embed === "popup") {
+          wrapped = '<div class="popup-shell"><div class="chrome-strip"><span>auth.foundation.local/popup</span><span>Isolated window</span></div><div class="embed-inner-pad">' + core + '</div></div>';
+        } else if (state.embed === "iframe") {
+          wrapped = '<div class="iframe-shell"><div class="chrome-strip"><span>sandbox="allow-scripts allow-same-origin"</span><span>postMessage</span></div><div class="embed-inner-pad">' + core + '</div></div>';
+        }
+
+        const trust = '<div class="trust-strip">' +
+          '<span class="trust-item"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>256-bit TLS</span>' +
+          '<span class="trust-item"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 6L9 17l-5-5"/></svg>Passkeys</span>' +
+          '<span class="trust-item"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>Isolated Vault</span>' +
+        '</div>';
+
+        const paneCls = state.brand === "havenly" ? "right-pane havenly-right" : (state.brand === "bloomly" ? "right-pane bloomly-right" : "right-pane");
+        return '<section class="' + paneCls + '">' + tabs + wrapped + trust + '</section>';
+      }
+
+      function renderWorkspace(brand) {
+        return '<div class="app-sheet">' +
+          '<div class="app-sheet-bar">' +
+            '<div><strong style="font-size:18px">' + esc(brand.name) + ' Workspace</strong><div style="font-size:12.5px;color:#4B5563">Signed in as ' + esc(state.email) + ' via ' + esc(state.embed) + ' embed</div></div>' +
+            '<div class="pb-group"><button type="button" class="pb-pill" data-view="admin">Open Local Admin &amp; Vault</button><button type="button" class="pb-pill" data-view="signin">Sign out</button></div>' +
+          '</div>' +
+          '<div class="app-sheet-body">' +
+            '<table class="ws-table"><thead><tr><th>ID</th><th>Record</th><th>Summary</th><th>Status</th></tr></thead><tbody>' +
+              brand.rows.map(function (r) {
+                const cls = r[3] === "Pending" || r[3] === "Hold" || r[3] === "Review" ? "status-pill warn" : "status-pill";
+                return '<tr><td class="mono">' + esc(r[0]) + '</td><td><strong>' + esc(r[1]) + '</strong></td><td class="tabular">' + esc(r[2]) + '</td><td><span class="' + cls + '">' + esc(r[3]) + '</span></td></tr>';
+              }).join("") +
+            '</tbody></table>' +
+          '</div>' +
+        '</div>';
+      }
+
+      function renderAdmin(brand) {
+        return '<div class="app-sheet">' +
+          '<div class="app-sheet-bar">' +
+            '<div><strong style="font-size:18px">' + esc(brand.name) + ' Local Admin &amp; Vault</strong><div style="font-size:12.5px;color:#4B5563">Separate Worker-scoped authorization and foundation_secrets Vault</div></div>' +
+            '<div class="pb-group"><button type="button" class="pb-pill" data-view="workspace">Back to Workspace</button></div>' +
+          '</div>' +
+          '<div class="app-sheet-body">' +
+            '<table class="ws-table"><thead><tr><th>Local Role</th><th>App Permissions</th><th>Users</th></tr></thead><tbody>' +
+              brand.roles.map(function (r) {
+                return '<tr><td><strong>' + esc(r[0]) + '</strong></td><td>' + esc(r[1]) + '</td><td class="tabular">' + esc(r[2]) + '</td></tr>';
+              }).join("") +
+            '</tbody></table>' +
+            '<div style="padding:14px 16px;border-radius:12px;background:#F9FAFB;border:1px solid #E5E7EB;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
+              '<div><strong class="mono">' + esc(brand.vault) + '</strong><div style="font-size:12.5px;color:#4B5563">Isolated write-only secret vault separate from the auth service zone.</div></div>' +
+              '<span class="status-pill">Write-only</span>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      }
+
+      function render() {
+        const brand = BRANDS[state.brand];
+        stage.className = "stage-wrap theme-" + state.brand;
+        document.querySelectorAll("[data-brand]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-brand") === state.brand)); });
+        document.querySelectorAll("[data-view]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-view") === state.view)); });
+        document.querySelectorAll("[data-policy]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-policy") === state.policy)); });
+        document.getElementById("policyGroup").classList.toggle("hidden", state.view !== "signin");
+
+        if (state.view === "workspace") {
+          stage.innerHTML = renderWorkspace(brand);
+          return;
+        }
+        if (state.view === "admin") {
+          stage.innerHTML = renderAdmin(brand);
+          return;
+        }
+
+        const frameCls = state.brand === "havenly" ? "split-frame havenly-split" : (state.brand === "bloomly" ? "split-frame bloomly-split" : "split-frame");
+        const left = state.brand === "havenly" ? havenlyLeftHtml() : (state.brand === "bloomly" ? bloomlyLeftHtml() : versaLeftHtml());
+        stage.innerHTML = '<div class="' + frameCls + '">' + left + renderRightPane(brand) + '</div>';
+
+        const em = document.getElementById("emIn");
+        if (em) em.addEventListener("input", function (e) { state.email = e.target.value; });
+        const go = document.getElementById("passkeyGoBtn");
+        if (go) go.addEventListener("click", function () { state.view = "workspace"; showToast("Signed into " + brand.name + " via " + state.embed + " passkey embed."); render(); });
+        const gg = document.getElementById("googleBtn");
+        if (gg) gg.addEventListener("click", function () { state.view = "workspace"; showToast("Signed into " + brand.name + " via tenant Google OAuth."); render(); });
+      }
+
+      document.body.addEventListener("keydown", function (e) {
+        const cur = e.target.closest("[data-embed]");
+        if (!cur || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
+        e.preventDefault();
+        const tabs = Array.from(document.querySelectorAll("[data-embed]"));
+        const idx = tabs.indexOf(cur);
+        const ni = e.key === "ArrowRight" ? (idx + 1) % tabs.length : (idx - 1 + tabs.length) % tabs.length;
+        state.embed = tabs[ni].getAttribute("data-embed");
+        render();
+        const next = document.querySelector('[data-embed="' + state.embed + '"]');
+        if (next) next.focus();
+      });
+
+      document.body.addEventListener("click", function (e) {
+        const bBtn = e.target.closest("[data-brand]");
+        if (bBtn) { state.brand = bBtn.getAttribute("data-brand"); render(); return; }
+        const vBtn = e.target.closest("[data-view]");
+        if (vBtn) { state.view = vBtn.getAttribute("data-view"); render(); return; }
+        const pBtn = e.target.closest("[data-policy]");
+        if (pBtn) { state.policy = pBtn.getAttribute("data-policy"); render(); return; }
+        const eBtn = e.target.closest("[data-embed]");
+        if (eBtn) { state.embed = eBtn.getAttribute("data-embed"); render(); }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

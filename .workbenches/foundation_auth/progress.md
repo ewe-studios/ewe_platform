@@ -1,6 +1,6 @@
 # Progress
 
-Updated: 2027-01-01
+Updated: 2027-01-02
 
 ## Active unit
 
@@ -10,8 +10,8 @@ Waves 5 through 11, Gap C (`DelegatedAdmin`), Gap D (Release 02), workspace `bin
 
 ## Current step
 
-All planned implementation, live Cloudflare Edge checks, documentation checks, scenario parity checks, and Critical and High adversarial review fixes are complete.
-The branch is ready for Pull Request creation into `master`.
+Fresh Release 01 verification passed across Stories `00-platform-ownership`, `02-company-access`, and `03-company-application-sign-in`.
+All three stories are ready for closure via `letsagent.py story close --verified` while the workbench stays open for the next goal.
 
 ## What we were working on
 
@@ -121,7 +121,9 @@ None.
 
 ## What is left to do and what we will do
 
-- Open and review the Pull Request (`foundation_auth` -> `master`), then run `letsagent story verify` and `letsagent story close --verified` after merge.
+- Close Stories `00-platform-ownership`, `02-company-access`, and `03-company-application-sign-in` via `letsagent.py story close --verified`.
+- Keep the `foundation_auth` workbench open for the next goal discussion with the owner.
+- Configure live Google, Facebook, and X OAuth provider credentials as an external environment step when ready.
 
 ## Blockers
 
@@ -129,14 +131,22 @@ None.
 
 ## Last check report
 
-- Check: Final pre-PR verification across `foundation_secrets`, `foundation_auth`, documentation, and scenario parity
+- Check: Fresh Release 01 verification pass for Stories `00-platform-ownership`, `02-company-access`, and `03-company-application-sign-in` (2027-01-02)
 - Result: pass
 - Evidence:
-  - `cargo clippy --offline -p foundation_secrets --all-targets -- -D warnings` exits `0`.
+  - Merged `origin/master` (`dbe25c7115`) cleanly into `foundation_auth`.
+  - Replaced three `eprintln!` calls in `backends/foundation_auth/src/server/services/pow_service.rs` with `tracing::warn!` and applied `cargo fmt`.
+  - `letsagent.py story verify` exits `0` with `missing: []` for `00-platform-ownership`, `02-company-access`, and `03-company-application-sign-in`.
+  - `python3 -B .workbenches/foundation_auth/checks/02-docs/check.py .workbenches/foundation_auth` exits `0` (`57 files; 0 problems`).
+  - `/tmp/ts-venv/bin/python3 -B .workbenches/foundation_auth/checks/03-scenario-parity/check.py .workbenches/foundation_auth` exits `0` (`7 feature files; 0 problems`).
+  - `cargo fmt --check -p foundation_auth -p foundation_secrets` exits `0`.
+  - `cargo clippy --offline --no-deps -p foundation_auth --features server-test --all-targets -- -D warnings` exits `0`.
+  - `cargo clippy --offline --no-deps -p foundation_secrets --all-targets -- -D warnings` exits `0`.
+  - `cargo test --offline -p foundation_auth --profile uat --test multitenancy_specs --features server-test` exits `0` (`146 passed; 0 failed; 0 ignored`).
   - `cargo test --offline -p foundation_secrets` exits `0` (`29 passed; 0 failed; 0 ignored`).
-  - `cargo check --offline -p foundation_secrets --target wasm32-unknown-unknown --no-default-features --features worker` exits `0`.
-  - `cargo clippy --offline -p foundation_auth --features server-test --all-targets -- -D warnings` exits `0`.
-  - `cargo test --offline -p foundation_auth --profile uat --test multitenancy_specs --features server-test` exits `0` (`145 passed; 0 failed; 0 ignored`).
   - `cargo check --offline -p foundation_auth --target wasm32-unknown-unknown --no-default-features --features "server,wasm,webauthn"` exits `0`.
-  - `python3 -B .workbenches/foundation_auth/checks/02-docs/check.py .workbenches/foundation_auth` exits `0` (`0 problems`).
-  - `/tmp/ts-venv/bin/python3 -B .workbenches/foundation_auth/checks/03-scenario-parity/check.py .workbenches/foundation_auth` exits `0` (`0 problems`).
+  - Telemetry check passes: `146` `tracing` sites in `backends/foundation_auth/src/`, `44` in `backends/foundation_secrets/src/`, and `0` ad-hoc `println!`, `eprintln!`, or `dbg!` calls in library code.
+  - Live Cloudflare Edge deployments (`ewe_sandbox deploy --host promise-demo`): `https://cf-multitenant-auth-app.trinoxf.workers.dev` (receipt `1b5b88954ed6`, 32 migrations, owner-verified Platform Owner Setup), `https://cf-hybrid-auth-core.trinoxf.workers.dev`, `https://cf-hybrid-web-ui.trinoxf.workers.dev`, and `https://cf-hybrid-acme-app.trinoxf.workers.dev`.
+  - Live `SEND_EMAIL` (`auth@ewetumo.com`) verified for ownership setup email, magic link, and email OTP (`delivery_status: "sent"`).
+  - Live desktop (`1440x900`) and mobile (`390x844`) browser checks passed with `0` console errors, `0` page errors, and `0` horizontal overflow.
+  - Live Google, Facebook, and X provider credentials remain an external configuration item while loopback mock OAuth and OIDC End-to-End (E2E) tests pass.

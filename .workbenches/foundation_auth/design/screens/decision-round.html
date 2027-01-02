@@ -1,0 +1,2341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Foundation Auth — Visual Decision Round</title>
+  <style>
+    :root {
+      --page-bg: #F4F5F7;
+      --sheet: #FFFFFF;
+      --subtle: #F8F9FB;
+      --muted-bg: #EEF0F4;
+      --line: #E4E7EC;
+      --line-strong: #CBD5E1;
+      --ink: #111827;
+      --ink-2: #374151;
+      --ink-3: #4B5563;
+      --ink-4: #525B6B;
+      --cta: #0F172A;
+      --teal: #0D9488;
+      --ok-bg: #DCFCE7;
+      --ok-fg: #15803D;
+      --warn-bg: #FEF3C7;
+      --warn-fg: #92400E;
+      --bad-bg: #FEE2E2;
+      --bad-fg: #B91C1C;
+      --font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --radius-pill: 9999px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    ::selection { background: #E2E8F0; color: var(--ink); }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--page-bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select { font-family: inherit; font-size: inherit; }
+    a { color: var(--ink); text-decoration: none; }
+    :focus-visible { outline: 2px solid var(--cta); outline-offset: 2px; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: var(--font-mono); font-size: 12px; }
+
+    /* Top header */
+    .hub-header {
+      background: var(--sheet);
+      border-bottom: 1px solid var(--line);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .hub-header-inner {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 14px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .hub-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hub-logo {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--cta);
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .hub-title {
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .hub-nav-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .jump-pill {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--line);
+      background: var(--sheet);
+      color: var(--ink-2);
+      font-size: 12.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .jump-pill:hover { background: var(--subtle); color: var(--ink); }
+
+    .view-toggle {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 8px;
+      background: var(--muted-bg);
+      gap: 2px;
+    }
+
+    .vt-btn {
+      height: 26px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--ink-3);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .vt-btn[aria-pressed="true"] {
+      background: var(--sheet);
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    /* Main container */
+    .hub-main {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 28px 28px 110px;
+      display: flex;
+      flex-direction: column;
+      gap: 44px;
+    }
+
+    /* Intro block */
+    .intro-band {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .intro-h1 {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.2;
+      color: var(--ink);
+    }
+
+    .intro-p {
+      margin: 6px 0 0;
+      max-width: 72ch;
+      font-size: 14.5px;
+      color: var(--ink-3);
+    }
+
+    .policy-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      padding: 12px 16px;
+      background: var(--sheet);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      color: var(--ink-2);
+    }
+
+    .policy-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 500;
+    }
+
+    .policy-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--teal);
+      flex-shrink: 0;
+    }
+
+    /* Inherited Auth Service prototypes row */
+    .inherited-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .inherited-link {
+      background: var(--sheet);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+
+    .inherited-link:hover {
+      border-color: var(--cta);
+      background: #FCFDFF;
+    }
+
+    .inh-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .inh-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .inh-badge {
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      background: var(--muted-bg);
+      color: var(--ink-2);
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .inh-desc {
+      margin: 0;
+      font-size: 13px;
+      color: var(--ink-3);
+      line-height: 1.45;
+    }
+
+    .inh-cta {
+      margin-top: auto;
+      padding-top: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #0F766E;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* Surface section */
+    .surface-section {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      scroll-margin-top: 84px;
+    }
+
+    .surface-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+      flex-wrap: wrap;
+    }
+
+    .surface-title {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .surface-sub {
+      margin: 4px 0 0;
+      font-size: 13.5px;
+      color: var(--ink-3);
+      max-width: 68ch;
+    }
+
+    .seed-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--ink-4);
+      background: var(--sheet);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-pill);
+      padding: 4px 12px;
+      font-family: var(--font-mono);
+    }
+
+    /* Card grid (full width by default, optional 3-up compare) */
+    .cards-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    body.mode-grid .cards-stack {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .option-card {
+      background: var(--sheet);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      display: grid;
+      grid-template-columns: 310px minmax(0, 1fr);
+      overflow: hidden;
+      transition: border-color 140ms ease;
+    }
+
+    body.mode-grid .option-card {
+      grid-template-columns: 1fr;
+    }
+
+    .option-card.is-selected {
+      border-color: var(--cta);
+      box-shadow: 0 0 0 1px var(--cta);
+    }
+
+    .option-meta {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      border-right: 1px solid var(--line);
+      background: var(--sheet);
+    }
+
+    body.mode-grid .option-meta {
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .opt-head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .opt-name {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+    }
+
+    .deal-badge {
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .deal-badge.roll {
+      background: var(--cta);
+      color: #FFFFFF;
+    }
+
+    .deal-badge.insp {
+      background: #1D4ED8;
+      color: #FFFFFF;
+    }
+
+    .deal-badge.dealt {
+      background: var(--muted-bg);
+      color: var(--ink-2);
+    }
+
+    .proto-ext-link {
+      width: 100%;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--subtle);
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .proto-ext-link:hover { border-color: var(--cta); background: #FFFFFF; }
+
+    .opt-thesis {
+      margin: 0;
+      font-size: 13px;
+      color: var(--ink-2);
+      line-height: 1.5;
+    }
+
+    .meta-block-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-4);
+      margin-bottom: 5px;
+    }
+
+    .swatch-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .swatch {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px 3px 4px;
+      border-radius: 6px;
+      background: var(--subtle);
+      font-size: 11.5px;
+      font-family: var(--font-mono);
+      color: var(--ink-2);
+    }
+
+    .swatch-chip {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      border: 1px solid rgba(17, 24, 39, 0.12);
+      flex-shrink: 0;
+    }
+
+    .opt-detail {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--ink-3);
+      line-height: 1.45;
+    }
+
+    .opt-risk {
+      margin: 0;
+      font-size: 12.5px;
+      color: #7C2D12;
+      background: #FFF7ED;
+      padding: 9px 11px;
+      border-radius: 8px;
+      line-height: 1.4;
+    }
+
+    .select-btn {
+      margin-top: auto;
+      width: 100%;
+      height: 38px;
+      border-radius: 8px;
+      border: 1px solid var(--line-strong);
+      background: var(--sheet);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+    }
+
+    .select-btn:hover { background: var(--subtle); border-color: var(--cta); }
+
+    .option-card.is-selected .select-btn {
+      background: var(--cta);
+      border-color: var(--cta);
+      color: #FFFFFF;
+    }
+
+    /* Live viewport stage */
+    .stage-wrap {
+      padding: 18px;
+      background: #EBEEF2;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    body.mode-grid .stage-wrap { padding: 12px; }
+
+    .stage-frame {
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(15, 23, 42, 0.1);
+      background: #FFFFFF;
+      min-height: 410px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      font-size: 12.5px;
+      line-height: 1.4;
+    }
+
+    .browser-bar {
+      height: 30px;
+      padding: 0 10px;
+      background: #F1F5F9;
+      border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .b-dots { display: inline-flex; gap: 5px; }
+    .b-dot { width: 8px; height: 8px; border-radius: 50%; background: #CBD5E1; }
+
+    .b-url {
+      flex: 1;
+      max-width: 360px;
+      margin: 0 auto;
+      height: 19px;
+      line-height: 19px;
+      padding: 0 10px;
+      border-radius: 5px;
+      background: #FFFFFF;
+      color: #475569;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      text-align: center;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .stage-controls {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .st-tab {
+      height: 22px;
+      padding: 0 8px;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: #475569;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .st-tab[aria-pressed="true"] {
+      background: #0F172A;
+      color: #FFFFFF;
+    }
+
+    /* Shared mini UI helpers inside live sketches (zero nested bordered cards) */
+    .m-body { flex: 1; display: flex; min-height: 380px; min-width: 0; }
+    .m-col { display: flex; flex-direction: column; min-width: 0; }
+    .m-pad { padding: 14px 16px; }
+    .m-grow { flex: 1; min-width: 0; }
+
+    .m-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      font-size: 10.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .m-pill.ok { background: #DCFCE7; color: #166534; }
+    .m-pill.warn { background: #FEF3C7; color: #92400E; }
+    .m-pill.off { background: #E5E7EB; color: #374151; }
+    .m-pill.lock { background: #DBEAFE; color: #1E40AF; }
+    .m-pill.bad { background: #FEE2E2; color: #991B1B; }
+
+    .m-btn {
+      height: 27px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 0;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .m-btn-ghost {
+      background: transparent;
+      border: 1px solid rgba(15, 23, 42, 0.16);
+      color: inherit;
+    }
+
+    .m-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+
+    .m-tbl th {
+      text-align: left;
+      padding: 7px 10px;
+      font-size: 10.5px;
+      font-weight: 600;
+      border-bottom: 1px solid rgba(15, 23, 42, 0.1);
+      color: #475569;
+    }
+
+    .m-tbl td {
+      padding: 7px 10px;
+      border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+      vertical-align: middle;
+    }
+
+    .m-tbl tr:last-child td { border-bottom: 0; }
+
+    .m-switch {
+      width: 30px;
+      height: 17px;
+      border-radius: 9999px;
+      border: 0;
+      padding: 2px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      background: #CBD5E1;
+      transition: background-color 120ms ease;
+    }
+
+    .m-switch span {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      transition: transform 120ms ease;
+    }
+
+    .m-switch[aria-checked="true"] span { transform: translateX(13px); }
+    .m-switch:disabled { opacity: 0.7; cursor: not-allowed; }
+
+    .m-nav-item {
+      border: 0;
+      background: transparent;
+      text-align: left;
+      padding: 6px 9px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .m-input {
+      width: 100%;
+      height: 30px;
+      padding: 0 9px;
+      border: 1px solid rgba(15, 23, 42, 0.18);
+      border-radius: 6px;
+      background: #FFFFFF;
+      color: #0F172A;
+      font-size: 11.5px;
+    }
+
+    /* Popup overlay inside tenantapp-two Hosted Popup tab */
+    .sim-popup {
+      margin: 0 auto;
+      width: min(310px, 95%);
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 10px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+      overflow: hidden;
+    }
+
+    .sim-popup-bar {
+      background: #F1F5F9;
+      padding: 6px 10px;
+      border-bottom: 1px solid #E2E8F0;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: #475569;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .sim-iframe {
+      width: 100%;
+      border: 1.5px dashed #94A3B8;
+      border-radius: 10px;
+      background: #FFFFFF;
+      overflow: hidden;
+    }
+
+    .m-modal-mask {
+      position: absolute;
+      inset: 0;
+      z-index: 15;
+      background: rgba(15, 23, 42, 0.36);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .m-modal-box {
+      width: min(370px, 100%);
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+      box-shadow: 0 14px 30px rgba(15, 23, 42, 0.18);
+      overflow: hidden;
+      color: #0F172A;
+    }
+
+    /* Bottom sticky selection bar */
+    .decision-dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 60;
+      background: var(--sheet);
+      border-top: 1px solid var(--line);
+      box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.06);
+    }
+
+    .dock-inner {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 12px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .dock-picks {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+
+    .dock-slot {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--ink-3);
+    }
+
+    .dock-slot strong { color: var(--ink); font-weight: 600; }
+
+    .dock-actions { display: flex; align-items: center; gap: 10px; }
+
+    .copy-btn {
+      height: 36px;
+      padding: 0 16px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--cta);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .copy-btn:disabled { background: #94A3B8; cursor: not-allowed; }
+
+    .dock-status { font-size: 12.5px; font-weight: 500; color: var(--ok-fg); }
+
+    @media (max-width: 1120px) {
+      .inherited-grid { grid-template-columns: 1fr; }
+      .option-card { grid-template-columns: 1fr; }
+      .option-meta { border-right: 0; border-bottom: 1px solid var(--line); }
+      body.mode-grid .cards-stack { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hub-header">
+    <div class="hub-header-inner">
+      <div class="hub-brand">
+        <span class="hub-logo">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>
+          </svg>
+        </span>
+        <span class="hub-title">Foundation Auth — Visual Decision Round</span>
+      </div>
+      <div class="hub-nav-pills">
+        <a class="jump-pill" href="#inherited">Auth Service (3)</a>
+        <a class="jump-pill" href="#surface-tenant-portal">Tenant Portal</a>
+        <a class="jump-pill" href="#surface-app-one">tenantapp-one</a>
+        <a class="jump-pill" href="#surface-app-two">tenantapp-two</a>
+        <a class="jump-pill" href="./pages/04-tenant-portal-stone/prototype.html">Warm Stone</a>
+        <a class="jump-pill" href="./pages/05-tenantapp-assay/prototype.html">Skyline Redirect</a>
+        <a class="jump-pill" href="./pages/06-tenantapp-two-embedded/prototype.html">Embedded Showcase</a>
+        <div class="view-toggle" role="group" aria-label="Layout density">
+          <button type="button" class="vt-btn" id="vtFull" aria-pressed="true">Full width</button>
+          <button type="button" class="vt-btn" id="vtGrid" aria-pressed="false">Compare grid</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="hub-main">
+    <section class="intro-band" id="inherited">
+      <div>
+        <h1 class="intro-h1">Review all six surfaces before rebuild</h1>
+        <p class="intro-p">The three Auth Service apps inherit Quiet Precision Paper and link directly below. The three new surfaces each present three dealt options from a deterministic surface concept-seed roll. Interact with every live sample, then lock one option per new surface.</p>
+      </div>
+
+      <div class="policy-strip" aria-label="Locked sign-in and registration defaults">
+        <span class="policy-item"><span class="policy-dot"></span>Passkeys always on (cannot be disabled)</span>
+        <span class="policy-item"><span class="policy-dot" style="background:#475569"></span>6 optional methods start OFF</span>
+        <span class="policy-item"><span class="policy-dot" style="background:#B45309"></span>Invite-only registration default</span>
+        <span class="policy-item"><span class="policy-dot" style="background:#1D4ED8"></span>Synthetic preview data labeled</span>
+      </div>
+
+      <div class="inherited-grid">
+        <a class="inherited-link" href="./pages/01-signin-app/prototype.html">
+          <div class="inh-top">
+            <span class="inh-title">01. Hosted Sign-In App (web-ui)</span>
+            <span class="inh-badge">Quiet Precision Paper</span>
+          </div>
+          <p class="inh-desc">Split-screen sign-in with Passkeys default, no public register button, invite activation state, and secret-only owner setup.</p>
+          <span class="inh-cta">Open live prototype
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </span>
+        </a>
+        <a class="inherited-link" href="./pages/02-superadmin-portal/prototype.html">
+          <div class="inh-top">
+            <span class="inh-title">02. SuperAdmin Portal (admin-ui)</span>
+            <span class="inh-badge">Quiet Precision Paper</span>
+          </div>
+          <p class="inh-desc">Instance owner console with locked Passkeys toggle, social credential setup modal, all-vaults `foundation_secrets` manager, and JWKS copy rows.</p>
+          <span class="inh-cta">Open live prototype
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </span>
+        </a>
+        <a class="inherited-link" href="./pages/03-delegated-admin-portal/prototype.html">
+          <div class="inh-top">
+            <span class="inh-title">03. DelegatedAdmin Portal (admin-ui)</span>
+            <span class="inh-badge">Quiet Precision Paper</span>
+          </div>
+          <p class="inh-desc">Scoped administration view showing only assigned tenants, scoped member invites, scoped audit logs, and read-only access boundaries.</p>
+          <span class="inh-cta">Open live prototype
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </span>
+        </a>
+      </div>
+    </section>
+
+    <section class="surface-section" id="surface-tenant-portal">
+      <div class="surface-head">
+        <div>
+          <h2 class="surface-title">Surface A: Tenant Portal</h2>
+          <p class="surface-sub">Company-team workspace with Overview, Members (+ Invite), Sign-In Methods (Passkeys locked on, allowed optional methods only), Applications, Access Rules, Alerts, and Settings. No Tenant Vault browsing page.</p>
+        </div>
+        <span class="seed-meta">surface-operate-r0-50e42fec1200 · dealt [3, 1, 5]</span>
+      </div>
+      <div class="cards-stack" id="mount-tenant-portal"></div>
+    </section>
+
+    <section class="surface-section" id="surface-app-one">
+      <div class="surface-head">
+        <div>
+          <h2 class="surface-title">Surface B: tenantapp-one (OIDC Redirect App)</h2>
+          <p class="surface-sub">Third-party company application using full-page OpenID Connect (OIDC) redirect sign-in, its own product workspace, and its own local authorization Admin Panel.</p>
+        </div>
+        <span class="seed-meta">surface-operate-r0-5a15914471f2 · dealt [4, 6, 1]</span>
+      </div>
+      <div class="cards-stack" id="mount-app-one"></div>
+    </section>
+
+    <section class="surface-section" id="surface-app-two">
+      <div class="surface-head">
+        <div>
+          <h2 class="surface-title">Surface C: tenantapp-two (Embedded Sign-In App)</h2>
+          <p class="surface-sub">Third-party company application with live embedding strategy tabs (Inline Component, Hosted Popup, Sandboxed Iframe), its own workspace, and its own local Admin Panel.</p>
+        </div>
+        <span class="seed-meta">surface-operate-r0-ccb78d3392a4 · dealt [3, 5, 2]</span>
+      </div>
+      <div class="cards-stack" id="mount-app-two"></div>
+    </section>
+  </main>
+
+  <footer class="decision-dock" aria-label="Selected options summary">
+    <div class="dock-inner">
+      <div class="dock-picks">
+        <span class="dock-slot">Tenant Portal: <strong id="pick-tenant">None selected</strong></span>
+        <span class="dock-slot">tenantapp-one: <strong id="pick-app1">None selected</strong></span>
+        <span class="dock-slot">tenantapp-two: <strong id="pick-app2">None selected</strong></span>
+      </div>
+      <div class="dock-actions">
+        <span class="dock-status" id="copyStatus" role="status" aria-live="polite"></span>
+        <button type="button" class="copy-btn" id="copyBtn" disabled>Copy decision summary</button>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const selections = { tenant: null, app1: null, app2: null };
+
+      const TP_SECTIONS = ["Overview", "Members", "Sign-In Methods", "Applications", "Access Rules", "Alerts", "Settings"];
+
+      const TENANT_OPTIONS = [
+        {
+          id: "tp-stone",
+          badge: "OWNER INSPIRATION",
+          badgeKind: "insp",
+          name: "Warm Stone Sheet",
+          thesis: "Warm alabaster stone sidebar wrapping an inset pure-white rounded sheet with espresso ink, soft filter pills, and curved L-connector navigation.",
+          palette: ["#F9F7F4", "#FFFFFF", "#231F1D", "#3B2F2A"],
+          materials: "Warm stone outer shell, pure white inset rounded sheet, espresso buttons, monochrome 1.5px stroke icons, coral bell dot.",
+          risk: "Warm neutral restraint feels calm and understated; brand identity relies on typography and clean iconography.",
+          protoHref: "./pages/04-tenant-portal-stone/prototype.html",
+          theme: { bg: "#F9F7F4", panel: "#FFFFFF", rail: "#F9F7F4", accent: "#231F1D", accentSoft: "#EFECE7", ink: "#231F1D", sub: "#57534E", line: "#EAE6E0" },
+          layout: "stone"
+        },
+        {
+          id: "tp-saffron",
+          badge: "THE ROLL",
+          badgeKind: "roll",
+          name: "Saffron Stamp Ledger",
+          thesis: "Treats company access like a signed charter book: a calm ledger index, warm archival rag paper, and a persistent right-hand policy inspector.",
+          palette: ["#FBF8F3", "#FFFFFF", "#B45309", "#1F2937"],
+          materials: "Warm rag paper ground, crisp white sheet, burnt-ochre primary actions, tabular charcoal ink, hairline rules.",
+          risk: "Warm amber tint feels closer to finance or publishing than engineering teams if over-saturated.",
+          theme: { bg: "#FBF8F3", panel: "#FFFFFF", rail: "#F5EFE6", accent: "#B45309", accentSoft: "#FEF3C7", ink: "#1F2937", sub: "#57534E", line: "#E7DFD3" },
+          layout: "ledger"
+        },
+        {
+          id: "tp-cobalt",
+          badge: "DEALT",
+          badgeKind: "dealt",
+          name: "Cobalt Dispatch Deck",
+          thesis: "Drops the left sidebar for a horizontal command band above a split two-column deck, keeping invites and team health in one clear glance.",
+          palette: ["#F4F6FB", "#FFFFFF", "#1E40AF", "#0F172A"],
+          materials: "Cool mist canvas, white panes, cobalt primary controls, compact top tab strip, neutral slate dividers.",
+          risk: "Top navigation can crowd at narrower tablet widths if future sections grow past seven items.",
+          theme: { bg: "#F4F6FB", panel: "#FFFFFF", rail: "#EFF6FF", accent: "#1E40AF", accentSoft: "#DBEAFE", ink: "#0F172A", sub: "#475569", line: "#DDE3EE" },
+          layout: "topnav"
+        },
+        {
+          id: "tp-blueprint",
+          badge: "DEALT",
+          badgeKind: "dealt",
+          name: "Harbor Blueprint Grid",
+          thesis: "Pairs a drafting-table matrix with a docked right inheritance drawer so owners audit platform-disabled locks beside connected apps directly.",
+          palette: ["#F3F5F8", "#FFFFFF", "#0F4C81", "#1E293B"],
+          materials: "Drafting-paper canvas, blueprint blue controls, monospace identifiers, single-axis tabular row hairlines.",
+          risk: "Denser tabular presentation can read slightly formal for very small non-technical teams.",
+          theme: { bg: "#F3F5F8", panel: "#FFFFFF", rail: "#E8EEF5", accent: "#0F4C81", accentSoft: "#E0EEF9", ink: "#1E293B", sub: "#475569", line: "#D8E0EA" },
+          layout: "blueprint"
+        }
+      ];
+
+      const APP1_OPTIONS = [
+        {
+          id: "a1-assay",
+          badge: "OWNER INSPIRATION",
+          badgeKind: "insp",
+          isAssay: true,
+          isSkyline: true,
+          name: "Skyline Glass Redirect",
+          thesis: "Luminous sky OIDC redirect doorway with painted SVG clouds, delicate orbital arcs, frosted glass card, and glossy obsidian CTA opening into the Assay workspace.",
+          palette: ["#8ECDF2", "#E5F3FD", "#14171F", "#FFFFFF"],
+          materials: "Atmospheric sky gradient, blurred cloud horizon, concentric white hairline arcs, frosted white card, glossy obsidian button, zero local password inputs.",
+          risk: "Sky-light backdrop suits modern cloud apps; dense industrial tools may prefer heavier slate framing.",
+          protoHref: "./pages/05-tenantapp-assay/prototype.html",
+          url: "https://app.tenantapp-one.io/login",
+          vaultName: "tenantapp-one-vault",
+          appName: "TenantApp One",
+          appSub: "OIDC + PKCE redirect doorway",
+          theme: { bg: "#8ECDF2", panel: "#FFFFFF", bar: "#FFFFFF", barInk: "#111827", accent: "#14171F", accentSoft: "#E5F3FD", ink: "#111827", sub: "#4B5563", line: "#E2E8F0" },
+          wsRows: [],
+          wsCols: [],
+          roles: [
+            ["Controller", "Edit auto-approve rules, approve over $25k, app vault", "2"],
+            ["AP Approver", "Approve matched invoices and place holds", "6"],
+            ["Vendor Viewer", "Read-only queue and exports", "9"]
+          ]
+        },
+        {
+          id: "a1-alder",
+          badge: "THE ROLL",
+          badgeKind: "roll",
+          name: "Alder Lab Notebook",
+          thesis: "Biotech bench protocol tracker with crisp porcelain surfaces, assay run statuses, freezer locations, and project-vault role mapping.",
+          palette: ["#F5F9FA", "#FFFFFF", "#0369A1", "#334155"],
+          materials: "Porcelain glass canvas, cerulean action blue, clinical slate ink, tabular sample timestamps.",
+          risk: "Light cool tones sit nearer to Foundation Auth than a high-contrast dark industrial app would.",
+          url: "https://alderlab.northwind.app",
+          vaultName: "alder-lab-vault",
+          appName: "Alder Lab",
+          appSub: "Protocol and assay tracking",
+          theme: { bg: "#F5F9FA", panel: "#FFFFFF", bar: "#FFFFFF", barInk: "#0F172A", accent: "#0369A1", accentSoft: "#E0F2FE", ink: "#0F172A", sub: "#475569", line: "#DCE6EC" },
+          wsRows: [
+            ["ASY-402", "ELISA Panel C", "Cold Room B-14", "Running", "ok"],
+            ["ASY-408", "PCR Calibration", "Bench 04", "Review", "warn"],
+            ["ASY-411", "Lipid Stability", "Freezer -80 #2", "Queued", "off"]
+          ],
+          wsCols: ["Run ID", "Protocol", "Location", "Status"],
+          roles: [
+            ["Principal Investigator", "All vaults, approve release", "2"],
+            ["Bench Scientist", "Create runs, log samples", "11"],
+            ["QA Reviewer", "Read-only audit export", "3"]
+          ]
+        },
+        {
+          id: "a1-cinder",
+          badge: "DEALT",
+          badgeKind: "dealt",
+          name: "Cinder Works",
+          thesis: "Solar microgrid field operations with a graphite top bar, warm stone canvas, inverter dispatch queue, and site-level contractor rules.",
+          palette: ["#F4F4F0", "#1C1E21", "#B45309", "#15803D"],
+          materials: "Warm concrete canvas, charcoal field header, voltage-ochre actions, nominal green status pills.",
+          risk: "Dark header bar demands disciplined contrast when showing secondary navigation links.",
+          url: "https://ops.cinderworks.io",
+          vaultName: "cinder-works-vault",
+          appName: "Cinder Works",
+          appSub: "Microgrid field operations",
+          theme: { bg: "#F4F4F0", panel: "#FFFFFF", bar: "#1C1E21", barInk: "#FFFFFF", accent: "#B45309", accentSoft: "#FEF3C7", ink: "#1C1917", sub: "#57534E", line: "#DEDDD5" },
+          wsRows: [
+            ["INV-12A", "Mesa Ridge Array", "418 kW nominal", "Online", "ok"],
+            ["BAT-04", "West Battery Bank", "64% state of charge", "Dispatch", "warn"],
+            ["TKT-89", "Breaker Inspection", "Substation North", "Scheduled", "off"]
+          ],
+          wsCols: ["Asset", "Site", "Output", "State"],
+          roles: [
+            ["Grid Engineer", "Dispatch and relay control", "4"],
+            ["Field Contractor", "Site tickets only", "7"],
+            ["Asset Auditor", "Read telemetry", "2"]
+          ]
+        },
+        {
+          id: "a1-meridian",
+          badge: "DEALT",
+          badgeKind: "dealt",
+          name: "Meridian Freight",
+          thesis: "Port and fleet logistics console using deep maritime navy chrome and signal-orange CTAs for berth schedules, manifests, and customs holds.",
+          palette: ["#F1F5F9", "#0C2D48", "#C2410C", "#0F172A"],
+          materials: "Steel-mist background, maritime navy navigation rail, high-visibility orange actions, tabular container IDs.",
+          risk: "Orange CTA accents need careful restraint so alerts and primary buttons stay distinct.",
+          url: "https://dispatch.meridianfreight.com",
+          vaultName: "meridian-freight-vault",
+          appName: "Meridian Freight",
+          appSub: "Port berth and manifest dispatch",
+          theme: { bg: "#F1F5F9", panel: "#FFFFFF", bar: "#0C2D48", barInk: "#FFFFFF", accent: "#C2410C", accentSoft: "#FFEDD5", ink: "#0F172A", sub: "#475569", line: "#D8E1EB" },
+          wsRows: [
+            ["MRKU-8841", "Berth 7 · MV Solis", "Customs cleared", "Released", "ok"],
+            ["HLCU-2093", "Berth 3 · MV Heron", "Manifest check", "Hold", "warn"],
+            ["MSCU-5510", "Yard Gate B", "Drayage assigned", "Queued", "off"]
+          ],
+          wsCols: ["Container", "Vessel / Zone", "Check", "Status"],
+          roles: [
+            ["Harbor Master", "All berths and hold release", "2"],
+            ["Customs Broker", "Documents and manifests", "6"],
+            ["Carrier Viewer", "Assigned gate status", "14"]
+          ]
+        }
+      ];
+
+      const APP2_OPTIONS = [
+        {
+          id: "a2-versa",
+          badge: "OWNER INSPIRATION",
+          badgeKind: "insp",
+          brandKind: "versa",
+          name: "Versa Obsidian",
+          thesis: "Deep obsidian showcase with radial emerald glow, serif display headline, gold italic accent, KPI strip, and 12-month emerald bar chart beside a pure-white auth pane.",
+          palette: ["#0B0F14", "#10B981", "#E9D28A", "#0F1117"],
+          materials: "Obsidian dark showcase, serif headline stack, translucent KPI bar, crisp pure-white sign-in pane, dark #0F1117 button.",
+          risk: "High-contrast dark left panel suits finance and data tools more than casual community apps.",
+          protoHref: "./pages/06-tenantapp-two-embedded/prototype.html",
+          url: "https://app.versa.finance",
+          vaultName: "versa-finance-vault",
+          appName: "Versa",
+          appSub: "Live portfolio and treasury",
+          theme: { bg: "#F1F3F5", panel: "#FFFFFF", bar: "#0B0F14", barInk: "#FFFFFF", accent: "#0F1117", accentSoft: "#DCFCE7", ink: "#111827", sub: "#4B5563", line: "#E5E7EB" },
+          wsRows: [
+            ["EQ-102", "Northwind Treasury", "$2,410,000", "Synced", "ok"],
+            ["EQ-108", "Euro Operating Pool", "$842,300", "Synced", "ok"],
+            ["EQ-114", "Reserve T-Bills", "$1,150,000", "Pending", "warn"]
+          ],
+          wsCols: ["ID", "Pool", "Balance", "Status"],
+          roles: [
+            ["Portfolio Admin", "Manage allocations and app vault", "2"],
+            ["Analyst", "Read-only forecasts and alerts", "7"]
+          ]
+        },
+        {
+          id: "a2-havenly",
+          badge: "OWNER INSPIRATION",
+          badgeKind: "insp",
+          brandKind: "havenly",
+          name: "Havenly Coastal",
+          thesis: "Serene editorial split-card layout with alpine twilight glass-pavilion SVG scene beside a rounded-24px white card, pill inputs, and forest pine CTA.",
+          palette: ["#1B3B48", "#CBE6DE", "#FFFFFF", "#14453D"],
+          materials: "Layered SVG mountain and lake horizon, soft sage card accents, pill inputs, forest pine primary CTA, serif editorial display.",
+          risk: "Atmospheric outdoor imagery works best for hospitality, real estate, and calm concierge products.",
+          protoHref: "./pages/06-tenantapp-two-embedded/prototype.html",
+          url: "https://app.havenly.stays",
+          vaultName: "havenly-stays-vault",
+          appName: "Havenly",
+          appSub: "Curated team stays",
+          theme: { bg: "#E8EFF1", panel: "#FFFFFF", bar: "#14453D", barInk: "#FFFFFF", accent: "#14453D", accentSoft: "#DCFCE7", ink: "#111827", sub: "#4B5563", line: "#DCE5E2" },
+          wsRows: [
+            ["ST-401", "Como Glass Pavilion", "Oct 14 – Oct 19", "Confirmed", "ok"],
+            ["ST-409", "Sognefjord Retreat", "Nov 02 – Nov 06", "Hold", "warn"],
+            ["ST-412", "Big Sur Cedar House", "Nov 18 – Nov 22", "Confirmed", "ok"]
+          ],
+          wsCols: ["Booking", "Property", "Dates", "Status"],
+          roles: [
+            ["Curator", "Approve listings and app vault", "3"],
+            ["Concierge", "Manage guest bookings", "11"]
+          ]
+        },
+        {
+          id: "a2-bloomly",
+          badge: "OWNER INSPIRATION",
+          badgeKind: "insp",
+          brandKind: "bloomly",
+          name: "Bloomly Studio",
+          thesis: "Warm cream and blush studio canvas with layered geometric SVG desk illustration and floating white card accented in accessible iris-lavender.",
+          palette: ["#FAF5F0", "#FFFFFF", "#6D4CD4", "#A78BFA"],
+          materials: "Warm cream canvas, crisp vector studio window and desk scene, soft rounded inputs, #6D4CD4 button (5.75:1 contrast), zero emoji.",
+          risk: "Soft studio palette feels warm and creative; heavy financial tables would look mismatched inside it.",
+          protoHref: "./pages/06-tenantapp-two-embedded/prototype.html",
+          url: "https://app.bloomly.studio",
+          vaultName: "bloomly-studio-vault",
+          appName: "Bloomly",
+          appSub: "Creative team boards",
+          theme: { bg: "#FAF5F0", panel: "#FFFFFF", bar: "#6D4CD4", barInk: "#FFFFFF", accent: "#6D4CD4", accentSoft: "#EDE8FC", ink: "#2A2438", sub: "#564D68", line: "#EFE4DC" },
+          wsRows: [
+            ["PRJ-21", "Autumn Brand Launch", "12 tasks open", "Active", "ok"],
+            ["PRJ-24", "Newsletter Refresh", "4 tasks open", "Review", "warn"],
+            ["PRJ-29", "Packaging Mockups", "7 tasks open", "Active", "ok"]
+          ],
+          wsCols: ["Board", "Project", "Queue", "Status"],
+          roles: [
+            ["Studio Lead", "Manage projects and app vault", "2"],
+            ["Creator", "Edit assigned boards", "9"]
+          ]
+        }
+      ];
+
+      function esc(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+
+      function passkeyIcon() {
+        return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 00-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 01.34-2"/><path d="M9 6.8a6 6 0 019 5.2v2"/></svg>';
+      }
+
+      function lockIcon() {
+        return '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>';
+      }
+
+      function cardShell(opt, groupKey, stageHtml) {
+        const swatches = opt.palette.map(function (hex) {
+          return '<span class="swatch"><span class="swatch-chip" style="background:' + hex + '"></span>' + hex + '</span>';
+        }).join("");
+        const selected = selections[groupKey] === opt.id;
+        return '<article class="option-card' + (selected ? ' is-selected' : '') + '" id="card-' + opt.id + '">' +
+          '<div class="option-meta">' +
+            '<div class="opt-head-row">' +
+              '<h3 class="opt-name">' + esc(opt.name) + '</h3>' +
+              '<span class="deal-badge ' + opt.badgeKind + '">' + opt.badge + '</span>' +
+            '</div>' +
+            '<p class="opt-thesis">' + esc(opt.thesis) + '</p>' +
+            '<div><div class="meta-block-label">Palette</div><div class="swatch-row">' + swatches + '</div></div>' +
+            '<div><div class="meta-block-label">Materials and type</div><p class="opt-detail">' + esc(opt.materials) + '</p></div>' +
+            '<p class="opt-risk"><strong>Honest risk:</strong> ' + esc(opt.risk) + '</p>' +
+            (opt.protoHref ? '<a class="proto-ext-link" href="' + esc(opt.protoHref) + '">Open full-width prototype</a>' : '') +
+            '<button type="button" class="select-btn" data-select-group="' + groupKey + '" data-select-id="' + opt.id + '" data-select-name="' + esc(opt.name) + '">' +
+              (selected ? 'Selected for lock' : 'Select ' + esc(opt.name)) +
+            '</button>' +
+          '</div>' +
+          '<div class="stage-wrap">' + stageHtml + '</div>' +
+        '</article>';
+      }
+
+      /* Interactive state per mini mockup */
+      const tpState = {};
+      TENANT_OPTIONS.forEach(function (o) {
+        tpState[o.id] = {
+          section: o.layout === "stone" ? "Overview" : "Sign-In Methods",
+          inviteOpen: false,
+          secretOpen: false,
+          modalProvider: null,
+          modalError: "",
+          copyNotice: "",
+          members: [
+            ["Marcus Vance", "marcus@northwind.io", "TenantOwner", "Active", "ok"],
+            ["Linnea Berg", "linnea@northwind.io", "Admin", "Active", "ok"],
+            ["Devon Park", "devon@northwind.io", "Member", "Invited", "warn"]
+          ],
+          vault: [
+            ["NORTHWIND_WEBHOOK_SECRET", "Webhook", "2027-01-01", "Active", "ok"],
+            ["INVITE_EMAIL_SIGNING_KEY", "Email", "2026-12-20", "Rotated", "lock"]
+          ],
+          methods: [
+            { id: "passkey", name: "Passkeys (WebAuthn)", desc: "Always-on default", on: true, locked: "always" },
+            { id: "password", name: "Password", desc: "Allowed by SuperAdmin policy", on: false, locked: null },
+            { id: "email_code", name: "Email 6-Digit Code", desc: "Allowed by SuperAdmin policy", on: false, locked: null },
+            {
+              id: "google",
+              name: "Google OAuth",
+              desc: "Add your own client credentials; secret saves write-only to backend vault storage",
+              on: false,
+              locked: null,
+              isSocial: true,
+              configured: false,
+              clientId: "",
+              redirectUri: "https://auth.foundation.example/api/auth/social/google/callback?tenant=northwind",
+              scopes: "openid, email, profile"
+            }
+          ]
+        };
+      });
+
+      function renderTenantContent(opt) {
+        const st = tpState[opt.id];
+        const t = opt.theme;
+        if (st.section === "Overview") {
+          return '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px">' +
+            '<div style="background:' + t.bg + ';padding:11px 12px;border-radius:8px"><div style="font-size:11px;color:' + t.sub + '">Team members</div><div class="tabular" style="font-size:20px;font-weight:700">' + st.members.length + '</div></div>' +
+            '<div style="background:' + t.bg + ';padding:11px 12px;border-radius:8px"><div style="font-size:11px;color:' + t.sub + '">Connected apps</div><div class="tabular" style="font-size:20px;font-weight:700">2</div></div>' +
+            '<div style="background:' + t.bg + ';padding:11px 12px;border-radius:8px"><div style="font-size:11px;color:' + t.sub + '">Sign-in mode</div><div style="font-size:14px;font-weight:700;padding-top:4px">Invite only</div></div>' +
+          '</div>' +
+          '<div style="font-weight:600;margin-bottom:6px;font-size:12px">Active applications</div>' +
+          '<table class="m-tbl"><thead><tr><th>App</th><th>Flow</th><th>Status</th></tr></thead><tbody>' +
+            '<tr><td><strong>tenantapp-one</strong></td><td>OIDC redirect</td><td><span class="m-pill ok">Active</span></td></tr>' +
+            '<tr><td><strong>tenantapp-two</strong></td><td>Embedded sign-in</td><td><span class="m-pill ok">Active</span></td></tr>' +
+          '</tbody></table>';
+        }
+        if (st.section === "Members") {
+          return '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">' +
+            '<strong style="font-size:13px">Members (invite only)</strong>' +
+            '<button type="button" class="m-btn" style="background:' + t.accent + ';color:#FFFFFF" data-tp-invite="' + opt.id + '">' + (st.inviteOpen ? 'Close form' : '+ Invite member') + '</button>' +
+          '</div>' +
+          (st.inviteOpen
+            ? '<div style="background:' + t.bg + ';padding:10px;border-radius:8px;margin-bottom:10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">' +
+                '<input class="m-input" style="flex:1;min-width:150px" id="inv-in-' + opt.id + '" placeholder="colleague@northwind.io" />' +
+                '<button type="button" class="m-btn" style="background:' + t.accent + ';color:#FFFFFF" data-tp-send="' + opt.id + '">Send invite</button>' +
+              '</div>'
+            : '') +
+          '<table class="m-tbl"><thead><tr><th>Name</th><th>Role</th><th>State</th></tr></thead><tbody>' +
+            st.members.map(function (m) {
+              return '<tr><td><strong>' + esc(m[0]) + '</strong><div style="font-size:10.5px;color:' + t.sub + '">' + esc(m[1]) + '</div></td><td>' + esc(m[2]) + '</td><td><span class="m-pill ' + m[4] + '">' + esc(m[3]) + '</span></td></tr>';
+            }).join("") +
+          '</tbody></table>';
+        }
+        if (st.section === "Sign-In Methods") {
+          return '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap">' +
+            '<div><strong style="font-size:13px">Sign-In Methods</strong><div style="font-size:11px;color:' + t.sub + '">Showing only methods allowed by SuperAdmin. Disallowed methods stay hidden.</div></div>' +
+            '<span class="m-pill lock">' + lockIcon() + ' Passkeys always on</span>' +
+          '</div>' +
+          '<div>' +
+            st.methods.map(function (m) {
+              const dis = m.locked === "always";
+              const pill = m.locked === "always"
+                ? '<span class="m-pill ok">Always on</span>'
+                : m.isSocial
+                  ? (m.configured ? (m.on ? '<span class="m-pill ok">Active</span>' : '<span class="m-pill lock">Configured</span>') : '<span class="m-pill warn">Not configured</span>')
+                  : (m.on ? '<span class="m-pill ok">On</span>' : '<span class="m-pill off">Off</span>');
+              const cfgBtn = m.isSocial
+                ? '<button type="button" class="m-btn m-btn-ghost" style="height:22px;padding:0 7px;font-size:10.5px" data-tp-cfg="' + opt.id + ':' + m.id + '">' + (m.configured ? 'Edit' : 'Configure') + '</button>'
+                : '';
+              return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid ' + t.line + '">' +
+                '<div style="min-width:0"><div style="font-weight:600;font-size:12px">' + esc(m.name) + '</div><div style="font-size:10.5px;color:' + t.sub + '">' + esc(m.desc) + '</div></div>' +
+                '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0">' + pill + cfgBtn +
+                  '<button type="button" role="switch" aria-checked="' + m.on + '"' + (dis ? ' disabled' : '') + ' class="m-switch" style="' + (m.on ? 'background:' + t.accent : '') + '" data-tp-toggle="' + opt.id + ':' + m.id + '" aria-label="Toggle ' + esc(m.name) + '"><span></span></button>' +
+                '</div>' +
+              '</div>';
+            }).join("") +
+          '</div>';
+        }
+        if (st.section === "Applications") {
+          return '<strong style="font-size:13px;display:block;margin-bottom:8px">Connected Applications</strong>' +
+            '<table class="m-tbl"><thead><tr><th>Application</th><th>Sign-In Mode</th><th>Redirect / Origin</th><th>Status</th></tr></thead><tbody>' +
+              '<tr><td><strong>tenantapp-one</strong></td><td>Full OIDC Redirect</td><td class="mono">/callback</td><td><span class="m-pill ok">Active</span></td></tr>' +
+              '<tr><td><strong>tenantapp-two</strong></td><td>Inline, Popup, Iframe</td><td class="mono">app2.northwind.io</td><td><span class="m-pill ok">Active</span></td></tr>' +
+            '</tbody></table>';
+        }
+        if (st.section === "Access Rules") {
+          return '<strong style="font-size:13px;display:block;margin-bottom:8px">Access Rules</strong>' +
+            '<table class="m-tbl"><thead><tr><th>Rule</th><th>Applies To</th><th>Effect</th></tr></thead><tbody>' +
+              '<tr><td>Require passkey for Admin</td><td>Admin, TenantOwner</td><td><span class="m-pill ok">Enforced</span></td></tr>' +
+              '<tr><td>Invite-only entry</td><td>All visitors</td><td><span class="m-pill ok">Enforced</span></td></tr>' +
+              '<tr><td>Block cross-tenant tokens</td><td>All apps</td><td><span class="m-pill ok">Enforced</span></td></tr>' +
+            '</tbody></table>';
+        }
+        if (st.section === "Vault") {
+          return '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:8px;flex-wrap:wrap">' +
+            '<div><strong style="font-size:13px">Northwind Labs Vault</strong><div style="font-size:11px;color:' + t.sub + '">Isolated tenant vault only. Platform Vault and other tenant vaults are hidden.</div></div>' +
+            '<button type="button" class="m-btn" style="background:' + t.accent + ';color:#FFFFFF" data-tp-addsec="' + opt.id + '">' + (st.secretOpen ? 'Close form' : '+ Add secret') + '</button>' +
+          '</div>' +
+          (st.secretOpen
+            ? '<div style="background:' + t.bg + ';padding:9px;border-radius:8px;margin-bottom:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">' +
+                '<input class="m-input mono" style="flex:1;min-width:130px" id="sec-in-' + opt.id + '" placeholder="TENANT_API_KEY" />' +
+                '<button type="button" class="m-btn" style="background:' + t.accent + ';color:#FFFFFF" data-tp-savesec="' + opt.id + '">Save write-only</button>' +
+              '</div>'
+            : '') +
+          '<table class="m-tbl"><thead><tr><th>Key</th><th>Category</th><th>Value</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+            st.vault.map(function (v, idx) {
+              return '<tr><td class="mono" style="font-weight:600">' + esc(v[0]) + '</td><td>' + esc(v[1]) + '</td><td class="mono">••••••••</td><td><span class="m-pill ' + v[4] + '">' + esc(v[3]) + '</span></td><td><button type="button" class="m-btn m-btn-ghost" style="height:22px;padding:0 7px;font-size:10.5px" data-tp-rotsec="' + opt.id + ':' + idx + '">Rotate</button></td></tr>';
+            }).join("") +
+          '</tbody></table>';
+        }
+        if (st.section === "Alerts") {
+          return '<strong style="font-size:13px;display:block;margin-bottom:8px">Alerts</strong>' +
+            '<div style="padding:10px 0;border-bottom:1px solid ' + t.line + ';display:flex;justify-content:space-between;gap:10px"><div><strong>Pending invite expires in 2 days</strong><div style="font-size:11px;color:' + t.sub + '">devon@northwind.io has not registered a passkey yet.</div></div><span class="m-pill warn">Pending</span></div>' +
+            '<div style="padding:10px 0;display:flex;justify-content:space-between;gap:10px"><div><strong>Google OAuth credentials missing</strong><div style="font-size:11px;color:' + t.sub + '">Configure your tenant client secret under Sign-In Methods.</div></div><span class="m-pill warn">Action</span></div>';
+        }
+        return '<strong style="font-size:13px;display:block;margin-bottom:8px">Tenant Settings</strong>' +
+          '<div style="display:grid;gap:8px;max-width:340px">' +
+            '<div><div style="font-size:11px;color:' + t.sub + ';margin-bottom:3px">Workspace name</div><input class="m-input" value="Northwind Labs" readonly /></div>' +
+            '<div><div style="font-size:11px;color:' + t.sub + ';margin-bottom:3px">Registration posture</div><div style="font-size:12px;font-weight:600;padding:6px 0">Invite only (set by platform)</div></div>' +
+          '</div>';
+      }
+
+      function renderTenantStage(opt) {
+        const st = tpState[opt.id];
+        const t = opt.theme;
+        const navBtns = TP_SECTIONS.map(function (sec) {
+          const active = st.section === sec;
+          return '<button type="button" class="m-nav-item" style="' + (active ? 'background:' + t.accentSoft + ';color:' + t.ink + ';font-weight:600' : 'color:' + t.sub) + '" data-tp-sec="' + opt.id + ':' + sec + '">' + esc(sec) + '</button>';
+        }).join("");
+
+        let inner = "";
+        if (opt.layout === "stone") {
+          const isSec = ["Sign-In Methods", "Access Rules"].includes(st.section);
+          const mkBtn = function (sec, iconPath) {
+            const act = st.section === sec;
+            return '<div style="position:relative;padding-left:10px">' +
+              (act ? '<span style="position:absolute;left:0;top:5px;bottom:5px;width:3px;border-radius:0 2px 2px 0;background:#1C1917"></span>' : '') +
+              '<button type="button" class="m-nav-item" style="width:100%;padding:5px 8px;gap:7px;' + (act ? 'background:#EFECE7;color:#1C1917;font-weight:600' : 'color:#57534E') + '" data-tp-sec="' + opt.id + ':' + sec + '">' +
+                (iconPath ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + iconPath + '</svg>' : '') +
+                '<span>' + esc(sec) + '</span>' +
+              '</button>' +
+            '</div>';
+          };
+          const stoneContent = st.section === "Overview"
+            ? '<div style="display:flex;align-items:baseline;gap:8px;padding-bottom:11px;margin-bottom:14px;border-bottom:1px solid #F0ECE6"><span style="font-size:14.5px;font-weight:500;color:#1C1917">Good morning, Marcus</span><span style="font-size:13px;font-weight:400;color:#6E6862">Jan 2, 2027</span></div>' +
+              '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">' +
+                '<div style="border:1px solid #E8E4DE;border-radius:11px;padding:13px 15px"><div class="tabular" style="font-size:24px;font-weight:500;color:#1C1917;letter-spacing:-0.02em">34</div><div style="font-size:11px;font-weight:400;color:#6E6862">Active Members</div><div style="font-size:10.5px;margin-top:6px"><span style="color:#15803D;font-weight:500">+12%</span> <span style="color:#6E6862">vs last month</span></div></div>' +
+                '<div style="border:1px solid #E8E4DE;border-radius:11px;padding:13px 15px"><div class="tabular" style="font-size:24px;font-weight:500;color:#1C1917;letter-spacing:-0.02em">98.4%</div><div style="font-size:11px;font-weight:400;color:#6E6862">Passkey Adoption</div><div style="font-size:10.5px;margin-top:6px"><span style="color:#B91C1C;font-weight:500">-1.2pts</span> <span style="color:#6E6862">vs last month</span></div></div>' +
+              '</div>' +
+              '<div style="border-top:1px solid #F0ECE6;padding-top:11px">' +
+                '<div style="font-size:13px;font-weight:500;margin-bottom:9px;color:#1C1917">Sign-In Performance</div>' +
+                '<div style="display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:10px">' +
+                  '<div><div class="tabular" style="font-size:17px;font-weight:500;color:#1C1917">1,420</div><div style="font-size:10px;font-weight:400;color:#6E6862">Total sign-ins</div></div>' +
+                  '<div style="padding-left:10px;border-left:1px solid #EDE9E3"><div class="tabular" style="font-size:17px;font-weight:500;color:#1C1917">1,284</div><div style="font-size:10px;font-weight:400;color:#6E6862">Passkey logins</div></div>' +
+                  '<div style="padding-left:10px;border-left:1px solid #EDE9E3"><div class="tabular" style="font-size:17px;font-weight:500;color:#1C1917">136</div><div style="font-size:10px;font-weight:400;color:#6E6862">Invited joins</div></div>' +
+                '</div>' +
+                '<svg viewBox="0 0 420 76" width="100%" style="display:block" aria-hidden="true">' +
+                  '<defs><linearGradient id="mEmB" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#15803D" stop-opacity="0.48"/><stop offset="100%" stop-color="#ECFDF5"/></linearGradient></defs>' +
+                  '<line x1="0" y1="66" x2="420" y2="30" stroke="#DCD7CF" stroke-dasharray="4 4" stroke-width="1"/>' +
+                  [28,44,36,22,48,38,26,20,40,44,54,60].map(function (v, idx) {
+                    return '<rect x="' + (8 + idx * 34) + '" y="' + (76 - v) + '" width="18" height="' + v + '" rx="4" fill="url(#mEmB)"/>';
+                  }).join("") +
+                  '<path d="M0 72 Q 160 58 420 34" fill="none" stroke="#15803D" stroke-width="2" stroke-linecap="round"/>' +
+                '</svg>' +
+              '</div>'
+            : renderTenantContent(opt);
+
+          inner =
+            '<div class="m-body" style="background:#F9F7F4;color:#1C1917;padding:8px 8px 8px 0;gap:0;align-items:stretch">' +
+              '<div style="width:164px;padding:10px 8px 10px 0;display:flex;flex-direction:column;gap:3px;flex-shrink:0">' +
+                '<div style="display:flex;align-items:center;justify-content:space-between;padding:0 4px 6px 12px">' +
+                  '<div style="display:flex;align-items:center;gap:6px"><span style="width:20px;height:20px;border-radius:6px;background:#3B2F2A;color:#FFFFFF;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:500">N</span><span style="font-size:11.5px;font-weight:500">Northwind</span></div>' +
+                  '<span style="width:6px;height:6px;border-radius:50%;background:#E11D48"></span>' +
+                '</div>' +
+                '<div style="margin:0 0 4px 10px;background:#FFFFFF;border:1px solid #E5E0D8;border-radius:9px;padding:5px 8px;font-size:10.5px;display:flex;justify-content:space-between;box-shadow:0 1px 2px rgba(28,25,23,0.04)"><span>Northwind Labs</span><span style="color:#6E6862">v</span></div>' +
+                mkBtn("Overview", '<circle cx="12" cy="12" r="3.6"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/>') +
+                mkBtn("Alerts", '<path d="M12 3l2 6 6 3-6 3-2 6-2-6-6-3 6-3z"/>') +
+                '<div style="font-size:10px;color:#6E6862;padding:8px 8px 2px 18px">Workspace</div>' +
+                mkBtn("Applications", '<path d="M3 20h18M5 20V8l6-3v15M11 20V11l8 2v7"/>') +
+                mkBtn("Members", '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c.6-3 2.7-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/>') +
+                '<div style="font-size:11px;padding:4px 8px 2px 18px;color:' + (isSec ? '#1C1917' : '#57534E') + ';font-weight:' + (isSec ? '600' : '500') + ';display:flex;align-items:center;gap:6px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3l7 3v5.5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/></svg>Security</div>' +
+                '<div style="padding-left:28px;position:relative;display:flex;flex-direction:column;gap:1px">' +
+                  '<svg width="11" height="18" viewBox="0 0 11 18" fill="none" style="position:absolute;left:16px;top:0;color:#6E6862"><path d="M2 0v9a4 4 0 004 4h4" stroke="currentColor" stroke-width="1.2"/></svg>' +
+                  mkBtn("Sign-In Methods", "") +
+                  mkBtn("Access Rules", "") +
+                '</div>' +
+                mkBtn("Settings", '<path d="M4 7h9M17 7h3M4 17h4M12 17h8"/><circle cx="15" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>') +
+              '</div>' +
+              '<div class="m-grow m-pad" style="background:#FFFFFF;border:1px solid #EAE6E0;border-radius:14px">' + stoneContent + '</div>' +
+            '</div>';
+        } else if (opt.layout === "ledger") {
+          inner =
+            '<div class="m-body" style="background:' + t.bg + ';color:' + t.ink + '">' +
+              '<div style="width:142px;background:' + t.rail + ';border-right:1px solid ' + t.line + ';padding:12px 9px;display:flex;flex-direction:column;gap:2px;flex-shrink:0">' +
+                '<div style="font-weight:700;font-size:12.5px;padding:2px 8px 10px;border-bottom:1px solid ' + t.line + ';margin-bottom:6px">Northwind</div>' +
+                navBtns +
+              '</div>' +
+              '<div class="m-grow m-pad" style="background:' + t.panel + '">' + renderTenantContent(opt) + '</div>' +
+              '<div style="width:155px;background:' + t.bg + ';border-left:1px solid ' + t.line + ';padding:12px;display:flex;flex-direction:column;gap:10px;flex-shrink:0">' +
+                '<div style="font-size:11.5px;font-weight:700">Charter status</div>' +
+                '<div style="font-size:11px;color:' + t.sub + ';border-bottom:1px solid ' + t.line + ';padding-bottom:8px">Owner: marcus@northwind.io</div>' +
+                '<div style="font-size:11px;color:' + t.sub + ';border-bottom:1px solid ' + t.line + ';padding-bottom:8px">Registration: <strong style="color:' + t.ink + '">Invite only</strong></div>' +
+                '<div style="font-size:11px;color:' + t.sub + '">Default method: <strong style="color:' + t.accent + '">Passkeys</strong></div>' +
+              '</div>' +
+            '</div>';
+        } else if (opt.layout === "topnav") {
+          inner =
+            '<div class="m-col m-grow" style="background:' + t.bg + ';color:' + t.ink + '">' +
+              '<div style="background:' + t.panel + ';border-bottom:1px solid ' + t.line + ';padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">' +
+                '<strong style="font-size:13px;color:' + t.accent + '">Northwind Teams</strong>' +
+                '<div style="display:flex;gap:3px;flex-wrap:wrap">' + navBtns + '</div>' +
+              '</div>' +
+              '<div class="m-body" style="min-height:330px;padding:12px;gap:12px">' +
+                '<div style="width:156px;background:' + t.rail + ';border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px;flex-shrink:0">' +
+                  '<div style="font-weight:700;font-size:12px">Quick actions</div>' +
+                  '<button type="button" class="m-btn" style="background:' + t.accent + ';color:#FFFFFF;width:100%;justify-content:center" data-tp-sec="' + opt.id + ':Members">+ Invite member</button>' +
+                  '<div style="font-size:11px;color:' + t.sub + ';padding-top:4px">2 apps connected<br/>1 pending invite<br/>Passkeys locked on</div>' +
+                '</div>' +
+                '<div class="m-grow m-pad" style="background:' + t.panel + ';border-radius:8px;border:1px solid ' + t.line + '">' + renderTenantContent(opt) + '</div>' +
+              '</div>' +
+            '</div>';
+        } else {
+          inner =
+            '<div class="m-col m-grow" style="background:' + t.bg + ';color:' + t.ink + '">' +
+              '<div style="background:' + t.rail + ';border-bottom:1px solid ' + t.line + ';padding:8px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">' +
+                '<span class="mono" style="color:' + t.ink + ';font-weight:600">northwind / ' + esc(st.section.toLowerCase()) + '</span>' +
+                '<div style="display:flex;gap:2px;flex-wrap:wrap">' + navBtns + '</div>' +
+              '</div>' +
+              '<div class="m-body" style="min-height:330px">' +
+                '<div class="m-grow m-pad" style="background:' + t.panel + '">' + renderTenantContent(opt) + '</div>' +
+                '<div style="width:170px;background:' + t.bg + ';border-left:1px solid ' + t.line + ';padding:12px;flex-shrink:0">' +
+                  '<div style="font-size:11.5px;font-weight:700;margin-bottom:8px;color:' + t.accent + '">Tenant Policy</div>' +
+                  '<div style="font-size:11px;padding:5px 0;border-bottom:1px solid ' + t.line + ';display:flex;justify-content:space-between"><span>Passkeys</span><strong>Locked ON</strong></div>' +
+                  '<div style="font-size:11px;padding:5px 0;border-bottom:1px solid ' + t.line + ';display:flex;justify-content:space-between"><span>Allowed</span><span>' + st.methods.length + ' methods</span></div>' +
+                  '<div style="font-size:11px;padding:5px 0;border-bottom:1px solid ' + t.line + ';display:flex;justify-content:space-between"><span>Vault</span><span>' + st.vault.length + ' secrets</span></div>' +
+                  '<div style="font-size:11px;padding:8px 0 0;color:' + t.sub + '">Apps: tenantapp-one, tenantapp-two</div>' +
+                '</div>' +
+              '</div>' +
+            '</div>';
+        }
+
+        let modalHtml = "";
+        if (st.modalProvider) {
+          const pm = st.methods.find(function (x) { return x.id === st.modalProvider; });
+          if (pm) {
+            modalHtml =
+              '<div class="m-modal-mask">' +
+                '<div class="m-modal-box" role="dialog" aria-modal="true" aria-label="Configure ' + esc(pm.name) + '">' +
+                  '<div style="padding:10px 12px;border-bottom:1px solid #E2E8F0;display:flex;justify-content:space-between;align-items:center">' +
+                    '<strong style="font-size:12.5px">Configure ' + esc(pm.name) + '</strong>' +
+                    '<button type="button" class="m-btn m-btn-ghost" style="height:22px;padding:0 7px;font-size:10.5px" data-tp-mclose="' + opt.id + '">Close</button>' +
+                  '</div>' +
+                  '<div style="padding:11px 12px;display:grid;gap:7px">' +
+                    '<div style="font-size:10.5px;color:#475569">Credentials save write-only into <strong>Northwind Labs Vault</strong>.</div>' +
+                    '<div><div style="font-size:10.5px;font-weight:600;margin-bottom:2px">Authorized Redirect URI</div>' +
+                      '<div style="display:flex;gap:5px"><input class="m-input mono" style="font-size:10px;height:26px;background:#F8FAFC" readonly value="' + esc(pm.redirectUri) + '" />' +
+                      '<button type="button" class="m-btn m-btn-ghost" style="height:26px;padding:0 8px;font-size:10.5px" data-tp-mcopy="' + opt.id + ':' + esc(pm.redirectUri) + '">Copy</button></div>' +
+                      (st.copyNotice ? '<div style="font-size:10px;color:#15803D;margin-top:2px">' + esc(st.copyNotice) + '</div>' : '') +
+                    '</div>' +
+                    '<div><div style="font-size:10.5px;font-weight:600;margin-bottom:2px">Client ID</div>' +
+                      '<input class="m-input mono" style="height:26px" id="tp-cid-' + opt.id + '" placeholder="Paste OAuth client ID" value="' + esc(pm.clientId) + '" /></div>' +
+                    '<div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px"><span style="font-size:10.5px;font-weight:600">Client Secret</span>' +
+                      (pm.configured ? '<span class="m-pill ok" style="font-size:9.5px">Configured (write-only)</span>' : '') + '</div>' +
+                      '<input class="m-input mono" style="height:26px" type="password" id="tp-csec-' + opt.id + '" placeholder="' + (pm.configured ? 'Enter new secret to rotate' : 'Paste write-only client secret') + '" /></div>' +
+                    '<div><div style="font-size:10.5px;font-weight:600;margin-bottom:2px">Requested Scopes</div>' +
+                      '<input class="m-input mono" style="height:25px;font-size:10px;background:#F8FAFC" readonly value="' + esc(pm.scopes) + '" /></div>' +
+                    (st.modalError ? '<div style="font-size:10.5px;color:#B91C1C">' + esc(st.modalError) + '</div>' : '') +
+                  '</div>' +
+                  '<div style="padding:9px 12px;border-top:1px solid #E2E8F0;display:flex;justify-content:space-between;align-items:center;gap:6px">' +
+                    (pm.configured ? '<button type="button" class="m-btn m-btn-ghost" style="height:26px;color:#B91C1C;border-color:#FECACA" data-tp-mremove="' + opt.id + '">Remove</button>' : '<span></span>') +
+                    '<div style="display:flex;gap:5px"><button type="button" class="m-btn m-btn-ghost" style="height:26px" data-tp-mclose="' + opt.id + '">Cancel</button>' +
+                    '<button type="button" class="m-btn" style="height:26px;background:' + t.accent + ';color:#FFFFFF" data-tp-msave="' + opt.id + '">Save &amp; enable</button></div>' +
+                  '</div>' +
+                '</div>' +
+              '</div>';
+          }
+        }
+
+        return '<div class="stage-frame">' +
+          '<div class="browser-bar">' +
+            '<span class="b-dots"><span class="b-dot"></span><span class="b-dot"></span><span class="b-dot"></span></span>' +
+            '<span class="b-url">https://portal.northwind.io/' + esc(st.section.toLowerCase().replace(/\s+/g, "-")) + '</span>' +
+            '<span style="font-size:10.5px;color:#475569">TenantOwner</span>' +
+          '</div>' +
+          inner +
+          modalHtml +
+        '</div>';
+      }
+
+      const app1State = {};
+      APP1_OPTIONS.forEach(function (o) { app1State[o.id] = { view: "signin", sbOpen: false }; });
+
+      function renderAssayMiniWorkspace(optId, isOpen) {
+        const segs = Array.from({ length: 28 }).map(function (_, i) {
+          const c = i < 20 ? "#86EFAC" : (i < 25 ? "#CBD5E1" : "#F59E0B");
+          return '<span style="flex:1;height:14px;border-radius:2px;background:' + c + '"></span>';
+        }).join("");
+        const orbId = "mOrb" + optId;
+        const orb = '<svg width="26" height="26" viewBox="0 0 40 40" style="border-radius:8px;flex-shrink:0" aria-hidden="true">' +
+          '<defs><radialGradient id="' + orbId + '" cx="55%" cy="52%" r="52%"><stop offset="0%" stop-color="#93C5FD"/><stop offset="42%" stop-color="#3B82F6"/><stop offset="100%" stop-color="#0B1120"/></radialGradient></defs>' +
+          '<rect width="40" height="40" rx="10" fill="#0B1120"/><circle cx="20" cy="20" r="13" fill="url(#' + orbId + ')"/></svg>';
+        const railW = isOpen ? 136 : 56;
+        const railBtn = function (label, svgPath, active, badge) {
+          return '<div style="padding:' + (isOpen ? '6px 8px' : '6px 2px') + ';border-radius:8px;background:' + (active ? '#111827' : 'transparent') + ';color:' + (active ? '#FFFFFF' : '#4B5563') + ';font-size:' + (isOpen ? '11px' : '9px') + ';font-weight:' + (active ? '600' : '500') + ';display:flex;flex-direction:' + (isOpen ? 'row' : 'column') + ';align-items:center;justify-content:' + (isOpen ? 'flex-start' : 'center') + ';gap:' + (isOpen ? '7px' : '2px') + ';white-space:nowrap;position:relative">' +
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + svgPath + '</svg>' +
+            '<span>' + esc(label) + '</span>' +
+            (badge ? '<span style="' + (isOpen ? 'margin-left:auto;' : 'position:absolute;top:2px;right:6px;') + 'background:#E5E7EB;color:#111827;border-radius:999px;padding:0 4px;font-size:8.5px;font-weight:700">' + badge + '</span>' : '') +
+          '</div>';
+        };
+        const tri = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3L2.5 19.5h19L12 3z"/><path d="M12 9.5v4M12 16.5h.01"/></svg>';
+        const em1 = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><polygon points="5,4 19,4 16,20 8,20" fill="#1E293B"/><rect x="10.2" y="8" width="3.6" height="8" rx="1" fill="#FFFFFF"/></svg>';
+        const em2 = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2.5 20,7.2 20,16.8 12,21.5 4,16.8 4,7.2" fill="none" stroke="#0F766E" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="#0F766E"/></svg>';
+        const em3 = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l8-5 8 5-8 5-8-5z" fill="#7E22CE"/><path d="M4 14l8 5 8-5" fill="none" stroke="#7E22CE" stroke-width="2" stroke-linecap="round"/></svg>';
+
+        return '<div class="m-body" style="background:#F4F6F9;color:#111827;min-height:340px">' +
+          '<div style="width:' + railW + 'px;background:#FFFFFF;border-right:1px solid #E5E7EB;padding:10px 6px;display:flex;flex-direction:column;gap:3px;flex-shrink:0;transition:width 160ms ease">' +
+            '<div style="display:flex;align-items:center;justify-content:' + (isOpen ? 'flex-start' : 'center') + ';gap:7px;padding:0 4px 8px">' +
+              orb + (isOpen ? '<strong style="font-size:11.5px">Assay</strong>' : '') +
+            '</div>' +
+            railBtn("Close", '<path d="M12 20a8 8 0 118-8"/><path d="M12 12l4-4"/><path d="M4 20h16"/>', false) +
+            railBtn("Queue", '<path d="M4 7a2 2 0 012-2h12a2 2 0 012 2v10a2 2 0 01-2 2H6a2 2 0 01-2-2V7z"/><path d="M4 13h5l1.5 2h3L15 13h5"/>', true) +
+            railBtn("Issues", '<path d="M12 3.5L2.5 19.5h19L12 3.5z"/><path d="M12 9.5v4"/>', false, "3") +
+            railBtn("Audit", '<path d="M3.5 12a8.5 8.5 0 102.5-6L3.5 8.5"/><path d="M12 8v4l2.5 1.5"/>', false) +
+            railBtn("Vault", '<circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3"/>', false) +
+            '<div style="flex:1"></div>' +
+            railBtn("Settings", '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', false) +
+          '</div>' +
+          '<div class="m-grow m-pad" style="display:flex;flex-direction:column;gap:10px">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">' +
+              '<div><strong style="font-size:14px">Invoice queue</strong><div style="font-size:10.5px;color:#525B6B">Accounts payable · ' + (isOpen ? 'Open sidebar' : 'Closed rail') + '</div></div>' +
+              '<span class="m-pill lock">48 invoices · $612,480</span>' +
+            '</div>' +
+            '<div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:10px;padding:10px 12px">' +
+              '<div style="display:flex;gap:2px;margin-bottom:6px">' + segs + '</div>' +
+              '<div style="font-size:10px;color:#4B5563">36 approved by rules · 9 held by rules · 3 issues</div>' +
+            '</div>' +
+            '<div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:10px;overflow:hidden">' +
+              '<table class="m-tbl"><thead><tr><th></th><th>Vendor</th><th>Amount</th><th>Status</th></tr></thead><tbody>' +
+                '<tr><td style="color:#B45309">' + tri + '</td><td><span style="display:inline-flex;align-items:center;gap:7px">' + em1 + '<strong>Keystone Steel</strong></span></td><td class="tabular">$39,597.00</td><td><span class="m-pill warn">' + tri + ' Price +2.5%</span></td></tr>' +
+                '<tr><td><input type="checkbox" checked aria-label="Select Penn" style="accent-color:#2563EB" /></td><td><span style="display:inline-flex;align-items:center;gap:7px">' + em2 + '<strong>Penn Hydraulics</strong></span></td><td class="tabular">$27,415.00</td><td><span class="m-pill ok">98.1% match</span></td></tr>' +
+                '<tr><td><input type="checkbox" checked aria-label="Select Allegheny" style="accent-color:#2563EB" /></td><td><span style="display:inline-flex;align-items:center;gap:7px">' + em3 + '<strong>Allegheny Coatings</strong></span></td><td class="tabular">$31,880.00</td><td><span class="m-pill ok">99.4% match</span></td></tr>' +
+              '</tbody></table>' +
+            '</div>' +
+            '<div style="margin-top:auto;background:#FFFFFF;border:1px solid #E5E7EB;border-radius:10px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+              '<span class="tabular" style="font-size:12.5px"><strong>$59,295.00</strong> <span style="color:#525B6B;font-size:11px">2 selected</span></span>' +
+              '<span style="display:flex;gap:6px"><span class="m-btn m-btn-ghost" style="height:24px;font-size:10.5px"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>Hold H</span><span class="m-btn" style="height:24px;font-size:10.5px;background:#2563EB;color:#FFFFFF"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.8-5"/></svg>Approve 2 A</span></span>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      }
+
+      function renderApp1Stage(opt) {
+        const st = app1State[opt.id];
+        const t = opt.theme;
+        let body = "";
+
+        if (st.view === "signin" && opt.brandKind) {
+          const tabs = [
+            ["inline", "Inline"],
+            ["popup", "Popup"],
+            ["iframe", "Iframe"]
+          ].map(function (pair) {
+            const active = st.embed === pair[0];
+            return '<button type="button" class="m-btn" style="height:22px;padding:0 8px;font-size:10.5px;' + (active ? 'background:' + t.accent + ';color:#FFFFFF' : 'background:transparent;color:#4B5563') + '" data-a2-embed="' + opt.id + ':' + pair[0] + '">' + pair[1] + '</button>';
+          }).join("");
+
+          let leftHero = "";
+          if (opt.brandKind === "versa") {
+            const bars = [14, 20, 28, 22, 30, 20, 38, 26, 22, 34, 28, 46].map(function (h, i) {
+              return '<span style="flex:1;height:' + h + 'px;border-radius:3px;background:' + (i === 2 || i === 6 || i === 11 ? '#10B981' : '#1F2D2A') + '"></span>';
+            }).join("");
+            leftHero = '<div style="background:radial-gradient(circle at 80% 20%,rgba(16,185,129,0.28),transparent 52%),#0B0F14;color:#FFFFFF;padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:14px">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center"><strong style="font-family:Georgia,serif;font-size:15px">Versa</strong><span style="font-size:9.5px;color:#6EE7B7;border:1px solid rgba(16,185,129,0.4);padding:2px 7px;border-radius:999px">Live</span></div>' +
+              '<div style="font-family:Georgia,serif;font-size:26px;line-height:1.05;font-weight:700">Your money,<br/><em style="color:#E9D28A;font-style:italic">fully</em> in view.</div>' +
+              '<div style="display:grid;grid-template-columns:repeat(3,1fr);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:7px 8px;font-size:10px">' +
+                '<div><strong style="font-size:12px">$2.4B</strong><div style="color:#94A3B8">Tracked</div></div>' +
+                '<div><strong style="font-size:12px">98k</strong><div style="color:#94A3B8">Users</div></div>' +
+                '<div><strong style="font-size:12px">4.9</strong><div style="color:#94A3B8">Rating</div></div>' +
+              '</div>' +
+              '<div style="display:flex;align-items:flex-end;gap:4px;height:46px">' + bars + '</div>' +
+            '</div>';
+          } else if (opt.brandKind === "havenly") {
+            leftHero = '<div style="position:relative;overflow:hidden;border-radius:14px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;color:#FFFFFF;background:#1B3B48">' +
+              '<svg viewBox="0 0 320 340" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%" aria-hidden="true">' +
+                '<defs><linearGradient id="mSkyH" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3F7496"/><stop offset="55%" stop-color="#A6C8D4"/><stop offset="100%" stop-color="#DCE6DF"/></linearGradient></defs>' +
+                '<rect width="320" height="340" fill="url(#mSkyH)"/>' +
+                '<path d="M0 190 L70 135 L145 170 L225 118 L320 158 L320 260 L0 260 Z" fill="#46687C" opacity="0.72"/>' +
+                '<rect x="0" y="210" width="320" height="130" fill="#2A4D5F"/>' +
+                '<path d="M0 248 Q120 225 320 248 L320 340 L0 340 Z" fill="#132B2C"/>' +
+                '<rect x="52" y="242" width="142" height="40" fill="#1F2629"/>' +
+                '<rect x="60" y="248" width="44" height="28" fill="#FDE6A8"/>' +
+                '<rect x="112" y="248" width="32" height="28" fill="#E6A15C"/>' +
+                '<polygon points="88,288 188,288 206,314 74,314" fill="#4696A1" opacity="0.85"/>' +
+              '</svg>' +
+              '<div style="position:relative;z-index:2;font-size:10px;background:rgba(15,23,42,0.38);padding:3px 9px;border-radius:999px;width:fit-content">12k+ Verified teams</div>' +
+              '<div style="position:relative;z-index:2;font-family:Georgia,serif;font-size:25px;line-height:1.1">Extraordinary<br/>Stays, Made<br/><span style="color:#CBE6DE;font-weight:700">Simple.</span></div>' +
+              '<div style="position:relative;z-index:2;font-size:10.5px;color:#E2ECE9">Better Stays · Brighter Days</div>' +
+            '</div>';
+          } else {
+            leftHero = '<div style="background:#FAF5F0;padding:16px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;color:#2A2438">' +
+              '<div><strong style="font-size:15px;color:#312847">Bloomly</strong><div style="font-size:20px;font-weight:700;line-height:1.15;margin-top:6px">Welcome back</div><div style="font-size:10.5px;color:#564D68;margin-top:2px">Calm daily workspace for teams.</div></div>' +
+              '<svg viewBox="0 0 280 185" width="100%" style="display:block;border-radius:12px" aria-hidden="true">' +
+                '<rect width="280" height="185" rx="12" fill="#F6ECE4"/>' +
+                '<path d="M184 134 V64 A40 40 0 0 1 264 64 V134 Z" fill="#DCECF7" stroke="#E4C8B0" stroke-width="6"/>' +
+                '<rect x="118" y="48" width="44" height="52" rx="8" fill="#E2D7FA"/>' +
+                '<rect x="18" y="132" width="244" height="14" rx="6" fill="#E7C8A9"/>' +
+                '<rect x="78" y="92" width="84" height="50" rx="8" fill="#D7D5DC"/>' +
+                '<circle cx="120" cy="117" r="6" fill="#FFFFFF"/>' +
+                '<rect x="28" y="110" width="28" height="24" rx="6" fill="#C4B5FD"/>' +
+                '<ellipse cx="38" cy="100" rx="6" ry="12" fill="#699E64"/>' +
+                '<ellipse cx="47" cy="97" rx="6" ry="14" fill="#7FB07A"/>' +
+                '<rect x="200" y="112" width="52" height="12" rx="4" fill="#B59DFC"/>' +
+              '</svg>' +
+            '</div>';
+          }
+
+          const innerCard =
+            '<div style="padding:12px">' +
+              '<div style="font-size:13.5px;font-weight:700;color:#111827;margin-bottom:2px">' + (opt.brandKind === "bloomly" ? "Log in to your account" : "Welcome back") + '</div>' +
+              '<div style="font-size:10.5px;color:#4B5563;margin-bottom:9px">Passkeys are always on.</div>' +
+              '<input class="m-input" style="height:28px;margin-bottom:8px;border-radius:' + (opt.brandKind === "havenly" ? '999px' : '7px') + '" value="alex@northwind.io" readonly />' +
+              '<button type="button" class="m-btn" style="width:100%;justify-content:center;height:30px;background:' + t.accent + ';color:#FFFFFF;border-radius:' + (opt.brandKind === "havenly" ? '999px' : '7px') + '" data-a2-view="' + opt.id + ':workspace">' + passkeyIcon() + '<span>Continue with passkey</span></button>' +
+              '<div style="font-size:9.5px;color:#525B6B;margin-top:8px;text-align:center">Need access? Ask your admin for an invite.</div>' +
+            '</div>';
+
+          const framed = st.embed === "popup"
+            ? '<div class="sim-popup"><div class="sim-popup-bar"><span>auth.foundation.local/popup</span><span>Popup</span></div>' + innerCard + '</div>'
+            : st.embed === "iframe"
+              ? '<div class="sim-iframe"><div class="sim-popup-bar"><span>sandbox iframe</span><span>postMessage</span></div>' + innerCard + '</div>'
+              : '<div style="border:1px solid ' + t.line + ';border-radius:10px;background:#FFFFFF">' + innerCard + '</div>';
+
+          const gridPad = opt.brandKind === "havenly" || opt.brandKind === "bloomly" ? "padding:12px;gap:12px;background:" + t.bg : "";
+          return '<div class="stage-frame">' +
+            '<div class="browser-bar">' +
+              '<span class="b-dots"><span class="b-dot"></span><span class="b-dot"></span><span class="b-dot"></span></span>' +
+              '<span class="b-url">' + esc(opt.url) + '</span>' +
+              '<div class="stage-controls">' +
+                '<button type="button" class="st-tab" aria-pressed="true" data-a2-view="' + opt.id + ':signin">Embedded Sign-In</button>' +
+                '<button type="button" class="st-tab" aria-pressed="false" data-a2-view="' + opt.id + ':workspace">Workspace</button>' +
+                '<button type="button" class="st-tab" aria-pressed="false" data-a2-view="' + opt.id + ':admin">Admin Panel</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="m-body" style="min-height:375px;display:grid;grid-template-columns:1.05fr 0.95fr;' + gridPad + '">' +
+              leftHero +
+              '<div style="background:#FFFFFF;border-radius:' + (opt.brandKind === "versa" ? '0' : '14px') + ';padding:16px;display:flex;flex-direction:column;justify-content:center;gap:10px;border:' + (opt.brandKind === "versa" ? '0' : '1px solid ' + t.line) + '">' +
+                '<div style="display:flex;gap:3px;background:#F3F4F6;padding:3px;border-radius:999px;width:fit-content">' + tabs + '</div>' +
+                framed +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        }
+
+        if (st.view === "signin" && opt.isSkyline) {
+          return '<div class="stage-frame">' +
+            '<div class="browser-bar">' +
+              '<span class="b-dots"><span class="b-dot"></span><span class="b-dot"></span><span class="b-dot"></span></span>' +
+              '<span class="b-url">' + esc(opt.url) + '</span>' +
+              '<div class="stage-controls">' +
+                '<button type="button" class="st-tab" aria-pressed="true" data-a1-view="' + opt.id + ':signin">Sign-In Redirect</button>' +
+                '<button type="button" class="st-tab" aria-pressed="false" data-a1-view="' + opt.id + ':workspace">Workspace (Assay)</button>' +
+                '<button type="button" class="st-tab" aria-pressed="false" data-a1-view="' + opt.id + ':admin">Admin Panel</button>' +
+              '</div>' +
+            '</div>' +
+            '<div style="position:relative;min-height:372px;display:flex;align-items:center;justify-content:center;padding:34px 16px 28px;overflow:hidden;background:linear-gradient(180deg,#8ECDF2 0%,#BCE2F9 44%,#E5F3FD 76%,#F4F9FE 100%)">' +
+              '<svg viewBox="0 0 820 420" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none" aria-hidden="true">' +
+                '<defs><filter id="mClB" x="-15%" y="-25%" width="130%" height="150%"><feGaussianBlur stdDeviation="16"/></filter></defs>' +
+                '<circle cx="410" cy="310" r="195" fill="none" stroke="#FFFFFF" stroke-opacity="0.52" stroke-width="1"/>' +
+                '<circle cx="410" cy="310" r="285" fill="none" stroke="#FFFFFF" stroke-opacity="0.36" stroke-width="1"/>' +
+                '<g filter="url(#mClB)" opacity="0.88">' +
+                  '<ellipse cx="110" cy="380" rx="180" ry="62" fill="#FFFFFF"/>' +
+                  '<ellipse cx="420" cy="405" rx="230" ry="68" fill="#FFFFFF"/>' +
+                  '<ellipse cx="720" cy="372" rx="170" ry="62" fill="#FFFFFF"/>' +
+                '</g>' +
+              '</svg>' +
+              '<div style="position:absolute;top:14px;left:16px;display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:#111827">' +
+                '<span style="width:24px;height:24px;border-radius:7px;background:linear-gradient(180deg,#272B36,#14171F);color:#FFFFFF;display:inline-flex;align-items:center;justify-content:center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></span>' +
+                'TenantApp One' +
+              '</div>' +
+              '<div style="position:relative;z-index:2;width:min(330px,95%);border-radius:20px;padding:24px 22px 18px;text-align:center;background:linear-gradient(180deg,rgba(214,241,252,0.92) 0%,#FFFFFF 42%,#FFFFFF 100%);border:1px solid rgba(255,255,255,0.95);box-shadow:0 20px 44px rgba(28,92,140,0.16)">' +
+                '<div style="width:42px;height:42px;margin:0 auto 12px;border-radius:12px;background:#FFFFFF;display:flex;align-items:center;justify-content:center;color:#14171F;box-shadow:0 6px 16px rgba(15,23,42,0.08)">' +
+                  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3"/><path d="M10 17l5-5-5-5"/><path d="M15 12H4"/></svg>' +
+                '</div>' +
+                '<div style="font-size:17px;font-weight:600;color:#111827;margin-bottom:4px">Sign in to TenantApp One</div>' +
+                '<div style="font-size:11px;color:#4B5563;margin:0 auto 12px;max-width:30ch">Redirect through Foundation Auth to open your queue and local admin controls.</div>' +
+                '<div style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:#F1F5F9;border:1px solid #E2E8F0;font-size:10px;color:#334155;font-weight:500;margin-bottom:12px"><span style="width:5px;height:5px;border-radius:50%;background:#0D9488"></span>Northwind Labs · OIDC + PKCE</div>' +
+                '<button type="button" class="m-btn" style="width:100%;height:36px;justify-content:center;border-radius:10px;background:linear-gradient(180deg,#272B36 0%,#14171F 100%);color:#FFFFFF;box-shadow:0 8px 18px rgba(20,23,31,0.2)" data-a1-view="' + opt.id + ':workspace">' + passkeyIcon() + '<span>Continue with Foundation Auth</span></button>' +
+                '<div style="display:flex;align-items:center;gap:8px;margin:13px 0 9px;font-size:9.5px;color:#4B5563"><span style="flex:1;border-bottom:1px dotted #CBD5E1"></span>Secured by Foundation Auth<span style="flex:1;border-bottom:1px dotted #CBD5E1"></span></div>' +
+                '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;font-size:9.5px;color:#334155;font-weight:500">' +
+                  '<span style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:7px;padding:5px 3px">Passkeys</span>' +
+                  '<span style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:7px;padding:5px 3px">Invite-Only</span>' +
+                  '<span style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:7px;padding:5px 3px">Vault</span>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        }
+
+        if (st.view === "signin") {
+          body = '<div class="m-grow" style="background:' + t.bg + ';display:flex;align-items:center;justify-content:center;padding:24px">' +
+            '<div style="width:100%;max-width:340px;background:' + t.panel + ';border:1px solid ' + t.line + ';border-radius:10px;padding:22px;text-align:center">' +
+              '<div style="width:34px;height:34px;border-radius:8px;background:' + t.accent + ';color:#FFFFFF;display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px;font-weight:700">' + esc(opt.appName.slice(0, 1)) + '</div>' +
+              '<div style="font-size:16px;font-weight:700;color:' + t.ink + '">' + esc(opt.appName) + '</div>' +
+              '<div style="font-size:11.5px;color:' + t.sub + ';margin:3px 0 14px">' + esc(opt.appSub) + '</div>' +
+              '<div style="background:' + t.bg + ';border-radius:7px;padding:9px 11px;font-size:11px;color:' + t.sub + ';text-align:left;margin-bottom:12px">Full-page OIDC redirect sends you to <strong>Foundation Auth</strong> to verify your passkey and return here.</div>' +
+              '<button type="button" class="m-btn" style="width:100%;justify-content:center;height:33px;background:' + t.accent + ';color:#FFFFFF" data-a1-view="' + opt.id + ':workspace">' + passkeyIcon() + '<span>Sign in with Foundation Auth</span></button>' +
+              '<div style="font-size:10.5px;color:' + t.sub + ';margin-top:10px">Invite only. Passkeys are active by default.</div>' +
+            '</div>' +
+          '</div>';
+        } else if (st.view === "workspace" && opt.isAssay) {
+          return '<div class="stage-frame">' +
+            '<div class="browser-bar">' +
+              '<span class="b-dots"><span class="b-dot"></span><span class="b-dot"></span><span class="b-dot"></span></span>' +
+              '<span class="b-url">' + esc(opt.url) + '</span>' +
+              '<div class="stage-controls">' +
+                '<button type="button" class="st-tab" aria-pressed="' + (!st.sbOpen) + '" data-a1-sb="' + opt.id + ':closed">Closed</button>' +
+                '<button type="button" class="st-tab" aria-pressed="' + (st.sbOpen) + '" data-a1-sb="' + opt.id + ':open">Open</button>' +
+                '<button type="button" class="st-tab" aria-pressed="false" data-a1-view="' + opt.id + ':signin">Sign-in</button>' +
+                '<button type="button" class="st-tab" aria-pressed="true" data-a1-view="' + opt.id + ':workspace">Workspace</button>' +
+                '<button type="button" class="st-tab" aria-pressed="false" data-a1-view="' + opt.id + ':admin">Admin Panel</button>' +
+              '</div>' +
+            '</div>' +
+            renderAssayMiniWorkspace(opt.id, st.sbOpen) +
+          '</div>';
+        } else if (st.view === "workspace") {
+          body = '<div class="m-grow m-pad" style="background:' + t.bg + ';color:' + t.ink + '">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">' +
+              '<div><strong style="font-size:14px">' + esc(opt.appName) + ' Workspace</strong><div style="font-size:11px;color:' + t.sub + '">Signed in via Foundation Auth OIDC redirect · Northwind Labs</div></div>' +
+              '<button type="button" class="m-btn m-btn-ghost" data-a1-view="' + opt.id + ':admin">Open Local Admin Panel</button>' +
+            '</div>' +
+            '<div style="background:' + t.panel + ';border:1px solid ' + t.line + ';border-radius:8px;overflow:hidden">' +
+              '<table class="m-tbl"><thead><tr>' + opt.wsCols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join("") + '</tr></thead><tbody>' +
+                opt.wsRows.map(function (r) {
+                  return '<tr><td class="mono">' + esc(r[0]) + '</td><td><strong>' + esc(r[1]) + '</strong></td><td>' + esc(r[2]) + '</td><td><span class="m-pill ' + r[4] + '">' + esc(r[3]) + '</span></td></tr>';
+                }).join("") +
+              '</tbody></table>' +
+            '</div>' +
+          '</div>';
+        } else {
+          body = '<div class="m-grow m-pad" style="background:' + t.bg + ';color:' + t.ink + '">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">' +
+              '<div><strong style="font-size:14px">' + esc(opt.appName) + ' Local Admin Panel</strong><div style="font-size:11px;color:' + t.sub + '">Local authorization rules owned by this app (separate from Foundation Auth).</div></div>' +
+              '<span class="m-pill lock">' + lockIcon() + ' App-local roles</span>' +
+            '</div>' +
+            '<div style="background:' + t.panel + ';border:1px solid ' + t.line + ';border-radius:8px;overflow:hidden;margin-bottom:10px">' +
+              '<table class="m-tbl"><thead><tr><th>Local Role</th><th>App Permissions</th><th>Assigned</th></tr></thead><tbody>' +
+                opt.roles.map(function (r) {
+                  return '<tr><td><strong>' + esc(r[0]) + '</strong></td><td>' + esc(r[1]) + '</td><td class="tabular">' + esc(r[2]) + ' users</td></tr>';
+                }).join("") +
+              '</tbody></table>' +
+            '</div>' +
+            '<div style="background:' + t.panel + ';border:1px solid ' + t.line + ';border-radius:8px;padding:9px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;flex-wrap:wrap">' +
+              '<span><strong>App-scoped Vault:</strong> <span class="mono">' + esc(opt.vaultName) + '</span> — separate Worker-scoped <span class="mono">foundation_secrets</span> instance isolated from the auth service zone.</span>' +
+              '<span class="m-pill lock">' + lockIcon() + ' Isolated</span>' +
+            '</div>' +
+          '</div>';
+        }
+
+        return '<div class="stage-frame">' +
+          '<div class="browser-bar">' +
+            '<span class="b-dots"><span class="b-dot"></span><span class="b-dot"></span><span class="b-dot"></span></span>' +
+            '<span class="b-url">' + esc(opt.url) + (st.view === "admin" ? "/admin" : "") + '</span>' +
+            '<div class="stage-controls">' +
+              '<button type="button" class="st-tab" aria-pressed="' + (st.view === "signin") + '" data-a1-view="' + opt.id + ':signin">Sign-in</button>' +
+              '<button type="button" class="st-tab" aria-pressed="' + (st.view === "workspace") + '" data-a1-view="' + opt.id + ':workspace">Workspace</button>' +
+              '<button type="button" class="st-tab" aria-pressed="' + (st.view === "admin") + '" data-a1-view="' + opt.id + ':admin">Admin Panel</button>' +
+            '</div>' +
+          '</div>' +
+          '<div style="background:' + t.bar + ';color:' + t.barInk + ';padding:9px 14px;border-bottom:1px solid ' + t.line + ';display:flex;align-items:center;justify-content:space-between;font-size:12px">' +
+            '<strong>' + esc(opt.appName) + '</strong>' +
+            '<span style="opacity:0.85;font-size:11px">' + (st.view === "signin" ? "Signed out" : "marcus@northwind.io · OIDC") + '</span>' +
+          '</div>' +
+          '<div class="m-body" style="min-height:340px">' + body + '</div>' +
+        '</div>';
+      }
+
+      const app2State = {};
+      APP2_OPTIONS.forEach(function (o) { app2State[o.id] = { view: o.isAssay ? "workspace" : "signin", embed: "inline", sbOpen: false }; });
+
+      function renderEmbeddedWidget(opt, st) {
+        const t = opt.theme;
+        const inner =
+          '<div style="padding:14px">' +
+            '<div style="font-weight:700;font-size:13px;color:#0F172A;margin-bottom:2px">Sign in with Foundation Auth</div>' +
+            '<div style="font-size:10.5px;color:#475569;margin-bottom:10px">Passkeys are always on. Optional methods are off by default.</div>' +
+            '<label style="display:block;font-size:10.5px;color:#374151;font-weight:600;margin-bottom:3px">Work email</label>' +
+            '<input class="m-input" style="margin-bottom:8px" value="marcus@northwind.io" readonly />' +
+            '<button type="button" class="m-btn" style="width:100%;justify-content:center;height:31px;background:#0F172A;color:#FFFFFF" data-a2-view="' + opt.id + ':workspace">' + passkeyIcon() + '<span>Continue with passkey</span></button>' +
+            '<div style="font-size:10px;color:#525B6B;margin-top:8px;text-align:center">Invite only. Contact your tenant admin for access.</div>' +
+          '</div>';
+
+        if (st.embed === "inline") {
+          return '<div style="background:#FFFFFF;border:1px solid ' + t.line + ';border-radius:9px">' + inner + '</div>';
+        }
+        if (st.embed === "popup") {
+          return '<div style="background:rgba(15,23,42,0.06);border-radius:9px;padding:12px">' +
+            '<div class="sim-popup">' +
+              '<div class="sim-popup-bar"><span>auth.foundation.local/popup</span><span>Isolated window</span></div>' +
+              inner +
+            '</div>' +
+          '</div>';
+        }
+        return '<div class="sim-iframe">' +
+          '<div class="sim-popup-bar" style="background:#E2E8F0"><span>sandbox="allow-scripts allow-same-origin"</span><span>postMessage</span></div>' +
+          inner +
+        '</div>';
+      }
+
+      function renderApp2Stage(opt) {
+        const st = app2State[opt.id];
+        const t = opt.theme;
+        let body = "";
+
+        if (st.view === "signin" && opt.brandKind) {
+          const tabs = [
+            ["inline", "Inline"],
+            ["popup", "Popup"],
+            ["iframe", "Iframe"]
+          ].map(function (pair) {
+            const active = st.embed === pair[0];
+            return '<button type="button" class="m-btn" style="height:22px;padding:0 8px;font-size:10.5px;' + (active ? 'background:' + t.accent + ';color:#FFFFFF' : 'background:transparent;color:#4B5563') + '" data-a2-embed="' + opt.id + ':' + pair[0] + '">' + pair[1] + '</button>';
+          }).join("");
+
+          let leftHero = "";
+          if (opt.brandKind === "versa") {
+            const bars = [14, 20, 28, 22, 30, 20, 38, 26, 22, 34, 28, 46].map(function (h, i) {
+              return '<span style="flex:1;height:' + h + 'px;border-radius:3px;background:' + (i === 2 || i === 6 || i === 11 ? '#10B981' : '#1F2D2A') + '"></span>';
+            }).join("");
+            leftHero = '<div style="background:radial-gradient(circle at 80% 20%,rgba(16,185,129,0.28),transparent 52%),#0B0F14;color:#FFFFFF;padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:14px">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center"><strong style="font-family:Georgia,serif;font-size:15px">Versa</strong><span style="font-size:9.5px;color:#6EE7B7;border:1px solid rgba(16,185,129,0.4);padding:2px 7px;border-radius:999px">Live</span></div>' +
+              '<div style="font-family:Georgia,serif;font-size:26px;line-height:1.05;font-weight:700">Your money,<br/><em style="color:#E9D28A;font-style:italic">fully</em> in view.</div>' +
+              '<div style="display:grid;grid-template-columns:repeat(3,1fr);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:7px 8px;font-size:10px">' +
+                '<div><strong style="font-size:12px">$2.4B</strong><div style="color:#94A3B8">Tracked</div></div>' +
+                '<div><strong style="font-size:12px">98k</strong><div style="color:#94A3B8">Users</div></div>' +
+                '<div><strong style="font-size:12px">4.9</strong><div style="color:#94A3B8">Rating</div></div>' +
+              '</div>' +
+              '<div style="display:flex;align-items:flex-end;gap:4px;height:46px">' + bars + '</div>' +
+            '</div>';
+          } else if (opt.brandKind === "havenly") {
+            leftHero = '<div style="position:relative;overflow:hidden;border-radius:14px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;color:#FFFFFF;background:#1B3B48">' +
+              '<svg viewBox="0 0 320 340" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%" aria-hidden="true">' +
+                '<defs><linearGradient id="mSkyH" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3F7496"/><stop offset="55%" stop-color="#A6C8D4"/><stop offset="100%" stop-color="#DCE6DF"/></linearGradient></defs>' +
+                '<rect width="320" height="340" fill="url(#mSkyH)"/>' +
+                '<path d="M0 190 L70 135 L145 170 L225 118 L320 158 L320 260 L0 260 Z" fill="#46687C" opacity="0.72"/>' +
+                '<rect x="0" y="210" width="320" height="130" fill="#2A4D5F"/>' +
+                '<path d="M0 248 Q120 225 320 248 L320 340 L0 340 Z" fill="#132B2C"/>' +
+                '<rect x="52" y="242" width="142" height="40" fill="#1F2629"/>' +
+                '<rect x="60" y="248" width="44" height="28" fill="#FDE6A8"/>' +
+                '<rect x="112" y="248" width="32" height="28" fill="#E6A15C"/>' +
+                '<polygon points="88,288 188,288 206,314 74,314" fill="#4696A1" opacity="0.85"/>' +
+              '</svg>' +
+              '<div style="position:relative;z-index:2;font-size:10px;background:rgba(15,23,42,0.38);padding:3px 9px;border-radius:999px;width:fit-content">12k+ Verified teams</div>' +
+              '<div style="position:relative;z-index:2;font-family:Georgia,serif;font-size:25px;line-height:1.1">Extraordinary<br/>Stays, Made<br/><span style="color:#CBE6DE;font-weight:700">Simple.</span></div>' +
+              '<div style="position:relative;z-index:2;font-size:10.5px;color:#E2ECE9">Better Stays · Brighter Days</div>' +
+            '</div>';
+          } else {
+            leftHero = '<div style="background:#FAF5F0;padding:16px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;color:#2A2438">' +
+              '<div><strong style="font-size:15px;color:#312847">Bloomly</strong><div style="font-size:20px;font-weight:700;line-height:1.15;margin-top:6px">Welcome back</div><div style="font-size:10.5px;color:#564D68;margin-top:2px">Calm daily workspace for teams.</div></div>' +
+              '<svg viewBox="0 0 280 185" width="100%" style="display:block;border-radius:12px" aria-hidden="true">' +
+                '<rect width="280" height="185" rx="12" fill="#F6ECE4"/>' +
+                '<path d="M184 134 V64 A40 40 0 0 1 264 64 V134 Z" fill="#DCECF7" stroke="#E4C8B0" stroke-width="6"/>' +
+                '<rect x="118" y="48" width="44" height="52" rx="8" fill="#E2D7FA"/>' +
+                '<rect x="18" y="132" width="244" height="14" rx="6" fill="#E7C8A9"/>' +
+                '<rect x="78" y="92" width="84" height="50" rx="8" fill="#D7D5DC"/>' +
+                '<circle cx="120" cy="117" r="6" fill="#FFFFFF"/>' +
+                '<rect x="28" y="110" width="28" height="24" rx="6" fill="#C4B5FD"/>' +
+                '<ellipse cx="38" cy="100" rx="6" ry="12" fill="#699E64"/>' +
+                '<ellipse cx="47" cy="97" rx="6" ry="14" fill="#7FB07A"/>' +
+                '<rect x="200" y="112" width="52" height="12" rx="4" fill="#B59DFC"/>' +
+              '</svg>' +
+            '</div>';
+          }
+
+          const innerCard =
+            '<div style="padding:12px">' +
+              '<div style="font-size:13.5px;font-weight:700;color:#111827;margin-bottom:2px">' + (opt.brandKind === "bloomly" ? "Log in to your account" : "Welcome back") + '</div>' +
+              '<div style="font-size:10.5px;color:#4B5563;margin-bottom:9px">Passkeys are always on.</div>' +
+              '<input class="m-input" style="height:28px;margin-bottom:8px;border-radius:' + (opt.brandKind === "havenly" ? '999px' : '7px') + '" value="alex@northwind.io" readonly />' +
+              '<button type="button" class="m-btn" style="width:100%;justify-content:center;height:30px;background:' + t.accent + ';color:#FFFFFF;border-radius:' + (opt.brandKind === "havenly" ? '999px' : '7px') + '" data-a2-view="' + opt.id + ':workspace">' + passkeyIcon() + '<span>Continue with passkey</span></button>' +
+              '<div style="font-size:9.5px;color:#525B6B;margin-top:8px;text-align:center">Need access? Ask your admin for an invite.</div>' +
+            '</div>';
+
+          const framed = st.embed === "popup"
+            ? '<div class="sim-popup"><div class="sim-popup-bar"><span>auth.foundation.local/popup</span><span>Popup</span></div>' + innerCard + '</div>'
+            : st.embed === "iframe"
+              ? '<div class="sim-iframe"><div class="sim-popup-bar"><span>sandbox iframe</span><span>postMessage</span></div>' + innerCard + '</div>'
+              : '<div style="border:1px solid ' + t.line + ';border-radius:10px;background:#FFFFFF">' + innerCard + '</div>';
+
+          const gridPad = opt.brandKind === "havenly" || opt.brandKind === "bloomly" ? "padding:12px;gap:12px;background:" + t.bg : "";
+          return '<div class="stage-frame">' +
+            '<div class="browser-bar">' +
+              '<span class="b-dots"><span class="b-dot"></span><span class="b-dot"></span><span class="b-dot"></span></span>' +
+              '<span class="b-url">' + esc(opt.url) + '</span>' +
+              '<div class="stage-controls">' +
+                '<button type="button" class="st-tab" aria-pressed="true" data-a2-view="' + opt.id + ':signin">Embedded Sign-In</button>' +
+                '<button type="button" class="st-tab" aria-pressed="false" data-a2-view="' + opt.id + ':workspace">Workspace</button>' +
+                '<button type="button" class="st-tab" aria-pressed="false" data-a2-view="' + opt.id + ':admin">Admin Panel</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="m-body" style="min-height:375px;display:grid;grid-template-columns:1.05fr 0.95fr;' + gridPad + '">' +
+              leftHero +
+              '<div style="background:#FFFFFF;border-radius:' + (opt.brandKind === "versa" ? '0' : '14px') + ';padding:16px;display:flex;flex-direction:column;justify-content:center;gap:10px;border:' + (opt.brandKind === "versa" ? '0' : '1px solid ' + t.line) + '">' +
+                '<div style="display:flex;gap:3px;background:#F3F4F6;padding:3px;border-radius:999px;width:fit-content">' + tabs + '</div>' +
+                framed +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        }
+
+        if (st.view === "signin" && opt.isSkyline) {
+          return '<div class="stage-frame">' +
+            '<div class="browser-bar">' +
+              '<span class="b-dots"><span class="b-dot"></span><span class="b-dot"></span><span class="b-dot"></span></span>' +
+              '<span class="b-url">' + esc(opt.url) + '</span>' +
+              '<div class="stage-controls">' +
+                '<button type="button" class="st-tab" aria-pressed="true" data-a1-view="' + opt.id + ':signin">Sign-In Redirect</button>' +
+                '<button type="button" class="st-tab" aria-pressed="false" data-a1-view="' + opt.id + ':workspace">Workspace (Assay)</button>' +
+                '<button type="button" class="st-tab" aria-pressed="false" data-a1-view="' + opt.id + ':admin">Admin Panel</button>' +
+              '</div>' +
+            '</div>' +
+            '<div style="position:relative;min-height:372px;display:flex;align-items:center;justify-content:center;padding:34px 16px 28px;overflow:hidden;background:linear-gradient(180deg,#8ECDF2 0%,#BCE2F9 44%,#E5F3FD 76%,#F4F9FE 100%)">' +
+              '<svg viewBox="0 0 820 420" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none" aria-hidden="true">' +
+                '<defs><filter id="mClB" x="-15%" y="-25%" width="130%" height="150%"><feGaussianBlur stdDeviation="16"/></filter></defs>' +
+                '<circle cx="410" cy="310" r="195" fill="none" stroke="#FFFFFF" stroke-opacity="0.52" stroke-width="1"/>' +
+                '<circle cx="410" cy="310" r="285" fill="none" stroke="#FFFFFF" stroke-opacity="0.36" stroke-width="1"/>' +
+                '<g filter="url(#mClB)" opacity="0.88">' +
+                  '<ellipse cx="110" cy="380" rx="180" ry="62" fill="#FFFFFF"/>' +
+                  '<ellipse cx="420" cy="405" rx="230" ry="68" fill="#FFFFFF"/>' +
+                  '<ellipse cx="720" cy="372" rx="170" ry="62" fill="#FFFFFF"/>' +
+                '</g>' +
+              '</svg>' +
+              '<div style="position:absolute;top:14px;left:16px;display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:#111827">' +
+                '<span style="width:24px;height:24px;border-radius:7px;background:linear-gradient(180deg,#272B36,#14171F);color:#FFFFFF;display:inline-flex;align-items:center;justify-content:center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></span>' +
+                'TenantApp One' +
+              '</div>' +
+              '<div style="position:relative;z-index:2;width:min(330px,95%);border-radius:20px;padding:24px 22px 18px;text-align:center;background:linear-gradient(180deg,rgba(214,241,252,0.92) 0%,#FFFFFF 42%,#FFFFFF 100%);border:1px solid rgba(255,255,255,0.95);box-shadow:0 20px 44px rgba(28,92,140,0.16)">' +
+                '<div style="width:42px;height:42px;margin:0 auto 12px;border-radius:12px;background:#FFFFFF;display:flex;align-items:center;justify-content:center;color:#14171F;box-shadow:0 6px 16px rgba(15,23,42,0.08)">' +
+                  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3"/><path d="M10 17l5-5-5-5"/><path d="M15 12H4"/></svg>' +
+                '</div>' +
+                '<div style="font-size:17px;font-weight:600;color:#111827;margin-bottom:4px">Sign in to TenantApp One</div>' +
+                '<div style="font-size:11px;color:#4B5563;margin:0 auto 12px;max-width:30ch">Redirect through Foundation Auth to open your queue and local admin controls.</div>' +
+                '<div style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:#F1F5F9;border:1px solid #E2E8F0;font-size:10px;color:#334155;font-weight:500;margin-bottom:12px"><span style="width:5px;height:5px;border-radius:50%;background:#0D9488"></span>Northwind Labs · OIDC + PKCE</div>' +
+                '<button type="button" class="m-btn" style="width:100%;height:36px;justify-content:center;border-radius:10px;background:linear-gradient(180deg,#272B36 0%,#14171F 100%);color:#FFFFFF;box-shadow:0 8px 18px rgba(20,23,31,0.2)" data-a1-view="' + opt.id + ':workspace">' + passkeyIcon() + '<span>Continue with Foundation Auth</span></button>' +
+                '<div style="display:flex;align-items:center;gap:8px;margin:13px 0 9px;font-size:9.5px;color:#4B5563"><span style="flex:1;border-bottom:1px dotted #CBD5E1"></span>Secured by Foundation Auth<span style="flex:1;border-bottom:1px dotted #CBD5E1"></span></div>' +
+                '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;font-size:9.5px;color:#334155;font-weight:500">' +
+                  '<span style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:7px;padding:5px 3px">Passkeys</span>' +
+                  '<span style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:7px;padding:5px 3px">Invite-Only</span>' +
+                  '<span style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:7px;padding:5px 3px">Vault</span>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        }
+
+        if (st.view === "signin") {
+          const tabs = [
+            ["inline", "Inline Component"],
+            ["popup", "Hosted Popup"],
+            ["iframe", "Sandboxed Iframe"]
+          ].map(function (pair) {
+            const active = st.embed === pair[0];
+            return '<button type="button" class="m-btn" style="height:26px;' + (active ? 'background:' + t.accent + ';color:#FFFFFF' : 'background:transparent;color:' + t.sub) + '" data-a2-embed="' + opt.id + ':' + pair[0] + '">' + pair[1] + '</button>';
+          }).join("");
+
+          body = '<div class="m-grow m-pad" style="background:' + t.bg + ';color:' + t.ink + ';display:grid;grid-template-columns:1fr 1.15fr;gap:16px;align-items:center">' +
+            '<div>' +
+              '<div style="font-size:16px;font-weight:700;margin-bottom:4px">' + esc(opt.appName) + '</div>' +
+              '<p style="margin:0 0 12px;font-size:11.5px;color:' + t.sub + '">' + esc(opt.appSub) + '. Choose how this app embeds Foundation Auth without leaving the page.</p>' +
+              '<div style="display:flex;gap:4px;flex-wrap:wrap;padding:3px;background:' + t.panel + ';border:1px solid ' + t.line + ';border-radius:8px;width:fit-content">' + tabs + '</div>' +
+            '</div>' +
+            '<div>' + renderEmbeddedWidget(opt, st) + '</div>' +
+          '</div>';
+        } else if (st.view === "workspace" && opt.isAssay) {
+          return '<div class="stage-frame">' +
+            '<div class="browser-bar">' +
+              '<span class="b-dots"><span class="b-dot"></span><span class="b-dot"></span><span class="b-dot"></span></span>' +
+              '<span class="b-url">' + esc(opt.url) + '</span>' +
+              '<div class="stage-controls">' +
+                '<button type="button" class="st-tab" aria-pressed="' + (!st.sbOpen) + '" data-a2-sb="' + opt.id + ':closed">Closed</button>' +
+                '<button type="button" class="st-tab" aria-pressed="' + (st.sbOpen) + '" data-a2-sb="' + opt.id + ':open">Open</button>' +
+                '<button type="button" class="st-tab" aria-pressed="false" data-a2-view="' + opt.id + ':signin">Embedded Sign-In</button>' +
+                '<button type="button" class="st-tab" aria-pressed="true" data-a2-view="' + opt.id + ':workspace">Workspace</button>' +
+                '<button type="button" class="st-tab" aria-pressed="false" data-a2-view="' + opt.id + ':admin">Admin Panel</button>' +
+              '</div>' +
+            '</div>' +
+            renderAssayMiniWorkspace(opt.id, st.sbOpen) +
+          '</div>';
+        } else if (st.view === "workspace") {
+          body = '<div class="m-grow m-pad" style="background:' + t.bg + ';color:' + t.ink + '">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">' +
+              '<div><strong style="font-size:14px">' + esc(opt.appName) + ' Workspace</strong><div style="font-size:11px;color:' + t.sub + '">Authenticated via ' + esc(st.embed) + ' embed · Northwind Labs</div></div>' +
+              '<button type="button" class="m-btn m-btn-ghost" data-a2-view="' + opt.id + ':admin">Open Local Admin Panel</button>' +
+            '</div>' +
+            '<div style="background:' + t.panel + ';border:1px solid ' + t.line + ';border-radius:8px;overflow:hidden">' +
+              '<table class="m-tbl"><thead><tr>' + opt.wsCols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join("") + '</tr></thead><tbody>' +
+                opt.wsRows.map(function (r) {
+                  return '<tr><td class="mono">' + esc(r[0]) + '</td><td><strong>' + esc(r[1]) + '</strong></td><td>' + esc(r[2]) + '</td><td><span class="m-pill ' + r[4] + '">' + esc(r[3]) + '</span></td></tr>';
+                }).join("") +
+              '</tbody></table>' +
+            '</div>' +
+          '</div>';
+        } else {
+          body = '<div class="m-grow m-pad" style="background:' + t.bg + ';color:' + t.ink + '">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">' +
+              '<div><strong style="font-size:14px">' + esc(opt.appName) + ' Local Admin Panel</strong><div style="font-size:11px;color:' + t.sub + '">App-local permissions and allowed embed origins.</div></div>' +
+              '<span class="m-pill lock">' + lockIcon() + ' App-local roles</span>' +
+            '</div>' +
+            '<div style="background:' + t.panel + ';border:1px solid ' + t.line + ';border-radius:8px;overflow:hidden;margin-bottom:10px">' +
+              '<table class="m-tbl"><thead><tr><th>Local Role</th><th>App Permissions</th><th>Assigned</th></tr></thead><tbody>' +
+                opt.roles.map(function (r) {
+                  return '<tr><td><strong>' + esc(r[0]) + '</strong></td><td>' + esc(r[1]) + '</td><td class="tabular">' + esc(r[2]) + ' users</td></tr>';
+                }).join("") +
+              '</tbody></table>' +
+            '</div>' +
+            '<div style="background:' + t.panel + ';border:1px solid ' + t.line + ';border-radius:8px;padding:9px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;flex-wrap:wrap">' +
+              '<span><strong>App-scoped Vault:</strong> <span class="mono">' + esc(opt.vaultName) + '</span> — separate Worker-scoped <span class="mono">foundation_secrets</span> instance isolated from the auth service zone.</span>' +
+              '<span class="m-pill lock">' + lockIcon() + ' Isolated</span>' +
+            '</div>' +
+          '</div>';
+        }
+
+        return '<div class="stage-frame">' +
+          '<div class="browser-bar">' +
+            '<span class="b-dots"><span class="b-dot"></span><span class="b-dot"></span><span class="b-dot"></span></span>' +
+            '<span class="b-url">' + esc(opt.url) + (st.view === "admin" ? "/admin" : "") + '</span>' +
+            '<div class="stage-controls">' +
+              '<button type="button" class="st-tab" aria-pressed="' + (st.view === "signin") + '" data-a2-view="' + opt.id + ':signin">Embedded Sign-In</button>' +
+              '<button type="button" class="st-tab" aria-pressed="' + (st.view === "workspace") + '" data-a2-view="' + opt.id + ':workspace">Workspace</button>' +
+              '<button type="button" class="st-tab" aria-pressed="' + (st.view === "admin") + '" data-a2-view="' + opt.id + ':admin">Admin Panel</button>' +
+            '</div>' +
+          '</div>' +
+          '<div style="background:' + t.bar + ';color:' + t.barInk + ';padding:9px 14px;border-bottom:1px solid ' + t.line + ';display:flex;align-items:center;justify-content:space-between;font-size:12px">' +
+            '<strong>' + esc(opt.appName) + '</strong>' +
+            '<span style="opacity:0.85;font-size:11px">' + (st.view === "signin" ? "Embedded mode: " + st.embed : "marcus@northwind.io · Embedded") + '</span>' +
+          '</div>' +
+          '<div class="m-body" style="min-height:340px">' + body + '</div>' +
+        '</div>';
+      }
+
+      function renderAll() {
+        document.getElementById("mount-tenant-portal").innerHTML = TENANT_OPTIONS.map(function (o) {
+          return cardShell(o, "tenant", renderTenantStage(o));
+        }).join("");
+
+        document.getElementById("mount-app-one").innerHTML = APP1_OPTIONS.map(function (o) {
+          return cardShell(o, "app1", renderApp1Stage(o));
+        }).join("");
+
+        document.getElementById("mount-app-two").innerHTML = APP2_OPTIONS.map(function (o) {
+          return cardShell(o, "app2", renderApp2Stage(o));
+        }).join("");
+
+        updateDock();
+      }
+
+      function findName(list, id) {
+        const hit = list.find(function (x) { return x.id === id; });
+        return hit ? hit.name : "None selected";
+      }
+
+      function updateDock() {
+        document.getElementById("pick-tenant").textContent = findName(TENANT_OPTIONS, selections.tenant);
+        document.getElementById("pick-app1").textContent = findName(APP1_OPTIONS, selections.app1);
+        document.getElementById("pick-app2").textContent = findName(APP2_OPTIONS, selections.app2);
+        const ready = !!(selections.tenant || selections.app1 || selections.app2);
+        document.getElementById("copyBtn").disabled = !ready;
+      }
+
+      document.body.addEventListener("click", function (e) {
+        const selBtn = e.target.closest("[data-select-group]");
+        if (selBtn) {
+          const g = selBtn.getAttribute("data-select-group");
+          const id = selBtn.getAttribute("data-select-id");
+          selections[g] = selections[g] === id ? null : id;
+          document.getElementById("copyStatus").textContent = "";
+          renderAll();
+          return;
+        }
+        const tpSec = e.target.closest("[data-tp-sec]");
+        if (tpSec) {
+          const parts = tpSec.getAttribute("data-tp-sec").split(":");
+          tpState[parts[0]].section = parts[1];
+          tpState[parts[0]].inviteOpen = false;
+          tpState[parts[0]].secretOpen = false;
+          tpState[parts[0]].modalProvider = null;
+          tpState[parts[0]].modalError = "";
+          tpState[parts[0]].copyNotice = "";
+          renderAll();
+          return;
+        }
+        const tpInv = e.target.closest("[data-tp-invite]");
+        if (tpInv) {
+          const id = tpInv.getAttribute("data-tp-invite");
+          tpState[id].inviteOpen = !tpState[id].inviteOpen;
+          renderAll();
+          return;
+        }
+        const tpSend = e.target.closest("[data-tp-send]");
+        if (tpSend) {
+          const id = tpSend.getAttribute("data-tp-send");
+          const inp = document.getElementById("inv-in-" + id);
+          const email = (inp && inp.value.trim()) || "new.member@northwind.io";
+          tpState[id].members.unshift([email.split("@")[0], email, "Member", "Invited", "warn"]);
+          tpState[id].inviteOpen = false;
+          renderAll();
+          return;
+        }
+        const tpAddSec = e.target.closest("[data-tp-addsec]");
+        if (tpAddSec) {
+          const id = tpAddSec.getAttribute("data-tp-addsec");
+          tpState[id].secretOpen = !tpState[id].secretOpen;
+          renderAll();
+          return;
+        }
+        const tpSaveSec = e.target.closest("[data-tp-savesec]");
+        if (tpSaveSec) {
+          const id = tpSaveSec.getAttribute("data-tp-savesec");
+          const inp = document.getElementById("sec-in-" + id);
+          const key = ((inp && inp.value.trim()) || "NORTHWIND_API_KEY").toUpperCase().replace(/[^A-Z0-9_]/g, "_");
+          tpState[id].vault.unshift([key, "API Key", "2027-01-02", "Active", "ok"]);
+          tpState[id].secretOpen = false;
+          renderAll();
+          return;
+        }
+        const tpRotSec = e.target.closest("[data-tp-rotsec]");
+        if (tpRotSec) {
+          const parts = tpRotSec.getAttribute("data-tp-rotsec").split(":");
+          const row = tpState[parts[0]].vault[Number(parts[1])];
+          if (row) { row[2] = "2027-01-02"; row[3] = "Rotated"; row[4] = "lock"; renderAll(); }
+          return;
+        }
+        const tpCfg = e.target.closest("[data-tp-cfg]");
+        if (tpCfg) {
+          const parts = tpCfg.getAttribute("data-tp-cfg").split(":");
+          tpState[parts[0]].modalProvider = parts[1];
+          tpState[parts[0]].modalError = "";
+          tpState[parts[0]].copyNotice = "";
+          renderAll();
+          return;
+        }
+        const tpMClose = e.target.closest("[data-tp-mclose]");
+        if (tpMClose) {
+          const id = tpMClose.getAttribute("data-tp-mclose");
+          tpState[id].modalProvider = null;
+          tpState[id].modalError = "";
+          tpState[id].copyNotice = "";
+          renderAll();
+          return;
+        }
+        const tpMCopy = e.target.closest("[data-tp-mcopy]");
+        if (tpMCopy) {
+          const val = tpMCopy.getAttribute("data-tp-mcopy");
+          const sep = val.indexOf(":");
+          const id = val.slice(0, sep);
+          const uri = val.slice(sep + 1);
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(uri).catch(function () {});
+          }
+          tpState[id].copyNotice = "Redirect URI copied.";
+          renderAll();
+          return;
+        }
+        const tpMRemove = e.target.closest("[data-tp-mremove]");
+        if (tpMRemove) {
+          const id = tpMRemove.getAttribute("data-tp-mremove");
+          const st = tpState[id];
+          const pm = st.methods.find(function (x) { return x.id === st.modalProvider; });
+          if (pm) {
+            pm.configured = false;
+            pm.on = false;
+            pm.clientId = "";
+            const prefix = "SOCIAL_" + pm.id.toUpperCase() + "_";
+            st.vault = st.vault.filter(function (v) { return !v[0].startsWith(prefix); });
+          }
+          st.modalProvider = null;
+          st.modalError = "";
+          renderAll();
+          return;
+        }
+        const tpMSave = e.target.closest("[data-tp-msave]");
+        if (tpMSave) {
+          const id = tpMSave.getAttribute("data-tp-msave");
+          const st = tpState[id];
+          const pm = st.methods.find(function (x) { return x.id === st.modalProvider; });
+          const cid = (document.getElementById("tp-cid-" + id) || {}).value || "";
+          const csecEl = document.getElementById("tp-csec-" + id);
+          const csec = csecEl ? csecEl.value.trim() : "";
+          if (!cid.trim()) {
+            st.modalError = "Enter a Client ID.";
+            renderAll();
+            return;
+          }
+          if (pm && !pm.configured && !csec) {
+            st.modalError = "Enter a Client Secret.";
+            renderAll();
+            return;
+          }
+          if (csecEl) csecEl.value = "";
+          if (pm) {
+            pm.clientId = cid.trim();
+            pm.configured = true;
+            pm.on = true;
+            const prefix = "SOCIAL_" + pm.id.toUpperCase() + "_";
+            ["CLIENT_ID", "CLIENT_SECRET"].forEach(function (suffix) {
+              const key = prefix + suffix;
+              const existing = st.vault.find(function (v) { return v[0] === key; });
+              if (existing) { existing[2] = "2027-01-02"; existing[3] = "Rotated"; existing[4] = "lock"; }
+              else { st.vault.unshift([key, "Social OAuth", "2027-01-02", "Active", "ok"]); }
+            });
+          }
+          st.modalProvider = null;
+          st.modalError = "";
+          st.copyNotice = "";
+          renderAll();
+          return;
+        }
+        const tpTog = e.target.closest("[data-tp-toggle]");
+        if (tpTog) {
+          const parts = tpTog.getAttribute("data-tp-toggle").split(":");
+          const st = tpState[parts[0]];
+          const m = st.methods.find(function (x) { return x.id === parts[1]; });
+          if (m && m.locked !== "always") {
+            if (!m.on && m.isSocial && !m.configured) {
+              st.modalProvider = m.id;
+              st.modalError = "";
+              st.copyNotice = "";
+            } else {
+              m.on = !m.on;
+            }
+            renderAll();
+          }
+          return;
+        }
+        const a1sb = e.target.closest("[data-a1-sb]");
+        if (a1sb) {
+          const parts = a1sb.getAttribute("data-a1-sb").split(":");
+          app1State[parts[0]].sbOpen = parts[1] === "open";
+          renderAll();
+          return;
+        }
+        const a2sb = e.target.closest("[data-a2-sb]");
+        if (a2sb) {
+          const parts = a2sb.getAttribute("data-a2-sb").split(":");
+          app2State[parts[0]].sbOpen = parts[1] === "open";
+          renderAll();
+          return;
+        }
+        const a1v = e.target.closest("[data-a1-view]");
+        if (a1v) {
+          const parts = a1v.getAttribute("data-a1-view").split(":");
+          app1State[parts[0]].view = parts[1];
+          renderAll();
+          return;
+        }
+        const a2v = e.target.closest("[data-a2-view]");
+        if (a2v) {
+          const parts = a2v.getAttribute("data-a2-view").split(":");
+          app2State[parts[0]].view = parts[1];
+          renderAll();
+          return;
+        }
+        const a2e = e.target.closest("[data-a2-embed]");
+        if (a2e) {
+          const parts = a2e.getAttribute("data-a2-embed").split(":");
+          app2State[parts[0]].embed = parts[1];
+          renderAll();
+        }
+      });
+
+      document.getElementById("vtFull").addEventListener("click", function () {
+        document.body.classList.remove("mode-grid");
+        document.getElementById("vtFull").setAttribute("aria-pressed", "true");
+        document.getElementById("vtGrid").setAttribute("aria-pressed", "false");
+      });
+      document.getElementById("vtGrid").addEventListener("click", function () {
+        document.body.classList.add("mode-grid");
+        document.getElementById("vtFull").setAttribute("aria-pressed", "false");
+        document.getElementById("vtGrid").setAttribute("aria-pressed", "true");
+      });
+
+      document.getElementById("copyBtn").addEventListener("click", function () {
+        const text =
+          "Locked Foundation Auth design selections:\n" +
+          "- Tenant Portal: " + findName(TENANT_OPTIONS, selections.tenant) + "\n" +
+          "- tenantapp-one: " + findName(APP1_OPTIONS, selections.app1) + "\n" +
+          "- tenantapp-two: " + findName(APP2_OPTIONS, selections.app2);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(function () {});
+        }
+        document.getElementById("copyStatus").textContent = "Summary copied to clipboard.";
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
