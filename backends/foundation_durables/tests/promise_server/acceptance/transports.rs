@@ -6,8 +6,10 @@ use super::valtron;
 use crate::infra::{ActorRole, InProcessDriver, NativeServerDriver, PromiseTransportDriver};
 use core::future::Future;
 use core::ops::{Deref, DerefMut};
+use core::time::Duration;
 use ewe_specs::{scenario, specification, AsyncFixture};
 use foundation_compact::crypto::ActorSigner;
+use foundation_context::{Ctx, MonotonicClock};
 use foundation_core::durable::promises::shared::{
     ActionRegistry, ClientConfig, DurableTaskClient, DurableWorker, Promise, PromisePayload,
     PromiseStatus, PromiseTransport, TaskContext, WorkerConfig,
@@ -112,22 +114,44 @@ impl<D: PromiseTransportDriver> WorkflowTransportDsl<D> {
             .expect("schedule parent workflow");
 
         let root_id = handle.id();
+        // Use a real monotonic clock so poll backoff advances while the test harness uses a simulated clock.
+        let poll_clock_ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+        let poll_backoff = Duration::from_millis(20);
         let parent_run = worker.dispatch_promise(root_id);
         let child_drive = async {
             loop {
-                if let Ok(Some(pending)) = transport
+                match transport
                     .poll_pending_task(&[(
                         String::from("remote_child_step"),
                         String::from("1.0.0"),
                     )])
                     .await
                 {
-                    let _ = worker.dispatch_promise(pending.id).await;
-                    break;
+                    Ok(Some(pending)) => {
+                        let _ = worker
+                            .dispatch_promise(pending.id)
+                            .await
+                            .map_err(|err| format!("child dispatch failed: {err}"))?;
+                        return Ok::<(), String>(());
+                    }
+                    Ok(None) => {
+                        valtron_rt::sleep_async(poll_backoff, &poll_clock_ctx).await;
+                    }
+                    Err(err) => {
+                        return Err(format!("poll_pending_task failed: {err}"));
+                    }
                 }
             }
         };
-        let (parent_res, ()) = futures_util::future::join(parent_run, child_drive).await;
+        // Stop child polling immediately when parent_run exits early with an error.
+        futures_util::pin_mut!(parent_run, child_drive);
+        let parent_res = match futures_util::future::select(parent_run, child_drive).await {
+            futures_util::future::Either::Left((parent_res, _remaining_child_drive)) => parent_res,
+            futures_util::future::Either::Right((child_res, remaining_parent_run)) => {
+                child_res.expect("child workflow execution");
+                remaining_parent_run.await
+            }
+        };
         let _ = parent_res.expect("parent workflow execution");
         self.settled_root = Some(handle.wait().await.expect("await settled root promise"));
     }
