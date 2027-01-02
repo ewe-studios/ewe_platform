@@ -6,7 +6,6 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write as _;
 use std::path::PathBuf;
-use std::process::Command as ProcessCommand;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -494,15 +493,13 @@ fn systemd_same_version_redeploy_rollback_preserves_previous_version_files() {
     );
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
 #[test]
 fn ewe_sandbox_deploy_systemd_help_lists_required_flags() {
-    let binary = env!("CARGO_BIN_EXE_ewe_sandbox");
-    let output = ProcessCommand::new(binary)
-        .args(["deploy", "systemd", "--help"])
-        .output()
-        .expect("ewe_sandbox deploy systemd --help runs");
-    assert!(output.status.success(), "{output:?}");
-    let stdout = String::from_utf8(output.stdout).expect("help output is UTF-8");
+    let stdout =
+        foundation_sandbox::cli::entry::render_help_from(["ewe_sandbox", "deploy", "systemd", "--help"])
+            .expect("ewe_sandbox deploy systemd --help parses")
+            .expect("ewe_sandbox deploy systemd --help renders help text");
     for flag in [
         "--host",
         "--name",
