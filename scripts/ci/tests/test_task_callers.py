@@ -29,7 +29,7 @@ class TaskCallers(unittest.TestCase):
             with self.subTest(task=task):
                 recipe = re.search(rf"(?m)^{make_name}:\n((?:\t[^\n]*\n)+)", make)
                 self.assertIsNotNone(recipe)
-                prefix = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:"
+                prefix = "cargo run --locked --profile uat -p ewe_ci -- task run workspace:"
                 suffix = " $(PACKAGES) $(PUBLISH_FLAGS)" if task == "publish" else ""
                 self.assertEqual(recipe[1].strip().removeprefix("@"), prefix + task + suffix)
                 expected = "build-wasm-matrix" if task == "build-wasm" else task

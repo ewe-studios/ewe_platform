@@ -1,0 +1,30 @@
+[package]
+name = "ewe_secrets"
+version = "0.0.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Command-line binary for encrypted secret vaults, manifests, and process injection"
+keywords.workspace = true
+
+[[bin]]
+name = "ewe_secrets"
+path = "src/main.rs"
+
+[dependencies]
+foundation_secrets = { path = "../../backends/foundation_secrets", features = ["cli"] }
+
+[dev-dependencies]
+base64 = { workspace = true }
+clap = { workspace = true, features = ["env"] }
+foundation_context = { workspace = true }
+foundation_core = { workspace = true, features = ["test-clock"] }
+foundation_db = { workspace = true, features = ["turso"] }
+futures-lite = { workspace = true }
+serde_json = { workspace = true }
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

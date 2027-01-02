@@ -308,7 +308,10 @@ impl<KV: KeyValueStore + Clone + 'static> IdpServer<KV> {
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/platform/ownership/claim");
         app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/tenants");
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/tenants");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::PUT, "/auth/v1/tenants/:id");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::DELETE, "/auth/v1/tenants/:id");
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/tenants/:id/suspend");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/tenants/:id/reactivate");
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/tenants/:id/owner");
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/tenants/:id/roles");
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/tenants/:id/invitations");
@@ -322,6 +325,19 @@ impl<KV: KeyValueStore + Clone + 'static> IdpServer<KV> {
         );
         app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/tenants/:id/members");
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/tenants/:id/authorize");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/tenants/:id/apps");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/tenants/:id/apps");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/tenants/:id/apps/:app_id");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::PUT, "/auth/v1/tenants/:id/apps/:app_id");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::DELETE, "/auth/v1/tenants/:id/apps/:app_id");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/tenants/:id/local-rules");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::PUT, "/auth/v1/tenants/:id/local-rules");
+        // Delegated multi-tenant administration endpoints
+        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/admin/delegated-admins");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/admin/delegated-admins");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/admin/delegated-admins/:id");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::PUT, "/auth/v1/admin/delegated-admins/:id");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::DELETE, "/auth/v1/admin/delegated-admins/:id");
     }
 
     /// Register the routes that exist only in development mode

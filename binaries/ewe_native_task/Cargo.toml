@@ -1,0 +1,20 @@
+[package]
+name = "ewe_native_task"
+version = "0.1.6"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Command-line task runner binary for native user interface packages"
+keywords = ["ui", "native", "tasks", "cli"]
+
+[[bin]]
+name = "ewe_native_task"
+path = "src/main.rs"
+
+[dependencies]
+foundation_ui_native = { path = "../../backends/foundation_ui_native", features = ["tasks"] }
+
+[lints]
+workspace = true

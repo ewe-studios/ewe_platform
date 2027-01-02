@@ -13,7 +13,7 @@ root="$(cd "${here}/../.." && pwd)"
 echo "== build the programs =="
 (
   cd "${root}"
-  cargo build --locked -p foundation_sandbox --profile uat --features cli,docker --bin agent_sandbox
+  cargo build --locked -p ewe_sandbox --profile uat --bin ewe_sandbox
   mise run sandbox:slave
 )
 

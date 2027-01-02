@@ -1,0 +1,16 @@
+{
+  "name": "cf-hybrid-auth-stack",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build:auth-core": "cd auth-core && worker-build --release",
+    "build:web-ui": "cd web-ui && worker-build --release",
+    "build:acme-app": "cd acme-app && worker-build --release",
+    "build": "npm run build:auth-core && npm run build:web-ui && npm run build:acme-app",
+    "test": "node test_hybrid.mjs"
+  },
+  "devDependencies": {
+    "miniflare": "^5.20261123.1-beta",
+    "wrangler": "^4.170.0"
+  }
+}

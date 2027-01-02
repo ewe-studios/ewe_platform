@@ -140,7 +140,7 @@ jobs:
           submodules: false
 
       - name: Image checks
-        run: cargo run --locked --profile uat -p foundation_ci -- image-smoke --layer image --browsers "chrome firefox"
+        run: cargo run --locked --profile uat -p ewe_ci -- image-smoke --layer image --browsers "chrome firefox"
 
       - name: Link the baked submodules
         uses: ./ci/platform-images/actions/link-submodules
@@ -198,10 +198,10 @@ jobs:
             "$IMAGE" sleep infinity
 
       - name: Image checks
-        run: cargo run --locked --profile uat -p foundation_ci -- image-smoke --container ci --layer image --browsers "chrome firefox" --cuda
+        run: cargo run --locked --profile uat -p ewe_ci -- image-smoke --container ci --layer image --browsers "chrome firefox" --cuda
 
       - name: Link the baked submodules
-        run: docker exec ci cargo run --locked --profile uat -p foundation_ci -- link-submodules --workspace "$GITHUB_WORKSPACE"
+        run: docker exec ci cargo run --locked --profile uat -p ewe_ci -- link-submodules --workspace "$GITHUB_WORKSPACE"
 
       - name: llama.cpp (CUDA) compiles and links
         # No GPU on the runner: this proves nvcc, the CUDA libraries and the

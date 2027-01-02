@@ -1801,6 +1801,7 @@ dependencies = [
  "foundation_jsonrpc",
  "foundation_jsonschema",
  "foundation_macros",
+ "foundation_mcp",
  "foundation_nativeapis",
  "foundation_netio",
  "foundation_nostd",
@@ -1909,6 +1910,7 @@ dependencies = [
  "foundation_infracore",
  "foundation_nativeapis",
  "foundation_netio",
+ "foundation_secrets",
  "futures-core",
  "futures-util",
  "getrandom 0.2.17",
@@ -2571,6 +2573,7 @@ dependencies = [
 name = "foundation_codegentools"
 version = "0.1.10"
 dependencies = [
+ "derive_more",
  "foundation_codegen",
  "foundation_errstacks",
  "foundation_openapi",
@@ -2627,6 +2630,7 @@ dependencies = [
  "foundation_http",
  "foundation_jsonrpc",
  "foundation_macros",
+ "foundation_mcp",
  "foundation_netio",
  "foundation_reactor",
  "futures",
@@ -2863,6 +2867,7 @@ dependencies = [
  "base64",
  "bytes",
  "concurrent-queue",
+ "flate2",
  "foundation_compact",
  "foundation_context",
  "foundation_core",
@@ -2870,6 +2875,7 @@ dependencies = [
  "foundation_errstacks",
  "foundation_iogate",
  "foundation_macros",
+ "foundation_mcp",
  "foundation_netio",
  "foundation_nostd",
  "js-sys",
@@ -2937,6 +2943,12 @@ dependencies = [
 name = "foundation_logging"
 version = "0.0.4"
 dependencies = [
+ "async-trait",
+ "derive_more",
+ "foundation_compact",
+ "foundation_context",
+ "serde",
+ "serde_json",
  "tracing",
  "tracing-subscriber",
 ]
@@ -2963,6 +2975,21 @@ dependencies = [
  "syn 2.0.119",
  "synstructure 0.13.2",
  "uuid",
+]
+
+[[package]]
+name = "foundation_mcp"
+version = "0.0.1"
+dependencies = [
+ "derive_more",
+ "foundation_context",
+ "foundation_errstacks",
+ "foundation_jsonrpc",
+ "foundation_jsonschema",
+ "foundation_macros",
+ "serde",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]
@@ -3009,6 +3036,7 @@ dependencies = [
  "foundation_compact",
  "foundation_context",
  "foundation_core",
+ "foundation_logging",
  "foundation_macros",
  "foundation_nostd",
  "foundation_reactor",
@@ -3113,6 +3141,33 @@ name = "foundation_sandbox_release"
 version = "0.2.0"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "foundation_secrets"
+version = "0.0.1"
+dependencies = [
+ "argon2",
+ "async-trait",
+ "base64",
+ "chrono",
+ "derive_more",
+ "foundation_compact",
+ "foundation_context",
+ "foundation_core",
+ "foundation_db",
+ "foundation_infracore",
+ "foundation_netio",
+ "futures-util",
+ "rpassword",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "sha2 0.11.3",
+ "subtle",
+ "toml",
+ "tracing",
+ "zeroize",
 ]
 
 [[package]]
@@ -6221,6 +6276,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "termcolor"
+version = "1.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "06794f8f6c5c898b3275aebefa6b8a1cb24cd2c6c79397ab15774837a0bc5755"
+dependencies = [
+ "winapi-util",
+]
+
+[[package]]
 name = "thiserror"
 version = "1.0.69"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7004,12 +7068,13 @@ dependencies = [
 
 [[package]]
 name = "wasmparser"
-version = "0.207.0"
+version = "0.236.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e19bb9f8ab07616da582ef8adb24c54f1424c7ec876720b7da9db8ec0626c92c"
+checksum = "a9b1e81f3eb254cf7404a82cee6926a4a3ccc5aad80cc3d43608a070c67aa1d7"
 dependencies = [
  "bitflags",
  "indexmap",
+ "semver",
 ]
 
 [[package]]
@@ -7025,12 +7090,13 @@ dependencies = [
 
 [[package]]
 name = "wasmprinter"
-version = "0.207.0"
+version = "0.236.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9c2d8a7b4dabb460208e6b4334d9db5766e84505038b2529e69c3d07ac619115"
+checksum = "2df225df06a6df15b46e3f73ca066ff92c2e023670969f7d50ce7d5e695abbb1"
 dependencies = [
  "anyhow",
- "wasmparser 0.207.0",
+ "termcolor",
+ "wasmparser 0.236.1",
 ]
 
 [[package]]

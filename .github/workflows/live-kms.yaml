@@ -251,5 +251,5 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         run: |
           set -euo pipefail
-          cargo run --locked --profile uat -p foundation_ci -- live-kms \
+          cargo run --locked --profile uat -p ewe_ci -- live-kms \
             --provider "$KMS_PROVIDER" --cli-credentials

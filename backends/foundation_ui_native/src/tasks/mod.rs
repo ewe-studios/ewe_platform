@@ -346,3 +346,14 @@ enum Templates {
 pub fn add_starter_aliases(set: &mut TaskSet) -> TaskResult {
     starter::register(set, "test-ios-starter", "test-android-starter")
 }
+
+/// Run the `ewe_native_task` command-line process and return its exit code.
+pub fn run_main() -> std::process::ExitCode {
+    foundation_tasks::run_entry("ewe_native_task", |mut runner| {
+        Box::pin(async move {
+            runner.context().store(NativeBuildEnv::from_workspace());
+            runner.register(repository_set()?)?;
+            runner.run().await
+        })
+    })
+}

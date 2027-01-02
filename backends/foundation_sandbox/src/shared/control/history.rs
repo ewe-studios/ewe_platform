@@ -136,6 +136,10 @@ pub(crate) struct RemoteTarget {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "TaskEvidence carries verified provider metadata inline"
+)]
 pub(crate) enum RemoteOutcome {
     Begin,
     Verified(Option<TaskEvidence>),

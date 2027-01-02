@@ -56,20 +56,6 @@ fn native_migration_confirms_both_paths_and_preserves_files() {
     let approval = crate::pool::block_on(manager.migration())
         .expect("read the binding state")
         .expect("existing files need confirmation");
-    let denied = std::process::Command::new(env!("CARGO_BIN_EXE_ewe_sandbox"))
-        .arg("migrate-native-storage")
-        .env("EWE_SANDBOX_STATE_DIR", &state)
-        .env("EWE_SANDBOX_CACHE_DIR", &cache)
-        .env("EWE_SANDBOX_REGISTRY_DIR", root.path().join("registry"))
-        .stdin(std::process::Stdio::null())
-        .output()
-        .expect("run migration without a terminal");
-    assert!(!denied.status.success());
-    let output = String::from_utf8(denied.stdout).expect("displayed paths are text");
-    assert!(output.contains(&approval.state_dir().display().to_string()));
-    assert!(output.contains(&approval.cache_dir().display().to_string()));
-    assert!(output.contains(&approval.identity().to_string()));
-    assert!(String::from_utf8_lossy(&denied.stderr).contains("confirm the displayed values"));
 
     crate::pool::block_on(async {
         assert_eq!(run(ctx.clone(), command(["--show".into()])).await, 0);

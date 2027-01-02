@@ -4,9 +4,12 @@
 
 A provider sets up an instance of the sign-in service and becomes its sole SuperAdmin.
 The SuperAdmin has authority over the instance and creates tenants.
+The SuperAdmin can grant the DelegatedAdmin role to an active user account for one tenant, several tenants, or all tenants.
 A tenant has its own users and access rules. Acme is a company that the provider sets up as a tenant in this example.
 A tenant has exactly one TenantOwner. The SuperAdmin appoints the TenantOwner.
 The TenantOwner can invite a Member or an Admin. An Admin can invite a Member.
+Inside an assigned active tenant, a DelegatedAdmin views members, invites or removes a Member or an Admin, manages Member and Admin roles, and manages tenant apps.
+A DelegatedAdmin never appoints, transfers, invites, removes, suspends, demotes, or self-grants a TenantOwner.
 An invitation offers a role in one tenant. Member is the default role.
 Account activation makes the invited account active after the recipient completes sign-in setup.
 Tenant provisioning creates the tenant before anyone in this story receives an invitation.
@@ -21,6 +24,7 @@ Tenant provisioning creates the tenant before anyone in this story receives an i
 ## Owner's outcome
 
 As the SuperAdmin, I want to appoint or transfer the sole TenantOwner of each tenant.
+As the SuperAdmin, I want to delegate Member, Admin, and tenant app administration across selected tenants or all tenants to a DelegatedAdmin.
 As a TenantOwner, I want to invite Members or Admins to my tenant.
 As an Admin, I want to invite Members to my tenant.
 As an invited person, I want to accept the invitation and activate my account with the invited role and a sign-in method I choose.
@@ -35,7 +39,7 @@ The SuperAdmin can appoint Sam as the Acme TenantOwner.
 | ID | Behaviour | Feature |
 | --- | --- | --- |
 | B1 | The SuperAdmin appoints or transfers the sole TenantOwner of a tenant. | [Manage tenant roles and ownership](features/00-company-access.md) |
-| B2 | The SuperAdmin grants or removes another tenant role directly. | [Manage tenant roles and ownership](features/00-company-access.md) |
+| B2 | The SuperAdmin grants or removes another tenant role directly across all tenants. | [Manage tenant roles and ownership](features/00-company-access.md) |
 | B3 | The TenantOwner invites a Member or an Admin. | [Manage tenant members](features/01-manage-company-members.md) |
 | B4 | An Admin invites a Member. | [Manage tenant members](features/01-manage-company-members.md) |
 | B5 | A TenantOwner or an Admin reads linked sign-in methods in that tenant. | [Manage tenant members](features/01-manage-company-members.md) |
@@ -44,6 +48,8 @@ The SuperAdmin can appoint Sam as the Acme TenantOwner.
 | B8 | Tenant membership grants access only in the tenant that offered it. | [Accept a tenant invitation](features/02-accept-a-company-invitation.md) |
 | B9 | A suspended tenant denies all tenant app access and keeps membership records. | [Accept a tenant invitation](features/02-accept-a-company-invitation.md) |
 | B10 | A transfer replaces every tenant policy of the former TenantOwner. | [Manage tenant roles and ownership](features/00-company-access.md) |
+| B11 | The SuperAdmin grants, updates, lists, or revokes a DelegatedAdmin assignment for selected tenants or all tenants. | [Delegate multi-tenant administration](features/03-delegated-multi-tenant-admin.md) |
+| B12 | A DelegatedAdmin manages Member and Admin memberships, roles, and tenant apps inside assigned active tenants, never TenantOwner. | [Delegate multi-tenant administration](features/03-delegated-multi-tenant-admin.md) |
 
 ## Examples
 
@@ -175,6 +181,8 @@ Sam reads Alex's linked sign-in method in the Acme member list. Alex is still an
 | --- | --- |
 | Tenant role | The permissions that a person has within one tenant. The roles are TenantOwner, Admin, and Member. |
 | TenantOwner | The single owner of one tenant. The SuperAdmin appoints or transfers it. |
+| DelegatedAdmin | A delegated role granted by the SuperAdmin to manage Member and Admin access and tenant apps inside assigned active tenants, never TenantOwner. |
+| DelegatedAdmin scope | The immutable tenant identifier (ID) list or all-tenants selector that bounds a DelegatedAdmin assignment. |
 | Invitation | An offer of a target role for a recipient in one tenant. Member is the default target role. |
 | Tenant account | The local account that uses the tenant's access rules. |
 | Membership | The record of access that the tenant grants to a person, including the granted role. |
@@ -192,11 +200,15 @@ Alex can sign in to use an app that Acme permits. [Sign in to a company applicat
 ## Authority and boundaries
 
 - Only the SuperAdmin appoints or transfers the sole TenantOwner.
-- Only the SuperAdmin grants or removes another tenant role directly.
+- The SuperAdmin grants or removes another tenant role directly across all tenants.
+- Only the SuperAdmin grants, updates, lists, or revokes a DelegatedAdmin assignment.
+- A DelegatedAdmin grants, changes, or removes Member and Admin roles and manages tenant apps inside assigned active tenants only, never TenantOwner.
+- A DelegatedAdmin never edits local tenant access rules, never accesses the instance administration app, and never removes or demotes a TenantOwner, a SuperAdmin, or a peer DelegatedAdmin.
+- Only the SuperAdmin and the TenantOwner edit local tenant access rules.
 - A TenantOwner can invite a Member or an Admin and read linked sign-in methods within Acme.
 - An Admin can invite a Member and read linked sign-in methods within Acme.
 - A transfer replaces every tenant policy of the former TenantOwner. The former owner becomes a Member.
-- A suspended tenant denies all tenant app access and keeps membership records.
+- Only the SuperAdmin suspends or reactivates a tenant. A suspended tenant denies all tenant app access and all DelegatedAdmin actions while keeping membership records.
 - Alex's Acme membership grants no access to another tenant or to the central administration app.
 
 [Company administration decisions](../../discovery/08-company-administration.md) ·

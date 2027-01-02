@@ -226,6 +226,107 @@ fmt = "enforce"
 [packages.ewe_platform_tests]
 fmt = "enforce"
 
+[packages.ewe_sandbox]
+fmt = "enforce"
+clippy-deny-warnings = true
+runs = ["", "operator-cli"]
+clippy-runs = ["", "operator-cli"]
+macos-runs = [""]
+windows-runs = ["", "operator-cli"]
+
+[packages.ewe_secrets]
+fmt = "enforce"
+clippy-deny-warnings = true
+
+[packages.ewe_agentrpc]
+fmt = "enforce"
+clippy-deny-warnings = true
+runs = [""]
+clippy-runs = [""]
+
+[packages.ewe_codegentools]
+fmt = "enforce"
+clippy-deny-warnings = true
+
+[packages.ewe_wasm_bins]
+fmt = "enforce"
+clippy-deny-warnings = true
+
+[packages.ewe_wasm_bundle]
+fmt = "enforce"
+clippy-deny-warnings = true
+
+[packages.ewe_testbed]
+fmt = "enforce"
+clippy-deny-warnings = true
+windows-tests = "none"
+windows-reason = "Known bug on Windows: #531: foundation_deployment_platform VM dependencies fail on Windows. Remove this opt-out when the issue is fixed."
+
+[packages.ewe_sandbox_address_reporter]
+fmt = "enforce"
+clippy-deny-warnings = true
+
+[packages.ewe_native_task]
+fmt = "enforce"
+clippy-deny-warnings = true
+
+[packages.ewe_registrar]
+fmt = "enforce"
+clippy-deny-warnings = true
+
+[packages.ewe_installer]
+fmt = "enforce"
+clippy-deny-warnings = true
+
+[packages.ewe_keychain]
+fmt = "enforce"
+clippy-deny-warnings = true
+
+[packages.ewe_wasm_testbed]
+fmt = "enforce"
+clippy-deny-warnings = true
+runs = [""]
+clippy-runs = [""]
+
+[packages.ewe_ui]
+fmt = "enforce"
+clippy-deny-warnings = true
+
+[packages.ewe_ui_lib]
+fmt = "enforce"
+clippy-deny-warnings = true
+
+[packages.ewe_platform_lib]
+# Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
+windows-tests = "none"
+windows-reason = "Known bug on Windows: #526: the cmake configure step of the llama.cpp build fails. Remove this opt-out when the issue is fixed."
+
+[packages.ewe_answerme_agent]
+fmt = "enforce"
+clippy-deny-warnings = true
+windows-tests = "none"
+windows-reason = "Known bug on Windows: #526: the cmake configure step of the llama.cpp build fails. Remove this opt-out when the issue is fixed."
+
+[packages.ewe_sandbox_slave]
+fmt = "enforce"
+clippy-deny-warnings = true
+macos-tests = "none"
+macos-reason = "ewe_sandbox_slave requires the Linux-only slave-cli guest runtime."
+windows-tests = "none"
+windows-reason = "ewe_sandbox_slave requires the Linux-only slave-cli guest runtime."
+
+[packages.ewe_ci]
+fmt = "enforce"
+clippy-deny-warnings = true
+
+[packages.protoc-gen-connect-ewe]
+fmt = "enforce"
+clippy-deny-warnings = true
+
+[packages.uniffi-bindgen]
+fmt = "enforce"
+clippy-deny-warnings = true
+
 # Spec 71 handoff section 4.6. One Given/When/Then scenario suite runs on the
 # HTTP, WebSocket and ConnectRPC transports. Each driver is checked against the
 # model oracle, then against the other drivers. The crate's default feature set

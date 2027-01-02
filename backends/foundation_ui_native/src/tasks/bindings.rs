@@ -35,14 +35,24 @@ pub(super) async fn generate(
     ]);
     let shared = artifact(
         ctx,
-        cargo.clone().arg("--lib"),
+        cargo.arg("--lib"),
         "foundation_ui_native",
         &[".so", ".dylib", ".dll"],
     )
     .await?;
     let exe = artifact(
         ctx,
-        cargo.args(["--bin", "uniffi-bindgen"]),
+        ProcessCommand::new("cargo").current_dir(root).args([
+            "build",
+            "--locked",
+            "--profile",
+            "uat",
+            "-p",
+            "uniffi-bindgen",
+            "--bin",
+            "uniffi-bindgen",
+            "--message-format=json-render-diagnostics",
+        ]),
         "uniffi-bindgen",
         &[],
     )

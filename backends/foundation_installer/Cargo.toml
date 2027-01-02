@@ -40,9 +40,5 @@ default = []
 # themselves when no daemon answers.
 docker-tests = []
 
-[[bin]]
-name = "ewe-installer"
-path = "src/bin/ewe-installer.rs"
-
 [lints]
 workspace = true

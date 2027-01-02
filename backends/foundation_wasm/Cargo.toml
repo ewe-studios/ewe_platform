@@ -9,12 +9,6 @@ repository.workspace = true
 description = "Implements the nostd interface runtime for WASM and JS interoperability"
 include = ["/src", "/runtime"]
 
-[[bin]]
-name = "ewe-wasm-bins"
-path = "src/bin/ewe_wasm_bins.rs"
-# Builds on every native build; on wasm32 it degrades to a stub main —
-# the build tooling never belongs in the artifact.
-
 [dependencies]
 foundation_nostd = { path = "../foundation_nostd", version = "0.0.10" }
 

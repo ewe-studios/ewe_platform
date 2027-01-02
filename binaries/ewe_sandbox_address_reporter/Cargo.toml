@@ -1,0 +1,20 @@
+[package]
+name = "ewe_sandbox_address_reporter"
+version = "0.0.10"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Command-line address reporter binary for foundation_sandbox"
+keywords = ["sandbox", "dns", "cloudflare", "cli"]
+
+[[bin]]
+name = "ewe_sandbox_address_reporter"
+path = "src/main.rs"
+
+[dependencies]
+foundation_sandbox = { path = "../../backends/foundation_sandbox", default-features = false, features = ["address-reporter-service"] }
+
+[lints]
+workspace = true

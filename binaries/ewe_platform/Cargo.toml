@@ -1,0 +1,27 @@
+[package]
+name = "ewe_platform"
+version = "0.0.6"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Command-line binary for the Ewe platform toolset"
+keywords = ["ewe-platform", "ewe-platform-cli", "ewe-platform-binary"]
+
+[[bin]]
+name = "ewe_platform"
+path = "src/main.rs"
+
+[dependencies]
+ewe_platform_lib = { path = "../../bin/platform" }
+
+[features]
+debug_block = ["ewe_platform_lib/debug_block"]
+trace_block = ["ewe_platform_lib/trace_block"]
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

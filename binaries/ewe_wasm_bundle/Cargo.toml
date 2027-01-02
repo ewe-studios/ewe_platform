@@ -1,0 +1,23 @@
+[package]
+name = "ewe_wasm_bundle"
+version = "0.1.14"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Command-line binary that builds and plans WebAssembly user interface bundles"
+keywords = ["wasm", "ui", "bundle", "cli"]
+
+[[bin]]
+name = "ewe_wasm_bundle"
+path = "src/main.rs"
+
+[dependencies]
+foundation_wasm_ui = { path = "../../backends/foundation_wasm_ui", features = ["tasks"] }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

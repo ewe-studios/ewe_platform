@@ -83,9 +83,14 @@ impl SandboxIndexObject {
         let storage = self.state.storage();
         let status = match mutation {
             Mutation::Reserve(value) => {
-                let expected =
-                    super::super::worker_destination(&self.env, value.owner.project(), &receipt)
-                        .map_err(super::super::worker_error_from_sandbox)?;
+                let expected = super::super::worker_destination(
+                    &self.env,
+                    value.owner.project(),
+                    &receipt,
+                    Some(value.destination.script.as_str())
+                        .filter(|script| !script.starts_with("ewe-wl-")),
+                )
+                .map_err(super::super::worker_error_from_sandbox)?;
                 let path = key(&value.name, receipt.as_str());
                 let rows = storage
                     .list_with_options(worker::ListOptions::new().prefix(&prefix(&value.name)))

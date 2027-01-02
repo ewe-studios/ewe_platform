@@ -61,15 +61,15 @@ acceptance-target: multitenancy_specs
 | Unconfirmed ownership blocks first-time setup | `sql_ownership::unconfirmed_ownership_blocks_first_time_setup` |
 | Concurrent claims establish one owner | `sql_ownership::concurrent_claims_establish_one_owner` |
 | Setup stores no deployer secret or used flag | `sql_ownership::setup_stores_no_deployer_secret_or_used_flag` |
-
-### Additional HTTP and web gate verification
-
-| Scenario coverage | Current verification | Parity status |
-| --- | --- | --- |
-| Missing setup secret, missing owner email, and mismatched signed-in email | `tests/multitenancy/http_routes.rs` (`ownership_routes_fail_closed_when_owner_email_is_missing_or_mismatched`) | Needs `#[scenario]` tests in `story_00_ownership.rs` for `03-scenario-parity` |
-| Mandatory `/setup` gate before claim and permanent redirect after claim | `examples/cf-multitenant-auth-app/test_service.mjs` and `test_ui.mjs` | Needs `#[scenario]` tests in `story_00_ownership.rs` for `03-scenario-parity` |
-| SuperAdmin-only `/api/demo/outbox` (`401` / `403` / `200`) and hidden public inbox controls | `examples/cf-multitenant-auth-app/test_service.mjs` and `test_ui.mjs` | Needs `#[scenario]` tests in `story_00_ownership.rs` for `03-scenario-parity` |
-| Central platform denies self-admission after setup closes | `tests/multitenancy/http_routes.rs` and Story 03 boundary specs | Needs `#[scenario]` test in `story_00_ownership.rs` for `03-scenario-parity` |
+| Web entry routes redirect to setup before ownership closes | `sql_ownership::web_entry_routes_redirect_to_setup_before_ownership_closes` |
+| Setup route redirects authenticated visitors to dashboard after ownership closes | `sql_ownership::setup_route_redirects_authenticated_visitors_to_dashboard_after_ownership_closes` |
+| Setup route redirects unauthenticated visitors to login after ownership closes | `sql_ownership::setup_route_redirects_unauthenticated_visitors_to_login_after_ownership_closes` |
+| Missing setup secret fails closed | `sql_ownership::missing_setup_secret_fails_closed` |
+| Missing owner email fails closed | `sql_ownership::missing_owner_email_fails_closed` |
+| Mismatched signed-in email fails start and claim | `sql_ownership::mismatched_signed_in_email_fails_start_and_claim` |
+| Captured email inbox rejects unauthenticated and non-SuperAdmin callers | `sql_ownership::captured_email_inbox_rejects_unauthenticated_and_non_super_admin_callers` |
+| Captured email inbox serves only the authenticated SuperAdmin | `sql_ownership::captured_email_inbox_serves_only_authenticated_super_admin` |
+| Central platform denies self-admission after setup closes | `sql_ownership::central_platform_denies_self_admission_after_setup_closes` |
 
 ## Verification
 

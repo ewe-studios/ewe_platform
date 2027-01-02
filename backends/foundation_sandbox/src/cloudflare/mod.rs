@@ -659,6 +659,7 @@ fn worker_destination(
     env: &worker::Env,
     project: &crate::host_client::HostIdentity,
     receipt: &crate::shared::ids::SandboxId,
+    script_name: Option<&str>,
 ) -> SandboxResult<crate::shared::worker_workload::WorkerPublicationDestination> {
     let key = personal_host_binding(env)
         .map_err(|_| SandboxError::HostNotConfigured)?
@@ -667,8 +668,12 @@ fn worker_destination(
         .var("AGENT_RPC_PUBLIC_URL")
         .map_err(|_| SandboxError::HostNotConfigured)?
         .to_string();
-    crate::shared::worker_workload::WorkerPublicationDestination::for_receipt(
-        &key, project, &endpoint, receipt,
+    crate::shared::worker_workload::WorkerPublicationDestination::for_receipt_with_name(
+        &key,
+        project,
+        &endpoint,
+        receipt,
+        script_name,
     )
 }
 

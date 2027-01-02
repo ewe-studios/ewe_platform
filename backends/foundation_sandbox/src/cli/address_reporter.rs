@@ -19,6 +19,22 @@ pub struct ReporterArgs {
     state: Option<PathBuf>,
 }
 
+#[derive(clap::Parser)]
+#[command(
+    name = "ewe_sandbox_address_reporter",
+    about = "Report a changing public address"
+)]
+struct StandaloneArgs {
+    #[command(flatten)]
+    reporter: ReporterArgs,
+}
+
+/// Parse arguments and run the standalone address reporter process.
+pub fn run_main() -> ExitCode {
+    use clap::Parser as _;
+    run(StandaloneArgs::parse().reporter)
+}
+
 /// Start the reporter with the native system environment.
 pub fn run(args: ReporterArgs) -> ExitCode {
     let state = args

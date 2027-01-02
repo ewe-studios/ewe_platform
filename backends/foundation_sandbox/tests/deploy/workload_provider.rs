@@ -788,3 +788,93 @@ fn publish_with_options_binds_vars_secrets_and_scoped_cloudflare_access() {
         provider.assert_idle();
     });
 }
+
+#[test]
+fn publish_with_options_uses_explicit_sandboxfile_name_when_declared() {
+    let _pool = foundation_core::valtron::initialize_pool(63, Some(2));
+    block_on_future(async {
+        let ctx = Ctx::host();
+        let root = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+        let project_dir = root.path().join("project");
+        let staging_dir = root.path().join("staging");
+        std::fs::create_dir_all(&project_dir).unwrap();
+        std::fs::create_dir_all(&staging_dir).unwrap();
+        ctx.store(NativeFs::for_host(root.path()).unwrap());
+
+        let version = FoundationCloudflareDeployer::VERSION;
+        std::fs::write(
+            project_dir.join("Sandboxfile"),
+            format!(
+                "FROM ewe/Cloudflare:{version}\n\
+NAME cf-multitenant-auth-app\n\
+COMPATIBILITY_DATE 2026-05-12\n\
+MAIN build/index.js\n\
+ENV EMAIL_FROM=auth@ewetumo.com\n"
+            ),
+        )
+        .unwrap();
+
+        let provider = Arc::new(Provider::default());
+        let deployer =
+            WorkerWorkloadDeployer::new(provider.clone(), WranglerOutputLimits::default());
+        let host = PersonalHostKey::new(ACCOUNT, "owner@example.com", "dev").unwrap();
+        let plane = format!("ewe-ph-{}", &host.digest()[..56]);
+        let project = HostIdentity::new(
+            Sha256::new()
+                .chain_update(ACCOUNT)
+                .chain_update([0])
+                .chain_update(&plane)
+                .finalize()
+                .into(),
+        );
+        let endpoint = format!("https://{plane}.example.workers.dev");
+        let receipt: SandboxId = "0123456789ef".parse().unwrap();
+        let receipt_destination =
+            WorkerPublicationDestination::for_receipt(&host, &project, &endpoint, &receipt)
+                .unwrap();
+
+        let prepared = foundation_sandbox::project_deploy::workload_build::build_project_worker(
+            &ctx,
+            Arc::new(BuildFixture),
+            &project_dir,
+            &staging_dir,
+            WorkerPublicationTarget {
+                project: project.clone(),
+                tool: WorkerBase::Ewe(version.into()),
+                name: "auth".parse().unwrap(),
+            },
+            foundation_sandbox::shared::limits::SandboxLimits::default(),
+        )
+        .await
+        .expect("build_project_worker prepares explicit NAME recipe");
+        assert_eq!(
+            prepared.modules.script_name(),
+            Some("cf-multitenant-auth-app")
+        );
+
+        let account = format!("/client/v4/accounts/{ACCOUNT}/workers");
+        let script = format!("{account}/scripts/cf-multitenant-auth-app");
+        provider.expect_publication(&account, &script, "first");
+
+        let publication = deployer
+            .publish_with_options(
+                &ctx,
+                &host,
+                &endpoint,
+                &receipt,
+                &receipt_destination,
+                &prepared.manifest,
+                &prepared.modules,
+                Secret::new(TOKEN),
+                &WorkerPublishOptions::default(),
+            )
+            .await
+            .expect("publish_with_options publishes to the explicit NAME script");
+        assert_eq!(publication.deployment, "first");
+        assert_eq!(
+            publication.address,
+            "https://cf-multitenant-auth-app.example.workers.dev"
+        );
+        provider.assert_idle();
+    });
+}

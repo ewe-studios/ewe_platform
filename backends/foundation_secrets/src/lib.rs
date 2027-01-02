@@ -20,6 +20,7 @@
 
 pub mod access;
 pub mod audit_stream;
+pub mod bag;
 #[cfg(all(not(target_family = "wasm"), feature = "cli"))]
 pub mod cli;
 pub mod error;
@@ -46,6 +47,12 @@ pub use access::{
 pub use audit_stream::{
     new_audit_event, AuditReaderRole, AuditStreamConfig, MemoryAuditStream, SecretAuditEvent,
     SecretAuditStream, SqlAuditStream,
+};
+#[cfg(not(target_family = "wasm"))]
+pub use bag::NativeHttpSecretTransport;
+pub use bag::{
+    SecretBag, SecretBagConfig, SecretBagError, SecretBagSource, SecretBagTransport,
+    SecretResolveHttpRequest, SecretResolveHttpResponse,
 };
 pub use error::SecretsError;
 #[cfg(feature = "testing")]

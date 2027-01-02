@@ -1,0 +1,8 @@
+FROM ewe/Cloudflare:0.5.0
+NAME cf-hybrid-web-ui
+COMPATIBILITY_DATE 2026-05-12
+MAIN build/worker/shim.mjs
+# Zero D1, Durable Object, or email bindings.
+# Auth Core is reached over the AUTH_CORE Service Binding or AUTH_CORE_URL fallback.
+ENV AUTH_CORE_URL=https://cf-hybrid-auth-core.trinoxf.workers.dev
+BIND SERVICE AUTH_CORE cf-hybrid-auth-core

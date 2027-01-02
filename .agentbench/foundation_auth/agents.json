@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 261,
+  "revision": 265,
   "workbench": "foundation_auth",
   "status": "active",
   "agents": {
@@ -1921,19 +1921,27 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_auth.",
     "status": "active",
-    "revision": 63,
+    "revision": 67,
     "resume_required": true,
     "pending": false,
-    "history": [],
+    "history": [
+      {
+        "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+        "harness": "antigravity",
+        "agent_id": null,
+        "resume_id": "d592ed27-81d4-4932-84d5-e259495e93fb"
+      }
+    ],
     "worktree": ".worktrees/foundation_auth",
     "worktree_owned": false,
     "agent_id": null,
-    "resume_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+    "resume_id": "f306a146-dbbf-4d0c-b865-b001cb30b14c",
     "worktree_history": [],
     "worktree_path": ".worktrees/foundation_auth",
     "worktree_name": "foundation_auth",
     "branch": "foundation_auth",
-    "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
-    "harness": "antigravity"
+    "session_id": "f306a146-dbbf-4d0c-b865-b001cb30b14c",
+    "harness": "antigravity",
+    "session_ended": false
   }
 }

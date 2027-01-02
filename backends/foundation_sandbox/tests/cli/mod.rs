@@ -3,7 +3,6 @@
 //! The argument tests need no sandbox. The two slave tests start the real
 //! `agent_sandbox slave` program; they need Linux and the `slave` feature.
 
-mod entry;
 mod storage;
 
 use clap::Parser as _;
@@ -340,96 +339,8 @@ fn listen_and_connect_forms() {
     assert!(parse_connect("nonsense").is_err());
 }
 
-#[test]
-fn tcp_serve_without_a_token_is_usage() {
-    let root = std::env::temp_dir().join(format!("ewe-no-token-{}", std::process::id()));
-    let output = isolated_tcp_serve(&root, &[]);
-    std::fs::remove_dir_all(root).expect("remove the listener fixture");
-    assert_eq!(output.status.code(), Some(64), "{output:?}");
-}
-
-#[test]
-fn empty_token_file_is_usage() {
-    let root = std::env::temp_dir().join(format!("ewe-empty-token-{}", std::process::id()));
-    std::fs::create_dir(&root).expect("create the listener fixture");
-    let path = root.join("token");
-    std::fs::write(&path, b"").expect("the empty token file");
-    let output = isolated_tcp_serve(&root, &["--token-file".as_ref(), path.as_os_str()]);
-    std::fs::remove_dir_all(root).expect("remove the listener fixture");
-    assert_eq!(output.status.code(), Some(64), "{output:?}");
-}
-
-#[test]
-fn oversized_token_file_line_is_usage() {
-    let root = std::env::temp_dir().join(format!("ewe-large-token-{}", std::process::id()));
-    std::fs::create_dir(&root).expect("create the listener fixture");
-    let path = root.join("token");
-    let limit = foundation_sandbox::shared::limits::SandboxLimits::default().max_error_message;
-    std::fs::write(&path, vec![b'a'; limit + 1]).expect("write the oversized token");
-    let output = isolated_tcp_serve(&root, &["--token-file".as_ref(), path.as_os_str()]);
-    std::fs::remove_dir_all(root).expect("remove the listener fixture");
-    assert_eq!(output.status.code(), Some(64), "{output:?}");
-    assert!(String::from_utf8_lossy(&output.stderr).contains("exceeds the credential size limit"));
-}
-
-fn isolated_tcp_serve(root: &std::path::Path, extra: &[&std::ffi::OsStr]) -> std::process::Output {
-    std::process::Command::new(env!("CARGO_BIN_EXE_agent_sandbox"))
-        .args(["serve", "--listen", "tcp:127.0.0.1:0"])
-        .args(extra)
-        .env_remove("EWE_SANDBOX_TOKEN")
-        .env("EWE_SANDBOX_CONFIG_DIR", root)
-        .output()
-        .expect("start the operator fixture")
-}
-
 #[cfg(all(feature = "slave", target_os = "linux"))]
 mod slave_program {
-    use std::path::{Path, PathBuf};
-    use std::process::{Command, Stdio};
-    use std::sync::Arc;
-    use std::time::Duration;
-
-    use foundation_connectrpc::shared::transport::Transport;
-    use foundation_connectrpc::{ClientOptions, H1Transport, Request, RpcCtx};
-    use foundation_netio::HttpClientBuilder;
-
-    use foundation_sandbox::shared::rpc::messages::{InfoRequest, SlaveInfo};
-    use foundation_sandbox::shared::rpc::SlaveServiceClient;
-
-    /// A short socket path below `/tmp`.
-    fn socket_path(tag: &str) -> PathBuf {
-        PathBuf::from(format!(
-            "/tmp/ewe-f06-slave-{tag}-{}.sock",
-            std::process::id()
-        ))
-    }
-
-    /// Calls `Info` once.
-    fn info(socket: &Path) -> Result<SlaveInfo, String> {
-        let http = HttpClientBuilder::new()
-            .unix_socket(socket)
-            .read_timeout(Duration::from_secs(10))
-            .build();
-        let transport: Arc<dyn Transport> = Arc::new(H1Transport::new(http));
-        let client = SlaveServiceClient::new(
-            transport,
-            "http://slave.local",
-            ClientOptions::new().with_codec("json"),
-        )
-        .map_err(|error| error.to_string())?;
-        let client = Arc::new(client);
-        crate::pool::block_on(async move {
-            client
-                .info(
-                    RpcCtx::background().with_deadline(Duration::from_secs(10)),
-                    Request::new(InfoRequest {}),
-                )
-                .await
-        })
-        .map(|response| response.msg)
-        .map_err(|error| error.to_string())
-    }
-
     /// The slave mounts the kernel file systems before it reads the kernel
     /// command line (issue #1432).
     ///
@@ -484,48 +395,6 @@ mod slave_program {
         assert!(error.is_none());
         assert_eq!(value.as_deref(), Some("vsock:1024"));
         assert_eq!(*events.lock().expect("the event list"), ["read"]);
-    }
-
-    #[test]
-    fn slave_cli_listen_unix() {
-        let socket = socket_path("listen");
-        let mut child = Command::new(env!("CARGO_BIN_EXE_agent_sandbox"))
-            .arg("slave")
-            .arg("--listen")
-            .arg(format!("unix:{}", socket.display()))
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::inherit())
-            .spawn()
-            .expect("agent_sandbox slave starts");
-        let mut attempts = 0;
-        loop {
-            if let Ok(info) = info(&socket) {
-                assert!(!info.is_pid1, "the test slave is not process identifier 1");
-                break;
-            }
-            attempts += 1;
-            assert!(attempts < 500, "the slave did not answer within 10 s");
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        let _ = child.kill();
-        let _ = child.wait();
-        let _ = std::fs::remove_file(&socket);
-    }
-
-    #[test]
-    fn slave_cli_bad_arg() {
-        let output = Command::new(env!("CARGO_BIN_EXE_agent_sandbox"))
-            .arg("slave")
-            .arg("--listen")
-            .arg("nonsense")
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .output()
-            .expect("agent_sandbox slave starts");
-        assert_eq!(output.status.code(), Some(64));
-        assert!(String::from_utf8_lossy(&output.stderr)
-            .contains("the listen address must be vsock:<port>"));
     }
 }
 

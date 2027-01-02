@@ -29,5 +29,5 @@ runs:
       run: |
         set -euo pipefail
         read -r -a paths <<< "$PATHS"
-        cargo run --locked --profile uat --manifest-path "$WORKSPACE/Cargo.toml" -p foundation_ci -- \
+        cargo run --locked --profile uat --manifest-path "$WORKSPACE/Cargo.toml" -p ewe_ci -- \
           link-submodules --workspace "$WORKSPACE" --mode "$MODE" "${paths[@]}"

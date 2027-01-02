@@ -3745,9 +3745,27 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
                 }))
                 .await
             }
+            Route::TenantRename => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::tenant_rename(&self.storage, &caller, &self.ctx, req)
+                }))
+                .await
+            }
+            Route::TenantDelete => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::tenant_delete(&self.storage, &caller, &self.ctx, req)
+                }))
+                .await
+            }
             Route::TenantSuspend => {
                 Box::pin(self.audit_door(route, &caller, req, || {
                     multitenancy::tenant_suspend(&self.storage, &caller, &self.ctx, req)
+                }))
+                .await
+            }
+            Route::TenantReactivate => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::tenant_reactivate(&self.storage, &caller, &self.ctx, req)
                 }))
                 .await
             }
@@ -3806,6 +3824,151 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             }
             Route::TenantAuthorize => {
                 multitenancy::tenant_authorize(&self.storage, &caller, req).await
+            }
+            Route::TenantAppsList => {
+                multitenancy::tenant_apps_list(
+                    &self.config,
+                    &self.storage,
+                    self.email_sender.as_ref(),
+                    &caller,
+                    &self.ctx,
+                    req,
+                )
+                .await
+            }
+            Route::TenantAppsCreate => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::tenant_apps_create(
+                        &self.config,
+                        &self.storage,
+                        self.email_sender.as_ref(),
+                        &caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::TenantAppsRead => {
+                multitenancy::tenant_apps_read(
+                    &self.config,
+                    &self.storage,
+                    self.email_sender.as_ref(),
+                    &caller,
+                    &self.ctx,
+                    req,
+                )
+                .await
+            }
+            Route::TenantAppsUpdate => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::tenant_apps_update(
+                        &self.config,
+                        &self.storage,
+                        self.email_sender.as_ref(),
+                        &caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::TenantAppsDelete => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::tenant_apps_delete(
+                        &self.config,
+                        &self.storage,
+                        self.email_sender.as_ref(),
+                        &caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::TenantLocalRulesGet => {
+                multitenancy::tenant_local_rules_get(
+                    &self.config,
+                    &self.storage,
+                    self.email_sender.as_ref(),
+                    &caller,
+                    &self.ctx,
+                    req,
+                )
+                .await
+            }
+            Route::TenantLocalRulesSet => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::tenant_local_rules_set(
+                        &self.config,
+                        &self.storage,
+                        self.email_sender.as_ref(),
+                        &caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::AdminDelegatedAdminsList => {
+                multitenancy::delegated_admins_list(
+                    &self.config,
+                    &self.storage,
+                    self.email_sender.as_ref(),
+                    &caller,
+                    &self.ctx,
+                )
+                .await
+            }
+            Route::AdminDelegatedAdminsGrant => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::delegated_admins_grant(
+                        &self.config,
+                        &self.storage,
+                        self.email_sender.as_ref(),
+                        &caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::AdminDelegatedAdminsGet => {
+                multitenancy::delegated_admins_get(
+                    &self.config,
+                    &self.storage,
+                    self.email_sender.as_ref(),
+                    &caller,
+                    &self.ctx,
+                    req,
+                )
+                .await
+            }
+            Route::AdminDelegatedAdminsUpdate => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::delegated_admins_update(
+                        &self.config,
+                        &self.storage,
+                        self.email_sender.as_ref(),
+                        &caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::AdminDelegatedAdminsRevoke => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::delegated_admins_revoke(
+                        &self.config,
+                        &self.storage,
+                        self.email_sender.as_ref(),
+                        &caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
             }
         }
     }
@@ -3870,13 +4033,23 @@ fn audit_resource_id(
         Route::AdminUpdateProvider | Route::AdminDeleteProvider | Route::AdminSetProviderSecret => {
             extract_path_param(&req.request_url.url, "/auth/v1/admin/providers/")
         }
-        Route::TenantSuspend
+        Route::TenantRename
+        | Route::TenantDelete
+        | Route::TenantSuspend
+        | Route::TenantReactivate
         | Route::TenantOwner
         | Route::TenantRoles
         | Route::TenantInvitationsCreate
         | Route::TenantInvitationsAccept
-        | Route::TenantInvitationsActivate => {
+        | Route::TenantInvitationsActivate
+        | Route::TenantAppsCreate
+        | Route::TenantAppsUpdate
+        | Route::TenantAppsDelete
+        | Route::TenantLocalRulesSet => {
             extract_path_param(&req.request_url.url, "/auth/v1/tenants/")
+        }
+        Route::AdminDelegatedAdminsUpdate | Route::AdminDelegatedAdminsRevoke => {
+            extract_path_param(&req.request_url.url, "/auth/v1/admin/delegated-admins/")
         }
         Route::Logout => caller
             .session_id

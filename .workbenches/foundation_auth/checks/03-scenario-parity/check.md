@@ -36,7 +36,7 @@ The claim that each acceptance scenario has executable evidence for its context,
 The checker recognizes these runtime attribute paths with `ewe_specs` 0.5.0: `valtron::test`, `tokio::test`, `async_std::test`, `actix_rt::test`, `actix_web::test`, `monoio::test`, `glommio::test` and `smol_potat::test`.
 Check the selected runner and its attribute arguments against the installed version before generating tests.
 
-See the [Rust examples](../../../story/spec-by-example/examples/rust.md) for lifecycle and runtime details.
+See `.agents/ewe-skills/skills/letsbegin/story/spec-by-example/examples/rust.md` for lifecycle and runtime details.
 - Each step resolves to a definition. The steps can use local methods or a shared domain-specific language (DSL).
 - The Given step establishes or verifies context. The When step performs an action through the protocol driver.
 - The Then step asserts the observable result. Include driver declarations, concrete driver implementations, and the code that obtains the result.

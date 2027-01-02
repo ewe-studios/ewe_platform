@@ -134,7 +134,11 @@ fn fresh_operator_reopens_saved_wireguard_host_after_invitation_expiry() {
     );
     let directory = tempfile::tempdir().expect("private fixture root");
     let operator = directory.path().join("ewe_sandbox");
-    std::fs::copy(env!("CARGO_BIN_EXE_ewe_sandbox"), &operator)
+    std::fs::copy(
+        std::env::var_os("EWE_SANDBOX_BIN")
+            .expect("set EWE_SANDBOX_BIN to the built ewe_sandbox binary"),
+        &operator,
+    )
         .expect("keep the same operator build for every replay command");
     let home = directory.path().join("client");
     std::fs::create_dir(&home).expect("private client home");

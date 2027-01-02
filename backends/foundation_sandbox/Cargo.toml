@@ -108,6 +108,8 @@ foundation_installer = { path = "../foundation_installer", version = "0.0.2", op
 foundation_sshkit = { path = "../foundation_sshkit", version = "0.1.8", default-features = false, features = ["cli"], optional = true }
 foundation_diskimage = { path = "../foundation_diskimage", version = "0.0.1", optional = true }
 ext4-view = { workspace = true, optional = true }
+# Secret-free manifest parsing (`secrets.toml` and `secrets.yaml`) for Worker deploys.
+foundation_secrets = { workspace = true, optional = true }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 foundation_nativeapis = { workspace = true, optional = true }
@@ -201,7 +203,7 @@ artifacts-remote = [
 # feature pulls the signal handle of `agent_sandbox run` and the HTTP server of
 # `serve`; it pulls no C TLS library, so the guest stays a static musl
 # program (decision D11).
-deploy-cloudflare-cli = ["cli", "deployment-project-task", "workload-client"]
+deploy-cloudflare-cli = ["cli", "deployment-project-task", "workload-client", "dep:foundation_secrets"]
 workload-client = ["control", "artifacts", "deployment-registry-files"]
 cli = [
     "dep:clap",
@@ -287,27 +289,6 @@ guest-services = ["slave"]
 slave-cli = ["guest-services", "dep:clap", "dep:foundation_logging"]
 # The simulation helpers (feature 02).
 testing = ["control"]
-# Host and guest builds share the same command.
-[[bin]]
-name = "agent_sandbox"
-path = "src/bin/agent_sandbox.rs"
-required-features = ["cli"]
-
-[[bin]]
-name = "ewe_sandbox"
-path = "src/bin/ewe_sandbox.rs"
-required-features = ["cli"]
-
-[[bin]]
-name = "sandbox-address-reporter"
-path = "src/bin/sandbox_address_reporter.rs"
-required-features = ["address-reporter-service"]
-
-[[bin]]
-name = "ewe_sandbox_slave"
-path = "src/bin/agent_sandbox_slave.rs"
-required-features = ["slave-cli"]
-
 # The slave process of the tests. A libtest test cannot be that process: the
 # harness starts a thread before the test, and the process main thread keeps
 # `SIGCHLD` unblocked, so the reaper's `signalfd` misses a child. This program

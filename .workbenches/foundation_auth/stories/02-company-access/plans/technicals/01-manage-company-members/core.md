@@ -31,20 +31,20 @@ Invitation acceptance and account activation stay in `accept_company_invitation`
 | Production module | `backends/foundation_auth/src/manage_company_members.rs` | `EmailAddress`, `LinkedMethod`, `Invitation`, `InvitationMail`, `InvitationConfig`, `MemberError`, `MemberManagementService`, `SqlMemberManagementService` |
 | Protocol driver | `backends/foundation_auth/tests/multitenancy/protocol_drivers.rs` | `SqlCompanyAccessProtocolDriver` |
 | Test stubs | `backends/foundation_auth/tests/multitenancy/stubs.rs` | `EmailStub` |
-| Executable spec | `backends/foundation_auth/tests/multitenancy/story_02_company_access.rs` | `SqlCompanyAccessFixture`, `MemberManagementSpec` |
+| Executable spec | `backends/foundation_auth/tests/multitenancy/story_02_manage_members.rs` | `SqlMemberManagementFixture`, `MemberManagementSpec` |
 | Test binary entry | `backends/foundation_auth/tests/multitenancy_specs.rs` | Cargo target `multitenancy_specs` (`required-features = ["server-test"]`) |
 
 ## Executable specification
 
 ```text
-acceptance-source: backends/foundation_auth/tests/multitenancy/story_02_company_access.rs
+acceptance-source: backends/foundation_auth/tests/multitenancy/story_02_manage_members.rs
 acceptance-package: foundation_auth
 acceptance-target: multitenancy_specs
 ```
 
 | Scenario | Rust test |
 | --- | --- |
-| An Acme Admin invites Alex as a Member | `sql_member_management::acme_admin_invites_alex_as_member_by_default` |
+| An Acme Admin invites Alex as a Member | `sql_member_management::acme_admin_invites_alex_as_member` |
 | The Acme TenantOwner invites Alex as an Admin | `sql_member_management::acme_tenant_owner_invites_alex_as_admin` |
 | The Acme TenantOwner invites Alex as a Member | `sql_member_management::acme_tenant_owner_invites_alex_as_member` |
 | Acme allows a linked method request from an Acme Admin | `sql_member_management::acme_allows_linked_method_request_from_acme_admin` |
@@ -60,7 +60,7 @@ acceptance-target: multitenancy_specs
 | Acme denies an invitation request from the Beta TenantOwner | `sql_member_management::acme_denies_invitation_request_from_beta_tenant_owner` |
 | Acme denies a linked method request from a Beta Admin | `sql_member_management::acme_denies_linked_method_request_from_beta_admin` |
 | Acme denies a linked method request from the Beta TenantOwner | `sql_member_management::acme_denies_linked_method_request_from_beta_tenant_owner` |
-| Alex's membership does not change when Sam reads the linked methods | `sql_member_management::reading_linked_methods_changes_no_membership` |
+| Alex's membership does not change when Sam reads the linked methods | `sql_member_management::alex_membership_does_not_change_when_sam_reads_linked_methods` |
 
 ## Verification
 

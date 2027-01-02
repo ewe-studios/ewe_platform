@@ -1,0 +1,20 @@
+[package]
+name = "ewe_wasm_bins"
+version = "0.0.12"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Command-line binary that lists and generates WebAssembly entrypoint binaries"
+keywords = ["wasm", "codegen", "cli"]
+
+[[bin]]
+name = "ewe_wasm_bins"
+path = "src/main.rs"
+
+[dependencies]
+foundation_wasm = { path = "../../backends/foundation_wasm" }
+
+[lints]
+workspace = true

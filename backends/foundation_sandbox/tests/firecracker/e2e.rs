@@ -44,9 +44,7 @@ fn usable_host() -> Option<(Ctx, SandboxHost)> {
         &foundation_sandbox::native::host::host_file_system().expect("open the test filesystem"),
         |name| {
             std::env::var(name).ok().or_else(|| match name {
-                "EWE_FIRECRACKER_NET" => {
-                    option_env!("CARGO_BIN_EXE_agent_sandbox").map(ToString::to_string)
-                }
+                "EWE_FIRECRACKER_NET" => std::env::var("EWE_SANDBOX_BIN").ok(),
                 _ => None,
             })
         },

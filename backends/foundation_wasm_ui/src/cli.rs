@@ -224,3 +224,24 @@ fn runtime_assets() -> Vec<(&'static str, &'static Path)> {
     browser_assets!("bundle.tools.js");
     assets
 }
+
+/// Run the `ewe_wasm_bundle` command-line process and return its exit code.
+pub fn run_main() -> std::process::ExitCode {
+    #[cfg(feature = "tasks")]
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("task")) {
+        return foundation_tasks::run_entry("ewe_wasm_bundle", |mut runner| {
+            Box::pin(async move {
+                crate::tasks::install_host(&runner);
+                runner.register(crate::tasks::set()?)?;
+                runner.run().await
+            })
+        });
+    }
+    tracing_subscriber::fmt().with_target(false).init();
+    let matches = command().get_matches();
+    if let Err(error) = run(&matches) {
+        tracing::error!("ewe_wasm_bundle: {error}");
+        return std::process::ExitCode::FAILURE;
+    }
+    std::process::ExitCode::SUCCESS
+}

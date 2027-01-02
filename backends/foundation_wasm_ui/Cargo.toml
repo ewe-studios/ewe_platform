@@ -9,12 +9,6 @@ repository.workspace = true
 keywords.workspace = true
 description = "DOM/window/animation bindings + WASM protocol implementations built on foundation_wasm (ABI) and foundation_ui_traits (encoding)."
 
-[[bin]]
-name = "ewe-wasm-bundle"
-path = "src/bin/ewe_wasm_bundle.rs"
-# Builds on every native build; on wasm32 it degrades to a stub main —
-# the build tooling never belongs in the artifact.
-
 [dependencies]
 foundation_core.workspace = true
 foundation_ui_runtime = { path = "../foundation_ui_runtime", version = "0.0.9" }

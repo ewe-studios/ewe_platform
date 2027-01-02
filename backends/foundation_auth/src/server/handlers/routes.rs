@@ -72,7 +72,10 @@ pub enum Route {
     PlatformOwnershipClaim,
     TenantsList,
     TenantsCreate,
+    TenantRename,
+    TenantDelete,
     TenantSuspend,
+    TenantReactivate,
     TenantOwner,
     TenantRoles,
     TenantInvitationsCreate,
@@ -80,12 +83,25 @@ pub enum Route {
     TenantInvitationsActivate,
     TenantMembersList,
     TenantAuthorize,
+    TenantAppsList,
+    TenantAppsCreate,
+    TenantAppsRead,
+    TenantAppsUpdate,
+    TenantAppsDelete,
+    TenantLocalRulesGet,
+    TenantLocalRulesSet,
+    AdminDelegatedAdminsList,
+    AdminDelegatedAdminsGrant,
+    AdminDelegatedAdminsGet,
+    AdminDelegatedAdminsUpdate,
+    AdminDelegatedAdminsRevoke,
 }
 
 impl Route {
     /// Return the default-deny access policy for this route.
     ///
     /// This match is exhaustive so every new route must declare its policy.
+    #[allow(clippy::too_many_lines)]
     #[must_use]
     pub const fn policy(self) -> RouteAccessPolicy {
         match self {
@@ -156,7 +172,14 @@ impl Route {
             | Self::DeletePasskey
             | Self::RenamePasskey
             | Self::TenantInvitationsCreate
-            | Self::TenantMembersList => RouteAccessPolicy::Authenticated {
+            | Self::TenantMembersList
+            | Self::TenantAppsList
+            | Self::TenantAppsCreate
+            | Self::TenantAppsRead
+            | Self::TenantAppsUpdate
+            | Self::TenantAppsDelete
+            | Self::TenantLocalRulesGet
+            | Self::TenantLocalRulesSet => RouteAccessPolicy::Authenticated {
                 allow_bearer: false,
                 required_scope: None,
                 require_self_or_admin: false,
@@ -169,9 +192,17 @@ impl Route {
             | Self::AdminSetProviderSecret
             | Self::TenantsList
             | Self::TenantsCreate
+            | Self::TenantRename
+            | Self::TenantDelete
             | Self::TenantSuspend
+            | Self::TenantReactivate
             | Self::TenantOwner
-            | Self::TenantRoles => RouteAccessPolicy::Admin {
+            | Self::TenantRoles
+            | Self::AdminDelegatedAdminsList
+            | Self::AdminDelegatedAdminsGrant
+            | Self::AdminDelegatedAdminsGet
+            | Self::AdminDelegatedAdminsUpdate
+            | Self::AdminDelegatedAdminsRevoke => RouteAccessPolicy::Admin {
                 allow_bearer: false,
             },
         }
@@ -203,12 +234,26 @@ impl Route {
             Self::PlatformOwnershipStart => Some(("platform.ownership_start", "platform")),
             Self::PlatformOwnershipClaim => Some(("platform.ownership_claim", "platform")),
             Self::TenantsCreate => Some(("tenant.create", "tenant")),
+            Self::TenantRename => Some(("tenant.rename", "tenant")),
+            Self::TenantDelete => Some(("tenant.delete", "tenant")),
             Self::TenantSuspend => Some(("tenant.suspend", "tenant")),
+            Self::TenantReactivate => Some(("tenant.reactivate", "tenant")),
             Self::TenantOwner => Some(("tenant.owner", "tenant")),
             Self::TenantRoles => Some(("tenant.roles", "tenant")),
             Self::TenantInvitationsCreate => Some(("tenant.invitation_create", "tenant")),
             Self::TenantInvitationsAccept => Some(("tenant.invitation_accept", "tenant")),
             Self::TenantInvitationsActivate => Some(("tenant.invitation_activate", "tenant")),
+            Self::TenantAppsCreate => Some(("tenant.app_create", "tenant")),
+            Self::TenantAppsUpdate => Some(("tenant.app_update", "tenant")),
+            Self::TenantAppsDelete => Some(("tenant.app_delete", "tenant")),
+            Self::TenantLocalRulesSet => Some(("tenant.local_rules_set", "tenant")),
+            Self::AdminDelegatedAdminsGrant => Some(("delegated_admin.grant", "delegated_admin")),
+            Self::AdminDelegatedAdminsUpdate => {
+                Some(("delegated_admin.update_scope", "delegated_admin"))
+            }
+            Self::AdminDelegatedAdminsRevoke => {
+                Some(("delegated_admin.revoke", "delegated_admin"))
+            }
             _ => None,
         }
     }
@@ -401,7 +446,14 @@ pub static ROUTES: &[RouteDef] = &[
     // Multi-tenant management, invitations, members, and authorization
     def(Get, "/auth/v1/tenants", Route::TenantsList),
     def(Post, "/auth/v1/tenants", Route::TenantsCreate),
+    def(Put, "/auth/v1/tenants/{id}", Route::TenantRename),
+    def(Delete, "/auth/v1/tenants/{id}", Route::TenantDelete),
     def(Post, "/auth/v1/tenants/{id}/suspend", Route::TenantSuspend),
+    def(
+        Post,
+        "/auth/v1/tenants/{id}/reactivate",
+        Route::TenantReactivate,
+    ),
     def(Post, "/auth/v1/tenants/{id}/owner", Route::TenantOwner),
     def(Post, "/auth/v1/tenants/{id}/roles", Route::TenantRoles),
     def(
@@ -428,6 +480,59 @@ pub static ROUTES: &[RouteDef] = &[
         Post,
         "/auth/v1/tenants/{id}/authorize",
         Route::TenantAuthorize,
+    ),
+    def(Get, "/auth/v1/tenants/{id}/apps", Route::TenantAppsList),
+    def(Post, "/auth/v1/tenants/{id}/apps", Route::TenantAppsCreate),
+    def(
+        Get,
+        "/auth/v1/tenants/{id}/apps/{id}",
+        Route::TenantAppsRead,
+    ),
+    def(
+        Put,
+        "/auth/v1/tenants/{id}/apps/{id}",
+        Route::TenantAppsUpdate,
+    ),
+    def(
+        Delete,
+        "/auth/v1/tenants/{id}/apps/{id}",
+        Route::TenantAppsDelete,
+    ),
+    def(
+        Get,
+        "/auth/v1/tenants/{id}/local-rules",
+        Route::TenantLocalRulesGet,
+    ),
+    def(
+        Put,
+        "/auth/v1/tenants/{id}/local-rules",
+        Route::TenantLocalRulesSet,
+    ),
+    // Delegated multi-tenant administration (SuperAdmin only)
+    def(
+        Get,
+        "/auth/v1/admin/delegated-admins",
+        Route::AdminDelegatedAdminsList,
+    ),
+    def(
+        Post,
+        "/auth/v1/admin/delegated-admins",
+        Route::AdminDelegatedAdminsGrant,
+    ),
+    def(
+        Get,
+        "/auth/v1/admin/delegated-admins/{id}",
+        Route::AdminDelegatedAdminsGet,
+    ),
+    def(
+        Put,
+        "/auth/v1/admin/delegated-admins/{id}",
+        Route::AdminDelegatedAdminsUpdate,
+    ),
+    def(
+        Delete,
+        "/auth/v1/admin/delegated-admins/{id}",
+        Route::AdminDelegatedAdminsRevoke,
     ),
 ];
 

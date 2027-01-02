@@ -100,8 +100,8 @@ if [[ -z "$ext" ]]; then
     guest_target="$arch-unknown-linux-musl"
     rustup target add --toolchain "$toolchain" "$guest_target"
     RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
-        "${cargo[@]}" build --locked -p foundation_sandbox --profile agent \
-        --target "$guest_target" --no-default-features --features slave-cli --bin ewe_sandbox_slave
+        "${cargo[@]}" build --locked -p ewe_sandbox_slave --profile agent \
+        --target "$guest_target" --bin ewe_sandbox_slave
     guest="$stage/ewe_sandbox_slave"
     install -m 0755 "$target_dir/$guest_target/agent/ewe_sandbox_slave" "$guest"
     "$python" ci/verify_sandbox_guest.py "$arch" "$guest"
@@ -146,7 +146,7 @@ fi
 build_operator() {
     if [[ "$linked_firecracker" == 1 ]]; then
         local product=infrastructure/sandbox_firecracker_host
-        "${cargo[@]}" run --locked --profile uat -p foundation_ci -- sandbox-prepare-firecracker
+        "${cargo[@]}" run --locked --profile uat -p ewe_ci -- sandbox-prepare-firecracker
         env "${operator_build_env[@]}" "${cargo[@]}" build --locked --release --target "$target" \
             --manifest-path "$product/Cargo.toml"
         local link_target_dir
@@ -155,7 +155,7 @@ build_operator() {
         operator="$link_target_dir/$target/release/ewe_sandbox"
     else
         operator="$target_dir/$target/uat/ewe_sandbox$ext"
-        env "${operator_build_env[@]}" "${cargo[@]}" build --locked -p foundation_sandbox --profile uat --target "$target" \
+        env "${operator_build_env[@]}" "${cargo[@]}" build --locked -p ewe_sandbox --profile uat --target "$target" \
             --no-default-features --features operator-cli --bin ewe_sandbox
     fi
 }

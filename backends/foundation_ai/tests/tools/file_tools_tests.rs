@@ -268,7 +268,7 @@ mod bash {
     use foundation_ai::agentic::tools::files::BashTool;
 
     use foundation_context::Ctx;
-    use foundation_core::valtron::valtron_test;
+    use foundation_core::valtron::{valtron_test, SimulatedClock};
     use foundation_tasks::{NativeProcess, ProcessConfig, TaskEnv};
 
     fn native_context() -> Ctx {
@@ -479,22 +479,6 @@ mod bash {
         assert!(text.ends_with("[output truncated]"), "{text}");
     }
 
-    struct FixedClock(foundation_context::Instant);
-
-    impl foundation_context::Clock for FixedClock {
-        fn now(&self) -> foundation_context::Instant {
-            self.0
-        }
-
-        fn elapsed(&self) -> std::time::Duration {
-            std::time::Duration::ZERO
-        }
-
-        fn wall_now(&self) -> std::time::SystemTime {
-            std::time::UNIX_EPOCH
-        }
-    }
-
     struct FakeTimer(Option<std::time::Duration>);
 
     impl foundation_context::env::Timer for FakeTimer {
@@ -545,7 +529,7 @@ mod bash {
     }
 
     fn fake_context(timer: FakeTimer) -> (Ctx, Arc<FakeProcess>) {
-        let ctx = Ctx::fixed(Arc::new(FixedClock(foundation_context::Instant::now())));
+        let ctx = Ctx::fixed(Arc::new(SimulatedClock::new(std::time::Duration::ZERO)));
         let environment = foundation_context::env::simulated(&ctx, 15, Arc::new(timer))
             .expect("simulated environment");
         ctx.store(environment);

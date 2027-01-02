@@ -3,6 +3,7 @@ resolver = "3"
 # set members of your workspace
 members = [
   "bin/*",
+  "binaries/*",
   "mobile/ios",
   # "crates/*",
   # backends/* also matches backends/cloudflare, which is a container directory

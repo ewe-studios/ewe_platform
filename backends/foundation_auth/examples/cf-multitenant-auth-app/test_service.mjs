@@ -1297,28 +1297,28 @@ async function runTests() {
 
     // -----------------------------------------------------------------------
     // 13. Fail-closed PLATFORM_SETUP_SECRET & PLATFORM_OWNER_EMAIL:
-    //     pointer vars in wrangler.toml, 503 when unbound, SECRETS_VAULT pull
+    //     pointer vars in Sandboxfile, 503 when unbound, SECRETS_VAULT pull
     // -----------------------------------------------------------------------
-    const wranglerText = fs.readFileSync(path.join(__dirname, 'wrangler.toml'), 'utf8');
+    const sandboxfileText = fs.readFileSync(path.join(__dirname, 'Sandboxfile'), 'utf8');
     assert.ok(
-      !/^\s*PLATFORM_SETUP_SECRET\s*=/m.test(wranglerText),
-      'wrangler.toml must never define PLATFORM_SETUP_SECRET',
+      !/^\s*(?:ENV|VAR)\s+PLATFORM_SETUP_SECRET\b/m.test(sandboxfileText),
+      'Sandboxfile must never define PLATFORM_SETUP_SECRET',
     );
     assert.ok(
-      !/^\s*PLATFORM_OWNER_EMAIL\s*=/m.test(wranglerText),
-      'wrangler.toml must never define PLATFORM_OWNER_EMAIL',
+      !/^\s*(?:ENV|VAR)\s+PLATFORM_OWNER_EMAIL\b/m.test(sandboxfileText),
+      'Sandboxfile must never define PLATFORM_OWNER_EMAIL',
     );
     assert.ok(
-      !wranglerText.includes(SETUP_SECRET),
-      'wrangler.toml must never contain any hardcoded setup secret value',
+      !sandboxfileText.includes(SETUP_SECRET),
+      'Sandboxfile must never contain any hardcoded setup secret value',
     );
     for (const pointerLine of [
-      'SECRETS_ENVIRONMENT = "prod"',
-      'SECRETS_VAULT_NAME = "auth-prod"',
-      'SECRETS_SETUP_SECRET_KEY = "bootstrap/PLATFORM_SETUP_SECRET"',
-      'SECRETS_OWNER_EMAIL_KEY = "bootstrap/PLATFORM_OWNER_EMAIL"',
+      'ENV SECRETS_ENVIRONMENT=prod',
+      'ENV SECRETS_VAULT_NAME=auth-prod',
+      'ENV SECRETS_SETUP_SECRET_KEY=bootstrap/PLATFORM_SETUP_SECRET',
+      'ENV SECRETS_OWNER_EMAIL_KEY=bootstrap/PLATFORM_OWNER_EMAIL',
     ]) {
-      assert.ok(wranglerText.includes(pointerLine), `wrangler.toml missing non-secret pointer: ${pointerLine}`);
+      assert.ok(sandboxfileText.includes(pointerLine), `Sandboxfile missing non-secret pointer: ${pointerLine}`);
     }
 
     const secretsManifest = fs.readFileSync(path.join(__dirname, 'secrets.toml'), 'utf8');
@@ -1614,16 +1614,16 @@ async function runTests() {
     assert.equal(mlPostClaim.status, 302);
     assert.equal(mlPostClaim.res.headers.get('location'), '/login?magic_token=abc');
 
-    // Verify wrangler.toml never stores social client secrets.
-    const wranglerSocialText = fs.readFileSync(path.join(__dirname, 'wrangler.toml'), 'utf8');
+    // Verify Sandboxfile never stores social client secrets.
+    const sandboxfileSocialText = fs.readFileSync(path.join(__dirname, 'Sandboxfile'), 'utf8');
     for (const forbiddenSecret of [
       'GOOGLE_CLIENT_SECRET',
       'FACEBOOK_CLIENT_SECRET',
       'X_CLIENT_SECRET',
     ]) {
       assert.ok(
-        !wranglerSocialText.includes(forbiddenSecret),
-        `wrangler.toml must never contain ${forbiddenSecret}`,
+        !sandboxfileSocialText.includes(forbiddenSecret),
+        `Sandboxfile must never contain ${forbiddenSecret}`,
       );
     }
 

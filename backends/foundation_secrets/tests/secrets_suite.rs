@@ -6,6 +6,8 @@
 mod access_tests;
 #[path = "secrets_suite/audit_tests.rs"]
 mod audit_tests;
+#[path = "secrets_suite/bag_tests.rs"]
+mod bag_tests;
 #[path = "secrets_suite/common.rs"]
 mod common;
 #[path = "secrets_suite/manifest_tests.rs"]

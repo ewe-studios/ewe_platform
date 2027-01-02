@@ -220,12 +220,6 @@ name = "kek_selection_tests"
 path = "tests/kek_selection_tests.rs"
 required-features = ["testing", "multi"]
 
-# The process entry point: `ai_agentrpc keys migrate|rotate|rotate-kek`.
-[[bin]]
-name = "ai_agentrpc"
-path = "src/bin/ai_agentrpc.rs"
-required-features = ["multi"]
-
 [[test]]
 name = "model_share_tests"
 path = "tests/model_share_tests.rs"

@@ -1,0 +1,41 @@
+[package]
+name = "ewe_sandbox"
+version = "0.0.10"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Sandbox operator command-line binary with Cloudflare deployment and native local-network transport enabled by default"
+keywords = ["sandbox", "cloudflare", "cli", "ewe_sandbox"]
+
+[[bin]]
+name = "ewe_sandbox"
+path = "src/main.rs"
+
+[dependencies]
+foundation_sandbox = { path = "../../backends/foundation_sandbox", features = ["cli"] }
+
+[features]
+default = ["deploy-cloudflare-cli", "native-lan"]
+deploy-cloudflare-cli = ["foundation_sandbox/deploy-cloudflare-cli"]
+firecracker = ["foundation_sandbox/firecracker"]
+images = ["foundation_sandbox/images"]
+installer = ["foundation_sandbox/installer"]
+native-lan = ["foundation_sandbox/native-lan"]
+operator-cli = ["foundation_sandbox/operator-cli"]
+
+[dev-dependencies]
+clap = { workspace = true }
+foundation_context = { workspace = true }
+foundation_core = { workspace = true, features = ["multi"] }
+foundation_nativeapis = { workspace = true, features = ["vfs-native"] }
+futures-lite = { workspace = true }
+serde_json = { workspace = true }
+tempfile = { workspace = true }
+
+[target.'cfg(unix)'.dev-dependencies]
+libc = { workspace = true }
+
+[lints]
+workspace = true

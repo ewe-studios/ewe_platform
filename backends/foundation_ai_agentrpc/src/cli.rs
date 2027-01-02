@@ -168,3 +168,75 @@ pub async fn run_keys(
         }
     }
 }
+
+/// Run the native `ewe_agentrpc` command-line process.
+#[cfg(feature = "multi")]
+pub fn run_main() {
+    let _pool = foundation_core::valtron::initialize_pool(42, None);
+    let mut args = std::env::args().skip(1).peekable();
+    if matches!(args.peek().map(String::as_str), Some("--help" | "-h")) {
+        println!("{USAGE}");
+        return;
+    }
+    let result = if args.peek().is_some_and(|arg| arg == "serve") {
+        let _ = args.next();
+        let config = serve::parse(args).unwrap_or_else(|error| usage(&error));
+        host_context().and_then(|ctx| run_serve(config, ctx))
+    } else {
+        let command = parse(args).unwrap_or_else(|error| usage(&error));
+        host_context().and_then(|ctx| {
+            let report =
+                foundation_core::valtron::block_on_future(async move { run(&command, &ctx).await })?;
+            print!("{report}");
+            Ok(())
+        })
+    };
+    if let Err(error) = result {
+        eprintln!("ai_agentrpc: {error}");
+        std::process::exit(1);
+    }
+}
+
+#[cfg(feature = "multi")]
+fn usage<T>(error: &CliError) -> T {
+    eprintln!("{error}");
+    std::process::exit(2);
+}
+
+#[cfg(feature = "multi")]
+fn host_context() -> Result<Ctx, Box<dyn std::error::Error>> {
+    Ok(foundation_core::env::try_host()?)
+}
+
+#[cfg(feature = "multi")]
+fn run_serve(args: serve::ServeArgs, ctx: Ctx) -> Result<(), Box<dyn std::error::Error>> {
+    use std::io::{self, Write};
+
+    use foundation_core::valtron::{block_on_future, execute, StreamIteratorExt};
+    use foundation_nativeapis::signal::{signal_task, SignalKind};
+    use futures::StreamExt;
+
+    use crate::host::native::NativeHost;
+
+    let manifest: serve::ServeManifest = match args.manifest {
+        Some(path) => serve::ServeManifest::read_file(&path)?,
+        None => serde_json::from_str(&std::env::var(serve::MANIFEST_ENV)?)
+            .map_err(|error| format!("invalid service manifest: {error}"))?,
+    };
+    let config = manifest.host_config(&|name| std::env::var(name).ok(), &ctx)?;
+    let (signal_task, _) = signal_task(ctx.clone())?;
+    let mut signals = execute(signal_task, None)?.into_next_stream();
+    let host = block_on_future(NativeHost::start(config, ctx))?;
+
+    writeln!(io::stdout(), "{}", host.base_url())?;
+    block_on_future(async move {
+        while let Some(event) = signals.next().await {
+            match event.kind {
+                SignalKind::Interrupt | SignalKind::Terminate | SignalKind::Quit => break,
+                SignalKind::Hangup => {}
+            }
+        }
+    });
+    host.graceful_shutdown()?;
+    Ok(())
+}

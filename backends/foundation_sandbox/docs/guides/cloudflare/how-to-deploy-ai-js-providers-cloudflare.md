@@ -89,9 +89,11 @@ On the macOS client, confirm that an unauthenticated request fails.
 
 ```sh
 curl -i -sS "<WORKER_URL>/health"
+curl -i -sS -H "Accept: text/html" "<WORKER_URL>/health"
 ```
 
-Expect a Cloudflare Access sign-in redirect (`302`) or HTTP status `403` from the Worker identity guard.
+Expect HTTP status `401` (`invalid_token`) for bare `curl`.
+Expect a `302` redirect to `ewestudios.cloudflareaccess.com` with `Accept: text/html`, or `403` from the Worker guard.
 
 Next, verify `/health` through your authenticated Cloudflare Access session.
 Replace `<WORKER_URL>` with the deployed HTTPS Worker address.
@@ -141,27 +143,38 @@ Remove the Cloudflare Access application for `<WORKER_SCRIPT_NAME>.<SUBDOMAIN>.w
 
 ## Verification record
 
-Run the local checks on Apple Silicon macOS from the repository root.
+Run the local and live deployment checks on Apple Silicon macOS from the repository root.
 
 ```sh
 storage_home=$(scripts/build-storage.sh setup) && export CARGO_HOME="$storage_home"
 cargo build -p foundation_sandbox --bin ewe_sandbox --features operator-cli
 ./target/debug/ewe_sandbox hosts
+export PATH="$HOME/.local/share/mise/shims:$PATH"
+wrangler --version
 node backends/foundation_ai_js_providers/examples/cloudflare_worker/test/worker.test.mjs
 cd backends/foundation_ai_js_providers/examples/cloudflare_worker && wrangler deploy --dry-run --outdir /tmp/cf-worker-dry-run && rm -rf /tmp/cf-worker-dry-run
+./target/debug/ewe_sandbox deploy \
+  --host promise-demo \
+  --name ai-js-providers-example \
+  --secret OPENAI_API_KEY \
+  --secret GEMINI_API_KEY \
+  --with-cf-access \
+  --allow-email trinoxf@gmail.com \
+  --allow-email alex.ewetumo@gmail.com \
+  backends/foundation_ai_js_providers/examples/cloudflare_worker
 ```
 
-- Platform: Apple Silicon macOS (`workerd` via `miniflare`, Wrangler `4.144.0`, `ewe_sandbox` built with `--features operator-cli`).
-- Operator build and CLI check (`./target/debug/ewe_sandbox`): Passes; confirms `create cloudflare`, `cloudflare grant`, `hosts`, `deploy`, and `stop` commands.
-- Registered hosts check (`./target/debug/ewe_sandbox hosts`): Finds `dark-tower` (HTTPS bearer, unreachable) and `promise-demo` (HTTPS bearer personal Cloudflare host, running). No Cloudflare Access personal control plane exists for `trinoxf@gmail.com`.
+- Platform: Apple Silicon macOS (`workerd` via `miniflare`, Wrangler `4.177.0` via `mise`, `ewe_sandbox` built with `--features operator-cli`).
+- Operator build and CLI check (`./target/debug/ewe_sandbox`): Passes and confirms `create cloudflare`, `cloudflare grant`, `hosts`, `deploy`, and `stop` commands.
+- Registered hosts check (`./target/debug/ewe_sandbox hosts`): Finds `dark-tower` (HTTPS bearer, unreachable) and `promise-demo` (HTTPS bearer personal Cloudflare host, running).
 - Local `workerd` check ([worker.test.mjs](../../../../foundation_ai_js_providers/examples/cloudflare_worker/test/worker.test.mjs)): Passes all 9 cases against a local stub upstream.
 - Local cases cover HTTP `403` Access rejection, `/health`, `gpt-6.3-astra`, `gemini-4-neon`, `antigravity-preview-09-2026`, dual streaming, HTTP `503` missing secrets, and secret redaction.
 - Wrangler dry-run check (`wrangler deploy --dry-run`): Packages `index.js` and `providers.bundle.mjs` (`1723.01 KiB` / `324.86 KiB` gzip) with exit code `0`.
-- Live Cloudflare Access deployment: Blocked on owner prerequisites.
-  - This Mac has no registered Cloudflare Access control plane for `trinoxf@gmail.com`.
-  - No `deploy/cf/personal.toml` project directory with a built sandbox Worker and guest image exists in this checkout.
-  - `ewe_sandbox create cloudflare --with-cf-access` requires interactive browser sign-in by `trinoxf@gmail.com`.
-  - Local Wrangler is `4.144.0`, while `Sandboxfile` pins `4.170.0`.
-  - Published `ewe-wl-<56-hex>` Workers need post-deploy secrets and a Cloudflare Access application on their hostname.
+- Live Cloudflare Access deployment (`./target/debug/ewe_sandbox deploy --host promise-demo --with-cf-access`): Passes with exit code `0` and Wrangler `4.177.0`.
+  - Sandbox identifier: `abebdc1a1bad`.
+  - Live Uniform Resource Locator (URL): `https://ewe-wl-11222a384551bfa0fe3f53140a0ee42da341693aa121446058bf00bb.trinoxf.workers.dev`.
+  - Unauthenticated `curl -i` on `/health`: Returns HTTP status `401` (`invalid_token`, missing or invalid access token).
+  - Unauthenticated `curl -i -H "Accept: text/html"` on `/health`: Returns HTTP status `302` to `ewestudios.cloudflareaccess.com`.
+  - Authenticated `/health` and `/v1/stream` checks use an interactive Cloudflare Access JWT from `trinoxf@gmail.com` or `alex.ewetumo@gmail.com`.
 
 See the [sandbox guide index](../README.md) for other Cloudflare deployment workflows.

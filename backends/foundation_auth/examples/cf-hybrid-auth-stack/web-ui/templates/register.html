@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Create Account</title>
+</head>
+<body>
+  <main>
+    <h1>Create Account</h1>
+    <form id="register-form" method="post" action="/auth/v1/users/register">
+      <label>Email <input type="email" name="email" required /></label>
+      <label>Password <input type="password" name="password" required /></label>
+      <button type="submit">Register</button>
+    </form>
+    <p id="register-status" role="status"></p>
+  </main>
+  <script>
+    document.getElementById('register-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const statusEl = document.getElementById('register-status');
+      const email = form.elements.namedItem('email').value;
+      const password = form.elements.namedItem('password').value;
+      statusEl.textContent = 'Creating account...';
+      try {
+        const res = await fetch('/auth/v1/users/register', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'fetch',
+          },
+          body: JSON.stringify({ email, password }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          window.location.assign('/login');
+        } else {
+          statusEl.textContent = data.error_description || data.error || `Registration failed (HTTP ${res.status})`;
+        }
+      } catch (err) {
+        statusEl.textContent = `Request failed: ${err.message}`;
+      }
+    });
+  </script>
+</body>
+</html>

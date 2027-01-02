@@ -24,6 +24,7 @@
 //! `service!`/`generate!` proc-macros re-exported from `foundation_connectrpc`.
 
 pub mod build;
+pub mod cli;
 mod generator;
 
 pub use generator::{extract_idempotency, generate_services, to_snake_case};

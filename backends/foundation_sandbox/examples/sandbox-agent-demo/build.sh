@@ -19,7 +19,7 @@ build_image() {
 if [[ -z ${AGENT_SANDBOX:-} ]]; then
     (
         cd "$repo"
-        cargo run --locked --profile uat -p foundation_ci -- sandbox-prepare-firecracker
+        cargo run --locked --profile uat -p ewe_ci -- sandbox-prepare-firecracker
         manifest=infrastructure/sandbox_firecracker_host/Cargo.toml
         RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-C target-feature=+crt-static" \
             cargo build --locked --release --target x86_64-unknown-linux-gnu --manifest-path "$manifest"

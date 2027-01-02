@@ -55,6 +55,10 @@ pub mod manage_company_members;
 #[cfg(feature = "server")]
 pub mod accept_company_invitation;
 
+/// Delegated multi-tenant administration (Story 02, Feature 03).
+#[cfg(feature = "server")]
+pub mod delegated_admin;
+
 /// Tenant application sign-in and report authorization (Story 03, Feature 00).
 #[cfg(feature = "server")]
 pub mod application_sign_in;

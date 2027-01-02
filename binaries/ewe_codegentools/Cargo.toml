@@ -1,0 +1,20 @@
+[package]
+name = "ewe_codegentools"
+version = "0.1.10"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Command-line OpenAPI code generator binary for foundation_codegentools"
+keywords = ["wasm", "codegen", "build-tools", "cli"]
+
+[[bin]]
+name = "ewe_codegentools"
+path = "src/main.rs"
+
+[dependencies]
+foundation_codegentools = { path = "../../backends/foundation_codegentools", features = ["cli"] }
+
+[lints]
+workspace = true

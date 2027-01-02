@@ -18,6 +18,10 @@ use crate::application_sign_in::Report;
 use crate::company_access::{
     AccountId, Role, RoleError, SqlTenantRoleService, TenantId, TenantRoleService,
 };
+use crate::delegated_admin::{
+    DelegatedAdminError, DelegatedAdminService, DelegatedScope, SqlDelegatedAdminService,
+    TenantAppId,
+};
 use crate::manage_company_members::{
     load_member_linked_methods, EmailAddress, InvitationConfig, MemberError,
     MemberManagementService, SqlMemberManagementService,
@@ -100,6 +104,35 @@ struct AuthorizeTenantRequest {
     report: Option<Report>,
 }
 
+#[derive(Debug, Deserialize)]
+struct RenameTenantRequest {
+    name: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct GrantDelegatedAdminRequest {
+    user_id: String,
+    scope: DelegatedScope,
+}
+
+#[derive(Debug, Deserialize)]
+struct UpdateDelegatedAdminScopeRequest {
+    scope: DelegatedScope,
+}
+
+#[derive(Debug, Deserialize)]
+struct TenantAppRequest {
+    id: Option<String>,
+    name: String,
+    #[serde(default)]
+    redirect_uris: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct LocalRulesRequest {
+    policy_text: String,
+}
+
 fn parse_json_body<T: for<'de> Deserialize<'de>>(
     req: &SimpleIncomingRequest,
 ) -> Result<T, IdpError> {
@@ -160,6 +193,53 @@ fn map_invitation_error(err: InvitationError) -> IdpError {
         InvitationError::NotAuthorized => IdpError::Forbidden(err.to_string()),
         InvitationError::Storage(msg) => IdpError::Internal(msg),
     }
+}
+
+fn map_delegated_admin_error(err: DelegatedAdminError) -> IdpError {
+    match err {
+        DelegatedAdminError::NotAuthorized
+        | DelegatedAdminError::TenantSuspended
+        | DelegatedAdminError::ProtectedTarget => IdpError::Forbidden(err.to_string()),
+        DelegatedAdminError::AccountNotFound
+        | DelegatedAdminError::TenantNotFound(_)
+        | DelegatedAdminError::NotDelegated
+        | DelegatedAdminError::MemberNotFound
+        | DelegatedAdminError::AppNotFound => IdpError::NotFound(err.to_string()),
+        DelegatedAdminError::AlreadyDelegated => IdpError::Conflict(err.to_string()),
+        DelegatedAdminError::AccountInactive
+        | DelegatedAdminError::EmptyScope
+        | DelegatedAdminError::DuplicateTenant(_)
+        | DelegatedAdminError::SuperAdminSelfAssignment
+        | DelegatedAdminError::InvalidPolicy(_) => IdpError::BadRequest(err.to_string()),
+        DelegatedAdminError::Storage(msg) => IdpError::Internal(msg),
+    }
+}
+
+fn extract_delegated_admin_user_id(url: &str) -> Result<UserId, IdpError> {
+    let path = url.split('?').next().unwrap_or(url);
+    let rest = path
+        .strip_prefix("/auth/v1/admin/delegated-admins/")
+        .ok_or_else(|| IdpError::BadRequest("Missing user ID".into()))?;
+    let id = rest.split('/').next().unwrap_or("");
+    if id.is_empty() {
+        return Err(IdpError::BadRequest("Missing user ID".into()));
+    }
+    Ok(UserId::new(id))
+}
+
+fn extract_tenant_app_id(url: &str) -> Result<(TenantId, TenantAppId), IdpError> {
+    let path = url.split('?').next().unwrap_or(url);
+    let rest = path
+        .strip_prefix("/auth/v1/tenants/")
+        .ok_or_else(|| IdpError::BadRequest("Missing tenant ID".into()))?;
+    let mut parts = rest.split('/');
+    let tid = parts.next().unwrap_or("");
+    let apps = parts.next().unwrap_or("");
+    let aid = parts.next().unwrap_or("");
+    if tid.is_empty() || apps != "apps" || aid.is_empty() {
+        return Err(IdpError::BadRequest("Missing tenant or app ID".into()));
+    }
+    Ok((TenantId::new(tid), TenantAppId::new(aid)))
 }
 
 async fn resolve_caller_tenant_account(
@@ -865,5 +945,418 @@ pub async fn tenant_authorize<KV: KeyValueStore + Clone>(
         "tenant_id": tenant_id.as_str(),
         "account_id": account.as_str(),
         "decision": decision,
+    })))
+}
+
+/// Handle `PUT /auth/v1/tenants/{id}` (rename tenant).
+///
+/// # Errors
+///
+/// Returns [`IdpError`] if the caller is not the `SuperAdmin` or the tenant is missing.
+#[instrument(skip_all)]
+pub async fn tenant_rename<KV: KeyValueStore + Clone>(
+    storage: &HandlerStorage<KV>,
+    caller: &CallerIdentity,
+    ctx: &Ctx,
+    req: &SimpleIncomingRequest,
+) -> Result<HandlerResponse, IdpError> {
+    let tenant_id = extract_tenant_id(&req.request_url.url)?;
+    let body: RenameTenantRequest = parse_json_body(req)?;
+    let service = SqlTenantRoleService::new(Arc::clone(&storage.query_store), ctx.clone());
+    let record = service
+        .rename_tenant(&AccountId::new(&caller.subject), &tenant_id, &body.name)
+        .await
+        .map_err(map_role_error)?;
+    let json = serde_json::to_value(record).map_err(|e| IdpError::Internal(e.to_string()))?;
+    Ok(HandlerResponse::ok(json))
+}
+
+/// Handle `DELETE /auth/v1/tenants/{id}`.
+///
+/// # Errors
+///
+/// Returns [`IdpError`] if the caller is not the `SuperAdmin` or the tenant is missing.
+#[instrument(skip_all)]
+pub async fn tenant_delete<KV: KeyValueStore + Clone>(
+    storage: &HandlerStorage<KV>,
+    caller: &CallerIdentity,
+    ctx: &Ctx,
+    req: &SimpleIncomingRequest,
+) -> Result<HandlerResponse, IdpError> {
+    let tenant_id = extract_tenant_id(&req.request_url.url)?;
+    let service = SqlTenantRoleService::new(Arc::clone(&storage.query_store), ctx.clone());
+    service
+        .delete_tenant(&AccountId::new(&caller.subject), &tenant_id)
+        .await
+        .map_err(map_role_error)?;
+    Ok(HandlerResponse::ok(serde_json::json!({
+        "tenant_id": tenant_id.as_str(),
+        "status": "deleted",
+    })))
+}
+
+/// Handle `POST /auth/v1/tenants/{id}/reactivate`.
+///
+/// # Errors
+///
+/// Returns [`IdpError`] if the caller is not the `SuperAdmin` or the tenant is missing.
+#[instrument(skip_all)]
+pub async fn tenant_reactivate<KV: KeyValueStore + Clone>(
+    storage: &HandlerStorage<KV>,
+    caller: &CallerIdentity,
+    ctx: &Ctx,
+    req: &SimpleIncomingRequest,
+) -> Result<HandlerResponse, IdpError> {
+    let tenant_id = extract_tenant_id(&req.request_url.url)?;
+    let service = SqlTenantRoleService::new(Arc::clone(&storage.query_store), ctx.clone());
+    service
+        .reactivate_tenant(&AccountId::new(&caller.subject), &tenant_id)
+        .await
+        .map_err(map_role_error)?;
+    Ok(HandlerResponse::ok(serde_json::json!({
+        "tenant_id": tenant_id.as_str(),
+        "status": "active",
+    })))
+}
+
+fn build_delegated_admin_service<KV: KeyValueStore + Clone>(
+    config: &IdpConfig,
+    storage: &HandlerStorage<KV>,
+    email_sender: Option<&Arc<dyn EmailSender>>,
+    ctx: &Ctx,
+) -> SqlDelegatedAdminService<dyn QueryStore> {
+    let sender: Arc<dyn EmailSender> = email_sender
+        .cloned()
+        .unwrap_or_else(|| Arc::new(foundation_email::MemoryEmailSender::new()));
+    let inv_cfg = InvitationConfig::default()
+        .with_ttl_seconds(config.tenant_invitation_ttl_seconds)
+        .with_from_address(config.effective_email_from());
+    SqlDelegatedAdminService::new(Arc::clone(&storage.query_store), sender, ctx.clone(), inv_cfg)
+}
+
+/// Handle `GET /auth/v1/admin/delegated-admins`.
+///
+/// # Errors
+///
+/// Returns [`IdpError`] if the caller is not the `SuperAdmin` or storage fails.
+#[instrument(skip_all)]
+pub async fn delegated_admins_list<KV: KeyValueStore + Clone>(
+    config: &IdpConfig,
+    storage: &HandlerStorage<KV>,
+    email_sender: Option<&Arc<dyn EmailSender>>,
+    caller: &CallerIdentity,
+    ctx: &Ctx,
+) -> Result<HandlerResponse, IdpError> {
+    let service = build_delegated_admin_service(config, storage, email_sender, ctx);
+    let list = service
+        .list_delegated_admins(&UserId::new(&caller.subject))
+        .await
+        .map_err(map_delegated_admin_error)?;
+    Ok(HandlerResponse::ok(serde_json::json!({
+        "delegated_admins": list,
+    })))
+}
+
+/// Handle `POST /auth/v1/admin/delegated-admins`.
+///
+/// # Errors
+///
+/// Returns [`IdpError`] if the caller is not the `SuperAdmin` or validation fails.
+#[instrument(skip_all)]
+pub async fn delegated_admins_grant<KV: KeyValueStore + Clone>(
+    config: &IdpConfig,
+    storage: &HandlerStorage<KV>,
+    email_sender: Option<&Arc<dyn EmailSender>>,
+    caller: &CallerIdentity,
+    ctx: &Ctx,
+    req: &SimpleIncomingRequest,
+) -> Result<HandlerResponse, IdpError> {
+    let body: GrantDelegatedAdminRequest = parse_json_body(req)?;
+    let service = build_delegated_admin_service(config, storage, email_sender, ctx);
+    let record = service
+        .grant_delegated_admin(
+            &UserId::new(&caller.subject),
+            &UserId::new(&body.user_id),
+            body.scope,
+        )
+        .await
+        .map_err(map_delegated_admin_error)?;
+    let json = serde_json::to_value(record).map_err(|e| IdpError::Internal(e.to_string()))?;
+    Ok(HandlerResponse::ok(json))
+}
+
+/// Handle `GET /auth/v1/admin/delegated-admins/{id}`.
+///
+/// # Errors
+///
+/// Returns [`IdpError`] if the caller is not the `SuperAdmin` or the assignment is missing.
+#[instrument(skip_all)]
+pub async fn delegated_admins_get<KV: KeyValueStore + Clone>(
+    config: &IdpConfig,
+    storage: &HandlerStorage<KV>,
+    email_sender: Option<&Arc<dyn EmailSender>>,
+    caller: &CallerIdentity,
+    ctx: &Ctx,
+    req: &SimpleIncomingRequest,
+) -> Result<HandlerResponse, IdpError> {
+    let target = extract_delegated_admin_user_id(&req.request_url.url)?;
+    let service = build_delegated_admin_service(config, storage, email_sender, ctx);
+    let record = service
+        .get_delegated_admin(&UserId::new(&caller.subject), &target)
+        .await
+        .map_err(map_delegated_admin_error)?
+        .ok_or_else(|| IdpError::NotFound("DelegatedAdmin assignment not found".into()))?;
+    let json = serde_json::to_value(record).map_err(|e| IdpError::Internal(e.to_string()))?;
+    Ok(HandlerResponse::ok(json))
+}
+
+/// Handle `PUT /auth/v1/admin/delegated-admins/{id}`.
+///
+/// # Errors
+///
+/// Returns [`IdpError`] if the caller is not the `SuperAdmin` or scope update fails.
+#[instrument(skip_all)]
+pub async fn delegated_admins_update<KV: KeyValueStore + Clone>(
+    config: &IdpConfig,
+    storage: &HandlerStorage<KV>,
+    email_sender: Option<&Arc<dyn EmailSender>>,
+    caller: &CallerIdentity,
+    ctx: &Ctx,
+    req: &SimpleIncomingRequest,
+) -> Result<HandlerResponse, IdpError> {
+    let target = extract_delegated_admin_user_id(&req.request_url.url)?;
+    let body: UpdateDelegatedAdminScopeRequest = parse_json_body(req)?;
+    let service = build_delegated_admin_service(config, storage, email_sender, ctx);
+    let record = service
+        .update_delegated_admin_scope(&UserId::new(&caller.subject), &target, body.scope)
+        .await
+        .map_err(map_delegated_admin_error)?;
+    let json = serde_json::to_value(record).map_err(|e| IdpError::Internal(e.to_string()))?;
+    Ok(HandlerResponse::ok(json))
+}
+
+/// Handle `DELETE /auth/v1/admin/delegated-admins/{id}`.
+///
+/// # Errors
+///
+/// Returns [`IdpError`] if the caller is not the `SuperAdmin` or revocation fails.
+#[instrument(skip_all)]
+pub async fn delegated_admins_revoke<KV: KeyValueStore + Clone>(
+    config: &IdpConfig,
+    storage: &HandlerStorage<KV>,
+    email_sender: Option<&Arc<dyn EmailSender>>,
+    caller: &CallerIdentity,
+    ctx: &Ctx,
+    req: &SimpleIncomingRequest,
+) -> Result<HandlerResponse, IdpError> {
+    let target = extract_delegated_admin_user_id(&req.request_url.url)?;
+    let service = build_delegated_admin_service(config, storage, email_sender, ctx);
+    service
+        .revoke_delegated_admin(&UserId::new(&caller.subject), &target)
+        .await
+        .map_err(map_delegated_admin_error)?;
+    Ok(HandlerResponse::ok(serde_json::json!({
+        "user_id": target.as_str(),
+        "status": "revoked",
+    })))
+}
+
+/// Handle `GET /auth/v1/tenants/{id}/apps`.
+///
+/// # Errors
+///
+/// Returns [`IdpError`] if the caller is not authorized or storage fails.
+#[instrument(skip_all)]
+pub async fn tenant_apps_list<KV: KeyValueStore + Clone>(
+    config: &IdpConfig,
+    storage: &HandlerStorage<KV>,
+    email_sender: Option<&Arc<dyn EmailSender>>,
+    caller: &CallerIdentity,
+    ctx: &Ctx,
+    req: &SimpleIncomingRequest,
+) -> Result<HandlerResponse, IdpError> {
+    let tenant_id = extract_tenant_id(&req.request_url.url)?;
+    let service = build_delegated_admin_service(config, storage, email_sender, ctx);
+    let apps = service
+        .list_tenant_apps(&tenant_id, &UserId::new(&caller.subject))
+        .await
+        .map_err(map_delegated_admin_error)?;
+    Ok(HandlerResponse::ok(serde_json::json!({
+        "tenant_id": tenant_id.as_str(),
+        "apps": apps,
+    })))
+}
+
+/// Handle `POST /auth/v1/tenants/{id}/apps`.
+///
+/// # Errors
+///
+/// Returns [`IdpError`] if the caller is not authorized or storage fails.
+#[instrument(skip_all)]
+pub async fn tenant_apps_create<KV: KeyValueStore + Clone>(
+    config: &IdpConfig,
+    storage: &HandlerStorage<KV>,
+    email_sender: Option<&Arc<dyn EmailSender>>,
+    caller: &CallerIdentity,
+    ctx: &Ctx,
+    req: &SimpleIncomingRequest,
+) -> Result<HandlerResponse, IdpError> {
+    let tenant_id = extract_tenant_id(&req.request_url.url)?;
+    let body: TenantAppRequest = parse_json_body(req)?;
+    let app_id = if let Some(id) = body.id.filter(|s| !s.trim().is_empty()) {
+        TenantAppId::new(id.trim())
+    } else {
+        let env = ctx
+            .require_env()
+            .map_err(|e| IdpError::Internal(e.to_string()))?;
+        TenantAppId::new(&env.ids().next_id().to_string())
+    };
+    let service = build_delegated_admin_service(config, storage, email_sender, ctx);
+    let app = service
+        .create_tenant_app(
+            &tenant_id,
+            &UserId::new(&caller.subject),
+            app_id,
+            &body.name,
+            body.redirect_uris,
+        )
+        .await
+        .map_err(map_delegated_admin_error)?;
+    let json = serde_json::to_value(app).map_err(|e| IdpError::Internal(e.to_string()))?;
+    Ok(HandlerResponse::ok(json))
+}
+
+/// Handle `GET /auth/v1/tenants/{id}/apps/{app_id}`.
+///
+/// # Errors
+///
+/// Returns [`IdpError`] if the caller is not authorized or the app is missing.
+#[instrument(skip_all)]
+pub async fn tenant_apps_read<KV: KeyValueStore + Clone>(
+    config: &IdpConfig,
+    storage: &HandlerStorage<KV>,
+    email_sender: Option<&Arc<dyn EmailSender>>,
+    caller: &CallerIdentity,
+    ctx: &Ctx,
+    req: &SimpleIncomingRequest,
+) -> Result<HandlerResponse, IdpError> {
+    let (tenant_id, app_id) = extract_tenant_app_id(&req.request_url.url)?;
+    let service = build_delegated_admin_service(config, storage, email_sender, ctx);
+    let app = service
+        .read_tenant_app(&tenant_id, &UserId::new(&caller.subject), &app_id)
+        .await
+        .map_err(map_delegated_admin_error)?;
+    let json = serde_json::to_value(app).map_err(|e| IdpError::Internal(e.to_string()))?;
+    Ok(HandlerResponse::ok(json))
+}
+
+/// Handle `PUT /auth/v1/tenants/{id}/apps/{app_id}`.
+///
+/// # Errors
+///
+/// Returns [`IdpError`] if the caller is not authorized or the app is missing.
+#[instrument(skip_all)]
+pub async fn tenant_apps_update<KV: KeyValueStore + Clone>(
+    config: &IdpConfig,
+    storage: &HandlerStorage<KV>,
+    email_sender: Option<&Arc<dyn EmailSender>>,
+    caller: &CallerIdentity,
+    ctx: &Ctx,
+    req: &SimpleIncomingRequest,
+) -> Result<HandlerResponse, IdpError> {
+    let (tenant_id, app_id) = extract_tenant_app_id(&req.request_url.url)?;
+    let body: TenantAppRequest = parse_json_body(req)?;
+    let service = build_delegated_admin_service(config, storage, email_sender, ctx);
+    let app = service
+        .update_tenant_app(
+            &tenant_id,
+            &UserId::new(&caller.subject),
+            &app_id,
+            &body.name,
+            body.redirect_uris,
+        )
+        .await
+        .map_err(map_delegated_admin_error)?;
+    let json = serde_json::to_value(app).map_err(|e| IdpError::Internal(e.to_string()))?;
+    Ok(HandlerResponse::ok(json))
+}
+
+/// Handle `DELETE /auth/v1/tenants/{id}/apps/{app_id}`.
+///
+/// # Errors
+///
+/// Returns [`IdpError`] if the caller is not authorized or the app is missing.
+#[instrument(skip_all)]
+pub async fn tenant_apps_delete<KV: KeyValueStore + Clone>(
+    config: &IdpConfig,
+    storage: &HandlerStorage<KV>,
+    email_sender: Option<&Arc<dyn EmailSender>>,
+    caller: &CallerIdentity,
+    ctx: &Ctx,
+    req: &SimpleIncomingRequest,
+) -> Result<HandlerResponse, IdpError> {
+    let (tenant_id, app_id) = extract_tenant_app_id(&req.request_url.url)?;
+    let service = build_delegated_admin_service(config, storage, email_sender, ctx);
+    service
+        .delete_tenant_app(&tenant_id, &UserId::new(&caller.subject), &app_id)
+        .await
+        .map_err(map_delegated_admin_error)?;
+    Ok(HandlerResponse::ok(serde_json::json!({
+        "tenant_id": tenant_id.as_str(),
+        "app_id": app_id.as_str(),
+        "status": "deleted",
+    })))
+}
+
+/// Handle `GET /auth/v1/tenants/{id}/local-rules`.
+///
+/// # Errors
+///
+/// Returns [`IdpError`] if the caller is neither `SuperAdmin` nor `TenantOwner`.
+#[instrument(skip_all)]
+pub async fn tenant_local_rules_get<KV: KeyValueStore + Clone>(
+    config: &IdpConfig,
+    storage: &HandlerStorage<KV>,
+    email_sender: Option<&Arc<dyn EmailSender>>,
+    caller: &CallerIdentity,
+    ctx: &Ctx,
+    req: &SimpleIncomingRequest,
+) -> Result<HandlerResponse, IdpError> {
+    let tenant_id = extract_tenant_id(&req.request_url.url)?;
+    let service = build_delegated_admin_service(config, storage, email_sender, ctx);
+    let policy_text = service
+        .get_tenant_local_rules(&tenant_id, &UserId::new(&caller.subject))
+        .await
+        .map_err(map_delegated_admin_error)?;
+    Ok(HandlerResponse::ok(serde_json::json!({
+        "tenant_id": tenant_id.as_str(),
+        "policy_text": policy_text,
+    })))
+}
+
+/// Handle `PUT /auth/v1/tenants/{id}/local-rules`.
+///
+/// # Errors
+///
+/// Returns [`IdpError`] if the caller is neither `SuperAdmin` nor `TenantOwner` or policy is invalid.
+#[instrument(skip_all)]
+pub async fn tenant_local_rules_set<KV: KeyValueStore + Clone>(
+    config: &IdpConfig,
+    storage: &HandlerStorage<KV>,
+    email_sender: Option<&Arc<dyn EmailSender>>,
+    caller: &CallerIdentity,
+    ctx: &Ctx,
+    req: &SimpleIncomingRequest,
+) -> Result<HandlerResponse, IdpError> {
+    let tenant_id = extract_tenant_id(&req.request_url.url)?;
+    let body: LocalRulesRequest = parse_json_body(req)?;
+    let service = build_delegated_admin_service(config, storage, email_sender, ctx);
+    service
+        .set_tenant_local_rules(&tenant_id, &UserId::new(&caller.subject), &body.policy_text)
+        .await
+        .map_err(map_delegated_admin_error)?;
+    Ok(HandlerResponse::ok(serde_json::json!({
+        "tenant_id": tenant_id.as_str(),
+        "status": "updated",
     })))
 }

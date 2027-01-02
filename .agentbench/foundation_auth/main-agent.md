@@ -259,3 +259,19 @@ Reviewed verify-wave9 (9/9 PASS). Updated progress.md and learnings.md (L12). Co
 ## 63 · active
 
 Reviewed sync-master-and-open-pr (13/13 PASS against origin/master 7ca01a34a0). Updated workbench handover records (WORKBENCH.md, progress.md, learnings.md L13) for joint foundation_auth and foundation_secrets ownership and pushing to PR #3090.
+
+## 64 · active
+
+Resume in antigravity. Check previous assignments before replacing workers.
+
+## 65 · active
+
+Completed #3080, Wave 10 local stack, and checks/02-docs + checks/03-scenario-parity; awaiting owner decisions on Gaps C/D and live Cloudflare deploy inputs.
+
+## 66 · active
+
+Implemented and verified DelegatedAdmin (Gap C) with 70 executable scenarios and DB migration 032.
+
+## 67 · active
+
+Completed Wave 10, DelegatedAdmin, binaries/ wrappers, Sandboxfile NAME/VAR, passkey auto-device-name, live Cloudflare email/magic-link checks, and all Critical/High adversarial fixes; opening PR.

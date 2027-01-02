@@ -21,10 +21,5 @@ prost = { workspace = true }
 prost-types = { workspace = true }
 prost-build = "0.14"
 
-# protoc plugin (Decision 10 Mode 2): follows the protoc-gen-* convention so
-# protoc auto-discovers it from PATH — just `protoc --connect-ewe_out=. …`.
-[[bin]]
-name = "protoc-gen-connect-ewe"
-
 [lints]
 workspace = true

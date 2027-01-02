@@ -1245,6 +1245,7 @@ dependencies = [
  "foundation_http",
  "foundation_jsonrpc",
  "foundation_macros",
+ "foundation_mcp",
  "foundation_netio",
  "foundation_reactor",
  "futures",
@@ -1394,6 +1395,7 @@ dependencies = [
  "base64",
  "bytes",
  "concurrent-queue",
+ "flate2",
  "foundation_compact",
  "foundation_context",
  "foundation_core",
@@ -1401,6 +1403,7 @@ dependencies = [
  "foundation_errstacks",
  "foundation_iogate",
  "foundation_macros",
+ "foundation_mcp",
  "foundation_netio",
  "foundation_nostd",
  "js-sys",
@@ -1449,6 +1452,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_jsonschema"
+version = "0.0.5"
+dependencies = [
+ "derive_more",
+ "foundation_errstacks",
+ "itoa",
+ "libm",
+ "percent-encoding",
+ "regex",
+ "ryu",
+ "serde",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "foundation_logging"
+version = "0.0.4"
+dependencies = [
+ "async-trait",
+ "derive_more",
+ "foundation_compact",
+ "foundation_context",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "foundation_macros"
 version = "0.0.28"
 dependencies = [
@@ -1470,6 +1501,21 @@ dependencies = [
  "syn 2.0.119",
  "synstructure 0.13.2",
  "uuid",
+]
+
+[[package]]
+name = "foundation_mcp"
+version = "0.0.1"
+dependencies = [
+ "derive_more",
+ "foundation_context",
+ "foundation_errstacks",
+ "foundation_jsonrpc",
+ "foundation_jsonschema",
+ "foundation_macros",
+ "serde",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]
@@ -1504,6 +1550,7 @@ dependencies = [
  "foundation_compact",
  "foundation_context",
  "foundation_core",
+ "foundation_logging",
  "foundation_macros",
  "foundation_nostd",
  "foundation_reactor",

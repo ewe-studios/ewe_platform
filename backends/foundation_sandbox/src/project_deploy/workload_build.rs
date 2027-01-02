@@ -33,6 +33,7 @@ pub struct PreparedWorkloadModules {
     pub bundle: PreparedWorkerBundle,
     stage: NativeStagingDirectory,
     pub(super) tool: WorkerBase,
+    pub(super) script_name: Option<String>,
     pub(super) compatibility_date: String,
     pub(super) bindings: Vec<Binding>,
     pub(super) migrations: Vec<DoMigration>,
@@ -47,6 +48,12 @@ pub struct DescribedWorkloadModules {
 }
 
 impl PreparedWorkloadModules {
+    /// Returns the explicit Cloudflare Worker script name when the recipe declares `NAME`.
+    #[must_use]
+    pub fn script_name(&self) -> Option<&str> {
+        self.script_name.as_deref()
+    }
+
     /// Returns the parsed Worker bindings carried by this prepared build.
     #[must_use]
     pub fn bindings(&self) -> &[Binding] {
@@ -149,6 +156,7 @@ impl PreparedWorkloadModules {
         let manifest = WorkerWorkload {
             project: target.project,
             name: target.name,
+            script_name: self.script_name.clone(),
             tool: target.tool,
             source_sha256,
             sandboxfile_sha256: format!("{:x}", Sha256::digest(recipe)),
@@ -273,6 +281,7 @@ pub async fn prepare_ewe_project(
         },
         stage,
         tool: WorkerBase::Ewe(version.to_owned()),
+        script_name: None,
         compatibility_date: plan.worker.compatibility_date.clone(),
         bindings: plan.bindings.clone(),
         migrations: plan.migrations.clone(),
@@ -397,6 +406,7 @@ pub async fn prepare_wrangler_project(
         bundle,
         stage,
         tool: WorkerBase::Wrangler(version.to_owned()),
+        script_name: None,
         compatibility_date: plan.worker.compatibility_date.clone(),
         bindings: plan.bindings.clone(),
         migrations: plan.migrations.clone(),

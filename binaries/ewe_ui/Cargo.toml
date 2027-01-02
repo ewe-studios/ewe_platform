@@ -1,0 +1,24 @@
+[package]
+name = "ewe_ui"
+version = "0.1.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Command-line binary for creating and managing Ewe user interface applications"
+keywords.workspace = true
+
+[[bin]]
+name = "ewe_ui"
+path = "src/main.rs"
+
+[dependencies]
+ewe_ui_lib = { path = "../../bin/ewe_ui" }
+
+[dev-dependencies]
+foundation_ui_project.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

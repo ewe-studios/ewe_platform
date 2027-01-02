@@ -560,8 +560,6 @@ fn unix_path_too_long() {
 #[test]
 fn cli_exec_leaves_existing_sandbox_running() {
     with_watchdog(|| {
-        use std::process::{Command as Process, Stdio};
-
         let _serial = crate::control::support::serial();
         let ctx = ctx(89);
         let slave = Arc::new(ScriptedSlave::new());
@@ -593,13 +591,20 @@ fn cli_exec_leaves_existing_sandbox_running() {
         let address = format!("unix:{}", socket.0.display());
         let id = sandbox.id().as_str();
 
-        let outputs = [0, 1].map(|_| {
-            Process::new(env!("CARGO_BIN_EXE_agent_sandbox"))
-                .env_remove("EWE_SANDBOX_TOKEN")
-                .args(["exec", "--connect", &address, id, "--", "echo", "hi"])
-                .stdin(Stdio::null())
-                .output()
-                .expect("the CLI process starts")
+        let codes = [0, 1].map(|_| {
+            use clap::Parser as _;
+            let cli = foundation_sandbox::cli::sandbox::SandboxCli::try_parse_from([
+                "ewe_sandbox",
+                "exec",
+                "--connect",
+                &address,
+                id,
+                "--",
+                "echo",
+                "hi",
+            ])
+            .expect("the CLI exec command parses");
+            crate::pool::block_on(foundation_sandbox::cli::sandbox::run(ctx.clone(), cli))
         });
         let live = crate::pool::block_on(manager.list()).expect("the sandbox list");
         crate::pool::block_on(sandbox.stop()).expect("explicit stop");
@@ -607,13 +612,8 @@ fn cli_exec_leaves_existing_sandbox_running() {
         server.join().expect("the server thread ends");
 
         assert_eq!(live.len(), 1, "both exec calls leave the sandbox running");
-        for output in outputs {
-            assert!(
-                output.status.success(),
-                "the command failed: {}",
-                String::from_utf8_lossy(&output.stderr)
-            );
-            assert_eq!(output.stdout, b"hi\n");
+        for code in codes {
+            assert_eq!(code, 0, "the command failed with exit code {code}");
         }
     });
 }

@@ -66,8 +66,8 @@ async fn run(ctx: TaskContext, args: Linux) -> TaskResult {
     if common != host.root.join(".git") {
         create = create.arg("-v").arg(format!("{0}:{0}", common.display()));
     }
-    let guest = r#"cargo run --locked --profile uat -p foundation_ci -- link-submodules
-exec cargo run --locked --profile uat -p foundation_ci -- "$1" "$2" --profile uat"#;
+    let guest = r#"cargo run --locked --profile uat -p ewe_ci -- link-submodules
+exec cargo run --locked --profile uat -p ewe_ci -- "$1" "$2" --profile uat"#;
     let operation = async {
         ctx.exec(create.args([
             image.as_str(),

@@ -282,3 +282,423 @@ pub enum Browser {
     Firefox,
     Safari,
 }
+
+/// Run the `wasm-testbed` Command Line Interface (CLI) process.
+///
+/// Parses arguments, initializes tracing, and dispatches to the selected
+/// subcommand handler. Exits with status 1 on failure.
+pub fn run_main() {
+    use tracing::error;
+
+    use super::{emscripten_runner, fwt_runner, init, wasi_runner};
+
+    let mut filter = tracing_subscriber::EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
+    // PRIMAL_CDP_TRACE=1 prints the Chrome DevTools Protocol (CDP) wire frames.
+    if std::env::var("PRIMAL_CDP_TRACE").is_ok_and(|value| value == "1")
+        && let Ok(directive) = "foundation_browser=trace".parse()
+    {
+        filter = filter.add_directive(directive);
+    }
+    tracing_subscriber::fmt().with_env_filter(filter).init();
+
+    let cli = Cli::parse();
+
+    let result = match cli.command {
+        Command::Init(args) => init::run(args),
+        Command::Test(args) => run_test(&args),
+        Command::Deno(args) => run_owned(fwt_runner::run_deno(&args)),
+        Command::Browser(args) => {
+            run_owned(fwt_runner::run_web(&args, &foundation_context::Ctx::host()))
+        }
+        Command::Bindgen(args) => run_bindgen_command(&args),
+        Command::Emscripten(args) => run_owned(emscripten_runner::run(&args)),
+        Command::Wasi(args) => run_subprocess(wasi_runner::run(&args)),
+    };
+
+    if let Err(e) = result {
+        error!("{:?}", e);
+        std::process::exit(1);
+    }
+}
+
+/// Convert a subprocess runner outcome into the process verdict.
+fn run_subprocess<T>(
+    outcome: super::error::Result<T>,
+) -> Result<(), foundation_errstacks::ErrorTrace<super::error::WasmTestbedError>> {
+    outcome?;
+    Ok(())
+}
+
+/// Convert an owned-harness outcome into the process verdict.
+fn run_owned(
+    outcome: super::error::Result<super::fwt_runner::RunOutcome>,
+) -> Result<(), foundation_errstacks::ErrorTrace<super::error::WasmTestbedError>> {
+    use super::error::{ToTrace, WasmTestbedError};
+    let outcome = outcome?;
+    if outcome.exit_code != 0 {
+        return Err(WasmTestbedError::OwnedRunFailed {
+            exit_code: outcome.exit_code,
+            output: outcome.output,
+        }
+        .trace());
+    }
+    Ok(())
+}
+
+/// Convert a bindgen browser outcome into the process verdict.
+#[cfg(feature = "wasm-bindgen-test")]
+fn run_bindgen_outcome(
+    outcome: super::error::Result<super::bindgen_runner::RunOutcome>,
+) -> Result<(), foundation_errstacks::ErrorTrace<super::error::WasmTestbedError>> {
+    use super::error::{ToTrace, WasmTestbedError};
+    let outcome = outcome?;
+    if outcome.exit_code != 0 {
+        return Err(WasmTestbedError::OwnedRunFailed {
+            exit_code: outcome.exit_code,
+            output: outcome.output,
+        }
+        .trace());
+    }
+    Ok(())
+}
+
+/// Run the `bindgen` subcommand when `wasm-bindgen-test` is enabled.
+#[cfg(feature = "wasm-bindgen-test")]
+fn run_bindgen_command(
+    args: &BindgenArgs,
+) -> Result<(), foundation_errstacks::ErrorTrace<super::error::WasmTestbedError>> {
+    run_bindgen_outcome(super::bindgen_runner::run_bindgen(
+        args,
+        &foundation_context::Ctx::host(),
+    ))
+}
+
+/// Report that `bindgen` requires the `wasm-bindgen-test` feature.
+#[cfg(not(feature = "wasm-bindgen-test"))]
+fn run_bindgen_command(
+    _args: &BindgenArgs,
+) -> Result<(), foundation_errstacks::ErrorTrace<super::error::WasmTestbedError>> {
+    use super::error::{ToTrace, WasmTestbedError};
+    Err(WasmTestbedError::BrowserDriver(
+        "the `bindgen` command requires the `wasm-bindgen-test` feature.\n\
+         Re-run with: cargo run -p foundation_testbed \
+         --features wasm,wasm-bindgen-test --bin wasm-testbed -- bindgen ..."
+            .into(),
+    )
+    .trace())
+}
+
+fn run_test(
+    args: &TestArgs,
+) -> Result<(), foundation_errstacks::ErrorTrace<super::error::WasmTestbedError>> {
+    use super::error::{ToTrace, WasmTestbedError};
+    use super::{browser, build, deno, server, wrangler};
+
+    let crate_path =
+        std::fs::canonicalize(&args.crate_path).map_err(|e| WasmTestbedError::Io(e).trace())?;
+
+    let integration_dir = crate_path
+        .join("integrations")
+        .join(args.mode.integration_dir());
+
+    match args.mode {
+        Mode::Web | Mode::Deno | Mode::Wrangler => {
+            let build = build::run(&crate_path, args.release, args.features.as_deref())?;
+            match args.mode {
+                Mode::Web => {
+                    let wasm_dest = integration_dir.join(format!("{}.wasm", build.package_name));
+                    std::fs::copy(&build.wasm_path, &wasm_dest)
+                        .map_err(|e| WasmTestbedError::Io(e).trace())?;
+                    tracing::info!("Copied wasm to {}", wasm_dest.display());
+                    let server = server::start_serving(&integration_dir)?;
+                    let url = server.url("index.html");
+                    tracing::info!("Serving at {}", url);
+                    let output = browser::run(
+                        &url,
+                        &args.browser,
+                        args.headless,
+                        &foundation_context::Ctx::host(),
+                        &browser::BrowserRunLimits::default(),
+                    )?;
+                    tracing::info!("Test output: {}", output.output);
+                    server.shutdown();
+                    if output.exit_code != 0 {
+                        return Err(WasmTestbedError::BrowserTestFailed(
+                            output.exit_code,
+                            output.output,
+                        )
+                        .trace());
+                    }
+                }
+                Mode::Deno => {
+                    let wasm_dest = integration_dir.join(format!("{}.wasm", build.package_name));
+                    std::fs::copy(&build.wasm_path, &wasm_dest)
+                        .map_err(|e| WasmTestbedError::Io(e).trace())?;
+                    tracing::info!("Copied wasm to {}", wasm_dest.display());
+                    let output = deno::run(&integration_dir, "index.js")?;
+                    if !output.stdout.is_empty() {
+                        println!("{}", output.stdout);
+                    }
+                }
+                Mode::Wrangler => {
+                    let wasm_dest = integration_dir.join(format!("{}.wasm", build.package_name));
+                    std::fs::copy(&build.wasm_path, &wasm_dest)
+                        .map_err(|e| WasmTestbedError::Io(e).trace())?;
+                    tracing::info!("Copied wasm to {}", wasm_dest.display());
+                    let output =
+                        wrangler::run(&integration_dir, None, &foundation_context::Ctx::host())?;
+                    if output.status_code >= 400 {
+                        return Err(WasmTestbedError::WranglerHttpFailed(format!(
+                            "status {}",
+                            output.status_code
+                        ))
+                        .trace());
+                    }
+                    println!("{}", output.response_body);
+                }
+                _ => unreachable!(),
+            }
+        }
+        Mode::BindgenWeb | Mode::BindgenDeno | Mode::BindgenWrangler => {
+            tracing::warn!(
+                "INTEROP MODE: running the wasm-bindgen (non-owned) path — \
+                 sanctioned only for crates that themselves use wasm-bindgen \
+                 (decision 031 / feature 14)"
+            );
+            let build = build::run_with_tests(
+                &crate_path,
+                args.release,
+                args.features.as_deref(),
+                args.test.as_deref(),
+            )?;
+            match args.mode {
+                Mode::BindgenWeb => {
+                    run_bindgen_web(
+                        &build,
+                        &integration_dir,
+                        &args.browser,
+                        args.headless,
+                        args.filter.as_deref(),
+                    )?;
+                }
+                Mode::BindgenDeno => {
+                    run_bindgen_deno(&build, &integration_dir, args.filter.as_deref())?;
+                }
+                Mode::BindgenWrangler => {
+                    run_bindgen_wrangler(&build, &integration_dir, args.filter.as_deref())?;
+                }
+                _ => unreachable!(),
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn run_bindgen_web(
+    build: &super::build::BuildOutput,
+    integration_dir: &std::path::Path,
+    browser: &Browser,
+    headless: bool,
+    filter: Option<&str>,
+) -> Result<(), foundation_errstacks::ErrorTrace<super::error::WasmTestbedError>> {
+    use super::error::{ToTrace, WasmTestbedError};
+    use super::wasm::BindgenTarget;
+    use super::{browser as browser_runner, init, server, wasm, wasm_test};
+
+    tracing::info!("Running wasm-bindgen (web)...");
+    wasm::run_wasm_bindgen_with_name(
+        &build.wasm_path,
+        integration_dir,
+        BindgenTarget::Web,
+        Some(&build.package_name),
+    )?;
+
+    let js_file = integration_dir.join(format!("{}.js", build.package_name));
+    wasm::patch_bindgen_glue(&js_file, false)?;
+
+    init::write_template_to(
+        "bindgen-web/index.html",
+        &build.package_name,
+        integration_dir,
+    )?;
+
+    let bg_wasm = integration_dir.join(format!("{}_bg.wasm", build.package_name));
+    let mut tests = wasm_test::discover_tests(&bg_wasm)?;
+    if let Some(filter) = filter {
+        tests.retain(|name| name.contains(filter));
+    }
+    if tests.is_empty() {
+        return Err(WasmTestbedError::NoFwtCases(bg_wasm.display().to_string()).trace());
+    }
+    tracing::info!("Discovered {} tests", tests.len());
+
+    init::write_bindgen_runjs_to(
+        "bindgen-web/run.js",
+        &build.package_name,
+        &tests,
+        integration_dir,
+    )?;
+
+    let server = server::start_serving(integration_dir)?;
+    let url = server.url("index.html");
+    tracing::info!("Serving at {}", url);
+
+    let output = browser_runner::run(
+        &url,
+        browser,
+        headless,
+        &foundation_context::Ctx::host(),
+        &browser_runner::BrowserRunLimits::default(),
+    )?;
+    tracing::info!("Test output: {}", output.output);
+
+    server.shutdown();
+    let summary = output.test_result.trim().to_string();
+    if !summary.contains("test result:") {
+        return Err(WasmTestbedError::MissingTestSummary(summary).trace());
+    }
+    if !summary.starts_with("test result: ok") {
+        let failed = failed_count(&summary);
+        return Err(WasmTestbedError::CaseFailures {
+            failed,
+            output: output.output,
+        }
+        .trace());
+    }
+    Ok(())
+}
+
+fn run_bindgen_deno(
+    build: &super::build::BuildOutput,
+    integration_dir: &std::path::Path,
+    filter: Option<&str>,
+) -> Result<(), foundation_errstacks::ErrorTrace<super::error::WasmTestbedError>> {
+    use super::error::{ToTrace, WasmTestbedError};
+    use super::wasm::BindgenTarget;
+    use super::{deno, init, wasm, wasm_test};
+
+    tracing::info!("Running wasm-bindgen (deno)...");
+    wasm::run_wasm_bindgen_with_name(
+        &build.wasm_path,
+        integration_dir,
+        BindgenTarget::Deno,
+        Some(&build.package_name),
+    )?;
+
+    let js_file = integration_dir.join(format!("{}.js", build.package_name));
+    wasm::patch_bindgen_glue(&js_file, true)?;
+
+    let bg_wasm = integration_dir.join(format!("{}_bg.wasm", build.package_name));
+    let mut tests = wasm_test::discover_tests(&bg_wasm)?;
+    if let Some(filter) = filter {
+        tests.retain(|name| name.contains(filter));
+    }
+    tracing::info!("Discovered {} tests", tests.len());
+
+    init::write_bindgen_runjs_to(
+        "bindgen-deno/run.js",
+        &build.package_name,
+        &tests,
+        integration_dir,
+    )?;
+
+    let output = deno::run_status(integration_dir, "run.js")?;
+    if !output.stdout.is_empty() {
+        println!("{}", output.stdout);
+    }
+    let Some(summary) = output
+        .stdout
+        .lines()
+        .rfind(|line| line.contains("test result:"))
+        .map(|line| line.trim().to_string())
+    else {
+        return Err(WasmTestbedError::MissingTestSummary(output.stdout).trace());
+    };
+    let passed = summary.starts_with("test result: ok");
+    if passed != (output.exit_code == 0) {
+        return Err(WasmTestbedError::VerdictMismatch {
+            exit_code: output.exit_code,
+            summary: summary.clone(),
+        }
+        .trace());
+    }
+    if !passed {
+        let failed = failed_count(&summary);
+        return Err(WasmTestbedError::CaseFailures {
+            failed,
+            output: output.stdout,
+        }
+        .trace());
+    }
+    Ok(())
+}
+
+/// Return the count before `failed` in a `test result:` summary line.
+fn failed_count(summary: &str) -> usize {
+    summary
+        .split(';')
+        .find(|part| part.contains("failed"))
+        .and_then(|part| part.split_whitespace().next())
+        .and_then(|count| count.parse().ok())
+        .unwrap_or(0)
+}
+
+fn run_bindgen_wrangler(
+    build: &super::build::BuildOutput,
+    integration_dir: &std::path::Path,
+    filter: Option<&str>,
+) -> Result<(), foundation_errstacks::ErrorTrace<super::error::WasmTestbedError>> {
+    use super::error::{ToTrace, WasmTestbedError};
+    use super::wasm::BindgenTarget;
+    use super::{init, wasm, wasm_test, wrangler};
+
+    tracing::info!("Running wasm-bindgen (module)...");
+    wasm::run_wasm_bindgen_with_name(
+        &build.wasm_path,
+        integration_dir,
+        BindgenTarget::EsModules,
+        Some(&build.package_name),
+    )?;
+
+    let js_file = integration_dir.join(format!("{}.js", build.package_name));
+    wasm::patch_bindgen_glue(&js_file, true)?;
+
+    let bg_wasm = integration_dir.join(format!("{}_bg.wasm", build.package_name));
+    let mut tests = wasm_test::discover_tests(&bg_wasm)?;
+    if let Some(filter) = filter {
+        tests.retain(|name| name.contains(filter));
+    }
+    if tests.is_empty() {
+        return Err(WasmTestbedError::NoFwtCases(bg_wasm.display().to_string()).trace());
+    }
+    tracing::info!("Discovered {} tests", tests.len());
+
+    init::write_bindgen_runjs_to(
+        "bindgen-wrangler/worker.js",
+        &build.package_name,
+        &tests,
+        integration_dir,
+    )?;
+
+    init::write_template_to(
+        "bindgen-wrangler/wrangler.toml",
+        &build.package_name,
+        integration_dir,
+    )?;
+
+    let output = wrangler::run(integration_dir, None, &foundation_context::Ctx::host())?;
+    let passed = serde_json::from_str::<serde_json::Value>(&output.response_body)
+        .ok()
+        .and_then(|value| value.get("passed").and_then(serde_json::Value::as_bool));
+    if output.status_code >= 400 || passed != Some(true) {
+        return Err(WasmTestbedError::WranglerHttpFailed(format!(
+            "status {}: {} (wrangler: {})",
+            output.status_code, output.response_body, output.wrangler_stderr
+        ))
+        .trace());
+    }
+    println!("{}", output.response_body);
+    Ok(())
+}

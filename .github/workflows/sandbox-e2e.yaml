@@ -1,7 +1,7 @@
 # Sandbox end-to-end tests (spec 77 feature 06)
 #
 # Runs the real Firecracker tests on a GitHub-hosted `ubuntu-latest` runner.
-# The job builds the static `agent_sandbox` guest program for the target architecture,
+# The job builds the static `ewe_sandbox_slave` guest program for the target architecture,
 # downloads the pinned Firecracker release, and runs the `foundation_sandbox` tests.
 #
 # The job makes `/dev/kvm` and `/dev/net/tun` usable, so every microVM test must
@@ -374,8 +374,8 @@ jobs:
         env:
           # Every microVM test must run. A skip fails the job.
           EWE_SANDBOX_E2E_REQUIRED: "1"
-          EWE_SANDBOX_SLAVE: ${{ github.workspace }}/target/sandbox/agent_sandbox-x86_64
-          EWE_FIRECRACKER_NET: ${{ github.workspace }}/target/uat/agent_sandbox
+          EWE_SANDBOX_SLAVE: ${{ github.workspace }}/target/sandbox/ewe_sandbox_slave-x86_64
+          EWE_FIRECRACKER_NET: ${{ github.workspace }}/target/uat/ewe_sandbox
         run: |
           set -euo pipefail
           features="cli testing slave docker firecracker"
@@ -389,19 +389,19 @@ jobs:
           # associated capabilities clears the parent-death signal.
           cargo test -p foundation_sandbox --features "$features" \
             --profile uat --no-run
-          helper=target/uat/agent_sandbox
+          helper=target/uat/ewe_sandbox
           if [ ! -f "$helper" ]; then
-            cargo build -p foundation_sandbox --bin agent_sandbox \
-              --features "$features" --profile uat
+            cargo build -p ewe_sandbox --bin ewe_sandbox \
+              --no-default-features --features firecracker --profile uat
           fi
           if [ ! -f "$helper" ]; then
-            echo "the agent_sandbox network helper is missing: the guest network test cannot pass" >&2
+            echo "the ewe_sandbox network helper is missing: the guest network test cannot pass" >&2
             exit 1
           fi
           # The helper must have no file capability: the capability check above
           # is what fails otherwise.
           if getcap "$helper" | grep -q .; then
-            echo "the agent_sandbox network helper carries a capability; the user namespace cannot start" >&2
+            echo "the ewe_sandbox network helper carries a capability; the user namespace cannot start" >&2
             exit 1
           fi
           "$helper" fc_net --probe
@@ -413,12 +413,12 @@ jobs:
         timeout-minutes: 15
         run: |
           set -euo pipefail
-          cargo build --locked --profile uat -p foundation_sandbox \
-            --features "cli libkrun libkrun-runner" --bin agent_sandbox
+          cargo build --locked --profile uat -p ewe_sandbox \
+            --no-default-features --features installer --bin ewe_sandbox
           proof=$(mktemp -d "$RUNNER_TEMP/ewe-krun-proof.XXXXXX")
           mkdir "$proof/rootfs"
-          install -m 0755 target/uat/agent_sandbox "$proof/agent_sandbox"
-          install -m 0755 target/sandbox/agent_sandbox-x86_64 "$proof/agent_sandbox-x86_64"
+          install -m 0755 target/uat/ewe_sandbox "$proof/ewe_sandbox"
+          install -m 0755 target/sandbox/ewe_sandbox_slave-x86_64 "$proof/ewe_sandbox_slave-x86_64"
           curl -fsSL --retry 2 \
             https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/x86_64/alpine-minirootfs-3.22.8-x86_64.tar.gz \
             -o "$proof/alpine.tar.gz"
@@ -429,15 +429,16 @@ jobs:
           docker run --rm -i --device /dev/kvm \
             --mount "type=bind,source=$proof,target=/proof,readonly" \
             --env EWE_LIBKRUN=/usr/lib64/libkrun.so.1 \
+            --env EWE_SANDBOX_SLAVE=/proof/ewe_sandbox_slave-x86_64 \
             registry.fedoraproject.org/fedora:44 bash -s <<'SCRIPT' | tee "$proof/krun-proof.log"
           set -euo pipefail
           dnf -y install libkrun strace
           rpm -q libkrun libkrunfw
           rpm -qf /usr/lib64/libkrunfw.so.5
-          /proof/agent_sandbox krun --probe --libkrun "$EWE_LIBKRUN"
+          /proof/ewe_sandbox krun --probe --libkrun "$EWE_LIBKRUN"
           set +e
           output=$(timeout 120s strace -ff -e trace=openat -o /tmp/krun-files.log \
-            /proof/agent_sandbox run --driver krun --rootfs /proof/rootfs -- \
+            /proof/ewe_sandbox run --driver krun --rootfs /proof/rootfs -- \
             /bin/sh -c 'uname -sm; uname -r; printf "libkrun guest completed\n"; exit 7' </dev/null)
           status=$?
           set -e
@@ -606,9 +607,9 @@ jobs:
       - name: Check sandbox CLI arguments
         run: |
           cargo metadata --locked --no-deps --format-version 1 | jq -e '
-            .packages[] | select(.name == "foundation_sandbox")
+            .packages[] | select(.name == "ewe_sandbox")
             | [.targets[] | select(.kind | index("bin")) | .name]
-            | index("agent_sandbox") != null and all(.[];
+            | index("ewe_sandbox") != null and all(.[];
                 . != "agent-sandbox" and . != "agent-slave" and
                 . != "sandbox-krun" and . != "agent-fc-net")' >/dev/null
           cargo test --locked -p foundation_sandbox --profile uat \

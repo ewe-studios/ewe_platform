@@ -13,10 +13,6 @@ A linked sign-in method proves control of an existing tenant account. Two method
 ```gherkin
 Feature: Keep tenant accounts separate
 
-  Background:
-    Given the apps are ready for use
-    And Alex has an Acme account
-
   Rule: Access to a tenant app requires membership and proof for an account in that tenant
 
     Scenario: Alex cannot use the Acme sign-in to enter Beta
@@ -129,69 +125,9 @@ Run the scenarios against the real system. Stub only the systems outside its bou
 
 ## Implementation
 
-The implementation must meet these expectations:
+See the [technical plan](../plans/technicals/01-company-account-boundaries/core.md) for the production module map, executable specification table, and verification commands.
+The implementation meets three expectations:
 
-1. Every scenario is in this feature's specification. Confirm it.
-2. Every scenario passes.
-3. Every scenario tests the verbs.
-
-The executable specification is not written yet.
-It will use protocol drivers that call the system under test.
-
-### `src/company_account_boundaries.rs`
-
-```rust
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UserId(String);
-
-impl UserId {
-    pub fn new(id: &str) -> Self {
-        Self(id.to_owned())
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum App {
-    Beta,
-    CentralAdministration,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SignInMethod {
-    AcmeSignIn,
-    Unlinked,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Account(String);
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum SignInOutcome {
-    SignedIn(Account),
-    Refused,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AccessDecision {
-    Allowed,
-    Denied,
-}
-
-pub trait AppAccessService {
-    fn sign_in(&mut self, user: UserId, method: SignInMethod) -> SignInOutcome;
-    fn enter_app(&mut self, user: UserId, app: App) -> AccessDecision;
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct GoogleIdentity {
-    pub email: String,
-}
-
-/// The port for the external identity provider.
-pub trait IdentityProvider {
-    fn verify(&self, code: &str) -> Option<GoogleIdentity>;
-}
-```
-
-
-Each driver translates a step and observes the result. It does not implement the service.
+1. Map every Gherkin scenario to an executable test.
+2. Pass every scenario against the real production service.
+3. Verify every verb and authorization boundary.

@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[3]
 @cache
 def binary():
     build = subprocess.run(
-        ["cargo", "build", "--locked", "--profile", "uat", "-p", "foundation_ci", "--message-format=json"],
+        ["cargo", "build", "--locked", "--profile", "uat", "-p", "ewe_ci", "--message-format=json"],
         cwd=ROOT, capture_output=True, text=True, check=True,
     )
     for line in build.stdout.splitlines():
