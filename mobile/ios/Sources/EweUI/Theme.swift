@@ -717,17 +717,17 @@ public struct EweTheme {
   ) -> Color {
     switch (designStyle, dark, level) {
     case (.appleIOS, false, .canvas):
-      return color("#E5E5EA") ?? Color(uiColor: .systemGray5)
+      return color("#F2F2F7") ?? Color(uiColor: .systemGroupedBackground)
     case (.appleIOS, false, .card):
-      return color("#F7F7FA") ?? Color(uiColor: .secondarySystemGroupedBackground)
+      return color("#FAF9FB") ?? Color(uiColor: .secondarySystemGroupedBackground)
     case (.appleIOS, false, .nested):
-      return color("#EBEBF0") ?? Color(uiColor: .systemGray5)
+      return color("#E8E8ED") ?? Color(uiColor: .systemGray5)
     case (.appleIOS, true, .canvas):
-      return Color(uiColor: .systemGroupedBackground)
+      return color("#0D0D10") ?? Color(uiColor: .systemGroupedBackground)
     case (.appleIOS, true, .card):
-      return Color(uiColor: .secondarySystemGroupedBackground)
+      return color("#1C1C1E") ?? Color(uiColor: .secondarySystemGroupedBackground)
     case (.appleIOS, true, .nested):
-      return Color(uiColor: .tertiarySystemGroupedBackground)
+      return color("#2C2C2E") ?? Color(uiColor: .tertiarySystemGroupedBackground)
     case (.gpuiKit, false, .canvas):
       return color("#E4E5EA") ?? Color(uiColor: .systemGray5)
     case (.gpuiKit, false, .card):
@@ -1132,6 +1132,25 @@ struct EweNodeStyle: ViewModifier {
         style.hasPadding = true
       }
     }
+    if classTokens.contains("att-wrapper") {
+      style.padding.trailing = 0
+      style.hasPadding = true
+    }
+    if classTokens.contains("att-scroll-content") {
+      style.padding.trailing = 16
+      style.hasPadding = true
+    }
+    if classTokens.contains("att-remove") || classTokens.contains("att-retry-image")
+      || classTokens.contains("att-retry-file") || classTokens.contains("att-open")
+      || classTokens.contains("att-link")
+    {
+      style.minWidth = nil
+      style.minHeight = nil
+    }
+    if style.position == .absoluteFill {
+      style.fillWidth = true
+      style.fillHeight = true
+    }
     if classTokens.contains("kit-form-prefix-trigger") {
       style.padding.leading = 0
       style.padding.trailing = 0
@@ -1157,7 +1176,7 @@ struct EweNodeStyle: ViewModifier {
 
   private static func isLevel2SurfaceToken(_ hasExact: (String) -> Bool) -> Bool {
     hasExact("example-frame") || hasExact("kit-alert-frame")
-      || hasExact("att-frame") || hasExact("att-file")
+      || hasExact("att-frame")
       || hasExact("ms-chat-card") || hasExact("ms-preview-box")
       || hasExact("explorer-chart-case") || hasExact("gallery-preview")
   }
@@ -1209,6 +1228,17 @@ struct EweNodeStyle: ViewModifier {
         if !isError, style.borderColor != nil {
           style.borderColor = border
         }
+        return
+      }
+      if hasExact("att-file") || hasExact("att-preview") {
+        style.background = hasExact("att-custom") ? EweTheme.color("#F0F0F5") : cardBg
+        if !isError, style.borderColor != nil {
+          style.borderColor = border
+        }
+        return
+      }
+      if hasExact("att-subtle") {
+        style.background = EweTheme.color("#ECECF0")
         return
       }
       if isCardSurfaceToken(hasExact) || hasExact("input-group") || hasExact("kit-combo-popup")
@@ -1290,6 +1320,62 @@ struct EweNodeStyle: ViewModifier {
         style.minHeight = nil
         return
       }
+      if hasExact("att-remove") {
+        style.background = dark ? EweTheme.color("#3A3A3C") : Color.white
+        style.borderColor = dark ? EweTheme.color("#636366") : EweTheme.color("#C6C6C8")
+        style.borderWidth = 0.75
+        style.minWidth = nil
+        style.minHeight = nil
+        return
+      }
+      if hasExact("att-retry-image") || hasExact("att-retry-file") {
+        style.minWidth = nil
+        style.minHeight = nil
+        return
+      }
+      if hasExact("att-link") {
+        style.color = Color.accentColor
+        style.underline = true
+        style.fontWeight = .semibold
+        style.minWidth = nil
+        style.minHeight = nil
+        return
+      }
+      if hasExact("att-open") {
+        style.background = (dark ? EweTheme.color("#2C2C2E") ?? Color.black : Color.white).opacity(0.94)
+        style.color = dark ? Color.white : Color(red: 0.09, green: 0.09, blue: 0.09)
+        style.borderColor = dark ? EweTheme.color("#48484A") : border
+        style.borderWidth = 0.75
+        style.borderRadius = ThemeCornerRadii(topLeading: 8, topTrailing: 8, bottomTrailing: 8, bottomLeading: 8)
+        style.height = .points(28)
+        style.padding = ThemeEdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10)
+        style.hasPadding = true
+        style.fontSize = 12
+        style.fontWeight = .medium
+        style.minWidth = nil
+        style.minHeight = nil
+        return
+      }
+      if hasExact("kit-tabs-tool-btn") {
+        let isAdd = node.props[.id]?.description == "tabs-dynamic-add"
+        style.background =
+          isAdd
+          ? (dark
+            ? Color(.sRGB, red: 10.0 / 255.0, green: 132.0 / 255.0, blue: 1.0, opacity: 0.22)
+            : Color(.sRGB, red: 0.0, green: 122.0 / 255.0, blue: 1.0, opacity: 0.14))
+          : cardBg
+        style.color =
+          isAdd
+          ? (EweTheme.color(dark ? "#0A84FF" : "#007AFF") ?? Color.accentColor)
+          : (EweTheme.color(dark ? "#F5F5F7" : "#1C1C1E") ?? Color(uiColor: .label))
+        style.borderColor = isAdd ? nil : (EweTheme.color(dark ? "#38383A" : "#E5E5EA") ?? border)
+        style.borderWidth = isAdd ? 0 : 1
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 999, topTrailing: 999, bottomTrailing: 999, bottomLeading: 999)
+        style.padding = ThemeEdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16)
+        style.hasPadding = true
+        return
+      }
       let isIcon = style.buttonStyle == "icon"
       let isCompactCustomButton =
         hasExact("color-swatch")
@@ -1337,7 +1423,7 @@ struct EweNodeStyle: ViewModifier {
       if hasExact("calendar-month-day") || hasExact("kit-dp-day") {
         let isSelectedDay =
           node.props[.checked] == .bool(true)
-          || hasExact("selected-face") || hasClass("day-selected")
+          || hasExact("calendar-selected") || hasClass("day-selected")
         if isSelectedDay {
           style.background = Color.accentColor.opacity(dark ? 0.30 : 0.16)
           style.color = Color.accentColor
@@ -1348,11 +1434,33 @@ struct EweNodeStyle: ViewModifier {
         }
         return
       }
-      if hasExact("kit-menu-danger") || hasClass("danger") || hasClass("destructive") {
-        if isMenuItem || hasExact("kit-menu-row") {
-          style.color = Color(uiColor: .systemRed)
-          return
+      if (isMenuItem || hasExact("kit-menu-row")) && !hasExact("kit-combo-row") {
+        let isDestructiveRow =
+          hasExact("kit-menu-danger") || hasClass("danger") || hasClass("destructive")
+        let isDisabledRow = node.props[.enabled] == .bool(false)
+        style.background = nil
+        style.backgroundIsTransparent = true
+        style.keepButtonPalette = true
+        style.textAlign = .leading
+        style.borderColor = nil
+        style.borderWidth = 0
+        style.borderRadius = ThemeCornerRadii()
+        style.height = nil
+        style.minHeight = 44
+        style.fillWidth = true
+        style.padding = ThemeEdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)
+        style.hasPadding = true
+        style.fontSize = 17
+        if isDestructiveRow {
+          style.color = EweTheme.color(dark ? "#FF453A" : "#FF3B30") ?? Color(uiColor: .systemRed)
+        } else if isDisabledRow {
+          style.color =
+            (EweTheme.color(dark ? "#98989D" : "#636366") ?? Color(uiColor: .secondaryLabel))
+            .opacity(0.55)
+        } else {
+          style.color = EweTheme.color(dark ? "#F5F5F7" : "#1C1C1E") ?? Color(uiColor: .label)
         }
+        return
       }
       if isPrimary {
         style.background = Color.accentColor
@@ -1472,9 +1580,62 @@ struct EweNodeStyle: ViewModifier {
       let isLevel2Surface = isLevel2SurfaceToken(hasExact)
       let isElevatedMessageSurface = hasExact("bubble-muted") || hasExact("msg-custom-surface")
       let isCardSurface = isCardSurfaceToken(hasExact)
+      let isTabsTransparentWrapper =
+        hasExact("kit-tabs-frame") || hasExact("kit-tabs-row-wrap")
+        || hasExact("kit-tabs-underline-wrap") || hasExact("kit-tabs-segmented-track")
+        || hasExact("kit-tabs-dynamic-col")
+      let isMenuPopupWrapper =
+        hasExact("kit-menu-popup") || hasExact("menu-entries") || hasExact("kit-menu-subpanel")
       if isPage {
         style.background = canvasBg
         style.borderColor = nil
+      } else if isMenuPopupWrapper {
+        style.background = nil
+        style.borderColor = nil
+        style.borderWidth = 0
+        style.width = nil
+        style.minWidth = nil
+        style.padding = ThemeEdgeInsets()
+        style.hasPadding = false
+        style.gap = 0
+      } else if hasExact("kit-menu-rule") || hasExact("menu-separator") {
+        style.height = nil
+        style.minHeight = nil
+        style.margin = ThemeEdgeInsets()
+        style.borderColor = nil
+        style.borderWidth = 0
+      } else if isTabsTransparentWrapper {
+        style.background = nil
+        style.borderColor = nil
+        style.borderWidth = 0
+        style.height = nil
+        style.minHeight = nil
+        style.padding = ThemeEdgeInsets()
+        style.hasPadding = false
+      } else if hasExact("kit-tabs-standard-bar") {
+        style.background = cardBg
+        style.borderColor = nil
+        style.borderWidth = 0
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 12, topTrailing: 12, bottomTrailing: 12, bottomLeading: 12)
+      } else if hasExact("kit-tabs-folder-box") {
+        style.background = cardBg
+        style.borderColor = EweTheme.color(dark ? "#38383A" : "#E5E5EA") ?? border
+        style.borderWidth = 1
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 12, topTrailing: 12, bottomTrailing: 12, bottomLeading: 12)
+      } else if hasExact("kit-tabs-folder-bar") {
+        style.background = nestedBg
+        style.borderColor = nil
+        style.borderWidth = 0
+        style.padding = ThemeEdgeInsets()
+        style.hasPadding = false
+      } else if hasExact("kit-tabs-folder-body") {
+        style.background = cardBg
+        style.borderColor = nil
+        style.borderWidth = 0
+      } else if hasExact("kit-tabs-dynamic-tools") {
+        style.gap = 10
       } else if isInputGroup {
         let isError = hasClass("error") || hasClass("invalid") || hasClass("danger")
         style.background = cardBg
@@ -1515,6 +1676,29 @@ struct EweNodeStyle: ViewModifier {
         style.background = EweTheme.color(dark ? "#3A3A3C" : "#E5E5EA")
         style.borderColor = border
         style.borderWidth = 0.5
+      } else if hasExact("att-wrapper") {
+        style.padding = ThemeEdgeInsets(top: 6, leading: 0, bottom: 0, trailing: 0)
+        style.hasPadding = true
+      } else if hasExact("att-frame") {
+        style.background = dark ? EweTheme.color("#161618") : nestedBg
+        style.borderColor = dark ? EweTheme.color("#2C2C2E") : border
+        style.borderWidth = 0.75
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 12, topTrailing: 12, bottomTrailing: 12, bottomLeading: 12)
+      } else if hasExact("att-file") || hasExact("att-preview") {
+        let isError = hasClass("error") || hasClass("invalid") || hasClass("danger")
+        let isCustom = hasExact("att-custom")
+        style.background = isCustom
+          ? EweTheme.color(dark ? "#323236" : "#FAF9FB")
+          : EweTheme.color(dark ? "#2C2C2E" : "#FAF9FB")
+        if !isError {
+          style.borderColor = dark ? EweTheme.color("#48484A") : border
+        }
+        style.borderWidth = (isError || hasExact("att-pending")) ? 1 : 0.75
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 10, topTrailing: 10, bottomTrailing: 10, bottomLeading: 10)
+      } else if hasExact("att-subtle") {
+        style.background = EweTheme.color(dark ? "#3A3A3C" : "#ECECF0")
       } else if isLevel2Surface {
         style.background = nestedBg
         style.borderColor = border

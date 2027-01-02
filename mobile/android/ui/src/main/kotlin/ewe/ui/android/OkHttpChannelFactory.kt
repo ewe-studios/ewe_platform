@@ -4,11 +4,14 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Base64
 import ewe.ui.LiveTransport
-import ewe.ui.runtime.SubscriptionFrames
 import ewe.ui.runtime.Channel
-import ewe.ui.runtime.ConnectionManager
 import ewe.ui.runtime.ConnectionAdapter
+import ewe.ui.runtime.ConnectionManager
 import ewe.ui.runtime.ManagedChannelFactory
+import ewe.ui.runtime.ReconnectConfig
+import ewe.ui.runtime.ReconnectController
+import ewe.ui.runtime.SinglePendingRetry
+import ewe.ui.runtime.SubscriptionFrames
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import okhttp3.*
@@ -22,8 +25,19 @@ class OkHttpChannelFactory(
     private val baseUrl: HttpUrl,
     private val maxFrameBytes: Int = 4 * 1024 * 1024,
     private val main: Handler = Handler(Looper.getMainLooper()),
-    private val reconnectMillis: Long = 1000,
+    private val reconnectMillis: Long? = null,
+    private val reconnectConfig: ReconnectConfig = ReconnectConfig(),
 ) : ManagedChannelFactory {
+    private val effectiveReconnectConfig: ReconnectConfig =
+        if (reconnectMillis != null) {
+            reconnectConfig.copy(
+                initialDelayMs = reconnectMillis,
+                maxDelayMs = maxOf(reconnectMillis, reconnectConfig.maxDelayMs),
+            )
+        } else {
+            reconnectConfig
+        }
+
     private fun resolve(endpoint: String): HttpUrl = baseUrl.resolve(endpoint.replaceFirst(Regex("^ws"), "http"))
         ?: error("Invalid endpoint")
 
@@ -32,24 +46,52 @@ class OkHttpChannelFactory(
         for (kind in listOf(LiveTransport.Sse, LiveTransport.WebSocket, LiveTransport.Http)) {
             manager.register(kind, ConnectionAdapter { endpoint, events ->
                 val url = resolve(endpoint)
+                val backoff = ReconnectController(effectiveReconnectConfig)
+                val pendingRetry = SinglePendingRetry { delayMs, action ->
+                    val task = Runnable(action)
+                    main.postDelayed(task, delayMs)
+                    val cancel: () -> Unit = { main.removeCallbacks(task) }
+                    cancel
+                }
                 var active: Channel? = null
                 var stopped = false
-                var retry: Runnable? = null
                 fun connect() {
                     if (stopped) return
+                    pendingRetry.cancel()
+                    active?.close()
+                    active = null
                     active = openConnection(url, kind, { events.listening }, { bytes ->
                         if (kind != LiveTransport.WebSocket && SubscriptionFrames.caps(bytes) != null) events.context(bytes)
                         else events.deliver(bytes)
                     }, { error ->
                         if (!stopped) {
-                            events.disconnected(error ?: IOException("Live connection closed"))
-                            retry = Runnable { connect() }.also { main.postDelayed(it, reconnectMillis) }
+                            val cause = error ?: IOException("Live connection closed")
+                            val delayMs = backoff.recordFailure(cause.message.orEmpty())
+                            events.disconnected(cause)
+                            if (delayMs != null) {
+                                pendingRetry.schedule(delayMs) { connect() }
+                            } else {
+                                pendingRetry.cancel()
+                            }
                         }
-                    }, managed = true, onOpen = events::opened)
+                    }, managed = true, onOpen = {
+                        pendingRetry.cancel()
+                        backoff.markConnected()
+                        events.opened()
+                    })
                 }
                 connect()
                 object : Channel {
-                    override fun close() { stopped = true; retry?.let(main::removeCallbacks); active?.close() }
+                    override fun retryNow() {
+                        if (stopped) return
+                        main.post {
+                            if (stopped) return@post
+                            pendingRetry.cancel()
+                            backoff.beginManualRetry()
+                            connect()
+                        }
+                    }
+                    override fun close() { stopped = true; pendingRetry.cancel(); active?.close(); active = null }
                     override fun send(bytes: ByteArray) { requireNotNull(active).send(bytes) }
                 }
             })
@@ -94,8 +136,11 @@ class OkHttpChannelFactory(
             main.post { if (closed.compareAndSet(false, true)) onClose(error) }
         }
         if (transport == LiveTransport.WebSocket) {
+            val wsClient = client.newBuilder()
+                .readTimeout(effectiveReconnectConfig.idleTimeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .build()
             val ws =
-                client.newWebSocket(
+                wsClient.newWebSocket(
                     request,
                     object : WebSocketListener() {
                         override fun onOpen(webSocket: WebSocket, response: Response) { main.post { if (!closed.get()) onOpen() } }

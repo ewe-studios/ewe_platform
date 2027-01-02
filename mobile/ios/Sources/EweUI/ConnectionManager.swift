@@ -64,6 +64,10 @@ import Foundation
       guard entry.consumers[ObjectIdentifier(consumer)] != nil, let channel = entry.connection else { throw ConnectionError.closed }
       try await channel.send(bytes)
     }
+    func retryNow() {
+      guard entry.consumers[ObjectIdentifier(consumer)] != nil else { return }
+      entry.connection?.retryNow()
+    }
     func close() {
       entry.consumers.removeValue(forKey: ObjectIdentifier(consumer))
       manager?.releaseUnused(entry)
@@ -79,6 +83,16 @@ import Foundation
   private var entries: [ObjectIdentifier: Entry] = [:]
   private var closed = false
   private var tag: UInt64 = 0
+  /// Invoked once per physical connection disconnect, regardless of shared consumer count.
+  public var onDisconnected: ((String) -> Void)?
+  /// Invoked once per physical connection open/recovery.
+  public var onRecovered: (() -> Void)?
+  /// Trigger an immediate manual reconnect on all active managed connections.
+  public func retryAll() {
+    for entry in Array(entries.values) {
+      entry.connection?.retryNow()
+    }
+  }
   public func nextTag() throws -> UInt64 {
     guard tag != .max else { throw ConnectionError.closed }
     tag += 1
@@ -128,10 +142,11 @@ import Foundation
       do {
         let channel = try adapter.open(endpoint: address, events: ConnectionEvents(
           listening: { [weak entry] in entry?.consumers.values.contains { $0.receive != nil } ?? false },
-          opened: { [weak entry] in
+          opened: { [weak self, weak entry] in
             guard let entry else { return }
             entry.opened = true
             for consumer in Array(entry.consumers.values) { consumer.onOpen() }
+            self?.onRecovered?()
           },
           context: { [weak entry] bytes in
             guard let entry else { return }
@@ -148,11 +163,12 @@ import Foundation
               receive(bytes)
             }
           },
-          disconnected: { [weak entry] cause in
+          disconnected: { [weak self, weak entry] cause in
             guard let entry else { return }
             entry.opened = false
             entry.context = nil
             for consumer in Array(entry.consumers.values) { consumer.onError(cause) }
+            self?.onDisconnected?(cause)
           }))
         if entries[eid] != nil { entry.connection = channel } else { channel.close() }
       } catch { entries.removeValue(forKey: eid); throw error }

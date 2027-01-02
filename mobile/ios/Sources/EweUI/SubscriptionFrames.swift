@@ -103,6 +103,7 @@ enum SubscriptionFrames {
   }
 
   private func transportRecovered() {
+    store?.notifyTransportRecovered()
     guard let lastTransportError else { return }
     self.lastTransportError = nil
     store?.onLiveTransportRecovered?(lastTransportError)

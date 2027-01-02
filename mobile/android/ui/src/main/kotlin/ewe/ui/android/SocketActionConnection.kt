@@ -17,6 +17,7 @@ class SocketActionConnection(
     connections: ConnectionManager, endpoint: String, private val onReply: (ByteArray) -> Unit,
     private val onFailure: (Throwable) -> Unit, private val handshakeTimeoutMillis: Long = 60_000,
     private val actionTimeoutMillis: Long = handshakeTimeoutMillis,
+    private val onRecovered: () -> Unit = {},
 ) : HostTransport, AutoCloseable {
     private data class Receipt(val stream: ULong, val sequence: ULong)
 
@@ -99,13 +100,18 @@ class SocketActionConnection(
             caps to generation
         }
         if (waiting == null) onReply(bytes)
+        var recovered = false
         synchronized(lock) {
             if (closed || generation != receivedGeneration) return
             stream = control.streamId.takeIf { control.status == CapsStatus.Ok }
             if (stream == null) ready.completeExceptionally(IOException("Action connection was rejected"))
-            else ready.complete(Unit)
+            else {
+                ready.complete(Unit)
+                recovered = waiting == null
+            }
             caps = null
         }
+        if (recovered) onRecovered()
         waiting?.complete(bytes)
     }
 
@@ -166,6 +172,12 @@ class SocketActionConnection(
         } finally {
             synchronized(lock) { if (caps === reply) caps = null }
         }
+    }
+
+    /** Restart the underlying managed WebSocket connection immediately after exhaustion. */
+    fun retryNow() {
+        if (synchronized(lock) { closed }) return
+        handle.retryNow()
     }
 
     override fun close() {

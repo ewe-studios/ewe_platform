@@ -44,6 +44,18 @@ class ConnectionManager(private val resolve: (String) -> String = { it }) : Auto
     private var closed = false
     private var tag = 0uL
 
+    /** Invoked once per physical connection disconnect, regardless of shared consumer count. */
+    var onDisconnected: ((Throwable) -> Unit)? = null
+
+    /** Invoked once per physical connection open/recovery. */
+    var onRecovered: (() -> Unit)? = null
+
+    /** Trigger an immediate manual reconnect on all active managed connections. */
+    fun retryAll() {
+        val channels = synchronized(this) { entries.mapNotNull { it.channel } }
+        channels.forEach { it.retryNow() }
+    }
+
     @Synchronized
     fun nextTag(): ULong {
         check(tag != ULong.MAX_VALUE)
@@ -86,6 +98,7 @@ class ConnectionManager(private val resolve: (String) -> String = { it }) : Auto
                     override fun opened() {
                         val listeners = synchronized(this@ConnectionManager) { entry.opened = true; entry.consumers.toList() }
                         listeners.forEach { it.onOpen() }
+                        onRecovered?.invoke()
                     }
                     override fun context(bytes: ByteArray) {
                         val listeners = synchronized(this@ConnectionManager) { entry.context = bytes.copyOf(); entry.consumers.toList() }
@@ -95,6 +108,7 @@ class ConnectionManager(private val resolve: (String) -> String = { it }) : Auto
                     override fun disconnected(error: Throwable) {
                         val active = synchronized(this@ConnectionManager) { entry.opened = false; entry.context = null; entry.consumers.toList() }
                         active.forEach { it.onError(error) }
+                        onDisconnected?.invoke(error)
                     }
                 })
                 if (entry in entries) entry.channel = channel else channel.close()
@@ -114,6 +128,13 @@ class ConnectionManager(private val resolve: (String) -> String = { it }) : Auto
                     checkNotNull(entry.channel)
                 }
                 channel.send(bytes)
+            }
+            override fun retryNow() {
+                val channel = synchronized(this@ConnectionManager) {
+                    if (consumer !in entry.consumers) return
+                    entry.channel
+                }
+                channel?.retryNow()
             }
             override fun close() = release(entry, consumer, null)
             override fun releaseRetention() = release(entry, consumer, retention)

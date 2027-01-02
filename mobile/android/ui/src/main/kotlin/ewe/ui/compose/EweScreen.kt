@@ -595,6 +595,12 @@ private fun RenderContent(
                             ("text-input-large" in classes || "kit-form-h-lg" in classes)
                         ) {
                             m.height(maxOf(h, 54f).dp)
+                        } else if ("att-file-xsmall" in classes) {
+                            m.height(maxOf(h, 48f).dp)
+                        } else if ("att-bar" in classes) {
+                            m.height(maxOf(h, 3f).dp)
+                        } else if ("att-row" in classes) {
+                            m.height(maxOf(h, 74f).dp)
                         } else {
                             m.height(h.dp)
                         }
@@ -787,6 +793,7 @@ private fun RenderContent(
             MaterialTheme.colorScheme.surface
         styledButton && isPrimaryStyledButton && !isCompactPaletteControl -> MaterialTheme.colorScheme.primary
         styledButton && isSecondaryStyledButton && !isCompactPaletteControl -> MaterialTheme.colorScheme.secondaryContainer
+        "att-remove" in classes -> if (dark) Color(0xFF3A3842) else Color.White
         keepPalette -> appearance.background
         styledButton && isDangerStyledButton && appearance.border == null ->
             MaterialTheme.colorScheme.errorContainer
@@ -795,6 +802,7 @@ private fun RenderContent(
             if (record.flag(PropId.CHECKED)) MaterialTheme.colorScheme.secondaryContainer
             else MaterialTheme.colorScheme.surfaceContainerLow
         record.kind == NodeKind.STACK && !isButtonWithContentStack &&
+            "att-layer" !in classes && "att-upload" !in classes && "att-failure" !in classes &&
             appearance.background != null && appearance.background.alpha > 0f &&
             appearance.background.isNeutral() -> when {
                 "explorer-shell" in classes || "gallery-shell" in classes || "explorer-detail-body" in classes ->
@@ -813,8 +821,18 @@ private fun RenderContent(
                     MaterialTheme.colorScheme.surface
                 "kit-tabs-folder-bar" in classes ->
                     MaterialTheme.colorScheme.surfaceContainerHigh
-                "example-frame" in classes || "kit-alert-frame" in classes || "att-frame" in classes ||
-                    "att-file" in classes || "ms-chat-card" in classes || "ms-preview-box" in classes ||
+                "att-frame" in classes ->
+                    if (dark) Color(0xFF16151B) else MaterialTheme.colorScheme.surfaceContainerHighest
+                "att-bar" in classes ->
+                    MaterialTheme.colorScheme.primary
+                "att-custom" in classes ->
+                    if (dark) Color(0xFF34323D) else Color(0xFFFAF9FB)
+                "att-file" in classes || "att-preview" in classes ->
+                    if (dark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface
+                "att-subtle" in classes ->
+                    if (dark) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerLow
+                "example-frame" in classes || "kit-alert-frame" in classes ||
+                    "ms-chat-card" in classes || "ms-preview-box" in classes ||
                     "explorer-chart-case" in classes || "gallery-preview" in classes ||
                     appearance.border != null ->
                     if (dark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerHighest
@@ -856,6 +874,8 @@ private fun RenderContent(
             else if ("kit-tabs-tool-btn" in classes && record.props[PropId.ID]?.label == "tabs-dynamic-remove")
                 spec.copy(color = MaterialTheme.colorScheme.outline)
             else if (styledButton && (isPrimaryStyledButton || isSecondaryStyledButton) && !isCompactPaletteControl) null
+            else if ("att-remove" in classes)
+                spec.copy(color = if (dark) Color(0xFF6B6675) else MaterialTheme.colorScheme.outlineVariant)
             else if (keepPalette) spec
             else if (spec.color.isNeutral()) spec.copy(color = MaterialTheme.colorScheme.outlineVariant)
             else spec
@@ -2367,25 +2387,51 @@ private fun RenderContent(
                                 m
                             }
                             if (overlayNodes.isNotEmpty()) {
-                                Box(stackTapMod) {
-                                    val innerFlowMod = if (appearance.paddingInsets.isNonZero) {
-                                        Modifier.padding(appearance.paddingInsets.toPaddingValues())
+                                val boxMod = if ("att-file-xsmall" in classes) {
+                                    stackTapMod.heightIn(min = 44.dp)
+                                } else {
+                                    stackTapMod
+                                }
+                                Box(boxMod) {
+                                    val baseFlowMod = if ("att-file" in classes) {
+                                        Modifier.matchParentSize()
                                     } else {
                                         Modifier
+                                    }
+                                    val innerFlowMod = if ("att-wrapper" in classes) {
+                                        baseFlowMod.padding(top = 6.dp)
+                                    } else if ("att-file-xsmall" in classes) {
+                                        baseFlowMod.padding(start = 6.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
+                                    } else if (appearance.paddingInsets.isNonZero) {
+                                        baseFlowMod.padding(appearance.paddingInsets.toPaddingValues())
+                                    } else {
+                                        baseFlowMod
                                     }
                                     if (flowNodes.isNotEmpty()) {
                                         flowContainer(innerFlowMod)
                                     }
                                     overlayNodes.forEach { overlayChild ->
                                         val ovLayout = forwardedChildLayout(overlayChild, store, style, dark, narrow)
-                                        val ovMod = absoluteOverlayModifier(ovLayout)
+                                        val ovClasses = overlayChild.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+                                        val ovMod = if ("att-remove-anchor" in ovClasses) {
+                                            Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = 0.dp)
+                                        } else {
+                                            absoluteOverlayModifier(ovLayout)
+                                        }
                                         key(overlayChild.renderIdentity) {
                                             RenderNode(store, bridge, overlayChild.id, style, ovMod)
                                         }
                                     }
                                 }
                             } else {
-                                flowContainer(stackTapMod)
+                                val finalStackMod = if ("att-file-xsmall" in classes) {
+                                    stackTapMod.padding(vertical = 6.dp)
+                                } else if ("att-scroll-content" in classes) {
+                                    stackTapMod.padding(end = 16.dp)
+                                } else {
+                                    stackTapMod
+                                }
+                                flowContainer(finalStackMod)
                             }
                         }
                     }
@@ -2439,6 +2485,28 @@ private fun RenderContent(
                         DrawingCanvas(drawing.spec, label, drawingMod, drawingTint)
                     } else if ("spinner-ring" in classes) {
                         SpinnerRingView(m, tint)
+                    } else if (source.endsWith("/play.svg", ignoreCase = true) &&
+                        (record.props[PropId.ID]?.label?.contains("overlay") == true)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.58f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Canvas(Modifier.size(13.dp)) {
+                                val w = size.width
+                                val h = size.height
+                                val tri = Path().apply {
+                                    moveTo(w * 0.28f, h * 0.16f)
+                                    lineTo(w * 0.86f, h * 0.50f)
+                                    lineTo(w * 0.28f, h * 0.84f)
+                                    close()
+                                }
+                                drawPath(tri, Color.White)
+                            }
+                        }
                     } else {
                         CompositionLocalProvider(
                             LocalContentColor provides tint,
@@ -2508,6 +2576,47 @@ private fun RenderContent(
                             modifier = m,
                             enabled = enabled,
                         )
+                    } else if ("att-open" in classes) {
+                        val openBg = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+                        val openShape = RoundedCornerShape(8.dp)
+                        Box(
+                            buttonModifier
+                                .heightIn(min = 28.dp)
+                                .clip(openShape)
+                                .background(openBg, openShape)
+                                .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, openShape)
+                                .clickable(enabled = enabled, role = Role.Button, onClick = onTap)
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CompositionLocalProvider(
+                                LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+                            ) {
+                                Text(
+                                    text = record.text.orEmpty(),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    } else if ("att-link" in classes) {
+                        Box(
+                            buttonModifier.clickable(enabled = enabled, role = Role.Button, onClick = onTap),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Text(
+                                text = record.text.orEmpty(),
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 12.sp,
+                                lineHeight = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                textDecoration = TextDecoration.Underline,
+                                maxLines = 1,
+                            )
+                        }
                     } else if (isTextLinkButton) {
                         Box(
                             buttonModifier.clickable(enabled = enabled, role = Role.Button, onClick = onTap),
@@ -2564,7 +2673,7 @@ private fun RenderContent(
                             ("select-trigger" in classes || "picker-field" in classes || classes.any { it.startsWith("select-") })
                         val showMenuCheck = appearance.menuCheckedSymbol != null && record.flag(PropId.CHECKED)
                         val minButtonHeight = when {
-                            isCalendarDay -> 0.dp
+                            isCalendarDay || "att-remove" in classes || "att-retry-image" in classes || "att-retry-file" in classes -> 0.dp
                             isCalendarPickerOption -> 36.dp
                             isMaterialTimeSegment -> 48.dp
                             isBubblePill -> 26.dp
@@ -2576,7 +2685,7 @@ private fun RenderContent(
                             else -> 24.dp
                         }
                         val minButtonWidth = when {
-                            isCalendarDay -> 0.dp
+                            isCalendarDay || "att-remove" in classes || "att-retry-image" in classes || "att-retry-file" in classes -> 0.dp
                             isMaterialTimeSegment -> 56.dp
                             "picker-tile" in classes -> 20.dp
                             keepPalette -> (appearance.minWidth ?: 0f).dp
@@ -2926,9 +3035,14 @@ private fun RenderContent(
                             }
                         }
                     } else if (isHorizontalScroll) {
+                        val scrollRowMod = if (appearance.fillWidth || "att-row" in classes) {
+                            m.fillMaxWidth().horizontalScroll(rememberScrollState(), enabled = scroll)
+                        } else {
+                            m.horizontalScroll(rememberScrollState(), enabled = scroll)
+                        }
                         Row(
-                            m.horizontalScroll(rememberScrollState(), enabled = scroll),
-                            horizontalArrangement = horizontalArrangement,
+                            scrollRowMod,
+                            horizontalArrangement = Arrangement.spacedBy(gap, Alignment.Start),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             CompositionLocalProvider(LocalInsideHorizontalScroll provides true) {
@@ -3311,7 +3425,7 @@ internal fun shouldHideTouchClass(classes: List<String>): Boolean =
     "desktop-overlay-trigger" in classes ||
         "hover-tooltip" in classes ||
         "toast-expire" in classes ||
-        ("hover-only" in classes && "notification-close" !in classes)
+        ("hover-only" in classes && "notification-close" !in classes && "att-remove-anchor" !in classes)
 
 internal fun isFloatingNotificationContainer(classes: List<String>, position: String?): Boolean =
     position == "toast" ||
@@ -4470,6 +4584,121 @@ private fun SizedCheckbox(
 }
 
 @Composable
+private fun SdkArtworkCanvas(modifier: Modifier) {
+    Canvas(modifier.background(Color.White)) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+        // Fit the 397x242 sdk.svg artwork centered inside the tile with clean padding.
+        val vw = 397f
+        val vh = 242f
+        val scale = minOf(w / vw, h / vh) * 0.96f
+        val ox = (w - vw * scale) / 2f
+        val oy = (h - vh * scale) / 2f
+        fun px(x: Float) = ox + x * scale
+        fun py(y: Float) = oy + y * scale
+
+        val gridColor = Color(0xFFB3C2D7)
+        val gridStroke = (2.2f * scale).coerceAtLeast(0.6f)
+        val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+            floatArrayOf(5.3f * scale, 5.3f * scale),
+        )
+        for (gy in floatArrayOf(27.4f, 107.7f, 130.4f, 208.8f)) {
+            drawLine(gridColor, Offset(px(0f), py(gy)), Offset(px(395f), py(gy)), gridStroke, pathEffect = dash)
+        }
+        for (gx in floatArrayOf(42.5f, 367.7f)) {
+            drawLine(gridColor, Offset(px(gx), py(2f)), Offset(px(gx), py(240f)), gridStroke, pathEffect = dash)
+        }
+
+        // Blue Python square (#1E94FF fill, #0076E0 stroke).
+        val sqLeft = px(43.7f)
+        val sqTop = py(28.0f)
+        val sqW = 175.4f * scale
+        val sqH = 180.8f * scale
+        drawRect(Color(0xFF1E94FF), topLeft = Offset(sqLeft, sqTop), size = Size(sqW, sqH))
+        drawRect(
+            Color(0xFF0076E0),
+            topLeft = Offset(sqLeft, sqTop),
+            size = Size(sqW, sqH),
+            style = Stroke(width = (3.25f * scale).coerceAtLeast(0.8f)),
+        )
+
+        // Yellow Rust circle (#FFD000 fill, #FFB800 stroke).
+        val cX = px(274.9f)
+        val cY = py(118.4f)
+        val cR = 90.4f * scale
+        drawCircle(Color(0xFFFFD000), radius = cR, center = Offset(cX, cY))
+        drawCircle(
+            Color(0xFFFFB800),
+            radius = cR,
+            center = Offset(cX, cY),
+            style = Stroke(width = (3.25f * scale).coerceAtLeast(0.8f)),
+        )
+
+        // Overlapping darker blue lens (#007CEC) where the circle meets the square right edge.
+        val lensPath = Path().apply {
+            moveTo(px(220.3f), py(43.8f))
+            lineTo(px(220.3f), py(193.1f))
+            quadraticTo(px(176f), py(118.4f), px(220.3f), py(43.8f))
+            close()
+        }
+        drawPath(lensPath, Color(0xFF007CEC))
+
+        // White Python emblem inside the blue square.
+        val pyCorner = CornerRadius(14f * scale, 14f * scale)
+        drawRoundRect(
+            Color.White,
+            topLeft = Offset(px(106f), py(68f)),
+            size = Size(48f * scale, 44f * scale),
+            cornerRadius = pyCorner,
+        )
+        drawRoundRect(
+            Color.White,
+            topLeft = Offset(px(82f), py(92f)),
+            size = Size(72f * scale, 44f * scale),
+            cornerRadius = pyCorner,
+        )
+        drawRoundRect(
+            Color.White,
+            topLeft = Offset(px(106f), py(118f)),
+            size = Size(70f * scale, 46f * scale),
+            cornerRadius = pyCorner,
+        )
+        drawLine(
+            Color(0xFF1E94FF),
+            Offset(px(100f), py(115f)),
+            Offset(px(158f), py(115f)),
+            strokeWidth = (5f * scale).coerceAtLeast(1f),
+        )
+        drawCircle(Color(0xFF1E94FF), radius = (4.5f * scale).coerceAtLeast(1f), center = Offset(px(117f), py(79f)))
+        drawCircle(Color(0xFF1E94FF), radius = (4.5f * scale).coerceAtLeast(1f), center = Offset(px(143f), py(152f)))
+
+        // White Rust gear ring + R emblem inside the yellow circle.
+        val gearR = 45f * scale
+        drawCircle(
+            Color.White,
+            radius = gearR,
+            center = Offset(cX, cY),
+            style = Stroke(width = (9.5f * scale).coerceAtLeast(1.4f)),
+        )
+        val rStroke = (10f * scale).coerceAtLeast(1.4f)
+        drawLine(Color.White, Offset(cX - 18f * scale, cY - 22f * scale), Offset(cX - 18f * scale, cY + 22f * scale), rStroke)
+        drawLine(Color.White, Offset(cX - 24f * scale, cY - 20f * scale), Offset(cX + 12f * scale, cY - 20f * scale), rStroke)
+        drawLine(Color.White, Offset(cX - 18f * scale, cY + 1f * scale), Offset(cX + 10f * scale, cY + 1f * scale), rStroke)
+        drawLine(Color.White, Offset(cX + 10f * scale, cY - 20f * scale), Offset(cX + 14f * scale, cY - 9f * scale), rStroke)
+        drawLine(Color.White, Offset(cX + 14f * scale, cY - 9f * scale), Offset(cX + 10f * scale, cY + 1f * scale), rStroke)
+        drawLine(Color.White, Offset(cX + 4f * scale, cY + 1f * scale), Offset(cX + 20f * scale, cY + 22f * scale), rStroke)
+
+        // Dimension callouts on the right (yellow top, black bottom).
+        val calloutStroke = (2.2f * scale).coerceAtLeast(0.7f)
+        drawLine(Color(0xFFFFD000), Offset(px(275.8f), py(27.5f)), Offset(px(368.1f), py(27.5f)), calloutStroke)
+        drawCircle(Color(0xFFFFD000), radius = (4.3f * scale).coerceAtLeast(1f), center = Offset(px(368f), py(27.5f)))
+        drawLine(Color.Black, Offset(px(367.5f), py(121.7f)), Offset(px(367.5f), py(211.3f)), calloutStroke)
+        drawCircle(Color.Black, radius = (4.3f * scale).coerceAtLeast(1f), center = Offset(px(368f), py(209.4f)))
+    }
+}
+
+@Composable
 internal fun DefaultEweIcon(source: String, modifier: Modifier) {
     val lowerSource = source.lowercase()
     if (lowerSource.endsWith(".png") || lowerSource.endsWith(".jpg") ||
@@ -4517,6 +4746,10 @@ internal fun DefaultEweIcon(source: String, modifier: Modifier) {
     }
     if (name == "spinner" || name == "loader" || name == "loader-circle") {
         SpinnerRingView(modifier, tint)
+        return
+    }
+    if (name == "sdk") {
+        SdkArtworkCanvas(modifier)
         return
     }
     Box(
