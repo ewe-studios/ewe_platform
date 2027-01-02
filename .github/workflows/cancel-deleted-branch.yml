@@ -3,7 +3,7 @@ name: Cancel Deleted Branch Runs
 # Cancel active GitHub Actions workflow runs when a user deletes a branch or closes a pull request (PR).
 on:
   delete:
-  pull_request_target:
+  pull_request:
     types: [closed]
 
 # Grant write access to Actions only and omit repository checkout.
@@ -19,7 +19,7 @@ jobs:
   cancel:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    if: github.event_name == 'pull_request_target' || github.event.ref_type == 'branch'
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'delete' && github.event.ref_type == 'branch')
     steps:
       - name: Cancel active workflow runs
         shell: bash
@@ -50,8 +50,8 @@ jobs:
                 collected_ids+="${ids}"$'\n'
               fi
             done
-          elif [[ "${EVENT_NAME}" == "pull_request_target" ]]; then
-            # Match closed PR runs by head commit and event type so fork runs never collide.
+          elif [[ "${EVENT_NAME}" == "pull_request" ]]; then
+            # Match closed PR runs by head commit and event type.
             if [[ -z "${PR_HEAD_SHA}" ]]; then
               echo "Skip cancellation because the PR head commit is empty."
               exit 0
