@@ -328,16 +328,61 @@
 }
 
 .gallery-shell .hover-card {
-  background: var(--gallery-surface);
-  color: var(--gallery-ink);
-  border: 1px solid var(--gallery-border);
-  border-radius: 10px;
-  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.18);
+  background: #ffffff;
+  color: #0a0a0a;
+  border: 1px solid rgb(0 0 0 / 0.1);
+  border-radius: 6px;
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
   padding: 12px;
+  width: max-content;
+  max-width: min(480px, calc(100vw - 16px));
   white-space: normal;
   text-align: start;
   box-sizing: border-box;
-  z-index: 40;
+  z-index: 75;
+}
+
+:where(:root[data-theme="dark"]) body:where(:not(:has(.gallery-opposite))) .gallery-shell .hover-card,
+:where(:root[data-theme="light"]) body:where(:has(.gallery-opposite)) .gallery-shell .hover-card {
+  background: #0a0a0a;
+  color: #fafafa;
+  border-color: rgb(255 255 255 / 0.12);
+  box-shadow: 0 8px 20px -4px rgb(0 0 0 / 0.5);
+}
+
+@media (prefers-color-scheme: dark) {
+  :where(:root:not([data-theme="light"])) body:where(:not(:has(.gallery-opposite))) .gallery-shell .hover-card {
+    background: #0a0a0a;
+    color: #fafafa;
+    border-color: rgb(255 255 255 / 0.12);
+    box-shadow: 0 8px 20px -4px rgb(0 0 0 / 0.5);
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  :where(:root:not([data-theme="dark"])) body:where(:has(.gallery-opposite)) .gallery-shell .hover-card {
+    background: #0a0a0a;
+    color: #fafafa;
+    border-color: rgb(255 255 255 / 0.12);
+    box-shadow: 0 8px 20px -4px rgb(0 0 0 / 0.5);
+  }
+}
+
+.gallery-shell .hc-page {
+  padding-block-end: 96px;
+}
+
+.gallery-shell #hc-rich-row > .hc-plain-text {
+  white-space: pre;
+}
+
+.gallery-shell .hover-card .hc-api-link {
+  color: var(--gallery-accent);
+}
+
+.gallery-shell .hover-card .hc-code-box {
+  box-sizing: border-box;
+  min-width: 0;
 }
 
 .gallery-shell .hover-card .hc-code-text {
@@ -348,13 +393,48 @@
 .gallery-shell .hover-card .ewe-scroll {
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior: contain;
+  min-width: 0;
+}
+
+.gallery-shell .hover-card .ewe-avatar {
+  flex-shrink: 0;
 }
 
 .gallery-shell .att-frame:has(.hover-card) {
   overflow: visible;
 }
 
-.gallery-shell .hover-card.desktop-overlay-trigger::after {
+:where(:root[data-theme="light"]) body:where(:not(:has(.gallery-opposite))) .gallery-shell .att-frame:has(.hover-card),
+:where(:root[data-theme="dark"]) body:where(:has(.gallery-opposite)) .gallery-shell .att-frame:has(.hover-card) {
+  background: #ffffff;
+  border-color: #e5e5e5;
+}
+
+@media (prefers-color-scheme: light) {
+  :where(:root:not([data-theme])) body:where(:not(:has(.gallery-opposite))) .gallery-shell .att-frame:has(.hover-card) {
+    background: #ffffff;
+    border-color: #e5e5e5;
+  }
+}
+
+.gallery-shell .hover-card.desktop-overlay-trigger[data-hover-card-managed="true"] {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inset-block-end: auto;
+  inset-inline-end: auto;
+  transform: none;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gallery-shell .hover-card.desktop-overlay-trigger[data-hover-card-managed="true"][data-hover-card-open="true"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.gallery-shell .hover-card.desktop-overlay-trigger:not([data-hover-card-managed="true"])::after {
   content: "";
   position: absolute;
   inset: -10px;
@@ -366,22 +446,22 @@
 .gallery-shell :focus-within > .desktop-overlay-trigger:not(.hover-card),
 .gallery-shell .bubble-surface:hover .desktop-overlay-trigger,
 .gallery-shell .bubble-surface:focus-within .desktop-overlay-trigger,
-.gallery-shell :where(:not(:has(> .hover-card ~ .hover-card))):hover > .hover-card.desktop-overlay-trigger,
-.gallery-shell :where(:not(:has(> .hover-card ~ .hover-card))):focus-within > .hover-card.desktop-overlay-trigger,
-.gallery-shell :hover + .hover-card.desktop-overlay-trigger,
-.gallery-shell :focus-visible + .hover-card.desktop-overlay-trigger,
-.gallery-shell .hover-card.desktop-overlay-trigger:hover,
-.gallery-shell .hover-card.desktop-overlay-trigger:focus-within {
+.gallery-shell :where(:not(:has(> .hover-card ~ .hover-card))):hover > .hover-card.desktop-overlay-trigger:not([data-hover-card-managed="true"]),
+.gallery-shell :where(:not(:has(> .hover-card ~ .hover-card))):focus-within > .hover-card.desktop-overlay-trigger:not([data-hover-card-managed="true"]),
+.gallery-shell :hover + .hover-card.desktop-overlay-trigger:not([data-hover-card-managed="true"]),
+.gallery-shell :focus-visible + .hover-card.desktop-overlay-trigger:not([data-hover-card-managed="true"]),
+.gallery-shell .hover-card.desktop-overlay-trigger:not([data-hover-card-managed="true"]):hover,
+.gallery-shell .hover-card.desktop-overlay-trigger:not([data-hover-card-managed="true"]):focus-within {
   opacity: 1;
   pointer-events: auto;
 }
 
-.gallery-shell :where(:not(:has(> .hover-card ~ .hover-card))):hover > .hover-card.desktop-overlay-trigger::after,
-.gallery-shell :where(:not(:has(> .hover-card ~ .hover-card))):focus-within > .hover-card.desktop-overlay-trigger::after,
-.gallery-shell :hover + .hover-card.desktop-overlay-trigger::after,
-.gallery-shell :focus-visible + .hover-card.desktop-overlay-trigger::after,
-.gallery-shell .hover-card.desktop-overlay-trigger:hover::after,
-.gallery-shell .hover-card.desktop-overlay-trigger:focus-within::after {
+.gallery-shell :where(:not(:has(> .hover-card ~ .hover-card))):hover > .hover-card.desktop-overlay-trigger:not([data-hover-card-managed="true"])::after,
+.gallery-shell :where(:not(:has(> .hover-card ~ .hover-card))):focus-within > .hover-card.desktop-overlay-trigger:not([data-hover-card-managed="true"])::after,
+.gallery-shell :hover + .hover-card.desktop-overlay-trigger:not([data-hover-card-managed="true"])::after,
+.gallery-shell :focus-visible + .hover-card.desktop-overlay-trigger:not([data-hover-card-managed="true"])::after,
+.gallery-shell .hover-card.desktop-overlay-trigger:not([data-hover-card-managed="true"]):hover::after,
+.gallery-shell .hover-card.desktop-overlay-trigger:not([data-hover-card-managed="true"]):focus-within::after {
   pointer-events: auto;
 }
 
@@ -1729,6 +1809,23 @@ dialog.ewe-modal.sheet .sheet-body {
 :root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) input.input-search-icon,
 :root[data-theme="light"] .gallery-shell.gallery-opposite input.input-search-icon {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a3a3a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
+}
+
+/* Settings vertical sidebar divider stretches full height of the body row */
+.gallery-shell .settings-body-row {
+  align-items: stretch;
+}
+.gallery-shell .settings-divider {
+  align-self: stretch;
+  height: auto;
+  min-height: 100%;
+}
+
+/* Settings numeric stepper inner input sits flush inside the outer stepper border */
+.gallery-shell .settings-stepper input.settings-stepper-input {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
 }
 
 /* Vertical sliders and dual-thumb RangeSlider */

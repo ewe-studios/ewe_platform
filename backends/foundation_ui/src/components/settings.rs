@@ -482,7 +482,7 @@ impl SettingsPage {
         let body = stack_node(
             Some(body_id),
             Some("horizontal"),
-            None,
+            Some("stretch"),
             Some(&self.body_spacing),
             self.body_classes.as_ref(),
             body_children,

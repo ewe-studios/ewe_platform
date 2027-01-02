@@ -140,7 +140,7 @@ impl<D> Steps<D> {
     pub(in crate::command) fn then_calculator_only(&self) {
         rows(&self.now, &[("Calculator", "frame.svg")]);
         assert_eq!(self.now.items[0].enabled, Some(false));
-        assert_eq!(self.now.count.as_deref(), Some("1 matches"));
+        assert_eq!(self.now.count.as_deref(), Some("1 match"));
     }
     pub(in crate::command) fn then_disabled_retains_result(&self) {
         self.then_calculator_only();
