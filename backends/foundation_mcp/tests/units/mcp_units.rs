@@ -14,9 +14,8 @@ use futures_lite::future::block_on;
 use proptest::prelude::*;
 use serde_json::{json, Value};
 
-static INVALID_BOUNDS_SCHEMA: ConstSchema = ConstSchema::string()
-    .with_min_length(10)
-    .with_max_length(2);
+static INVALID_BOUNDS_SCHEMA: ConstSchema =
+    ConstSchema::string().with_min_length(10).with_max_length(2);
 
 struct InvalidSchemaTool;
 
@@ -164,7 +163,10 @@ fn register_tool_rejects_invalid_schema_empty_name_and_duplicates() {
     let bad = scope
         .register_tool(Arc::new(InvalidSchemaTool))
         .expect_err("invalid schema must fail");
-    assert!(matches!(bad.current_context(), McpError::InvalidSchema { .. }));
+    assert!(matches!(
+        bad.current_context(),
+        McpError::InvalidSchema { .. }
+    ));
 
     let blank = scope
         .register_tool(Arc::new(EmptyNameTool))
