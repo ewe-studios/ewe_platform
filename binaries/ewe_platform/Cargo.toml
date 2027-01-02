@@ -14,7 +14,7 @@ name = "ewe_platform"
 path = "src/main.rs"
 
 [dependencies]
-ewe_platform_lib = { path = "../../bin/platform" }
+ewe_platform_lib = { path = "../../bin/platform", version = "0.0.6" }
 
 [features]
 debug_block = ["ewe_platform_lib/debug_block"]

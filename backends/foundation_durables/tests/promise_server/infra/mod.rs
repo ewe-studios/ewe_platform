@@ -32,7 +32,7 @@ use foundation_durables::promises::{
     PromiseServerError, RegisterWorkerPayload, RemotePromiseTransport,
     RemotePromiseTransportConfig, WorkerNotifier, WorkerRegistration,
 };
-use foundation_netio::http::NativeHttpClient;
+use foundation_netio::HttpClientBuilder;
 #[cfg(feature = "h3")]
 use foundation_netio::quic::client_config_trusting_pem;
 use std::collections::BTreeMap;
@@ -903,8 +903,12 @@ impl PromiseTransportDriver for NativeServerDriver {
             TransportKind::Http1
             | TransportKind::InProcessConnectRpc
             | TransportKind::PlainHttpJson => {
-                let transport: Arc<dyn Transport> =
-                    Arc::new(H1Transport::new(Arc::new(NativeHttpClient::from_system())));
+                // Use a 30 s read timeout (matching nginx default client read timeout)
+                // so loaded CI runners do not hit the 3 s blocking read floor.
+                let client = HttpClientBuilder::new()
+                    .read_timeout(Duration::from_secs(30))
+                    .build();
+                let transport: Arc<dyn Transport> = Arc::new(H1Transport::new(client));
                 let config = RemotePromiseTransportConfig::default()
                     .with_base_url(format!("http://{}", handle.tcp_addr()));
                 Arc::new(RemotePromiseTransport::new(transport, config))

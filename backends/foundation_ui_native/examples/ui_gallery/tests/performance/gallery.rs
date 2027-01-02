@@ -220,6 +220,25 @@ fn measure(page: &Page<'_>, selector: &str, target: &str, timeout: Duration) -> 
     total
 }
 
+fn click_thumbnail_overlay(
+    page: &Page<'_>,
+    thumbnail: &str,
+    child: &str,
+    point: (f64, f64),
+) {
+    let button = page.locator(&format!("{thumbnail} > .thumbnail-select"));
+    let target = page.locator(&format!("{thumbnail} > {child}"));
+    button.scroll_into_view().unwrap();
+    let button_bounds = button.bounding_box().unwrap();
+    let target_bounds = target.bounding_box().unwrap();
+    button
+        .click_at_offset(
+            target_bounds.x + target_bounds.width * point.0 - button_bounds.x,
+            target_bounds.y + target_bounds.height * point.1 - button_bounds.y,
+        )
+        .unwrap();
+}
+
 /// Time each direction separately. Setup and title checks stay outside the timed interval.
 fn thumbnail_round_trip(page: &Page<'_>, sample: usize, timeout: Duration) -> [f64; 2] {
     let points = [
@@ -243,13 +262,9 @@ fn thumbnail_round_trip(page: &Page<'_>, sample: usize, timeout: Duration) -> [f
     [(IMAGES[0], IMAGES[1]), (IMAGES[1], IMAGES[0])].map(|(from, to)| {
         page.locator("#photo-title").expect().to_have_text(from).unwrap();
         let thumbnail = format!("#thumbnails .thumbnail.local:has(.thumbnail-select[aria-label='Show {to}'])");
-        let selector = format!("{thumbnail} > {child}");
-        let target = page.locator(&selector);
-        target.scroll_into_view().unwrap();
-        let bounds = target.bounding_box().unwrap();
         let image = format!("#current-photo[aria-label={}]", json!(to));
         let start = Instant::now();
-        target.click_at_offset(x * bounds.width, y * bounds.height).unwrap();
+        click_thumbnail_overlay(page, &thumbnail, child, (x, y));
         let dispatch = start.elapsed();
         if let Err(error) = page.wait_for_decoded_image(&image, timeout) {
         panic!(
@@ -427,7 +442,7 @@ fn measure_actions(
         for sample in 0..count {
             thumbnails.push(measure(
                 page,
-                ".thumbnail:has([aria-label='Show Forest']) > img",
+                ".thumbnail:has([aria-label='Show Forest']) > .thumbnail-select",
                 "Forest",
                 timeout,
             ));
@@ -470,12 +485,10 @@ fn rapid_selection(
     });
     let image = format!("#current-photo[aria-label='{to}']");
     let start = Instant::now();
-    page.locator(&format!("{first} > img")).click().unwrap();
-    page.locator(&format!("{old} > .source-tag"))
-        .click()
-        .unwrap();
+    click_thumbnail_overlay(page, &first, "img", (0.5, 0.5));
+    click_thumbnail_overlay(page, &old, ".source-tag", (0.5, 0.5));
     let final_start = Instant::now();
-    page.locator(&format!("{last} > img")).click().unwrap();
+    click_thumbnail_overlay(page, &last, "img", (0.5, 0.5));
     let dispatch = start.elapsed();
     if let Err(error) = page.wait_for_decoded_image(&image, timeout) {
         panic!(

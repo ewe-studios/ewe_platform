@@ -336,16 +336,12 @@ fn find_subsequence(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     let first = needle[0];
     let mut offset = 0;
     while offset <= haystack.len() - needle.len() {
-        if let Some(rel) = memchr::memchr(first, &haystack[offset..]) {
-            let idx = offset + rel;
-            if idx + needle.len() <= haystack.len() && &haystack[idx..idx + needle.len()] == needle
-            {
-                return Some(idx);
-            }
-            offset = idx + 1;
-        } else {
-            return None;
+        let rel = memchr::memchr(first, &haystack[offset..])?;
+        let idx = offset + rel;
+        if idx + needle.len() <= haystack.len() && &haystack[idx..idx + needle.len()] == needle {
+            return Some(idx);
         }
+        offset = idx + 1;
     }
     None
 }

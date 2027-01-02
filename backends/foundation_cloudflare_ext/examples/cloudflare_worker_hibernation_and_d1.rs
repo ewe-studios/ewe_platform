@@ -296,142 +296,151 @@ mod cloudflare_worker_wiring {
     }
 }
 
+/// Demonstrates `ConnectRPC` WebSocket hibernation with attachment restoration and tagged broadcast.
+fn run_connect_hibernation_demo() -> Result<(), Box<dyn std::error::Error>> {
+    let connect_state = LocalHibernatingState::default();
+    let connect_hub: HibernatingWsHub<'_, _, ConnectWsAttachment> =
+        HibernatingWsHub::with_config(
+            &connect_state,
+            HibernationConfig::new().with_max_attachment_bytes(2048),
+        );
+    connect_hub.set_auto_response("ping", "pong")?;
+
+    let ws_a = LocalHibernatingSocket::new("conn-a");
+    let ws_b = LocalHibernatingSocket::new("conn-b");
+
+    connect_hub.accept_with_attachment(
+        &ws_a,
+        &["room:ops", "tenant:acme"],
+        &ConnectWsAttachment {
+            procedure: "/acme.events.v1.Events/Subscribe".to_string(),
+            protocol: ProtocolKind::Connect,
+            codec_name: "proto".to_string(),
+            compression: None,
+            headers: vec![("x-tenant".to_string(), "acme".to_string())],
+        },
+    )?;
+    connect_hub.accept_with_attachment(
+        &ws_b,
+        &["room:ops"],
+        &ConnectWsAttachment {
+            procedure: "/acme.events.v1.Events/Subscribe".to_string(),
+            protocol: ProtocolKind::Connect,
+            codec_name: "json".to_string(),
+            compression: None,
+            headers: vec![("x-tenant".to_string(), "acme".to_string())],
+        },
+    )?;
+
+    let restored = connect_hub
+        .attachment(&ws_a)?
+        .ok_or("expected ConnectWsAttachment on ws_a")?;
+    let delivered = connect_hub.broadcast_tagged("room:ops", b"\x00\x00\x00\x04ping")?;
+    tracing::info!(
+        peer = ws_a.peer_id.as_str(),
+        codec = restored.codec_name.as_str(),
+        delivered,
+        "restored ConnectWsAttachment and broadcast frame"
+    );
+    println!(
+        "ConnectRPC HibernatingWsHub: restored codec='{}' procedure='{}', broadcast to {} socket(s) (ws_a frames={})",
+        restored.codec_name,
+        restored.procedure,
+        delivered,
+        ws_a.binary_frame_count()
+    );
+    Ok(())
+}
+
+/// Demonstrates `SignalR` WebSocket hibernation and group broadcast.
+fn run_signalr_hibernation_demo() -> Result<(), Box<dyn std::error::Error>> {
+    let signalr_state = LocalHibernatingState::default();
+    let signalr_hub: SignalrWsHub<'_, _> = SignalrWsHub::new(&signalr_state);
+    let sr_socket = LocalHibernatingSocket::new("sr-1");
+
+    let mut sr_attachment = SignalrAttachment::pending("sr-conn-900");
+    sr_attachment.complete_handshake("json", 1);
+    sr_attachment.join_group("alerts");
+    sr_attachment.user_id = Some("operator@acme.example".to_string());
+
+    signalr_hub.accept_with_attachment(&sr_socket, &["alerts"], &sr_attachment)?;
+    let sr_sent = broadcast_signalr_group(
+        &signalr_hub,
+        "alerts",
+        r#"{"type":1,"target":"alert","arguments":["deploy complete"]}\u001e"#,
+    )?;
+    println!(
+        "SignalrWsHub: delivered {} group message(s) (sr_socket text frames={})",
+        sr_sent,
+        sr_socket.text_frame_count()
+    );
+    Ok(())
+}
+
+/// Demonstrates `D1SessionMiddleware` bookmark propagation across request and response heads.
+async fn run_d1_session_demo() -> Result<(), Box<dyn std::error::Error>> {
+    let ctx = Ctx::host();
+    ctx.store(D1Binding::new(Arc::new(LocalD1Database::new())));
+
+    let middleware = D1SessionMiddleware::new(
+        D1SessionConfig::new()
+            .with_header_name("x-d1-bookmark")
+            .with_default_constraint(D1Constraint::FirstPrimary),
+    );
+
+    let mut req_headers = SimpleHeaders::new();
+    req_headers.insert(
+        SimpleHeader::custom("x-d1-bookmark"),
+        vec!["00000000-00000064-00004e20-primary".to_string()],
+    );
+    let mut incoming = SimpleIncomingRequest::builder()
+        .with_proto(Proto::HTTP11)
+        .with_method(SimpleMethod::POST)
+        .with_parsed_url("/api/v1/orders")
+        .with_headers(req_headers)
+        .build()?;
+
+    let action = middleware.on_request(&ctx, &mut incoming).await;
+    assert!(matches!(action, RequestAction::Continue));
+
+    let bookmark_state = ctx
+        .get::<D1BookmarkState>()
+        .ok_or("D1BookmarkState missing")?;
+    let active_session = ctx
+        .get::<ActiveD1Session>()
+        .ok_or("ActiveD1Session missing")?;
+    let batch_result = active_session
+        .batch(&[
+            "INSERT INTO orders (id, total_cents) VALUES ('ord-1', 4200)".to_string(),
+            "INSERT INTO audit_log (event) VALUES ('order_created')".to_string(),
+        ])
+        .await?;
+
+    let meta = RequestMeta::from_request(&incoming);
+    let mut resp_head = ResponseHead {
+        status: Status::Created,
+        headers: SimpleHeaders::new(),
+    };
+    let _transform = middleware.on_response_head(&ctx, &meta, &mut resp_head);
+
+    let outgoing_bookmark = resp_head
+        .headers
+        .get(&SimpleHeader::custom("x-d1-bookmark"))
+        .and_then(|vals| vals.first())
+        .cloned()
+        .ok_or("x-d1-bookmark missing on response head")?;
+
+    println!(
+        "D1SessionMiddleware: opened_with='{}', statements_run={}, response x-d1-bookmark='{}'",
+        bookmark_state.session_constraint(),
+        batch_result.statements_run,
+        outgoing_bookmark
+    );
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    block_on(async {
-        // 1. ConnectRPC WebSocket hibernation hub.
-        let connect_state = LocalHibernatingState::default();
-        let connect_hub: HibernatingWsHub<'_, _, ConnectWsAttachment> =
-            HibernatingWsHub::with_config(
-                &connect_state,
-                HibernationConfig::new().with_max_attachment_bytes(2048),
-            );
-        connect_hub.set_auto_response("ping", "pong")?;
-
-        let ws_a = LocalHibernatingSocket::new("conn-a");
-        let ws_b = LocalHibernatingSocket::new("conn-b");
-
-        connect_hub.accept_with_attachment(
-            &ws_a,
-            &["room:ops", "tenant:acme"],
-            &ConnectWsAttachment {
-                procedure: "/acme.events.v1.Events/Subscribe".to_string(),
-                protocol: ProtocolKind::Connect,
-                codec_name: "proto".to_string(),
-                compression: None,
-                headers: vec![("x-tenant".to_string(), "acme".to_string())],
-            },
-        )?;
-        connect_hub.accept_with_attachment(
-            &ws_b,
-            &["room:ops"],
-            &ConnectWsAttachment {
-                procedure: "/acme.events.v1.Events/Subscribe".to_string(),
-                protocol: ProtocolKind::Connect,
-                codec_name: "json".to_string(),
-                compression: None,
-                headers: vec![("x-tenant".to_string(), "acme".to_string())],
-            },
-        )?;
-
-        let restored = connect_hub
-            .attachment(&ws_a)?
-            .ok_or("expected ConnectWsAttachment on ws_a")?;
-        let delivered = connect_hub.broadcast_tagged("room:ops", b"\x00\x00\x00\x04ping")?;
-        tracing::info!(
-            peer = ws_a.peer_id.as_str(),
-            codec = restored.codec_name.as_str(),
-            delivered,
-            "restored ConnectWsAttachment and broadcast frame"
-        );
-        println!(
-            "ConnectRPC HibernatingWsHub: restored codec='{}' procedure='{}', broadcast to {} socket(s) (ws_a frames={})",
-            restored.codec_name,
-            restored.procedure,
-            delivered,
-            ws_a.binary_frame_count()
-        );
-
-        // 2. SignalR WebSocket hibernation hub.
-        let signalr_state = LocalHibernatingState::default();
-        let signalr_hub: SignalrWsHub<'_, _> = SignalrWsHub::new(&signalr_state);
-        let sr_socket = LocalHibernatingSocket::new("sr-1");
-
-        let mut sr_attachment = SignalrAttachment::pending("sr-conn-900");
-        sr_attachment.complete_handshake("json", 1);
-        sr_attachment.join_group("alerts");
-        sr_attachment.user_id = Some("operator@acme.example".to_string());
-
-        signalr_hub.accept_with_attachment(&sr_socket, &["alerts"], &sr_attachment)?;
-        let sr_sent = broadcast_signalr_group(
-            &signalr_hub,
-            "alerts",
-            r#"{"type":1,"target":"alert","arguments":["deploy complete"]}\u001e"#,
-        )?;
-        println!(
-            "SignalrWsHub: delivered {} group message(s) (sr_socket text frames={})",
-            sr_sent,
-            sr_socket.text_frame_count()
-        );
-
-        // 3. D1SessionMiddleware with x-d1-bookmark propagation.
-        let ctx = Ctx::host();
-        ctx.store(D1Binding::new(Arc::new(LocalD1Database::new())));
-
-        let middleware = D1SessionMiddleware::new(
-            D1SessionConfig::new()
-                .with_header_name("x-d1-bookmark")
-                .with_default_constraint(D1Constraint::FirstPrimary),
-        );
-
-        let mut req_headers = SimpleHeaders::new();
-        req_headers.insert(
-            SimpleHeader::custom("x-d1-bookmark"),
-            vec!["00000000-00000064-00004e20-primary".to_string()],
-        );
-        let mut incoming = SimpleIncomingRequest::builder()
-            .with_proto(Proto::HTTP11)
-            .with_method(SimpleMethod::POST)
-            .with_parsed_url("/api/v1/orders")
-            .with_headers(req_headers)
-            .build()?;
-
-        let action = middleware.on_request(&ctx, &mut incoming).await;
-        assert!(matches!(action, RequestAction::Continue));
-
-        let bookmark_state = ctx
-            .get::<D1BookmarkState>()
-            .ok_or("D1BookmarkState missing")?;
-        let active_session = ctx
-            .get::<ActiveD1Session>()
-            .ok_or("ActiveD1Session missing")?;
-        let batch_result = active_session
-            .batch(&[
-                "INSERT INTO orders (id, total_cents) VALUES ('ord-1', 4200)".to_string(),
-                "INSERT INTO audit_log (event) VALUES ('order_created')".to_string(),
-            ])
-            .await?;
-
-        let meta = RequestMeta::from_request(&incoming);
-        let mut resp_head = ResponseHead {
-            status: Status::Created,
-            headers: SimpleHeaders::new(),
-        };
-        let _transform = middleware.on_response_head(&ctx, &meta, &mut resp_head);
-
-        let outgoing_bookmark = resp_head
-            .headers
-            .get(&SimpleHeader::custom("x-d1-bookmark"))
-            .and_then(|vals| vals.first())
-            .cloned()
-            .ok_or("x-d1-bookmark missing on response head")?;
-
-        println!(
-            "D1SessionMiddleware: opened_with='{}', statements_run={}, response x-d1-bookmark='{}'",
-            bookmark_state.session_constraint(),
-            batch_result.statements_run,
-            outgoing_bookmark
-        );
-
-        Ok(())
-    })
+    run_connect_hibernation_demo()?;
+    run_signalr_hibernation_demo()?;
+    block_on(run_d1_session_demo())
 }

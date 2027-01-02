@@ -398,7 +398,7 @@ fn example_commands(root: &Path, pkg: &Package, profile: &str, step: &str) -> Ve
     let mut out = Vec::new();
     if step == "build" {
         for dir in &pkg.example_dirs {
-            let path = root.join(dir).join("Cargo.toml");
+            let path = crate::strip_windows_verbatim_prefix(&root.join(dir).join("Cargo.toml"));
             let manifest = path.to_string_lossy().to_string();
             let mut c = cargo(&[
                 "build",
@@ -514,7 +514,7 @@ fn gate_commands(
 /// `cargo check`, `cargo clippy` and `cargo fmt` run with the nested
 /// workspace's own `Cargo.toml`, because the root workspace excludes it.
 fn sandbox_worker_commands(root: &Path, pkg: &Package, step: &str) -> Vec<CommandStep> {
-    let manifest = root.join(&pkg.dir).join("Cargo.toml");
+    let manifest = crate::strip_windows_verbatim_prefix(&root.join(&pkg.dir).join("Cargo.toml"));
     let manifest = manifest.to_string_lossy().to_string();
     let mut out = Vec::new();
     match step {
@@ -561,7 +561,7 @@ fn cargo_directory_commands(
     os: &str,
     step: &str,
 ) -> Result<Vec<CommandStep>, TaskError> {
-    let manifest = root.join(&pkg.dir).join("Cargo.toml");
+    let manifest = crate::strip_windows_verbatim_prefix(&root.join(&pkg.dir).join("Cargo.toml"));
     let manifest = manifest.to_string_lossy().to_string();
     let mut out = Vec::new();
     match step {

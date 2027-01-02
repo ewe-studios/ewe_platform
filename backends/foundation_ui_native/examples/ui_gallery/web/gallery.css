@@ -322,5 +322,5 @@ button:disabled { cursor: default; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sync[data-sync="syncing"] .sync-disc { animation: none; border-style: dotted; }
+  :root:not([data-motion="full"]) .sync[data-sync="syncing"] .sync-disc { animation: none; border-style: dotted; }
 }

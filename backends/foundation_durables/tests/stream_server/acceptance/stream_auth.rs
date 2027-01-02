@@ -333,6 +333,7 @@ impl StreamAuthDsl {
             live_err.to_string().contains("403") || live_err.to_string().contains("permission"),
             "unexpected live error: {live_err}"
         );
+        drop(stream_client);
         handle.shutdown();
 
         self.verified += 1;

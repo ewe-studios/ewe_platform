@@ -22,7 +22,7 @@ path = "tests/mod.rs"
 cloudflare-objects = ["foundation_ci/cloudflare-objects"]
 
 [dependencies]
-foundation_ci = { path = "../../backends/foundation_ci" }
+foundation_ci = { workspace = true }
 
 [dev-dependencies]
 chrono.workspace = true

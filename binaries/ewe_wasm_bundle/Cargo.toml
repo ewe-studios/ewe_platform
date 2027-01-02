@@ -14,7 +14,7 @@ name = "ewe_wasm_bundle"
 path = "src/main.rs"
 
 [dependencies]
-foundation_wasm_ui = { path = "../../backends/foundation_wasm_ui", features = ["tasks"] }
+foundation_wasm_ui = { workspace = true, features = ["tasks"] }
 
 [dev-dependencies]
 tempfile = { workspace = true }

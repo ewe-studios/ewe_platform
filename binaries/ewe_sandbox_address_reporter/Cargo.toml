@@ -14,7 +14,7 @@ name = "ewe_sandbox_address_reporter"
 path = "src/main.rs"
 
 [dependencies]
-foundation_sandbox = { path = "../../backends/foundation_sandbox", default-features = false, features = ["address-reporter-service"] }
+foundation_sandbox = { path = "../../backends/foundation_sandbox", version = "0.0.10", default-features = false, features = ["address-reporter-service"] }
 
 [lints]
 workspace = true

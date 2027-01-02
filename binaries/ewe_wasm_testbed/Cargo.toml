@@ -14,7 +14,7 @@ name = "ewe_wasm_testbed"
 path = "src/main.rs"
 
 [dependencies]
-foundation_testbed = { path = "../../backends/foundation_testbed", default-features = false, features = ["wasm"] }
+foundation_testbed = { path = "../../backends/foundation_testbed", version = "0.0.10", default-features = false, features = ["wasm"] }
 
 [features]
 default = []

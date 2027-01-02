@@ -738,18 +738,17 @@ pub fn expand_service(attr: TokenStream, item: TokenStream) -> TokenStream {
             let version = &mcp_attr.version;
             let description = &mcp_attr.description;
 
-            let (input_defs, input_ref) = match &mcp_attr.schema {
-                Some(expr) => match build_schema_expr(expr, &mcp_crate, "__MCP_IN") {
+            let (input_defs, input_ref) = if let Some(expr) = &mcp_attr.schema {
+                match build_schema_expr(expr, &mcp_crate, "__MCP_IN") {
                     Ok(pair) => pair,
                     Err(err) => return err.to_compile_error(),
-                },
-                None => {
-                    let def = quote!(
-                        static __MCP_IN_ROOT: #mcp_crate::ConstSchema =
-                            <#request_type as #mcp_crate::Validatable>::SCHEMA;
-                    );
-                    (def, quote!(&__MCP_IN_ROOT))
                 }
+            } else {
+                let def = quote!(
+                    static __MCP_IN_ROOT: #mcp_crate::ConstSchema =
+                        <#request_type as #mcp_crate::Validatable>::SCHEMA;
+                );
+                (def, quote!(&__MCP_IN_ROOT))
             };
 
             let (output_defs, output_ref) = match &mcp_attr.output_schema {
