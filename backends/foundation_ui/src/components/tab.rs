@@ -22,6 +22,7 @@ pub struct Tab {
     max_width: Option<u16>,
     fill: bool,
     editable: bool,
+    utility_classes: Cow<'static, str>,
     content: Option<Html>,
 }
 
@@ -43,6 +44,7 @@ impl Tab {
             max_width: None,
             fill: false,
             editable: false,
+            utility_classes: Cow::Borrowed(""),
             content: None,
         }
     }
@@ -131,6 +133,13 @@ impl Tab {
         self
     }
 
+    /// Append caller-owned utility classes to the rendered tab button.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = classes.into();
+        self
+    }
+
     /// Render the choice and send its stable application value on activation.
     #[must_use]
     pub fn render(&self, value: impl Into<HtmlText>, selected: bool) -> Html {
@@ -175,6 +184,9 @@ impl Tab {
         if let Some(limit) = self.max_width {
             width = alloc::format!("tab-limit-{limit}");
             classes.push(&width);
+        }
+        if !self.utility_classes.is_empty() {
+            classes.push(self.utility_classes.as_ref());
         }
         if !classes.is_empty() {
             attributes.push(("class".into(), classes.join(" ").into()));

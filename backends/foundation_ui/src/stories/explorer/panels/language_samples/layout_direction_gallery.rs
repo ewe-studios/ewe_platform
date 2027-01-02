@@ -217,6 +217,7 @@ fn handle_tap<const SERVER: bool, T>(
                 document,
                 "LayoutDirection",
                 &[
+                    "layout-direction-direction-row",
                     "layout-direction-status",
                     "layout-direction-flip",
                     "layout-direction-next-icon",
@@ -237,11 +238,7 @@ fn handle_tap<const SERVER: bool, T>(
                 }
                 _ => return Err(input_error("Select a valid Arabic form tab")),
             };
-            document
-                .panel_state
-                .language
-                .layout_direction_gallery
-                .tab = tab;
+            document.panel_state.language.layout_direction_gallery.tab = tab;
             site.refresh::<SERVER>(
                 ctx,
                 document,
@@ -288,12 +285,15 @@ impl Gallery {
         let status = Label::new("layout-direction-status", self.direction.status_label())
             .with_utility_classes("kit-dir-status")
             .render();
-        let row = foundation_ui_runtime::html! {
-            <Stack id="layout-direction-direction-row" axis="horizontal" align="center" spacing="12" class="kit-dir-row">
-                {status}
-                {toggle.render(true)}
-            </Stack>
-        };
+        let row = self.direction.apply(
+            foundation_ui_runtime::html! {
+                <Stack id="layout-direction-direction-row" axis="horizontal" align="center" spacing="12" class="kit-dir-row">
+                    {status}
+                    {toggle.render(true)}
+                </Stack>
+            },
+            "en",
+        );
         foundation_ui_runtime::html! {
             <Stack id="layout-direction-direction-section" class="kit-dir-section" spacing="0">
                 <Text id="layout-direction-heading" class="kit-dir-heading">{"Direction"}</Text>
@@ -376,23 +376,23 @@ impl Gallery {
             ("settings", "layout-direction-tab-settings", "الإعدادات"),
         ]
         .map(|(value, id, label)| {
-            let mut tab = Tab::new(id, label, act.to_owned()).with_style(TabStyle::Underline);
+            let mut tab = Tab::new(id, label, act.to_owned())
+                .with_style(TabStyle::Underline)
+                .with_utility_classes("kit-dir-tab");
             if SERVER {
                 tab = tab.with_action_state();
             }
             NavigationTab::new(value, tab)
         });
-        let mut tabs = Tabs::new("layout-direction-tabs", self.tab).render(&choices, 3, None);
-        if let Some(strip) = tabs.children.first_mut() {
-            crate::stories::explorer::catalog::sample_class(strip, "kit-dir-tabs");
-            for child in &mut strip.children {
-                crate::stories::explorer::catalog::sample_class(child, "kit-dir-tab");
-            }
-        }
-        tabs
+        Tabs::new("layout-direction-tabs", self.tab)
+            .with_strip_classes("kit-dir-tabs")
+            .render(&choices, 3, None)
     }
 
-    fn render_arabic_controls<const SERVER: bool>(&self, act: &str) -> (Html, Html, Html, Html, Html) {
+    fn render_arabic_controls<const SERVER: bool>(
+        &self,
+        act: &str,
+    ) -> (Html, Html, Html, Html, Html) {
         let mut name_input = TextInput::new("layout-direction-name", "الاسم الكامل")
             .with_placeholder("الاسم الكامل")
             .with_change(act.to_owned())
@@ -402,9 +402,10 @@ impl Gallery {
             .with_placeholder("بحث…")
             .with_change(act.to_owned())
             .with_utility_classes("kit-dir-input kit-dir-search");
-        let mut notif_switch = Switch::new("layout-direction-notifications", "الإشعارات", act.to_owned())
-            .with_color(SwitchColor::Neutral)
-            .without_label();
+        let mut notif_switch =
+            Switch::new("layout-direction-notifications", "الإشعارات", act.to_owned())
+                .with_color(SwitchColor::Neutral)
+                .without_label();
         let mut remember_box = Checkbox::new("layout-direction-remember", "تذكرني", act.to_owned())
             .with_visible_label()
             .with_utility_classes("kit-dir-checkbox");

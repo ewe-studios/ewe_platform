@@ -119,8 +119,14 @@ mod kbd;
 #[path = "controls/label/live.rs"]
 mod label;
 #[cfg(feature = "server")]
+#[path = "controls/layout_direction/live.rs"]
+mod layout_direction;
+#[cfg(feature = "server")]
 #[path = "controls/link/live.rs"]
 mod link;
+#[cfg(feature = "server")]
+#[path = "controls/live_region/live.rs"]
+mod live_region;
 #[cfg(feature = "server")]
 #[path = "controls/menu/live.rs"]
 mod menu;

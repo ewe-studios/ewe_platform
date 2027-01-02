@@ -17877,7 +17877,7 @@ dialog.ewe-modal.sheet .sheet-body {
   border-radius: 50%;
   background: #ffffff;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
-  transition: transform 150ms ease;
+  transition: inset-inline-start 150ms ease;
 }
 
 .gallery-shell input.ewe-toggle:where(:not(#gallery-switch-enabled)):checked {
@@ -17885,7 +17885,7 @@ dialog.ewe-modal.sheet .sheet-body {
 }
 
 .gallery-shell input.ewe-toggle:where(:not(#gallery-switch-enabled)):checked::after {
-  transform: translateX(calc(var(--sw-w) - var(--sw-thumb) - var(--sw-pad) * 2));
+  inset-inline-start: calc(var(--sw-w) - var(--sw-thumb) - var(--sw-pad));
 }
 
 .gallery-shell input.ewe-toggle:where(:not(#gallery-switch-enabled)):disabled {
@@ -17944,6 +17944,9 @@ dialog.ewe-modal.sheet .sheet-body {
   :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) input.ewe-toggle.switch-destructive {
     --sw-on: #ef4444;
   }
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) input.ewe-toggle.switch-neutral {
+    --sw-on: #737373;
+  }
 }
 
 @media (prefers-color-scheme: light) {
@@ -17956,6 +17959,9 @@ dialog.ewe-modal.sheet .sheet-body {
   }
   :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite input.ewe-toggle.switch-destructive {
     --sw-on: #ef4444;
+  }
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite input.ewe-toggle.switch-neutral {
+    --sw-on: #737373;
   }
 }
 
@@ -17973,6 +17979,42 @@ dialog.ewe-modal.sheet .sheet-body {
 :root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) input.ewe-toggle.switch-destructive,
 :root[data-theme="light"] .gallery-shell.gallery-opposite input.ewe-toggle.switch-destructive {
   --sw-on: #ef4444;
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) input.ewe-toggle.switch-neutral,
+:root[data-theme="light"] .gallery-shell.gallery-opposite input.ewe-toggle.switch-neutral {
+  --sw-on: #737373;
+}
+
+/* TextInput::with_search_icon leading magnifying glass in LTR and RTL */
+.gallery-shell input.input-search-icon {
+  padding-inline-start: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23737373' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 14px 14px;
+  background-position: left 10px center;
+}
+
+.gallery-shell [dir="rtl"] input.input-search-icon,
+.gallery-shell input.input-search-icon:dir(rtl) {
+  background-position: right 10px center;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) input.input-search-icon {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a3a3a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite input.input-search-icon {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a3a3a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
+  }
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) input.input-search-icon,
+:root[data-theme="light"] .gallery-shell.gallery-opposite input.input-search-icon {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a3a3a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
 }
 
 /* Vertical sliders and dual-thumb RangeSlider */
@@ -19873,4 +19915,26 @@ img.icon-tint[data-ewe-icon-mask] {
 :root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) .toolbar-picker-label.kit-combo-muted,
 :root[data-theme="light"] .gallery-shell.gallery-opposite .toolbar-picker-label.kit-combo-muted {
   color: #a3a3a3;
+}
+
+/* LiveRegion assertive error text keeps semantic red over .kit-live-status */
+.gallery-shell .kit-live-status.kit-live-error {
+  color: #dc2626;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) .kit-live-status.kit-live-error {
+    color: #f87171;
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite .kit-live-status.kit-live-error {
+    color: #f87171;
+  }
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) .kit-live-status.kit-live-error,
+:root[data-theme="light"] .gallery-shell.gallery-opposite .kit-live-status.kit-live-error {
+  color: #f87171;
 }
