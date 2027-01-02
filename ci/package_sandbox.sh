@@ -395,7 +395,7 @@ elif [[ "$target" == *-windows-msvc ]]; then
         exit 1
     fi
     grep -F 'local image operations require a Linux or macOS host' "$stage/image-unavailable.log"
-    # See backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#check-local-readiness-with-the-preview-operator
+    # See backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md#check-local-readiness-with-the-preview-operator
     if "$binary" install --check > "$stage/install.log" 2>&1; then
         echo "Expected the Windows client to report a missing execution host." >&2
         exit 1

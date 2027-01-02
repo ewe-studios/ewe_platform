@@ -1,6 +1,6 @@
 # The sandbox control plane in a container
 
-See the [operator how-to](../../backends/foundation_sandbox/docs/guides/how-to-enroll-a-linux-host.md) for direct commands and expected results.
+See the [operator how-to](../../backends/foundation_sandbox/docs/guides/hosts/how-to-enroll-a-linux-host.md) for direct commands and expected results.
 
 This directory runs `agent_sandbox serve` in a container. The control plane then
 starts sibling containers on the Docker Engine of the host. This is the

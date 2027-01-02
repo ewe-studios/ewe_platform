@@ -292,13 +292,15 @@ impl Gallery {
             return foundation_ui_runtime::html! { <Stack>{email}</Stack> };
         }
 
+        let mobile = crate::stories::explorer::document::is_mobile_platform(ctx);
         let toolbar = self.render_toolbar::<SERVER>(&action);
-        let (name_node, email_node, bio_node) = self.render_text_fields::<SERVER>(&action);
+        let (name_node, email_node, bio_node) = self.render_text_fields::<SERVER>(&action, mobile);
         let (full_width_line, birthday_node, newsletter_node, color_node, future_node) =
-            self.render_lower_fields::<SERVER>(&action, ctx);
+            self.render_lower_fields::<SERVER>(&action, ctx, mobile);
 
         let form = Form::new("form-sample")
             .with_columns(if self.multiple_columns { 2 } else { 1 })
+            .with_mobile_layout(mobile)
             .with_size(self.size.input_size())
             .with_utility_classes("kit-form-grid")
             .with_field(name_node)
@@ -338,10 +340,17 @@ impl Gallery {
         (placement, label_width)
     }
 
-    fn wrap_field(&self, id: &'static str, label: &'static str, control: Html) -> Html {
+    fn wrap_field(
+        &self,
+        id: &'static str,
+        label: &'static str,
+        control: Html,
+        mobile: bool,
+    ) -> Html {
         let (placement, label_width) = self.placement();
         let mut field = FormField::new(id, label)
             .with_label_placement(placement)
+            .with_mobile_layout(mobile)
             .with_utility_classes("kit-form-field");
         if let Some(width) = label_width {
             field = field.with_label_width(width);
@@ -349,7 +358,11 @@ impl Gallery {
         field.render(control)
     }
 
-    fn render_text_fields<const SERVER: bool>(&self, action: &str) -> (Html, Html, Html) {
+    fn render_text_fields<const SERVER: bool>(
+        &self,
+        action: &str,
+        mobile: bool,
+    ) -> (Html, Html, Html) {
         let (placement, label_width) = self.placement();
         let size_cls = self.size.height_class();
         let mut title_select = Select::new(
@@ -389,7 +402,7 @@ impl Gallery {
             .with_utility_classes(format!("kit-ig-frame kit-form-field-frame {size_cls}"))
             .with_inline_start(title_select)
             .render_frame(self.name.clone(), true);
-        let name_node = self.wrap_field("form-name-field", "Name", name_group);
+        let name_node = self.wrap_field("form-name-field", "Name", name_group, mobile);
 
         let mut email_input = TextInput::new("form-email", "Email")
             .with_placeholder("Enter text here...")
@@ -402,6 +415,7 @@ impl Gallery {
         let mut email_field = FormField::new("form-email-field", "Email")
             .with_required(true)
             .with_label_placement(placement)
+            .with_mobile_layout(mobile)
             .with_utility_classes("kit-form-field");
         if let Some(width) = label_width {
             email_field = email_field.with_label_width(width);
@@ -419,6 +433,7 @@ impl Gallery {
         }
         let mut bio_field = FormField::new("form-bio-field", "Bio")
             .with_label_placement(placement)
+            .with_mobile_layout(mobile)
             .with_helper("Use at most 100 words to describe yourself.")
             .with_utility_classes("kit-form-field");
         if let Some(width) = label_width {
@@ -432,6 +447,7 @@ impl Gallery {
         &self,
         action: &str,
         ctx: &Ctx,
+        mobile: bool,
     ) -> (Html, Html, Html, Html, Html) {
         let (placement, label_width) = self.placement();
         let full_width_line = foundation_ui_runtime::html! {
@@ -444,6 +460,7 @@ impl Gallery {
         let mut birthday_field =
             FormField::new("form-birthday-field", "Please select your birthday")
                 .with_label_placement(placement)
+                .with_mobile_layout(mobile)
                 .with_helper("Select your birthday, we will send you a gift.")
                 .with_utility_classes("kit-form-field-compact");
         if let Some(width) = label_width {
@@ -471,12 +488,14 @@ impl Gallery {
                 <Text id="form-newsletter-label" class="kit-form-choice-label">{"Subscribe our newsletter"}</Text>
             </Stack>
         };
-        let newsletter_node = self.render_unlabeled_choice("form-newsletter-field", newsletter_row);
+        let newsletter_node =
+            self.render_unlabeled_choice("form-newsletter-field", newsletter_row, mobile);
 
         let color_node = self.wrap_field(
             "form-color-field",
             "Theme color",
             self.render_color::<SERVER>(action),
+            mobile,
         );
 
         let mut future_box = Checkbox::new(
@@ -498,7 +517,8 @@ impl Gallery {
             },
             true,
         );
-        let future_node = self.render_unlabeled_choice("form-future-events-field", future_row);
+        let future_node =
+            self.render_unlabeled_choice("form-future-events-field", future_row, mobile);
         (
             full_width_line,
             birthday_node,
@@ -508,8 +528,8 @@ impl Gallery {
         )
     }
 
-    fn render_unlabeled_choice(&self, id: &'static str, row: Html) -> Html {
-        if self.horizontal && !self.multiple_columns {
+    fn render_unlabeled_choice(&self, id: &'static str, row: Html, mobile: bool) -> Html {
+        if self.horizontal && !self.multiple_columns && !mobile {
             FormField::new(id, "")
                 .with_label_placement(FormLabelPlacement::Horizontal)
                 .with_label_width(140)

@@ -431,3 +431,416 @@ fn provision_stops_when_cancelled() {
     assert!(matches!(err, BaremetalError::Cancelled { .. }));
     assert!(backend.calls().is_empty());
 }
+
+#[test]
+fn auto_sudo_enables_sudo_n_for_non_root_and_skips_for_root() {
+    // 1. Default root user does not use sudo.
+    let root_target = BaremetalTarget::new("203.0.113.50");
+    assert!(!root_target.should_use_sudo());
+
+    let root_backend = MockSshBackend::new(healthy_host_responder);
+    let root_ctx = Ctx::host();
+    root_ctx.store(BaremetalSshService::new(root_backend.clone()));
+    futures_lite::future::block_on(verify::run(
+        &root_ctx,
+        &root_target,
+        &BaremetalAuditExpectations::default(),
+        &Cancellation::new(),
+    ))
+    .expect("root verify succeeds");
+    assert!(
+        root_backend
+            .calls()
+            .iter()
+            .all(|call| !call.command.starts_with("sudo ")),
+        "root user commands must not use sudo"
+    );
+
+    // 2. Non-root user automatically enables `sudo -n` without explicit with_use_sudo(true).
+    let non_root_target = BaremetalTarget::new("203.0.113.51").with_user("oluwafemi_ewetumo");
+    assert!(non_root_target.should_use_sudo());
+
+    let non_root_backend = MockSshBackend::new(|host, cmd| {
+        if cmd.contains("sshd -T") {
+            return ok_result(
+                host,
+                "port 22\npasswordauthentication no\npermitrootlogin prohibit-password\n",
+            );
+        }
+        if cmd.contains("ufw status") {
+            return ok_result(host, "Status: active\n22/tcp ALLOW Anywhere\n");
+        }
+        if cmd.contains("echo kvm=ok") {
+            return ok_result(host, "kvm=ok\ntun=ok\n");
+        }
+        if cmd.contains("systemctl is-active docker") {
+            return ok_result(host, "active\n");
+        }
+        if cmd.contains("mem_mib=") {
+            return ok_result(host, "cpu=8\nmem_mib=16384\ndisk=10G/200G (5%)\n");
+        }
+        ok_result(host, "")
+    });
+    let non_root_ctx = Ctx::host();
+    non_root_ctx.store(BaremetalSshService::new(non_root_backend.clone()));
+    futures_lite::future::block_on(verify::run(
+        &non_root_ctx,
+        &non_root_target,
+        &BaremetalAuditExpectations::default(),
+        &Cancellation::new(),
+    ))
+    .expect("non-root verify succeeds with auto sudo -n");
+
+    let calls = non_root_backend.calls();
+    assert!(!calls.is_empty());
+    assert!(
+        calls
+            .iter()
+            .all(|call| call.command.starts_with("sudo -n sh -c ")),
+        "non-root privileged commands must use sudo -n: {calls:?}"
+    );
+
+    // 3. Explicit override with_use_sudo(false) disables sudo even for non-root users.
+    let disabled_target = BaremetalTarget::new("203.0.113.52")
+        .with_user("oluwafemi_ewetumo")
+        .with_use_sudo(false);
+    assert!(!disabled_target.should_use_sudo());
+}
+
+fn socket_host_5600_responder(host: &Host, cmd: &str) -> CommandResult {
+    if cmd.contains("is-active ssh.socket") {
+        return ok_result(host, "active\n");
+    }
+    if cmd.contains("sshd -T") {
+        return ok_result(
+            host,
+            "port 5600\npasswordauthentication no\npermitrootlogin prohibit-password\nkbdinteractiveauthentication no\n",
+        );
+    }
+    if cmd.contains("ufw status") {
+        return ok_result(
+            host,
+            "Status: active\n\nTo Action From\n5600/tcp ALLOW Anywhere\n",
+        );
+    }
+    if cmd.contains("echo kvm=ok") {
+        return ok_result(host, "kvm=ok\ntun=ok\n");
+    }
+    if cmd.contains("ls -l /dev/kvm") {
+        return ok_result(
+            host,
+            "crw-rw-rw- 1 root kvm 10, 232 Jan 1 00:00 /dev/kvm\ncrw-rw-rw- 1 root root 10, 200 Jan 1 00:00 /dev/net/tun\n",
+        );
+    }
+    if cmd.contains("systemctl is-active docker") {
+        return ok_result(host, "active\n");
+    }
+    if cmd.contains("docker --version") {
+        return ok_result(host, "Docker version 27.3.1, build ce12230\n");
+    }
+    if cmd.contains("mem_mib=") {
+        return ok_result(host, "cpu=16\nmem_mib=65536\ndisk=42G/900G (5%)\n");
+    }
+    ok_result(host, "")
+}
+
+#[test]
+fn ssh_socket_override_and_drop_in_render_explicit_dual_ports() {
+    let cfg = SshHardeningConfig::default().with_port(5600);
+    let drop_in = sshd_hardening::render_drop_in_with_ports(&cfg, &[22, 5600, 22]);
+    assert!(drop_in.contains("Port 22\nPort 5600\n"));
+    assert_eq!(drop_in.matches("Port 22").count(), 1);
+
+    let socket_dual = sshd_hardening::render_ssh_socket_override_ports(&[22, 5600, 5600]);
+    assert_eq!(
+        socket_dual,
+        "[Socket]\nListenStream=\nListenStream=0.0.0.0:22\nListenStream=[::]:22\nListenStream=0.0.0.0:5600\nListenStream=[::]:5600\n"
+    );
+
+    let socket_single = sshd_hardening::render_ssh_socket_override(5600);
+    assert_eq!(
+        socket_single,
+        "[Socket]\nListenStream=\nListenStream=0.0.0.0:5600\nListenStream=[::]:5600\n"
+    );
+}
+
+fn find_call(calls: &[RecordedCall], pred: impl Fn(&RecordedCall) -> bool, label: &str) -> usize {
+    calls
+        .iter()
+        .position(pred)
+        .unwrap_or_else(|| panic!("missing recorded call: {label}"))
+}
+
+#[test]
+fn target_ssh_port_5600_enforces_four_step_anti_lockout_and_socket_override() {
+    let backend = MockSshBackend::new(socket_host_5600_responder);
+
+    let ctx = Ctx::host();
+    ctx.store(BaremetalSshService::new(backend.clone()));
+
+    let target = BaremetalTarget::new("203.0.113.60")
+        .with_user("oluwafemi_ewetumo")
+        .with_port(22);
+    let config = BaremetalProvisionConfig::new(target)
+        .with_ssh_hardening(SshHardeningConfig::default().with_port(5600))
+        .with_firewall(FirewallConfig::default().with_ssh_port(5600));
+
+    let report =
+        futures_lite::future::block_on(provision::run(&ctx, &config, &Cancellation::new()))
+            .expect("provision with target_ssh_port 5600 must succeed");
+    assert!(report.is_ok());
+    assert_eq!(report.ssh_port, Some(5600));
+
+    let calls = backend.calls();
+    let restart_cmd =
+        "systemctl daemon-reload && systemctl restart ssh.socket && systemctl reload-or-restart ssh.service";
+
+    let idx_initial_login = find_call(&calls, |c| c.port == 22 && c.command == "id -un", "initial login on 22");
+    let idx_open_5600 = find_call(&calls, |c| c.port == 22 && c.command.contains("ufw allow 5600/tcp"), "open 5600/tcp");
+    let idx_keep_22 = find_call(&calls, |c| c.port == 22 && c.command.contains("ufw allow 22/tcp"), "keep 22/tcp");
+    let idx_write_dual_dropin = find_call(
+        &calls,
+        |c| c.port == 22 && c.command.contains("99-ewe-hardening.conf") && c.command.contains("Port 22") && c.command.contains("Port 5600"),
+        "dual-port sshd drop-in",
+    );
+    let idx_write_dual_socket = find_call(
+        &calls,
+        |c| {
+            c.port == 22
+                && c.command.contains("/etc/systemd/system/ssh.socket.d/override.conf")
+                && c.command.contains("ListenStream=0.0.0.0:22")
+                && c.command.contains("ListenStream=[::]:22")
+                && c.command.contains("ListenStream=0.0.0.0:5600")
+                && c.command.contains("ListenStream=[::]:5600")
+        },
+        "dual-port ssh.socket override",
+    );
+    let idx_dual_sshd_t = find_call(&calls, |c| c.port == 22 && c.command.contains("sshd -t"), "dual sshd -t");
+    let idx_dual_restart = find_call(&calls, |c| c.port == 22 && c.command.contains(restart_cmd), "dual socket restart");
+    let idx_verify_5600_login = find_call(
+        &calls,
+        |c| c.port == 5600 && c.command == "id -un" && !c.has_password,
+        "verify key-only login on 5600",
+    );
+    let idx_write_single_dropin = find_call(
+        &calls,
+        |c| c.port == 5600 && c.command.contains("99-ewe-hardening.conf") && c.command.contains("Port 5600") && !c.command.contains("Port 22"),
+        "single-port sshd drop-in",
+    );
+    let idx_write_single_socket = find_call(
+        &calls,
+        |c| {
+            c.port == 5600
+                && c.command.contains("/etc/systemd/system/ssh.socket.d/override.conf")
+                && c.command.contains("ListenStream=0.0.0.0:5600")
+                && c.command.contains("ListenStream=[::]:5600")
+                && !c.command.contains("ListenStream=0.0.0.0:22")
+                && !c.command.contains("ListenStream=[::]:22")
+        },
+        "single-port ssh.socket override",
+    );
+    let idx_single_restart = find_call(&calls, |c| c.port == 5600 && c.command.contains(restart_cmd), "single socket restart");
+    let idx_close_22 = find_call(&calls, |c| c.port == 5600 && c.command.contains("ufw --force delete allow 22/tcp"), "close 22/tcp");
+    let idx_prereqs_5600 = find_call(&calls, |c| c.port == 5600 && c.command.contains("99-kvm4all.rules"), "prereqs on 5600");
+    let idx_verify_5600 = find_call(&calls, |c| c.port == 5600 && c.command.contains("sshd -T"), "verify on 5600");
+
+    assert!(idx_initial_login < idx_open_5600);
+    assert!(idx_open_5600 < idx_write_dual_dropin);
+    assert!(idx_keep_22 < idx_write_dual_dropin);
+    assert!(idx_write_dual_dropin < idx_write_dual_socket);
+    assert!(idx_write_dual_socket < idx_dual_sshd_t);
+    assert!(idx_dual_sshd_t < idx_dual_restart);
+    assert!(idx_dual_restart < idx_verify_5600_login);
+    assert!(idx_verify_5600_login < idx_write_single_dropin);
+    assert!(idx_write_single_dropin < idx_write_single_socket);
+    assert!(idx_write_single_socket < idx_single_restart);
+    assert!(idx_single_restart < idx_close_22);
+    assert!(idx_close_22 < idx_prereqs_5600);
+    assert!(idx_prereqs_5600 < idx_verify_5600);
+}
+
+#[test]
+fn harden_ssh_task_uses_dual_port_migration_before_closing_old_port() {
+    let backend = MockSshBackend::new(socket_host_5600_responder);
+    let ctx = Ctx::host();
+    ctx.store(BaremetalSshService::new(backend.clone()));
+
+    let argv = vec![
+        "platform".into(),
+        "task".into(),
+        "run".into(),
+        "baremetal:harden-ssh".into(),
+        "--host".into(),
+        "203.0.113.62".into(),
+        "--user".into(),
+        "oluwafemi_ewetumo".into(),
+        "--port".into(),
+        "22".into(),
+        "--target-ssh-port".into(),
+        "5600".into(),
+    ];
+    let mut runner = TaskRunner::new(ctx, argv);
+    runner
+        .register(task_set().expect("task_set builds"))
+        .expect("task_set registers");
+
+    futures_lite::future::block_on(runner.run()).expect("harden-ssh port migration succeeds");
+
+    let calls = backend.calls();
+    let idx_open_5600 = calls
+        .iter()
+        .position(|c| c.port == 22 && c.command.contains("ufw allow 5600/tcp"))
+        .expect("firewall opens 5600/tcp first");
+    let idx_dual_socket = calls
+        .iter()
+        .position(|c| {
+            c.port == 22
+                && c.command.contains("ListenStream=0.0.0.0:22")
+                && c.command.contains("ListenStream=[::]:22")
+                && c.command.contains("ListenStream=0.0.0.0:5600")
+                && c.command.contains("ListenStream=[::]:5600")
+        })
+        .expect("dual-port ssh.socket written on port 22");
+    let idx_verify_5600 = calls
+        .iter()
+        .position(|c| c.port == 5600 && c.command == "id -un")
+        .expect("fresh login verified on port 5600");
+    let idx_single_socket = calls
+        .iter()
+        .position(|c| {
+            c.port == 5600
+                && c.command.contains("ListenStream=0.0.0.0:5600")
+                && c.command.contains("ListenStream=[::]:5600")
+                && !c.command.contains("0.0.0.0:22")
+        })
+        .expect("single-port ssh.socket written on port 5600");
+    let idx_close_22 = calls
+        .iter()
+        .position(|c| c.port == 5600 && c.command.contains("ufw --force delete allow 22/tcp"))
+        .expect("port 22 removed from firewall last");
+
+    assert!(idx_open_5600 < idx_dual_socket);
+    assert!(idx_dual_socket < idx_verify_5600);
+    assert!(idx_verify_5600 < idx_single_socket);
+    assert!(idx_single_socket < idx_close_22);
+}
+
+#[test]
+fn sshd_hardening_rolls_back_both_drop_in_and_socket_override_on_sshd_t_failure() {
+    let backend = MockSshBackend::new(|host, cmd| {
+        if cmd.contains("is-active ssh.socket") {
+            return ok_result(host, "active\n");
+        }
+        if cmd == "sshd -t" {
+            return err_result(host, 255, "syntax error");
+        }
+        ok_result(host, "")
+    });
+
+    let ctx = Ctx::host();
+    ctx.store(BaremetalSshService::new(backend.clone()));
+
+    let target = BaremetalTarget::new("203.0.113.61");
+    let ssh_cfg = SshHardeningConfig::default().with_port(5600);
+
+    let err = futures_lite::future::block_on(sshd_hardening::run(
+        &ctx,
+        &target,
+        &ssh_cfg,
+        &Cancellation::new(),
+    ))
+    .expect_err("sshd -t failure must fail hardening");
+
+    assert!(matches!(
+        err,
+        BaremetalError::SshdValidationFailed {
+            rolled_back: true,
+            ..
+        }
+    ));
+
+    let calls = backend.calls();
+    assert!(calls
+        .iter()
+        .any(|c| c.command.contains("rm -f '/etc/ssh/sshd_config.d/99-ewe-hardening.conf'")));
+    assert!(calls.iter().any(|c| {
+        c.command
+            .contains("rm -f '/etc/systemd/system/ssh.socket.d/override.conf' && systemctl daemon-reload")
+    }));
+    assert!(!calls.iter().any(|c| c.command.contains("restart ssh.socket")));
+}
+
+#[test]
+fn report_formatting_distinguishes_summary_and_detailed_output() {
+    let backend = MockSshBackend::new(|host, cmd| {
+        if cmd == "sshd -T" {
+            return ok_result(
+                host,
+                "port 5600\npasswordauthentication no\npermitrootlogin prohibit-password\nkbdinteractiveauthentication no\n",
+            );
+        }
+        if cmd == "ufw status" {
+            return ok_result(
+                host,
+                "Status: active\n\nTo Action From\n5600/tcp ALLOW Anywhere\n51820/udp ALLOW Anywhere\n",
+            );
+        }
+        if cmd.contains("echo kvm=ok") {
+            return ok_result(host, "kvm=ok\ntun=ok\n");
+        }
+        if cmd.contains("ls -l /dev/kvm") {
+            return ok_result(
+                host,
+                "crw-rw-rw- 1 root kvm 10, 232 Jan 1 00:00 /dev/kvm\ncrw-rw-rw- 1 root root 10, 200 Jan 1 00:00 /dev/net/tun\n",
+            );
+        }
+        if cmd == "systemctl is-active docker" {
+            return ok_result(host, "active\n");
+        }
+        if cmd.contains("docker --version") {
+            return ok_result(host, "Docker version 27.3.1, build ce12230\n");
+        }
+        if cmd.contains("mem_mib=") {
+            return ok_result(host, "cpu=16\nmem_mib=65536\ndisk=42G/900G (5%)\n");
+        }
+        ok_result(host, "")
+    });
+
+    let ctx = Ctx::host();
+    ctx.store(BaremetalSshService::new(backend));
+
+    let target = BaremetalTarget::new("203.0.113.70").with_port(5600);
+    let report = futures_lite::future::block_on(verify::run(
+        &ctx,
+        &target,
+        &BaremetalAuditExpectations::default(),
+        &Cancellation::new(),
+    ))
+    .expect("verify succeeds");
+
+    let summary = report.format_report(false, &["Step 1".to_owned()]);
+    assert!(summary.contains("Bare-metal Host Report: PASS"));
+    assert!(summary.contains("Host: 203.0.113.70"));
+    assert!(summary.contains("SSH Port: 5600"));
+    assert!(summary.contains("PasswordAuthentication=no, PermitRootLogin=prohibit-password"));
+    assert!(summary.contains("Firewall: ufw (active) | Allowed ports: 5600/tcp, 51820/udp"));
+    assert!(summary.contains("Devices: /dev/kvm=ok, /dev/net/tun=ok"));
+    assert!(summary.contains("Docker: active"));
+    assert!(summary.contains("CPU=16 cores, RAM=65536 MiB, Disk=42G/900G (5%)"));
+    assert!(summary.contains("Result: PASS"));
+    assert!(!summary.contains("Detailed Diagnostics:"));
+    assert!(!summary.contains("Docker version 27.3.1"));
+
+    let detailed = report.format_report(true, &["Audited host on port 5600".to_owned()]);
+    assert!(detailed.contains("Detailed Diagnostics:"));
+    assert!(detailed.contains("1. Audited host on port 5600"));
+    assert!(detailed.contains("Effective sshd -T:"));
+    assert!(detailed.contains("kbdinteractiveauthentication no"));
+    assert!(detailed.contains("Firewall Status / Rules:"));
+    assert!(detailed.contains("Device Permissions:"));
+    assert!(detailed.contains("crw-rw-rw- 1 root kvm"));
+    assert!(detailed.contains("Docker Version:"));
+    assert!(detailed.contains("Docker version 27.3.1, build ce12230"));
+    assert!(detailed.contains("System Resources:"));
+    assert!(detailed.contains("mem_mib=65536"));
+}

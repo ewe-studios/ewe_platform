@@ -289,7 +289,7 @@ feature lands.
 ### 6.5 The test script
 
 Run `infrastructure/sandbox_worker/test/product.sh`.
-See the [Cloudflare container guide](../../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md) for the operator workflow.
+See the [Cloudflare container guide](../../../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md) for the operator workflow.
 
 1. `mise run sandbox:slave-image`, then `mise run sandbox:product-dockerfile`.
 2. Save the donor image with `docker save`. Read its first layer from `manifest.json`. Check the layer entry list.
@@ -325,7 +325,7 @@ The script runs in the CI workflow of feature 08, as one more step after its own
 
 ## 8. Verify
 
-Use the [product isolation guide](../../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-isolation-in-a-cloudflare-sandbox-product-image).
+Use the [product isolation guide](../../../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-isolation-in-a-cloudflare-sandbox-product-image).
 The test must create both sandboxes and check each stop.
 
 ```bash

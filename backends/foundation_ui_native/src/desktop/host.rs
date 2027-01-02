@@ -3479,7 +3479,7 @@ fn popup_placement<'a>(
         || super::keyboard::has_class(popup, "popup-primary")
         || super::keyboard::has_class(popup, "hover-tooltip");
     let overlay = if super::keyboard::has_class(popup, "popup-dropdown") {
-        popup::dropdown(overlay, popup, dark)
+        popup::dropdown(overlay, popup, anchor, &surface.motion, dark)
     } else if is_tooltip_or_hover_card {
         let enter_key = format!(
             "popup-enter:{anchor}:{}",

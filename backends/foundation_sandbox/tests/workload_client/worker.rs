@@ -1,7 +1,7 @@
 //! Check the local Worker operations in the named host deployment guide.
 //!
-//! See [the Worker deployment guide](../../docs/guides/how-to-deploy-worker-to-project.md).
-//! See [the task recovery guide](../../docs/guides/how-to-recover-a-sandbox-task.md).
+//! See [the Worker deployment guide](../../docs/guides/cloudflare/how-to-deploy-worker-to-project.md).
+//! See [the task recovery guide](../../docs/guides/local/how-to-recover-a-sandbox-task.md).
 
 use std::sync::atomic::Ordering;
 

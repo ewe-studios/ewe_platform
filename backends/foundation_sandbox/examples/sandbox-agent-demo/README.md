@@ -1,6 +1,6 @@
 # Run an agent in a Firecracker guest
 
-See the [operator how-to](../../docs/guides/how-to-run-guests-with-a-selected-kernel.md) for direct commands and expected results.
+See the [operator how-to](../../docs/guides/local/how-to-run-guests-with-a-selected-kernel.md) for direct commands and expected results.
 
 Build a Docker base, an ext4 guest image, and a Linux kernel. The agent uses a
 local fixture that returns a predictable reply without a provider account.
@@ -24,7 +24,7 @@ For a host with a matching operator, set `AGENT_SANDBOX` to its absolute path
 before building.
 
 Use the default jailer. Ask the Linux administrator for the protected paths
-and control group in the [linked Firecracker guide](../../docs/guides/how-to-run-linked-firecracker.md).
+and control group in the [linked Firecracker guide](../../docs/guides/release/how-to-run-linked-firecracker.md).
 Install the built operator in the protected location and set `AGENT_SANDBOX` to that path.
 Use the configured jail settings from the account that launches the guest.
 

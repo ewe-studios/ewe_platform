@@ -483,17 +483,27 @@ private fun RenderContent(
             record.kind == NodeKind.STACK &&
             record.props[PropId.WIDTH] is Property.Length &&
             (record.props[PropId.WIDTH] as Property.Length).number >= 200f
+        val isMaterialTabIcon = isMaterial && record.kind == NodeKind.IMAGE &&
+            ("kit-tabs-glyph-icon" in classes || "kit-tabs-strip-icon" in classes)
         m = m
             .limitSize(effectiveMaxWidth, appearance.maxHeight)
-            .let { if (ignoreFixedPickerStackWidth) it.fillMaxWidth() else it.sizeProp(record.props[PropId.WIDTH], true) }
+            .let {
+                if (isMaterialTabIcon) it.size(18.dp)
+                else if (ignoreFixedPickerStackWidth) it.fillMaxWidth()
+                else it.sizeProp(record.props[PropId.WIDTH], true)
+            }
             .let { mod ->
-                val heightProp = record.props[PropId.HEIGHT]
-                val isListRow = "kit-sheet-list-row" in classes || "kit-sheet-food-row" in classes
-                if (heightProp != null && (isListRow || (!fixedSizeButton && (hasVisibleButtonText || isButtonWithContentStack)))) {
-                    val hDp = lengthToDp(heightProp as? Property.Length)
-                    if (hDp != null) mod.heightIn(min = if (isListRow) maxOf(hDp, 36.dp) else hDp) else mod.sizeProp(heightProp, false)
+                if (isMaterialTabIcon) {
+                    mod
                 } else {
-                    mod.sizeProp(heightProp, false)
+                    val heightProp = record.props[PropId.HEIGHT]
+                    val isListRow = "kit-sheet-list-row" in classes || "kit-sheet-food-row" in classes
+                    if (heightProp != null && (isListRow || (!fixedSizeButton && (hasVisibleButtonText || isButtonWithContentStack)))) {
+                        val hDp = lengthToDp(heightProp as? Property.Length)
+                        if (hDp != null) mod.heightIn(min = if (isListRow) maxOf(hDp, 36.dp) else hDp) else mod.sizeProp(heightProp, false)
+                    } else {
+                        mod.sizeProp(heightProp, false)
+                    }
                 }
             }
         val isMaterialCalendarExpand = isMaterial && (
@@ -1468,6 +1478,10 @@ private fun RenderContent(
                                     }
                                 }
                             }
+                        } else if (record.kind == NodeKind.STACK && "tabs" in classes && "tabs-responsive" in classes) {
+                            ResponsiveTabsGroup(record, nodes, store, bridge, style, dark, m) { childId ->
+                                RenderNode(store, bridge, childId, style)
+                            }
                         } else if (record.kind == NodeKind.SEGMENTED_CONTROL && nodes.isNotEmpty() && nodes.all { child ->
                             child.kind == NodeKind.BUTTON || (
                                 child.kind == NodeKind.STACK &&
@@ -2384,7 +2398,13 @@ private fun RenderContent(
                 NodeKind.IMAGE -> {
                     val drawing = record.props[PropId.DRAWING] as? Property.Drawing
                     val source = record.props[PropId.SOURCE]?.label.orEmpty()
-                    val tint = appearance.foreground ?: LocalContentColor.current
+                    val isMaterialTabGlyph = isMaterial && "kit-tabs-glyph-icon" in classes
+                    val isMaterialTabStripIcon = isMaterial && "kit-tabs-strip-icon" in classes
+                    val tint = when {
+                        isMaterialTabGlyph -> LocalContentColor.current
+                        isMaterialTabStripIcon -> MaterialTheme.colorScheme.onSurfaceVariant
+                        else -> appearance.foreground ?: LocalContentColor.current
+                    }
                     val contentScale = when (appearance.objectFit) {
                         "contain" -> ContentScale.Fit
                         "cover" -> ContentScale.Crop
@@ -2396,19 +2416,25 @@ private fun RenderContent(
                             record.props[PropId.HEIGHT] != null ||
                             appearance.width != null ||
                             appearance.height != null
-                        val drawingMod = if (hasExplicitDrawingSize) {
+                        val drawingMod = if (isMaterialTabGlyph || isMaterialTabStripIcon) {
+                            m
+                        } else if (hasExplicitDrawingSize) {
                             m.requiredSizeIn(minWidth = 14.dp, minHeight = 14.dp)
                         } else {
                             m.size(16.dp)
                         }
-                        val drawingTint = appearance.drawingColor ?: if (
-                            "icon-tint" in classes ||
-                            "kit-icon" in classes ||
-                            source.endsWith(".svg", ignoreCase = true)
-                        ) {
+                        val drawingTint = if (isMaterialTabGlyph || isMaterialTabStripIcon) {
                             tint
                         } else {
-                            null
+                            appearance.drawingColor ?: if (
+                                "icon-tint" in classes ||
+                                "kit-icon" in classes ||
+                                source.endsWith(".svg", ignoreCase = true)
+                            ) {
+                                tint
+                            } else {
+                                null
+                            }
                         }
                         DrawingCanvas(drawing.spec, label, drawingMod, drawingTint)
                     } else if ("spinner-ring" in classes) {

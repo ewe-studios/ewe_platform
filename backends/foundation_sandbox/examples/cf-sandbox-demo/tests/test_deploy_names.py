@@ -1,6 +1,6 @@
 """Exercise the demo deploy task with an offline Wrangler fixture.
 
-See backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md.
+See backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md.
 """
 
 import json

@@ -33,11 +33,11 @@ pub(crate) fn shell_quote(value: &str) -> String {
     format!("'{escaped}'")
 }
 
-/// Build a remote [`Command`], wrapping with `sudo sh -c` when `use_sudo` is `true`.
+/// Build a remote [`Command`], wrapping with `sudo -n sh -c` when `use_sudo` is `true`.
 #[must_use]
 pub(crate) fn privileged_command(use_sudo: bool, script: &str) -> Command {
     if use_sudo {
-        Command::new(format!("sudo sh -c {}", shell_quote(script)))
+        Command::new(format!("sudo -n sh -c {}", shell_quote(script)))
     } else {
         Command::new(script)
     }

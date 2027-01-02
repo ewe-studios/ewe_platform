@@ -138,9 +138,9 @@ impl Row {
         )
     }
 
-    fn choice<const SERVER: bool>(&self, key: &str, state: &State, ctx: &Ctx) -> Tab {
+    fn choice<const SERVER: bool>(&self, key: &str, state: &State, ctx: &Ctx, mobile: bool) -> Tab {
         let label = self.label(key, ctx);
-        let mut item = tab::<SERVER>(self.id(key), label)
+        let mut item = tab::<SERVER>(self.id(key), label.clone())
             .with_style(self.style)
             .with_size(state.size);
         if matches!(key, "bot" | "map" | "calendar") {
@@ -149,12 +149,30 @@ impl Row {
                 "calendar" => "/explorer-media/calendar.svg",
                 _ => "/explorer-media/map.svg",
             };
-            return item.with_content(Button::icon_asset(
+            let glyph = Button::icon_asset(
                 self.id(&format!("{key}-glyph")),
                 asset,
                 14,
                 "icon-tint kit-tabs-glyph-icon",
-            ));
+            );
+            if mobile {
+                let mut text = Html::view_element(
+                    "Text",
+                    vec![("class".into(), "kit-tabs-segmented-label".into())],
+                    false,
+                );
+                let mut text_node = Html::new();
+                text_node.text = Some(label.into());
+                text.children.push(text_node);
+                return item.with_content(Button::icon_content(
+                    Some(glyph),
+                    text,
+                    None,
+                    "6",
+                    "kit-tabs-segmented-face",
+                ));
+            }
+            return item.with_content(glyph);
         }
         if let Some(width) = state.max_width {
             item = item.with_max_width(width);
@@ -252,16 +270,20 @@ impl Row {
         )
     }
 
-    fn strip<const SERVER: bool>(&self, state: &State, ctx: &Ctx) -> Html {
+    fn strip<const SERVER: bool>(&self, state: &State, ctx: &Ctx, mobile: bool) -> Html {
         let selected = self.state.selected().unwrap_or_default();
         let name = self.id("strip");
+        let keys = if mobile && self.name == "segmented" {
+            let all = self.state.keys();
+            &all[..all.len().min(3)]
+        } else {
+            self.state.keys()
+        };
         if !matches!(self.name, "dynamic" | "fill") && state.show_more {
-            let choices = self
-                .state
-                .keys()
+            let choices = keys
                 .iter()
                 .map(|key| {
-                    NavigationTab::new(key.clone(), self.choice::<SERVER>(key, state, ctx))
+                    NavigationTab::new(key.clone(), self.choice::<SERVER>(key, state, ctx, mobile))
                         .with_enabled(self.enabled(key))
                 })
                 .collect::<Vec<_>>();
@@ -275,17 +297,13 @@ impl Row {
                 &self.id("menu-"),
             );
         }
-        let choices = self
-            .state
-            .keys()
+        let choices = keys
             .iter()
             .map(|key| {
                 let enabled = self.enabled(key);
-                let mut rendered = self.choice::<SERVER>(key, state, ctx).render_enabled(
-                    key.clone(),
-                    selected == key.as_str(),
-                    enabled,
-                );
+                let mut rendered = self
+                    .choice::<SERVER>(key, state, ctx, mobile)
+                    .render_enabled(key.clone(), selected == key.as_str(), enabled);
                 if !enabled {
                     super::sample_actions::add_classes(&mut rendered, "kit-tab-disabled");
                 }
@@ -302,7 +320,7 @@ impl Row {
                 rendered
             })
             .collect::<Vec<_>>();
-        let classes = if self.name == "fill" {
+        let classes = if self.name == "fill" || (mobile && self.name == "segmented") {
             "tab-fill-strip"
         } else {
             TAB_SCROLL_CLASS
@@ -322,10 +340,11 @@ impl Row {
         ctx: &Ctx,
         title: Cow<'static, str>,
         description: Option<Cow<'static, str>>,
+        mobile: bool,
     ) -> Html {
         let title_id = self.id("title");
         let frame_id = self.id("frame");
-        let strip = self.strip::<SERVER>(state, ctx);
+        let strip = self.strip::<SERVER>(state, ctx, mobile);
         let menu = self.menu::<SERVER>(ctx);
         let tools = (self.name == "dynamic").then(|| self.tools::<SERVER>(ctx));
 
@@ -650,7 +669,7 @@ fn toolbar<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     }
 }
 
-fn gallery<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
+fn gallery<const SERVER: bool>(state: &State, ctx: &Ctx, mobile: bool) -> Html {
     let sections = [
         (foundation_i18n::text!(ctx, "Tabs"), None),
         (foundation_i18n::text!(ctx, "Underline Tabs"), None),
@@ -677,7 +696,9 @@ fn gallery<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         .rows
         .iter()
         .zip(sections)
-        .map(|(row, (title, description))| row.render::<SERVER>(state, ctx, title, description))
+        .map(|(row, (title, description))| {
+            row.render::<SERVER>(state, ctx, title, description, mobile)
+        })
         .collect::<Vec<_>>();
     let bar = toolbar::<SERVER>(state, ctx);
     foundation_ui_runtime::html! {
@@ -732,8 +753,8 @@ pub(super) fn preview<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     }
 }
 
-pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
-    let examples = gallery::<SERVER>(state, ctx);
+pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx, mobile: bool) -> Html {
+    let examples = gallery::<SERVER>(state, ctx, mobile);
     let overview_label = foundation_i18n::text!(ctx, "Overview");
     let details_label = foundation_i18n::text!(ctx, "Details");
     let choices = [

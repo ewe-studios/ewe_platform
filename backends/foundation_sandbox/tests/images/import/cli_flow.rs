@@ -1,4 +1,4 @@
-//! Exercises the [operator image commands](../../../docs/guides/how-to-import-a-sandbox-image.md#import-and-run-a-local-docker-image).
+//! Exercises the [operator image commands](../../../docs/guides/local/how-to-import-a-sandbox-image.md#import-and-run-a-local-docker-image).
 
 use std::sync::Arc;
 
@@ -218,7 +218,7 @@ fn cli_run_uses_the_manifest_command() {
     });
 }
 
-/// [Keep a different default command for each local tag](../../../docs/guides/how-to-import-a-sandbox-image.md#keep-a-different-default-command-for-each-local-tag).
+/// [Keep a different default command for each local tag](../../../docs/guides/local/how-to-import-a-sandbox-image.md#keep-a-different-default-command-for-each-local-tag).
 #[test]
 fn cli_run_dispatches_the_selected_tag_command_and_one_run_override() {
     let _serial = crate::control::support::serial();

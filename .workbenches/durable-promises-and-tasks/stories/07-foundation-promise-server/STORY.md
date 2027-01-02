@@ -42,7 +42,7 @@ Two hosts serve the crate:
 - `PromiseNativeServer` mounts `ConnectRpcServe` (HTTP/1.1), `ConnectRpcServeH2` (HTTP/2), `ConnectRpcServeH3` (HTTP/3 over User Datagram Protocol (UDP) via `serve_h3` behind `h3`), and the plain HTTP/JSON router through `foundation_http::native::app::ServerApp`.
 - `PromiseWorkerHost` runs on Cloudflare Workers and Durable Objects (DOs) behind the `worker` feature on `wasm32`.
 A standalone deployable Cloudflare example lives at `backends/foundation_promise/examples/cf-promise/`.
-The example deploys to Cloudflare Workers with `ewe_sandbox` and a `Sandboxfile` through the platform Cloudflare control plane, with a matching user guide at `backends/foundation_sandbox/docs/guides/how-to-deploy-promise-workers-cloudflare.md`.
+The example deploys to Cloudflare Workers with `ewe_sandbox` and a `Sandboxfile` through the platform Cloudflare control plane, with a matching user guide at `backends/foundation_sandbox/docs/guides/cloudflare/how-to-deploy-promise-workers-cloudflare.md`.
 
 ```mermaid
 flowchart LR
@@ -77,7 +77,7 @@ As a platform developer, I want one `foundation_promise` server and remote trans
 - B4: `PromiseRpcService<S>` exposes Connect, gRPC, and gRPC-Web via `promise_router`, and `src/http/` exposes Representational State Transfer (REST) JSON endpoints (`/v1/promises`, `/v1/promises/:id`, `/v1/promises/by-name/:unique_name`, `/v1/tasks`, `/v1/workers`, `/v1/audit`, `/healthz`) over the same `PromiseServer<S>`.
 - B5: `RemotePromiseTransport` implements `PromiseTransport` over `Arc<dyn foundation_connectrpc::Transport>` (including `StubTransport` with `SendWrapper` on `wasm32`) so `DurableTaskClient` and `DurableWorker` run end-to-end over the network without changes.
 - B6: `PromiseNativeServer` mounts HTTP/1.1, HTTP/2, HTTP/3 (via `serve_h3` on UDP alongside `HttpServer` TCP behind `h3`), and plain HTTP/JSON (`app.router.add_route_any`) using per-protocol `Router::into_handler()` on `ServerApp`.
-- B7: `PromiseWorkerHost` and `examples/cf-promise/` run an authoritative `PromiseCoordinatorDo` (`foundation_db/do-sql` with `new_sqlite_classes` and `spawn_local` streaming `WatchPromise` in `CfServe`) with 2 to 4 named `PromiseWorkerDo` Durable Objects, deployed via `ewe_sandbox` and `Sandboxfile` with a guide at `backends/foundation_sandbox/docs/guides/how-to-deploy-promise-workers-cloudflare.md`.
+- B7: `PromiseWorkerHost` and `examples/cf-promise/` run an authoritative `PromiseCoordinatorDo` (`foundation_db/do-sql` with `new_sqlite_classes` and `spawn_local` streaming `WatchPromise` in `CfServe`) with 2 to 4 named `PromiseWorkerDo` Durable Objects, deployed via `ewe_sandbox` and `Sandboxfile` with a guide at `backends/foundation_sandbox/docs/guides/cloudflare/how-to-deploy-promise-workers-cloudflare.md`.
 - B8: One spec-by-example Domain-Specific Language (DSL) suite in `tests/promise_server/` passes across in-process `ConnectRpcHandler`, live HTTP/1.1, live HTTP/2, live HTTP/3, live plain HTTP/JSON, and Cloudflare Worker/DO verification.
 
 ## Checks

@@ -224,19 +224,19 @@ fn provision_with_confirmation(
     failure.to_string()
 }
 
-/// [Recover after a creation conflict](../../../docs/guides/how-to-provision-a-personal-cloudflare-worker.md#recover-after-a-creation-conflict).
+/// [Recover after a creation conflict](../../../docs/guides/cloudflare/how-to-provision-a-personal-cloudflare-worker.md#recover-after-a-creation-conflict).
 #[test]
 fn denied_access_creation_resumes_the_saved_closed_bootstrap() {
     check_interrupted_access_setup(BOOTSTRAP_ID);
 }
 
-/// [Recover after a creation conflict](../../../docs/guides/how-to-provision-a-personal-cloudflare-worker.md#recover-after-a-creation-conflict).
+/// [Recover after a creation conflict](../../../docs/guides/cloudflare/how-to-provision-a-personal-cloudflare-worker.md#recover-after-a-creation-conflict).
 #[test]
 fn denied_access_creation_resumes_from_the_bootstrap_version_receipt() {
     check_interrupted_access_setup(BOOTSTRAP_RECEIPT);
 }
 
-/// [Recover a failed container read](../../../docs/guides/how-to-provision-a-personal-cloudflare-worker.md#recover-a-failed-container-read).
+/// [Recover a failed container read](../../../docs/guides/cloudflare/how-to-provision-a-personal-cloudflare-worker.md#recover-a-failed-container-read).
 #[test]
 fn container_recovery_without_the_saved_worker_cannot_start_a_deployment() {
     let scratch = tempfile::tempdir().unwrap();

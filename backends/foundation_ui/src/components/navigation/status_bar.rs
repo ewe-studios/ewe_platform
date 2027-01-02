@@ -1,6 +1,12 @@
 //! Reusable helpers for status bar regions, passive metrics, and commands.
 
-use alloc::{borrow::Cow, format, vec, vec::Vec};
+use alloc::{
+    borrow::{Cow, ToOwned},
+    format,
+    string::ToString,
+    vec,
+    vec::Vec,
+};
 
 use foundation_ui_traits::{Html, HtmlText};
 

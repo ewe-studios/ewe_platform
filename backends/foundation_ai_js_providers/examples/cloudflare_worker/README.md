@@ -6,7 +6,7 @@ Cloudflare Access checks every caller at the edge.
 The Worker checks the `Cf-Access-Authenticated-User-Email` header against `ALLOWED_EMAILS` (`trinoxf@gmail.com,alex.ewetumo@gmail.com`) as a second guard.
 `trinoxf@gmail.com` is the immutable control-plane owner, and `alex.ewetumo@gmail.com` is the invited grantee.
 
-Read the full [Cloudflare deployment guide](../../../foundation_sandbox/docs/guides/how-to-deploy-ai-js-providers-cloudflare.md) before you deploy to a live account.
+Read the full [Cloudflare deployment guide](../../../foundation_sandbox/docs/guides/cloudflare/how-to-deploy-ai-js-providers-cloudflare.md) before you deploy to a live account.
 
 ## Files
 

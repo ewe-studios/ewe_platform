@@ -134,6 +134,7 @@ pub(super) fn button(
     cx: &Context<Surface>,
 ) -> Stateful<Div> {
     if has_class(node, "app-menu-trigger")
+        || has_class(node, "popup-load-trigger")
         || (has_class(node, "menu-submenu") && node.tap_action().is_none())
     {
         return view;

@@ -13,7 +13,7 @@ All 131 Cloudflare tests pass on Apple Silicon. Nine check sandbox storage. They
 Five agent storage tests pass. They reopen four identities on disk and reject missing, foreign or exchanged data.
 The local Worker accepts the correct principal after restart. It rejects a different principal and reopens the original records.
 The local agent fixture omits optional archive sealing. Live provider acceptance remains open.
-The [operator guide](../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#reopen-a-personal-deployment) describes the client check.
+The [operator guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#reopen-a-personal-deployment) describes the client check.
 
 ## Personal plane storage on 15 December 2026
 
@@ -33,8 +33,8 @@ The project records the Worker identifier before the first upload. A retry check
 A failed receipt write or direct deployment triggers a check of the new Worker before cleanup.
 The client keeps a deployed Worker. It refuses cleanup if the identifier or name changes.
 
-[Project provisioning and recovery](../../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#recover-after-a-creation-conflict)
-and [direct deployment](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) describe the operator steps.
+[Project provisioning and recovery](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-provision-a-personal-cloudflare-worker.md#recover-after-a-creation-conflict)
+and [direct deployment](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md) describe the operator steps.
 On Apple Silicon macOS, the sandbox deployment selection passes all 41 tests in 23.96 seconds.
 The wider selection passes 96 tests in 23.76 seconds with the same binary. It includes the first 41 tests.
 It covers target selection, registration, named routing, project deployment, cloud identity, presets, and address reporting.
@@ -65,7 +65,7 @@ Both personal token paths check the complete personal identity before listing gu
 Project provisioning resolves the retained Worker secrets after the account and receipt checks.
 It resolves all required values before staging the upload or changing a provider resource.
 
-The [deployment guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) covers the direct command and alias registration.
+The [deployment guide](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md) covers the direct command and alias registration.
 On Apple Silicon macOS, all 39 deployment tests pass in 21.90 seconds with the authentication changes from `5e810cc12`.
 The wrong owner produces zero list requests. The correct identity produces one.
 The demonstration script passes syntax and offline name checks. No live resources were created.
@@ -158,9 +158,9 @@ Apple Silicon passes 14 host client checks, six managed sign-in checks, and two 
 The locked default and reusable WebAssembly Worker checks pass.
 The local Access fixture passes on Apple Silicon with Wrangler 4.170.0.
 The Worker returns each account's key, rejects cross-application sign-in, and rejects an omitted account binding.
-See [the local identity check](../../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#check-personal-worker-identity-locally).
+See [the local identity check](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-provision-a-personal-cloudflare-worker.md#check-personal-worker-identity-locally).
 Account permission proof, separate provider bearer values, and paired store integration remain open.
-See [the Cloudflare user guide](../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#register-a-host-protected-by-cloudflare-access).
+See [the Cloudflare user guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#register-a-host-protected-by-cloudflare-access).
 
 ## Cloudflare owner identity specification update (2026-12-15)
 
@@ -581,7 +581,7 @@ The loopback and wildcard listeners each pass implicit Docker create, execute, s
 The wildcard listener publishes the reachable address of the Linux default route.
 The Docker guest receives its TRACE setting while the control plane log stays at DEBUG.
 The installed Dark Tower binary and hosted matrix still need verification.
-[Local sandbox operation guide](../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md)
+[Local sandbox operation guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-run-local-sandboxes.md)
 
 ### Cloudflare Create progress
 
@@ -594,7 +594,7 @@ The same Worker passes the missing token, wrong token, missing sandbox, and malf
 The deployed Worker check remains open.
 A separate test closed the local client socket during preparation. The container stayed active.
 [Cloudflare disconnect cleanup issue](https://github.com/ewe-studios/ewe_platform/issues/1733)
-[Cloudflare container guide](../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md)
+[Cloudflare container guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md)
 [Cloudflare Create progress issue](https://github.com/ewe-studios/ewe_platform/issues/1732)
 
 ### Native create progress and deadlines
@@ -756,7 +756,7 @@ Both sandboxes stop cleanly. The isolated host lists are empty.
 A later signed Apple Silicon package passes both transfers with a warm and an empty default kernel cache.
 [Cold default-kernel timeout](https://github.com/ewe-studios/ewe_platform/issues/1753)
 The public Ewe Python base remains open.
-[Remote workload guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md)
+[Remote workload guide](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md)
 
 ### Sandbox record files
 
@@ -903,7 +903,7 @@ The native client reports 624 download updates and a heartbeat at 199 seconds.
 Both workloads pass again with the default deadlines. The list is empty and the test listener closes.
 [Signed Apple Silicon package](https://github.com/ewe-studios/ewe_platform/actions/runs/48351773132/artifacts/16312461958)
 [Cold kernel timeout](https://github.com/ewe-studios/ewe_platform/issues/1753)
-[Deployment commands](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md)
+[Deployment commands](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md)
 
 ### Same-name guest replacement
 
@@ -928,7 +928,7 @@ The real Unix listener test uses an in-memory upload filesystem and a separate n
 It checks both staged member digests before activation and both native member digests at launch.
 A partial transfer leaves both roots clear. A failed launch removes its native files and preserves the selected guest files.
 [Sandbox filesystem boundary](https://github.com/ewe-studios/ewe_platform/issues/1739)
-[Deployment guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md)
+[Deployment guide](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md)
 
 ### #1739 Native path operations
 
@@ -1082,7 +1082,7 @@ A fresh process returned the expected guest reply `mac-tower-wireguard-restart`.
 Stop succeeded and the final list was empty. The server refused a revoked device.
 Direct TCP management returned status 404. The fixture listeners and temporary credentials were removed.
 The native Mac and outside-network checks remain open.
-[Operator guide](../../../backends/foundation_sandbox/docs/guides/how-to-connect-over-wireguard.md)
+[Operator guide](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-connect-over-wireguard.md)
 
 ### Child process log files
 
@@ -1246,7 +1246,7 @@ The unqualified execution failed and listed both hosts. Neither sandbox recorded
 Qualified commands returned `reply-from-darktower` and `reply-from-lab` from the respective guest files.
 Duplicate creation on `darktower` failed and the original reply remained available.
 Both sandboxes stopped and both final lists were empty.
-See [Enroll a Linux host](../../../backends/foundation_sandbox/docs/guides/how-to-enroll-a-linux-host.md).
+See [Enroll a Linux host](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-enroll-a-linux-host.md).
 
 ### Keep the guest listener socket ownership
 
@@ -1289,7 +1289,7 @@ Project B returns its response after the client stops project A.
 The client stops project B and both lists are empty.
 Pinned Wrangler and Rust Worker publication through the project authority remains pending.
 
-[Operator guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#deploy-a-program-to-a-registered-cloudflare-project)
+[Operator guide](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md#deploy-a-program-to-a-registered-cloudflare-project)
 
 
 ### Hosted program fixture cleanup
@@ -1789,7 +1789,7 @@ First cleanup removes only the first candidate. The second candidate remains ava
 Repeating cleanup for either receipt makes no extra provider delete request.
 The simulated provider inventory and the staging directory are empty after both cleanups.
 All eleven tests in the expanded suite pass. The overlap case also passes 25 consecutive runs.
-[Operator guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects)
+[Operator guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects)
 
 ### Native Cloudflare transport lint
 
@@ -1860,7 +1860,7 @@ They cover the route timeout, cancellation, separate project scope, and both sou
 The route retry regression fails with zero probes if the authority skips verification.
 The restored path passes with the two expected probes.
 The ordinary operator proof requires two disposable registered hosted projects for all four source formats.
-[Operator guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects)
+[Operator guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects)
 
 ### Keep the selected Worker after an interrupted replacement
 
@@ -2073,7 +2073,7 @@ Both the command selector and the versioned Sandboxfile returned `service-preset
 The second deployment retained the first sandbox identifier. The operator removed the sandbox after verification.
 The public 0.0.9 catalog contains the standard guest images and kernels.
 The prepared preset catalog remains separate.
-[Program guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-program-preset.md)
+[Program guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-deploy-a-program-preset.md)
 
 ### Personal Worker email grant
 
@@ -2481,7 +2481,7 @@ The Worker version is `ba267f19-ee5e-4d14-b88b-ff9c4fae4ced`.
 Provider readback confirms no Worker scripts, Access applications, or container applications remain.
 This check uses Wrangler for the provider deployment. The ordinary named command still needs the two control plane projects.
 
-[Operator guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects) · [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) · [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784)
+[Operator guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects) · [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) · [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784)
 
 ### Hosted prepared Worker formats
 
@@ -2491,7 +2491,7 @@ The Rust fixture returns `rust-worker-proof` under version `0219a5a8-add2-42da-8
 The test disables preview URLs, deletes each Worker, and verifies the empty account inventories.
 The ordinary named operator and the Python control plane still need their hosted project proof.
 
-[Operator guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects) · [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784)
+[Operator guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects) · [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784)
 
 ### Paired hosted authority responses
 
@@ -2502,7 +2502,7 @@ A foreign cleanup request is denied. Both prior hosted replies remain available.
 Both cleanup calls succeed. The staging directory and the provider inventories are empty.
 The test invokes the native publication interface. The named client still requires two reachable HTTPS control planes.
 
-[#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) · [Operator guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects)
+[#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) · [Operator guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects)
 
 ### Earlier hosted Python client identity
 
@@ -2515,7 +2515,7 @@ That preview strips the external bearer after it verifies the owner. Its handler
 Master #2172 carries the verified Access principal to private stage and activation handlers.
 The ordinary named program and two-owner proofs remain open. They require two reachable control planes and approved Access identities.
 
-[Remote workload guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#register-an-access-control-plane) · [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167)
+[Remote workload guide](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md#register-an-access-control-plane) · [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167)
 
 ### Cloudflare generator input on Windows
 
@@ -2579,7 +2579,7 @@ With network access disabled, eight local checks verify workload handling and th
 The Rust preview recipe uses the operator's bundled Cloudflare deployment crate version, `0.3.0`.
 The hosted four-format check still requires two registered projects and two approved Access identities in the same account.
 
-[Task 05 evidence](../../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md#verify-named-cloudflare-routes-and-publication-scope-issue-1784) · [Operator guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md)
+[Task 05 evidence](../../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md#verify-named-cloudflare-routes-and-publication-scope-issue-1784) · [Operator guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-deploy-worker-to-project.md)
 
 ## Native Windows package and client verification
 
@@ -2603,7 +2603,7 @@ The native Windows disk image suite passes all 14 acceptance tests on master `b2
 It includes the fractional timestamp before the Unix epoch.
 The exact source archive SHA-256 is `67eaff94924369bdcdf054d0e9c94d251ef4ba7e8a15d29c34662f589801a5eb`.
 Current public package and physical Windows client acceptance remain open.
-[Windows client guide](../../../backends/foundation_sandbox/docs/guides/how-to-enroll-a-linux-host.md#windows-client)
+[Windows client guide](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-enroll-a-linux-host.md#windows-client)
 · [Published package](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.9)
 
 ## Offsite WireGuard acceptance status
@@ -2628,12 +2628,12 @@ The local run uses the current Worker template with the WebAssembly test output.
 All seven paired storage checks pass on Apple Silicon macOS and Dark Tower Linux.
 The receiver stages more than one mebibyte from the client store under a 32-kibibyte chunk limit.
 The test checks cleanup after successful and interrupted transfers.
-See the [remote workload guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md).
+See the [remote workload guide](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md).
 
 ## Native host migration on 16 December 2026
 
 The native manager checks the registry identity, state directory and cache directory together.
-New hosts bind empty directories. Existing hosts use the [upgrade command](../../../backends/foundation_sandbox/docs/guides/how-to-migrate-native-storage.md).
+New hosts bind empty directories. Existing hosts use the [upgrade command](../../../backends/foundation_sandbox/docs/guides/local/how-to-migrate-native-storage.md).
 The operator rejects a different saved enrollment identity before it publishes any binding.
 The operator keeps the credentials and data in place. Migration of hosts with different enrollment identities remains open.
 
@@ -2669,7 +2669,7 @@ No package versions change.
 
 ## Local Worker checks on 16 December 2026
 
-The [two-project guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects) assigns one registry to each client.
+The [two-project guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects) assigns one registry to each client.
 The macOS self-test checks four simulated formats, interrupted cleanup, a failed final list and duplicate directories.
 The local Worker accepts the signed owner and rejects the wrong owner and invalid bindings.
 The Worker build passes with the lock changes for [issue 2526](https://github.com/ewe-studios/ewe_platform/issues/2526).
@@ -2678,7 +2678,7 @@ The failed list regression covers [issue 2528](https://github.com/ewe-studios/ew
 
 ## Enrolled host verification
 
-The [migration guide](../../../backends/foundation_sandbox/docs/guides/how-to-migrate-native-storage.md) covers existing installations with one or two identities.
+The [migration guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-migrate-native-storage.md) covers existing installations with one or two identities.
 The upgrade keeps both identities when they differ. It uses a saved enrollment identity alone only after confirmation.
 The Mac passes 13 reduced checks and 16 operator checks. Dark Tower Linux passes 15 checks. Dark Tower Windows passes 13.
 A client certificate from before the upgrade still works on macOS and Linux.
@@ -2687,14 +2687,14 @@ The tests also verify recovery after an interrupted upgrade and rejection of sta
 
 ## Paired transfer checks on 16 December 2026
 
-The [transfer checks](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) pass on macOS and Linux.
+The [transfer checks](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md) pass on macOS and Linux.
 The host streams a large permitted archive in bounded chunks and removes interrupted staging files.
 It rejects an oversized archive before reading the body. Both stores reopen with their original records and files.
 These checks cover [issue 2529](https://github.com/ewe-studios/ewe_platform/issues/2529).
 
 ## Private workload staging on 16 December 2026
 
-The [workload guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) records the Windows transfer checks.
+The [workload guide](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md) records the Windows transfer checks.
 The operator creates a private staging directory before it reads the first chunk.
 Windows passes both upload tests and both directory access tests. The child files inherit owner-only access.
 Linux passes three sandbox checks and the directory check. The Mac passes all 43 native filesystem checks.
@@ -2714,7 +2714,7 @@ All eight pass on Dark Tower Linux with the hosted feature set and automatic tar
 The [deployment plan](features/04-project-deployment/plan.md#staged-activation-with-progress) separates status checks from activation.
 The native and Worker paths need separate verification. A second activation must never deploy the workload again.
 
-Both [native activation checks](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-an-activation-after-the-client-stops-waiting) pass on macOS.
+Both [native activation checks](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md#check-an-activation-after-the-client-stops-waiting) pass on macOS.
 The client disconnects or reaches its own deadline before the host finishes.
 A new connection finds exactly one ready deployment with the original name and content digest.
 The host rejects a duplicate activation. The test stops the workload and verifies an empty list.
@@ -2725,7 +2725,7 @@ The full operator passes strict Clippy. The compiler cache reports 862 hits and 
 
 ## Cloudflare activation on 16 December 2026
 
-The [private service checks](../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects) pass with Kiri and Wrangler 4.170.0 on Apple Silicon.
+The [private service checks](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects) pass with Kiri and Wrangler 4.170.0 on Apple Silicon.
 One client disconnects after acceptance. Another receives a deadline error after two seconds.
 The Worker finishes both deployments. Each owner retrieves the saved result through the original receipt.
 Each program keeps its unique startup marker. Reading the result after stop leaves the deployment stopped.
@@ -2735,19 +2735,19 @@ Nine workload tests and 20 control tests pass. They cover cancellation before cl
 
 Two controlled timing tests reproduce [issue 2572](https://github.com/ewe-studios/ewe_platform/issues/2572) before the fix.
 A deadline before the permanent write prevents later selection. After the write starts, the host reports its actual result.
-The [native deployment checks](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-an-activation-after-the-client-stops-waiting) pass on macOS and Linux.
+The [native deployment checks](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md#check-an-activation-after-the-client-stops-waiting) pass on macOS and Linux.
 One earlier run reaches the client deadline before the first progress event. The unchanged test passes on rerun.
 All five final macOS tests and nine Dark Tower tests pass. Both configurations pass strict Clippy.
 The Linux compiler cache reports 1,259 hits and no errors.
 
 ## Receipt replay on 16 December 2026
 
-The [native activation checks](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-an-activation-after-the-client-stops-waiting) pass all seven cases on macOS.
+The [native activation checks](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md#check-an-activation-after-the-client-stops-waiting) pass all seven cases on macOS.
 Two clients use one receipt. The host rejects a second request during startup and after an injected failure.
 Each case counts one preparation attempt. All five earlier cases retain their original assertions.
 [Issue #2578](https://github.com/ewe-studios/ewe_platform/issues/2578) tracks a different risk if a future upload receives an old identifier.
 
-The [local Worker check](../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects) reproduces issue #2572 on the earlier build.
+The [local Worker check](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects) reproduces issue #2572 on the earlier build.
 A stop during accepted container startup returns status 400 before selection.
 With the fix, both stop and forced termination return status 200 and leave no selected workload.
 Nine offline workload tests pass. The Mac uses Kiri and the local linker workaround from #2478.
@@ -2757,11 +2757,11 @@ Nine offline workload tests pass. The Mac uses Kiri and the local linker workaro
 All 11 [offline Cloudflare workload tests](../../../backends/foundation_sandbox/tests/cloudflare/workload.rs) pass on macOS for #2572.
 A fresh handler rejects a second claim during activation and after the first handler cancels the operation.
 After completion, only the original caller in the original project receives the saved result.
-The [guide](../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects) distinguishes these checks from hosted verification.
+The [guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects) distinguishes these checks from hosted verification.
 
 ## Native receipt restart on 16 December 2026
 
-All eight [activation checks](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-an-activation-after-the-client-stops-waiting) pass on macOS and Dark Tower Linux.
+All eight [activation checks](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md#check-an-activation-after-the-client-stops-waiting) pass on macOS and Dark Tower Linux.
 The parent test runs the child helper twice. The normal test list skips this helper.
 Both processes use the same host identity, socket and storage directories.
 The second process rejects the old receipt before another upload. Its new receipt starts the workload.
@@ -2783,7 +2783,7 @@ The native R2 loopback check verifies all bytes and the digest under a sender li
 
 ## Rejected Worker uploads on 16 December 2026
 
-The [local Worker check](../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-a-rejected-upload) accepts a 64 kibibyte part on macOS.
+The [local Worker check](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-a-rejected-upload) accepts a 64 kibibyte part on macOS.
 Oversized, corrupt and short uploads return one error and no receipt. The same name accepts a valid retry.
 Dark Tower passes all 13 workload tests, including the paired storage tests for [issue 2590](https://github.com/ewe-studios/ewe_platform/issues/2590).
 The first part reaches storage before the source supplies the next part.
@@ -2801,7 +2801,7 @@ Dark Tower Linux passes the same 23 tests on identical source files. The compile
 Three [route tests](../../../backends/foundation_sandbox/tests/deploy/workload_authority.rs) pass on macOS for #1881.
 The first response contains provider error 1042. A second response carries an application error with the same status.
 The publisher retries only the provider response. Cancellation and timeout remove the unselected candidate.
-The [operator guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#deploy-and-remove-the-workload) links the previous hosted response.
+The [operator guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-deploy-worker-to-project.md#deploy-and-remove-the-workload) links the previous hosted response.
 [Task 05](../../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md#hosted-ownership-check-for-issues-2167-1784-and-1881) also requires two hosted owners.
 Issue #1881 reopens for the ordinary named deployment check with #1784 and #2167.
 
@@ -2823,7 +2823,7 @@ The compiler cache records 218 hits and zero errors for the other crates. The gu
 
 On macOS at `640170dce`, four local Worker instances use separate synthetic credentials.
 All four matching requests succeed. The Workers reject all 12 requests for a different plane.
-The [personal plane guide](../../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md) requires a different token for each plane.
+The [personal plane guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-provision-a-personal-cloudflare-worker.md) requires a different token for each plane.
 Issue #2462 remains open. These local checks do not verify Cloudflare account permissions or hosted Access.
 
 The account check reads the Workers subdomain. That response cannot confirm permission for every deployment operation.
@@ -2834,7 +2834,7 @@ The [creation plan](features/05-cloud-hosts/plan.md) requires verification befor
 The [permission checks](features/05-cloud-hosts/plan.md#permission-checks-on-16-december-2026) use the existing credentials.
 The provider reports the operation, resource and numeric error when available.
 The client checks known resources before upload and retains confirmed deployment identifiers in partial failure reports.
-The [operator guide](../../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#correct-a-permission-error) explains the corrective action.
+The [operator guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-provision-a-personal-cloudflare-worker.md#correct-a-permission-error) explains the corrective action.
 On macOS, 76 default provider tests and 32 tests with reduced features pass.
 All 23 focused sandbox deployment and project tests pass with simulated provider responses.
 These checks do not establish live account permissions or recovery after a restart.
@@ -2843,8 +2843,8 @@ The owner approves [persistent progress](features/05-cloud-hosts/plan.md#resume-
 ## Permanent receipt history on 16 December 2026
 
 The [receipt plan](features/04-project-deployment/plan.md#permanent-receipt-history-for-issue-2578) covers issue #2578.
-The [native host](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) reserves each identifier in the selected host repository.
-The [Cloudflare Worker](../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#read-a-workload-receipt) uses a storage transaction in the selected object.
+The [native host](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md) reserves each identifier in the selected host repository.
+The [Cloudflare Worker](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#read-a-workload-receipt) uses a storage transaction in the selected object.
 Both hosts separate the read-only `WorkloadStatus` request from `WorkloadActivate`.
 The native macOS test removes the final status record after a deployment stops. It reopens the host and reads the same inactive result twice.
 The host rejects another owner and a repeated activation. The test observes one launch.
@@ -2859,7 +2859,7 @@ Dark Tower Linux passes strict lint and the grouped 18-test run. It covers faile
 
 ## WireGuard transport checks on 16 December 2026
 
-The [WireGuard guide](../../../backends/foundation_sandbox/docs/guides/how-to-connect-over-wireguard.md) describes the saved host and encrypted response checks.
+The [WireGuard guide](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-connect-over-wireguard.md) describes the saved host and encrypted response checks.
 All five tests pass on macOS and Dark Tower Linux. The host accepts saved credentials after the original 120-second invitation expires.
 The client receives a final Create response that arrives before it registers its wake callback.
 A silent connection reaches the 30-second deadline. Neither test reproduces the intermittent timeout.
@@ -2870,7 +2870,7 @@ Issues #1794 and #1808 remain open. These tests use local peers.
 The original macOS parallel run exits with status 101. The same binary passes all 17 tests with one test thread.
 The two cancellation tests now wait for the shared test pool before starting the watchdog.
 All 17 tests pass in parallel in 36.87 seconds. The watchdog still allows 30 seconds per test.
-The [WireGuard guide](../../../backends/foundation_sandbox/docs/guides/how-to-connect-over-wireguard.md) also records both platform checks.
+The [WireGuard guide](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-connect-over-wireguard.md) also records both platform checks.
 
 ## Docker push verification on 16 December 2026
 
@@ -2881,7 +2881,7 @@ The tests use simulated responses. They do not publish an image.
 
 ## Personal provisioning recovery on 16 December 2026
 
-The [personal Worker guide](../../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md) describes how to retry a denied operation.
+The [personal Worker guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-provision-a-personal-cloudflare-worker.md) describes how to retry a denied operation.
 Direct creation and personal project creation use separate repositories for the verified account, owner and plane.
 The operator saves each confirmed step separately from the last verified release.
 A retry checks saved resource identifiers and stops on a mismatch or an uncertain provider change.
@@ -2913,7 +2913,7 @@ No provider write occurs. Verify the guest image before provisioning or requesti
 
 ## Private Python services and hosted setup on 19 December 2026
 
-Kiri now reads the guest image. The local [private service check](../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#private-services) passes with both owners in one account.
+Kiri now reads the guest image. The local [private service check](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#private-services) passes with both owners in one account.
 The extra case uses the local test edit. Issue #2649 tracks cleanup of the remaining containers.
 The first new Worker exists with its public and preview addresses disabled.
 Issue #2650 blocks verification of the bootstrap deployment. Preserve the saved receipt and retry after verification.
@@ -2948,16 +2948,16 @@ Live recovery and both client registrations remain open.
 
 Both projects pass recovery on macOS. Each operator records one confirmation and keeps the original receipts.
 Both owners register and list workloads with separate clients. Both new Workers remain available.
-The [provisioning guide](../../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md) describes recovery and registration.
+The [provisioning guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-provision-a-personal-cloudflare-worker.md) describes recovery and registration.
 
-The [named deployment check](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) uses one Python service name.
+The [named deployment check](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md) uses one Python service name.
 Each client receives a distinct response. Each client rejects the other alias. The second Worker denies an anonymous list request.
 The second service stays available when the first stops. Both lists are empty after cleanup.
 The live check excludes signed cross-owner requests and publication of JavaScript, WebAssembly and Rust workloads.
 
 ## Cross-owner sign-in check
 
-The Mac uses a separate client for the [cross-owner check](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md).
+The Mac uses a separate client for the [cross-owner check](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md).
 The browser callback times out after 600 seconds. The client saves no registration. Both original registrations remain intact.
 Issue #2666 tracks ordinary deployment without a separate publication service.
 JavaScript, split WebAssembly, and Rust still need hosted verification through the existing local Deployer.
@@ -2972,11 +2972,11 @@ The operator saves the temporary registration. The check removes that client dir
 The owner reports no code for the first project. Cloudflare enforces delivery with each application’s Access policy.
 The owner accepts policy verification and permitted-owner sign-in for hosted acceptance.
 The hosted check sends no signed cross-owner request. The local signed fixture remains the Worker authorization check.
-[Access email delivery check](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-access-email-delivery)
+[Access email delivery check](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md#check-access-email-delivery)
 
 ## Named Worker deployment on 20 December 2026
 
-The [Rust Worker guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md) and the deployment example select version 0.4.0 for issue #2693.
+The [Rust Worker guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-deploy-worker-to-project.md) and the deployment example select version 0.4.0 for issue #2693.
 The version matches the local deployment crate. The three hosted formats still need verification under #2666.
 
 ## Build repair for issue #2695
@@ -2986,13 +2986,13 @@ Seven named client tests pass on macOS with the locked dependencies. The Worker 
 
 ## Local publication for named Workers on 20 December 2026
 
-The [native deployment guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md) covers local publication and cleanup for #2666.
+The [native deployment guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-deploy-worker-to-project.md) covers local publication and cleanup for #2666.
 The control plane reserves the script and checks its address. The native client uses the local Deployer and verifies the provider result.
 The optional service keeps its own tests. Ordinary deployments require no publisher credential.
 
 Eight native client tests and fourteen provider profile tests pass on macOS.
 The native test uses a simulated provider for two owners. The actual Wrangler build retains a separate WebAssembly module.
-The locked Worker build and [local authorization check](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-worker-publication-authorization-locally) pass.
+The locked Worker build and [local authorization check](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md#check-worker-publication-authorization-locally) pass.
 The check covers interrupted receipts, replacement, active selection protection and cleanup.
 Issue #2697 covers the WebAssembly stream repair. Issue #2700 covers pending receipt recovery.
 The full native suite stalls in the external root filesystem download test. The focused checks do not establish full suite success.
@@ -3000,20 +3000,20 @@ Both hosted sessions require renewal before the live four-format run. Issue #269
 
 ## Rust Worker isolation on 20 December 2026
 
-The [operating guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md) records successful local JavaScript, WebAssembly and Rust preparation.
+The [operating guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-deploy-worker-to-project.md) records successful local JavaScript, WebAssembly and Rust preparation.
 Two optimized Rust builds with matching package names and versions return distinct responses on macOS.
 Issue #2705 covers the difference between the shared test output and the normal isolated snapshots.
 The hosted check still needs fresh owner sessions.
 
 ## Pending Worker stop protection
 
-The [local Worker check](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-worker-publication-authorization-locally) rejects stop and kill for a pending upload.
+The [local Worker check](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md#check-worker-publication-authorization-locally) rejects stop and kill for a pending upload.
 The release Worker and the original Access check pass on macOS. The service contract checks both cleanup methods.
 The native suite passes 201 tests with four network tests excluded before the additional client cleanup changes.
 
 ## Client cleanup verification
 
-The [operator guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md) explains how to retry stop after incomplete provider cleanup.
+The [operator guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-deploy-worker-to-project.md) explains how to retry stop after incomplete provider cleanup.
 The client protects the selected receipt during cleanup and skips Worker cleanup for Python containers.
 On macOS, 202 native integration tests pass. The run excludes four external network tests. Sandbox lint passes with warnings denied.
 The dependency lint warning remains under #1257. Hosted verification remains open under #2666.
@@ -3023,7 +3023,7 @@ The dependency lint warning remains under #1257. Hosted verification remains ope
 The [Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/50643818391/job/156269800105) passes 507 tests and fails one routing test.
 The corrected fixture reports each registered owner and checks rejection of a different owner. Both routing tests pass on macOS with the same feature set.
 The [Linux rerun](https://github.com/ewe-studios/ewe_platform/actions/runs/50649758604) verifies the corrected routing tests. Issue #2720 is closed.
-The [named deployment guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) describes the separate host checks.
+The [named deployment guide](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md) describes the separate host checks.
 
 ## Operation history control plane
 
@@ -3037,7 +3037,7 @@ The tests confirm event replay, claim exclusion, exact workload scope, and cance
 The [local Worker fixture](../../../infrastructure/sandbox_worker/test/task-history.mjs) preserves receipt history across a runtime restart.
 A different authenticated subject sees no tasks.
 Two concurrent cancellation requests produce one claim. Only the recorded inactive candidate can pass cleanup.
-The [recovery guide](../../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md) covers the operator workflow.
+The [recovery guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-recover-a-sandbox-task.md) covers the operator workflow.
 The [task plan](../../../.workbenches/sandbox-agent-closure/tasks/08-operation-history/task.md) defines the verification and remaining operations.
 
 ## Hosted publication check on 20 December 2026
@@ -3064,7 +3064,7 @@ Provider readback returns HTTP status 404 for all ten exact Worker candidates fr
 Both control planes and owner registrations stay in place.
 
 This completes the hosted named workload proof for [#2666](https://github.com/ewe-studios/ewe_platform/issues/2666).
-See the [four-format guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects).
+See the [four-format guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects).
 The [personal agent proof](../83-agent-rpc-serving-system/progress.md#hosted-personal-agent-prerequisites-on-20-december-2026) remains separate.
 
 
@@ -3086,7 +3086,7 @@ The existing image build service retains its own receipts for explicit
 connections. Project registration, provisioning, and builds use local
 history and their existing journals. Commands with absent receipts or private
 inputs require their original workflow.
-[Task recovery guide](../../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md)
+[Task recovery guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-recover-a-sandbox-task.md)
 
 
 ## Native image build task recovery
@@ -3102,7 +3102,7 @@ state store into each request. The listener sets the local caller only on the
 owner-only Unix socket.
 [Listener issue](https://github.com/ewe-studios/ewe_platform/issues/2746)
 [Input issue](https://github.com/ewe-studios/ewe_platform/issues/2748)
-[Image build guide](../../../backends/foundation_sandbox/docs/guides/how-to-build-images-on-a-sandbox-host.md)
+[Image build guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-build-images-on-a-sandbox-host.md)
 
 The image command fixtures use a private task registry. The focused macOS
 listener and local archive checks pass. The control-only build, Worker check,
@@ -3125,7 +3125,7 @@ Strict native sandbox lint passes for the workload delivery test profile.
 The release Worker build passes. Strict Worker lint passes with default features and with the entry feature alone.
 The new advertisement has local verification.
 
-[Issue #1784](https://github.com/ewe-studios/ewe_platform/issues/1784) · [Operator guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-named-workload-capabilities-locally)
+[Issue #1784](https://github.com/ewe-studios/ewe_platform/issues/1784) · [Operator guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-deploy-worker-to-project.md#check-named-workload-capabilities-locally)
 
 
 ## Task history timing and tool versions
@@ -3144,7 +3144,7 @@ On `b701efb0d`, 19 focused tests pass on macOS and 19 pass on Linux in Kiri.
 Strict sandbox Clippy and the locked WebAssembly (Wasm) check pass on macOS.
 The native test checks an observed deadline. The restart test retains the
 original retry timestamp as the clock advances.
-[Task recovery guide](../../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md)
+[Task recovery guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-recover-a-sandbox-task.md)
 
 
 ## Hosted list task history on 20 December 2026
@@ -3163,7 +3163,7 @@ Both event sequences, the remote revision, and the single server list result sta
 No temporary Worker, container, or workload is created. The task records remain available.
 
 This verifies hosted list synchronization. The 21 December checks verify interrupted publication, recovery, cancellation, and same-client recovery contention. Independent-client hosted claim contention remains separate.
-[Hosted list history guide](../../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md#check-hosted-list-history)
+[Hosted list history guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-recover-a-sandbox-task.md#check-hosted-list-history)
 
 
 ## Specification 100 acceptance on 20 December 2026
@@ -3174,7 +3174,7 @@ The [requirements](requirements.md) and [owner story](../../../.workbenches/sand
 | Feature | Verified evidence | Remaining evidence |
 | --- | --- | --- |
 | [01 Operator and target](features/01-operator-and-target/feature.md) | A clean Mac and staged Linux operator select Docker and Firecracker on Dark Tower. Both guests answer and stop. The Windows Server virtual machine verifies packaged remote Docker management. [Driver checks](#driver-selection-and-staged-release-images) · [Windows client proof](#native-windows-package-and-client-verification) | The latest signed Mac package has a local proof. Current public Windows installation and a physical Windows client remain open. [Release gate](../77-foundation-platform-sandbox/progress.md#local-version-0011-package-verification-on-20-december-2026) |
-| [02 Host registration](features/02-host-registration/feature.md) | A signed Mac client enrolls on Dark Tower and reconnects from a fresh process after invitation expiry. Revocation denies one device and preserves the other. [Native proof](#native-macos-wireguard-connection) · [Enrollment guide](../../../backends/foundation_sandbox/docs/guides/how-to-connect-over-wireguard.md) | The outside-network attempt has no matching Tower ingress. A verified gateway route and authenticated offsite request are still needed. [Offsite record](#offsite-wireguard-acceptance-status) · [Intermittent timeout](https://github.com/ewe-studios/ewe_platform/issues/1794) |
+| [02 Host registration](features/02-host-registration/feature.md) | A signed Mac client enrolls on Dark Tower and reconnects from a fresh process after invitation expiry. Revocation denies one device and preserves the other. [Native proof](#native-macos-wireguard-connection) · [Enrollment guide](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-connect-over-wireguard.md) | The outside-network attempt has no matching Tower ingress. A verified gateway route and authenticated offsite request are still needed. [Offsite record](#offsite-wireguard-acceptance-status) · [Intermittent timeout](https://github.com/ewe-studios/ewe_platform/issues/1794) |
 | [03 Named routing](features/03-named-routing/feature.md) | Two Dark Tower listeners verify unique routing, ambiguous names, qualified replies and duplicate rejection. Native tests verify saved routes and complete owner keys. Both hosted owners use their own saved aliases. [Native review](#acceptance-review-on-15-december-2026) · [Linux rerun](#saved-host-routing-for-issue-2720) · [Hosted proof](#hosted-publication-check-on-20-december-2026) | Physical Windows client coverage remains with Feature 01. |
 | [04 Project deployment](features/04-project-deployment/feature.md) | A separate Mac client sends Python and boots an explicit disk and kernel on Dark Tower. Receiver tests cover paired staging, rejected input, interrupted transfer, and replacement. [Transfer checks](#remote-workload-transfer) · [Paired staging](#paired-native-transfer-verification-on-16-december-2026) · [Local first-route readiness and response preservation](#local-owner-and-readiness-checks) | — |
 | [05 Cloud hosts](features/05-cloud-hosts/feature.md) | Two approved Access owners provision independent planes and use saved aliases. Each deploys the same workload name in four formats. Replies differ, one service survives the other's stop, and exact candidates are absent after cleanup. Format advertisement passes locally. Workerd verifies central client routing with simulated planes. [Central client check](#central-worker-client-contract) · [Recovery](#live-recovery-and-python-verification-on-19-december-2026) · [Four formats](#hosted-publication-check-on-20-december-2026) · [Capability advertisement](#named-workload-capability-advertisement-on-20-december-2026) | The complete local owner matrix and paired hosted owner workflows pass. [Identity acceptance](#owner-identity-acceptance-review-on-21-december-2026) · [Saved-alias update](#hosted-alias-only-project-update-on-21-december-2026) · [Identity issue](https://github.com/ewe-studios/ewe_platform/issues/2462) |
@@ -3207,7 +3207,7 @@ Ordinary workload commands already use the saved alias.
 On both existing Workers, `b701efb0d` verifies ordinary List history on a matching Mac operator.
 The repeat read advances only the client revision. Both event sequences and the remote revision stay the same.
 The list test preserves both projects and creates no temporary resources. The hosted recovery check on 21 December verifies an interrupted publication and recovery claim.
-[Hosted history record](#hosted-list-task-history-on-20-december-2026) · [Recovery guide](../../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md#check-hosted-list-history)
+[Hosted history record](#hosted-list-task-history-on-20-december-2026) · [Recovery guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-recover-a-sandbox-task.md#check-hosted-list-history)
 
 
 ### Local owner and readiness checks
@@ -3221,7 +3221,7 @@ The protected provisioning fixture retries an initial status 404, checks the ver
 The ordinary route fixture retries the observed provider errors and returns the application's own status 404.
 A route that does not become ready reaches its deadline. The prior service remains selected.
 The fixture verifies cleanup of the inactive candidate. No live provider resource is created.
-[Publication fixture](../../../infrastructure/sandbox_worker/test/local-worker-publication.mjs) · [Named workload guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-worker-publication-authorization-locally)
+[Publication fixture](../../../infrastructure/sandbox_worker/test/local-worker-publication.mjs) · [Named workload guide](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md#check-worker-publication-authorization-locally)
 
 
 ### Central Worker client contract
@@ -3238,7 +3238,7 @@ The row-count fixture also checks a zero-row update and multiple-row inserts and
 This run completes the local central Worker runtime check in Feature 05.
 The transport and guest are simulated. The test makes no hosted request.
 Strict lint passes for the native database test profile and the WebAssembly Worker host storage profile.
-[Workerd fixture](../../../infrastructure/sandbox_worker/test/central-client-worker.mjs) · [Affected-row fix](https://github.com/ewe-studios/ewe_platform/issues/2770) · [Central client guide](../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-the-central-worker-client-contract-locally) · [Runtime issue](https://github.com/ewe-studios/ewe_platform/issues/2766)
+[Workerd fixture](../../../infrastructure/sandbox_worker/test/central-client-worker.mjs) · [Affected-row fix](https://github.com/ewe-studios/ewe_platform/issues/2770) · [Central client guide](../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md#check-the-central-worker-client-contract-locally) · [Runtime issue](https://github.com/ewe-studios/ewe_platform/issues/2766)
 
 
 ### Hosted alias-only project update on 21 December 2026
@@ -3259,7 +3259,7 @@ Both projects report a new active version and deployment. The previous active ve
 The Worker tag, namespace bindings, exposure, container, image, Access application, and exact owner policy stay the same.
 The saved registrations still work. Both authenticated lists are empty.
 No new browser sign-in, project, or temporary workload is needed for this update.
-[Protected update guide](../../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md) · [Saved-alias issue](https://github.com/ewe-studios/ewe_platform/issues/2763)
+[Protected update guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-provision-a-personal-cloudflare-worker.md) · [Saved-alias issue](https://github.com/ewe-studios/ewe_platform/issues/2763)
 
 
 ### Hosted task recovery on 21 December 2026
@@ -3309,7 +3309,7 @@ Both approved control planes receive the tested Worker fix through their saved a
 Both keep their previous Worker versions, exact resource identities, and owner policies. Both authenticated lists are empty.
 Strict lint passes for the full native operator with Cloudflare and the locked WebAssembly Worker.
 The separate minimal native Cloudflare lint warning is tracked under [#2798](https://github.com/ewe-studios/ewe_platform/issues/2798).
-[Recovery guide](../../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md) · [Typed error follow-up](https://github.com/ewe-studios/ewe_platform/issues/2794)
+[Recovery guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-recover-a-sandbox-task.md) · [Typed error follow-up](https://github.com/ewe-studios/ewe_platform/issues/2794)
 
 
 ### Hosted cancellation and same-client task contention
@@ -3331,7 +3331,7 @@ The authenticated lists for both original protected projects are empty.
 All four exact temporary provider scripts return status 404. The owner projects remain available.
 The local Workerd regression separately verifies competing control plane claims.
 A hosted race from independent client registries needs a second authorized registration for the same owner.
-[Recovery guide](../../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md#check-hosted-cancellation-and-contention)
+[Recovery guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-recover-a-sandbox-task.md#check-hosted-cancellation-and-contention)
 
 
 ### Owner identity acceptance review on 21 December 2026

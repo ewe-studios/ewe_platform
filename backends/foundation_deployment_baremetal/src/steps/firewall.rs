@@ -20,17 +20,22 @@ const STEP_NAME: &str = "firewall";
 /// policies, and enable UFW last.
 #[must_use]
 pub fn render_ufw_commands(config: &FirewallConfig) -> Vec<String> {
+    render_ufw_commands_with_extra_ssh_port(config, None)
+}
+
+/// Render UFW commands in strict anti-lockout order, optionally keeping an
+/// additional transition SSH port open alongside `config.ssh_port`.
+#[must_use]
+pub fn render_ufw_commands_with_extra_ssh_port(
+    config: &FirewallConfig,
+    extra_ssh_port: Option<u16>,
+) -> Vec<String> {
     let mut commands = Vec::new();
 
-    if config.allowed_ssh_cidrs.is_empty() {
-        commands.push(format!("ufw allow {}/tcp comment 'ssh'", config.ssh_port));
-    } else {
-        for cidr in &config.allowed_ssh_cidrs {
-            commands.push(format!(
-                "ufw allow from {} to any port {} proto tcp comment 'ssh'",
-                cidr.trim(),
-                config.ssh_port
-            ));
+    push_ufw_ssh_allow_commands(&mut commands, config.ssh_port, &config.allowed_ssh_cidrs);
+    if let Some(extra_port) = extra_ssh_port {
+        if extra_port != config.ssh_port {
+            push_ufw_ssh_allow_commands(&mut commands, extra_port, &config.allowed_ssh_cidrs);
         }
     }
 
@@ -49,6 +54,35 @@ pub fn render_ufw_commands(config: &FirewallConfig) -> Vec<String> {
     commands.push("ufw --force enable".to_owned());
 
     commands
+}
+
+fn push_ufw_ssh_allow_commands(commands: &mut Vec<String>, port: u16, cidrs: &[String]) {
+    if cidrs.is_empty() {
+        commands.push(format!("ufw allow {port}/tcp comment 'ssh'"));
+    } else {
+        for cidr in cidrs {
+            commands.push(format!(
+                "ufw allow from {} to any port {port} proto tcp comment 'ssh'",
+                cidr.trim()
+            ));
+        }
+    }
+}
+
+fn render_ufw_ssh_delete_commands(port: u16, cidrs: &[String]) -> Vec<String> {
+    if cidrs.is_empty() {
+        vec![format!("ufw --force delete allow {port}/tcp")]
+    } else {
+        cidrs
+            .iter()
+            .map(|cidr| {
+                format!(
+                    "ufw --force delete allow from {} to any port {port} proto tcp",
+                    cidr.trim()
+                )
+            })
+            .collect()
+    }
 }
 
 fn render_ufw_rule(rule: &FirewallRule) -> String {
@@ -74,6 +108,16 @@ fn render_ufw_rule(rule: &FirewallRule) -> String {
 /// Render an atomic `nftables` ruleset with SSH allowed before default drop.
 #[must_use]
 pub fn render_nftables_ruleset(config: &FirewallConfig) -> String {
+    render_nftables_ruleset_with_extra_ssh_port(config, None)
+}
+
+/// Render an atomic `nftables` ruleset, optionally keeping an additional
+/// transition SSH port open alongside `config.ssh_port`.
+#[must_use]
+pub fn render_nftables_ruleset_with_extra_ssh_port(
+    config: &FirewallConfig,
+    extra_ssh_port: Option<u16>,
+) -> String {
     let mut out = String::new();
     let _ = writeln!(out, "#!/usr/sbin/nft -f");
     let _ = writeln!(out, "# Managed by foundation_deployment_baremetal");
@@ -89,17 +133,10 @@ pub fn render_nftables_ruleset(config: &FirewallConfig) -> String {
     let _ = writeln!(out, "        iif \"lo\" accept");
     let _ = writeln!(out, "        ct state established,related accept");
 
-    if config.allowed_ssh_cidrs.is_empty() {
-        let _ = writeln!(out, "        tcp dport {} accept", config.ssh_port);
-    } else {
-        for cidr in &config.allowed_ssh_cidrs {
-            let trimmed = cidr.trim();
-            let family = cidr_nft_family(trimmed);
-            let _ = writeln!(
-                out,
-                "        {family} saddr {trimmed} tcp dport {} accept",
-                config.ssh_port
-            );
+    write_nft_ssh_rules(&mut out, config.ssh_port, &config.allowed_ssh_cidrs);
+    if let Some(extra_port) = extra_ssh_port {
+        if extra_port != config.ssh_port {
+            write_nft_ssh_rules(&mut out, extra_port, &config.allowed_ssh_cidrs);
         }
     }
 
@@ -133,6 +170,21 @@ pub fn render_nftables_ruleset(config: &FirewallConfig) -> String {
     out
 }
 
+fn write_nft_ssh_rules(out: &mut String, port: u16, cidrs: &[String]) {
+    if cidrs.is_empty() {
+        let _ = writeln!(out, "        tcp dport {port} accept");
+    } else {
+        for cidr in cidrs {
+            let trimmed = cidr.trim();
+            let family = cidr_nft_family(trimmed);
+            let _ = writeln!(
+                out,
+                "        {family} saddr {trimmed} tcp dport {port} accept"
+            );
+        }
+    }
+}
+
 fn cidr_nft_family(cidr: &str) -> &'static str {
     if cidr.contains(':') {
         "ip6"
@@ -146,11 +198,27 @@ fn cidr_nft_family(cidr: &str) -> &'static str {
 /// # Errors
 /// Returns an error when configuration is invalid, the SSH service is missing,
 /// a firewall command fails, or the task is cancelled.
-#[allow(clippy::unused_async)]
 pub async fn run(
     ctx: &Ctx,
     target: &BaremetalTarget,
     config: &FirewallConfig,
+    cancellation: &Cancellation,
+) -> BaremetalResult<()> {
+    run_with_extra_ssh_port(ctx, target, config, None, cancellation).await
+}
+
+/// Apply host firewall rules while optionally keeping `extra_ssh_port` open
+/// during an anti-lockout SSH port migration.
+///
+/// # Errors
+/// Returns an error when configuration is invalid, the SSH service is missing,
+/// a firewall command fails, or the task is cancelled.
+#[allow(clippy::unused_async)]
+pub async fn run_with_extra_ssh_port(
+    ctx: &Ctx,
+    target: &BaremetalTarget,
+    config: &FirewallConfig,
+    extra_ssh_port: Option<u16>,
     cancellation: &Cancellation,
 ) -> BaremetalResult<()> {
     check_cancelled(STEP_NAME, cancellation)?;
@@ -161,26 +229,15 @@ pub async fn run(
 
     match config.backend {
         FirewallBackend::Ufw => {
-            let commands = render_ufw_commands(config);
+            let commands = render_ufw_commands_with_extra_ssh_port(config, extra_ssh_port);
             info!(host = %target.host, count = commands.len(), "applying ufw firewall rules");
             for cmd_str in commands {
                 check_cancelled(STEP_NAME, cancellation)?;
-                service
-                    .execute_checked(
-                        STEP_NAME,
-                        &host,
-                        &privileged_command(target.use_sudo, &cmd_str),
-                        target.max_error_stderr_bytes,
-                    )
-                    .map_err(|err| BaremetalError::FirewallFailed {
-                        host: target.host.clone(),
-                        backend: config.backend.as_str().to_owned(),
-                        details: err.to_string(),
-                    })?;
+                run_firewall_cmd(service.as_ref(), target, config, &host, &cmd_str)?;
             }
         }
         FirewallBackend::Nftables => {
-            let ruleset = render_nftables_ruleset(config);
+            let ruleset = render_nftables_ruleset_with_extra_ssh_port(config, extra_ssh_port);
             let path = shell_quote(&config.nftables_config_path);
             info!(host = %target.host, path = %config.nftables_config_path, "applying nftables ruleset");
 
@@ -209,6 +266,79 @@ pub async fn run(
     Ok(())
 }
 
+/// Open `port/tcp` in the firewall while keeping the current connection port open.
+///
+/// # Errors
+/// Returns an error when configuration is invalid, the SSH service is missing,
+/// a firewall command fails, or the task is cancelled.
+#[allow(clippy::unused_async)]
+pub async fn allow_ssh_port(
+    ctx: &Ctx,
+    target: &BaremetalTarget,
+    config: &FirewallConfig,
+    port: u16,
+    cancellation: &Cancellation,
+) -> BaremetalResult<()> {
+    check_cancelled(STEP_NAME, cancellation)?;
+    target.validate()?;
+    config.validate()?;
+    let service = BaremetalSshService::from_ctx(ctx)?;
+    let host = target.to_key_only_ssh_host();
+
+    match config.backend {
+        FirewallBackend::Ufw => {
+            let mut commands = Vec::new();
+            push_ufw_ssh_allow_commands(&mut commands, port, &config.allowed_ssh_cidrs);
+            info!(host = %target.host, port, "opening target SSH port in ufw before sshd reload");
+            for cmd_str in commands {
+                check_cancelled(STEP_NAME, cancellation)?;
+                run_firewall_cmd(service.as_ref(), target, config, &host, &cmd_str)?;
+            }
+            Ok(())
+        }
+        FirewallBackend::Nftables => {
+            let mut migrated = config.clone();
+            migrated.ssh_port = port;
+            run_with_extra_ssh_port(ctx, target, &migrated, Some(target.port), cancellation).await
+        }
+    }
+}
+
+/// Remove a previous SSH port from the firewall after the new port is verified.
+///
+/// # Errors
+/// Returns an error when configuration is invalid, the SSH service is missing,
+/// a firewall command fails, or the task is cancelled.
+#[allow(clippy::unused_async)]
+pub async fn remove_ssh_port(
+    ctx: &Ctx,
+    target: &BaremetalTarget,
+    config: &FirewallConfig,
+    old_port: u16,
+    cancellation: &Cancellation,
+) -> BaremetalResult<()> {
+    check_cancelled(STEP_NAME, cancellation)?;
+    target.validate()?;
+    config.validate()?;
+    let service = BaremetalSshService::from_ctx(ctx)?;
+    let host = target.to_key_only_ssh_host();
+
+    match config.backend {
+        FirewallBackend::Ufw => {
+            let commands = render_ufw_ssh_delete_commands(old_port, &config.allowed_ssh_cidrs);
+            info!(host = %target.host, old_port, "removing previous SSH port from ufw");
+            for cmd_str in commands {
+                check_cancelled(STEP_NAME, cancellation)?;
+                run_firewall_cmd(service.as_ref(), target, config, &host, &cmd_str)?;
+            }
+            Ok(())
+        }
+        FirewallBackend::Nftables => {
+            run_with_extra_ssh_port(ctx, target, config, None, cancellation).await
+        }
+    }
+}
+
 fn run_firewall_cmd(
     service: &BaremetalSshService,
     target: &BaremetalTarget,
@@ -220,7 +350,7 @@ fn run_firewall_cmd(
         .execute_checked(
             STEP_NAME,
             host,
-            &privileged_command(target.use_sudo, script),
+            &privileged_command(target.should_use_sudo(), script),
             target.max_error_stderr_bytes,
         )
         .map_err(|err| BaremetalError::FirewallFailed {

@@ -38,7 +38,7 @@ impl DescriptionList {
             false,
         );
         let mut used = 0;
-        let columns = self.columns.get();
+        let columns = if self.mobile { 1 } else { self.columns.get() };
         let mut row = Vec::new();
         for (index, item) in entries.iter().enumerate() {
             match item {

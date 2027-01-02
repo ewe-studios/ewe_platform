@@ -156,6 +156,10 @@ impl LiveTabsPanel for AndroidTabs {
         false
     }
 
+    fn sample_overflow_collapsed(&self) -> bool {
+        true
+    }
+
     fn act(&mut self, input: Input) -> impl Future<Output = ()> {
         match input {
             Input::Observe => {}

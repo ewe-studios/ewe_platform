@@ -1,6 +1,11 @@
 //! A named slider with inclusive bounds and a configurable track scale.
 
-use alloc::{borrow::Cow, format, string::ToString, vec};
+use alloc::{
+    borrow::Cow,
+    format,
+    string::{String, ToString},
+    vec,
+};
 
 use foundation_ui_traits::{Html, HtmlText};
 

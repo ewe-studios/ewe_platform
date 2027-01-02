@@ -1221,7 +1221,7 @@ fn script_native_probe(
     });
 }
 
-/// See ../../docs/guides/how-to-run-linked-firecracker.md#recover-a-surviving-guest.
+/// See ../../docs/guides/release/how-to-run-linked-firecracker.md#recover-a-surviving-guest.
 #[test]
 fn recover_only_the_monitor_that_owns_the_saved_endpoint() {
     use foundation_sandbox::native::firecracker::generated::default::InstanceInfoState;
@@ -1329,7 +1329,7 @@ fn spawn_unrelated_monitor(spawner: &FakeProcessSpawner, run_dir: &Path) -> Box<
 }
 
 /// Check the Linux process descriptor without a virtual machine.
-/// See ../../docs/guides/how-to-run-linked-firecracker.md#recover-a-surviving-guest.
+/// See ../../docs/guides/release/how-to-run-linked-firecracker.md#recover-a-surviving-guest.
 #[test]
 fn recover_linux_socket_owner() {
     use foundation_sandbox::native::host::NativeProcessSpawner;

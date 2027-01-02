@@ -236,7 +236,7 @@ impl Drop for FixtureDirectory {
     }
 }
 
-/// See [Deploy a workload to a named host](../../docs/guides/how-to-deploy-a-remote-workload.md).
+/// See [Deploy a workload to a named host](../../docs/guides/hosts/how-to-deploy-a-remote-workload.md).
 #[test]
 fn native_receipt_status_is_read_only_across_stop_and_listener_restart() {
     let _serial = crate::control::support::serial();
@@ -475,7 +475,7 @@ async fn check_replay_rejection(
         .is_err());
 }
 
-/// See [Deploy a workload to a named host](../../docs/guides/how-to-deploy-a-remote-workload.md).
+/// See [Deploy a workload to a named host](../../docs/guides/hosts/how-to-deploy-a-remote-workload.md).
 #[test]
 fn replacing_program_in_same_sandbox_keeps_receipt_status_specific_to_program() {
     use foundation_sandbox::shared::spec::GuestArch;

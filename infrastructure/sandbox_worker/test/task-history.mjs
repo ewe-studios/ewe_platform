@@ -1,4 +1,4 @@
-// See ../../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md.
+// See ../../../backends/foundation_sandbox/docs/guides/local/how-to-recover-a-sandbox-task.md.
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { mkdtemp, realpath, rm } from "node:fs/promises";

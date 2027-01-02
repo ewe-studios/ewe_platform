@@ -13,6 +13,7 @@ foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4" }
 foundation_context = { path = "../foundation_context", version = "0.0.6" }
 
 ssh2 = { version = "0.9", optional = true }
+sunset = { version = "0.6", default-features = false, features = ["std", "openssh-key", "ecdsa256"], optional = true }
 
 serde.workspace = true
 serde_json.workspace = true
@@ -20,14 +21,16 @@ derive_more.workspace = true
 tracing.workspace = true
 ssh2-config = "0.10"
 dirs = "5"
-base64 = { version = "0.22", optional = true }
+base64 = { workspace = true, optional = true }
 
 [features]
 default = ["ssh2", "cli"]
 ssh2 = ["dep:ssh2", "dep:base64"]
 cli = []
+sunset = ["dep:sunset", "dep:base64"]
 
 [dev-dependencies]
+tempfile.workspace = true
 # `SimulatedClock` for the clock-injection test (spec 70 feature 134).
 [dev-dependencies.foundation_core]
 path = "../foundation_core"

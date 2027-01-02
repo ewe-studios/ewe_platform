@@ -35,6 +35,6 @@ The repository has a private staging destination. This deferral starts no run an
 | [Linux jail, issue 2825](https://github.com/ewe-studios/ewe_platform/issues/2825) | Without `EWE_SANDBOX_JAIL_ROOT`, the linked Firecracker package rejects the driver check and reports `jail: failed`. |
 | [Windows installer, issue 2826](https://github.com/ewe-studios/ewe_platform/issues/2826) | The packaged `install --check` exits with status 1. It requires a configured execution host and names `ewe_sandbox install`. It links to [remote setup](https://ewe-studios.github.io/ewe-sandbox/#host-setup) and omits the old command. |
 
-Use the [readiness guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#check-local-readiness-with-the-preview-operator) and [Windows client guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#windows-client).
+Use the [readiness guide](../../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md#check-local-readiness-with-the-preview-operator) and [Windows client guide](../../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md#windows-client).
 Record the revision, platform, package version, job links, results and cleanup in [progress](../../progress.md).
 Record any private image references without credentials.

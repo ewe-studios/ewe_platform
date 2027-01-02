@@ -1890,7 +1890,7 @@ A `create firecracker` request against the same control plane failed with
 The sandbox list stayed empty, so no substitute started.
 Cleanup removed the preview Worker, container application, and registry image.
 The workflow guide is
-[How to run a Cloudflare container sandbox](../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md).
+[How to run a Cloudflare container sandbox](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md).
 A prior attempt also passed create, exec, and stop, then stopped at a narrower error check.
 Its cleanup removed every resource.
 
@@ -2074,8 +2074,8 @@ The feature has two operator workflows: register an existing named slave, and cr
 slave on the control-plane host.
 Each workflow now has a guide:
 
-- `backends/foundation_sandbox/docs/guides/how-to-register-a-named-host-slave.md`.
-- `backends/foundation_sandbox/docs/guides/how-to-create-a-named-host-slave.md`.
+- `backends/foundation_sandbox/docs/guides/hosts/how-to-register-a-named-host-slave.md`.
+- `backends/foundation_sandbox/docs/guides/local/how-to-create-a-named-host-slave.md`.
 
 The sandbox guide index links both guides.
 The guides give the prerequisites, the machine for each step, the shortest `ewe_sandbox`
@@ -2149,7 +2149,7 @@ The signed operator installs the repaired guest on an Apple M5.
 Three fresh imports of the 150,026,240-byte archive pass.
 All 143 files in each image match the archive. The filesystem and cleanup checks pass.
 Both small controls pass. A truncated archive returns a request error and leaves no image or guest files.
-[Issue #1637](https://github.com/ewe-studios/ewe_platform/issues/1637) · [Import guide](../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md)
+[Issue #1637](https://github.com/ewe-studios/ewe_platform/issues/1637) · [Import guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md)
 
 
 ### Check the donor image layer
@@ -2204,7 +2204,7 @@ Dark Tower passes all eight Linux kernel recipe tests, including named kernel ve
 
 The checksum-verified Linux AMD64 v0.0.9 package builds and boots a Sandboxfile with ADD on Dark Tower.
 The guest prints the added file in the local Firecracker mode. The default jailed Docker import remains open.
-See the [package proof](../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#published-package-check).
+See the [package proof](../../../backends/foundation_sandbox/docs/guides/local/how-to-run-guests-with-a-selected-kernel.md#published-package-check).
 
 ## Private writable disk for jailed import
 
@@ -2215,27 +2215,27 @@ The fixture verifies startup failure, cancellation, substituted files, links, an
 The failed paths leave no image, work disk, control group, or identity reservation.
 The operator digest is `8685825f9461c071e8341d861c6ea22c8fdcf54c94633ba668421fd4d16089e1`.
 The jailed Sandboxfile build and file readback pass. Apple Silicon passes all 12 importer tests.
-[Import guide](../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#import-on-a-linked-firecracker-host) · [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135)
+[Import guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md#import-on-a-linked-firecracker-host) · [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135)
 
 ## Stored image verification
 
 Apple Silicon passes all 92 image tests and the explicit image verification command test.
 The suite checks receipt reuse, byte changes, file replacement and a rejected corrupt portable export.
 The command reports failure for corrupt data under the manual policy.
-See the [verification guide](../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#verify-a-stored-image) and [issue #980](https://github.com/ewe-studios/ewe_platform/issues/980).
+See the [verification guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md#verify-a-stored-image) and [issue #980](https://github.com/ewe-studios/ewe_platform/issues/980).
 
 ## Guest path check under emulation
 
 Native Linux Arm64 and emulated AMD64 pass all 69 guest tests, including the three original link checks.
 A separate emulated check forces the kernel call to report unavailable. The resolver reads only the guest copy.
 A disposable root without the process descriptor filesystem returns an operation-not-supported error.
-[Guest link guide](../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#run-a-program-through-a-guest-link) · [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144)
+[Guest link guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-run-local-sandboxes.md#run-a-program-through-a-guest-link) · [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144)
 
 ## File metadata boundary for image verification
 
 The Apple Silicon storage boundary check and all ten image store tests pass.
 The native virtual filesystem supplies the identity and change fields without changes to the receipt.
-[Image verification guide](../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#verify-a-stored-image) · [#2154](https://github.com/ewe-studios/ewe_platform/issues/2154)
+[Image verification guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md#verify-a-stored-image) · [#2154](https://github.com/ewe-studios/ewe_platform/issues/2154)
 
 ### Native Docker source build
 
@@ -2244,7 +2244,7 @@ The cold command uses a fresh image store and the checked kernel and guest files
 Build commit starts at 136.7895 seconds. The command publishes and exits at 143.1419 seconds.
 The resulting portable disk passes all five read-only file system checks.
 Removal keeps the original Docker image and leaves no private guest control group.
-[Local Docker build guide](../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#build-a-sandbox-image-from-a-local-docker-image)
+[Local Docker build guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-run-guests-with-a-selected-kernel.md#build-a-sandbox-image-from-a-local-docker-image)
 
 ### 13 December 2026: Cancel one managed command
 
@@ -2252,7 +2252,7 @@ Linux AMD64 passes 74 guest tests, including pending launch and repeated cancell
 Apple Silicon Docker runs a Linux Arm64 guest and passes the managed cancellation test.
 The selected command exits on signal 9. Another command exits with its expected code.
 The test stops the sandbox and checks the guest command path.
-See [Cancel one command](../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#cancel-one-command-in-a-managed-sandbox).
+See [Cancel one command](../../../backends/foundation_sandbox/docs/guides/local/how-to-run-local-sandboxes.md#cancel-one-command-in-a-managed-sandbox).
 
 ## Docker container information
 
@@ -2261,14 +2261,14 @@ The synchronous information method returns that snapshot. The asynchronous inspe
 On native AMD64 Arch Linux, 19 Docker simulation tests pass.
 The Docker Engine 29.7.2 test starts and stops an Alpine sandbox.
 It verifies creation time, live state, the saved state, and the typed error after removal.
-[Container inspection guide](../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#read-a-docker-containers-current-state) · [Issue 945](https://github.com/ewe-studios/ewe_platform/issues/945)
+[Container inspection guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-run-local-sandboxes.md#read-a-docker-containers-current-state) · [Issue 945](https://github.com/ewe-studios/ewe_platform/issues/945)
 
 ## Invalid Firecracker guest listener
 
 On Dark Tower, Firecracker 1.18.0 boots the pinned Linux 6.1.155 kernel and Ubuntu SquashFS fixture.
 The rebuilt static guest reports the invalid listener in 16 concurrent trials, and the normal command still runs.
 The command-line fixture retains exit code 64 for a process that does not run as the guest init.
-See [the Firecracker guide](../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#firecracker-on-amd64-linux).
+See [the Firecracker guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-run-local-sandboxes.md#firecracker-on-amd64-linux).
 [Issue #2195](https://github.com/ewe-studios/ewe_platform/issues/2195)
 
 ## Image receipt limit and context export on 14 December 2026
@@ -2313,7 +2313,7 @@ The direct pipe readiness test passes in a separate local Cargo fixture.
 That fixture uses the unchanged master reactor as a dependency.
 Keep the issue open for the original timing in the shared response transport.
 
-[Issue 866](https://github.com/ewe-studios/ewe_platform/issues/866) · [Local sandbox guide](../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md)
+[Issue 866](https://github.com/ewe-studios/ewe_platform/issues/866) · [Local sandbox guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-run-local-sandboxes.md)
 
 ## Operator image flow
 
@@ -2327,7 +2327,7 @@ Its operator reaches the local store lookup for an absent image key and returns 
 The archived guest proof on candidate `eb8ee827c` prints Alpine 3.22.8 without a remote address.
 The same run command code is present in both revisions.
 
-[Image guide](../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md) · [Image flow issue](https://github.com/ewe-studios/ewe_platform/issues/997) · [Local routing issue](https://github.com/ewe-studios/ewe_platform/issues/1572)
+[Image guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md) · [Image flow issue](https://github.com/ewe-studios/ewe_platform/issues/997) · [Local routing issue](https://github.com/ewe-studios/ewe_platform/issues/1572)
 
 ## Firecracker recovery on 14 December 2026
 
@@ -2385,7 +2385,7 @@ The guest removes process 11, then completes a second command.
 After Workerd restarts, the expired sandbox returns `not_found`.
 The sandbox without a fixed lifetime remains available, runs a command, and stops.
 The final list is empty.
-See the [operator guide](../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-the-command-deadline-and-sandbox-lifetime)
+See the [operator guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-the-command-deadline-and-sandbox-lifetime)
 and [feature 18](features/18-sandbox-lifetime-and-stream-cost/feature.md).
 
 The separate Cloudflare driver suite passes 124 native tests after commit
@@ -2425,7 +2425,7 @@ It checks an explicit override, a stored command, and cleanup when the command i
 It also checks usage errors before guest creation for remote runs and runs without an image.
 The [unmodified master revision](https://github.com/ewe-studios/ewe_platform/commit/673cf2719caa51689373e2ee98d313f55695c64f) passes both earlier command-line cases.
 
-[Image import guide](../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md) · [Issue #2287](https://github.com/ewe-studios/ewe_platform/issues/2287)
+[Image import guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md) · [Issue #2287](https://github.com/ewe-studios/ewe_platform/issues/2287)
 
 ## Cloudflare Task 05 after merge 2321
 
@@ -2459,13 +2459,13 @@ The fixture then restarts Workerd with the same storage after the second sandbox
 Get returns `not_found` for the expired sandbox. List returns the sandbox without a fixed lifetime.
 The remaining sandbox runs a command and stops. The final List response is empty.
 
-[Operator guide](../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-the-command-deadline-and-sandbox-lifetime) · [Feature 18](features/18-sandbox-lifetime-and-stream-cost/feature.md)
+[Operator guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-the-command-deadline-and-sandbox-lifetime) · [Feature 18](features/18-sandbox-lifetime-and-stream-cost/feature.md)
 
 ## Shared libkrun on Dark Tower on 15 December 2026
 
 Linux AMD64 passes diagnosis and real guest launch with a private shared runtime at master `ff0e58a2b`.
 The signed test library also passes private sibling diagnosis, missing file rejection, and offline repair.
-[Private runtime guide](../../../backends/foundation_sandbox/docs/guides/how-to-install-private-libkrun.md#linux-shared-runtime-verification)
+[Private runtime guide](../../../backends/foundation_sandbox/docs/guides/release/how-to-install-private-libkrun.md#linux-shared-runtime-verification)
 
 ## Published Firecracker service recovery
 
@@ -2514,7 +2514,7 @@ It uses the repository CI image, locked dependencies, and a local test registry.
 The Linux test runs in Kiri with loopback access and does not start a guest.
 The tested patch digest is `6f6357aaa1b6a357405dcee05475afe57af3aa921562ee45413bb72873bb0e96`.
 The Linux log digest is `1a6e2e5844c66468a01d17fa6190e155fffa80120d1cdab6f48acd53192eb543`.
-[User guide](../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#build-from-a-registry-image)
+[User guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md#build-from-a-registry-image)
 
 ## Firecracker guest proof after pull request 2438
 
@@ -2538,7 +2538,7 @@ The later disconnect publishes the tag and an intact disk after the observer lea
 The first image suite passes 98 checks. Its completion fixture exceeds ten seconds with a 64 mebibyte disk.
 The final completion fixture uses a one mebibyte disk and passes alongside the early disconnect check.
 
-[Image import guide](../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#observe-an-import)
+[Image import guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md#observe-an-import)
 
 ## Remaining verification and release outcomes
 
@@ -2595,7 +2595,7 @@ Dark Tower Linux passes both background command checks in 3.51 seconds.
 A request deadline ends the caller wait after the guest accepts the command.
 A separate command finishes while the original command waits. A new owner request reads the file from the original command.
 [Issue #2525](https://github.com/ewe-studios/ewe_platform/issues/2525) tracks replay of the original output and exit event.
-See the [background command guide](../../../backends/foundation_sandbox/docs/guides/how-to-check-background-command-deadlines.md).
+See the [background command guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-check-background-command-deadlines.md).
 
 ## Image build cancellation on 16 December 2026
 
@@ -2605,7 +2605,7 @@ The guest stops. The test confirms removal of the work disk and retention of the
 
 ## Signed preview verification on 16 December 2026
 
-The [installation record](../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#version-0010-preview-verification) covers all 38 files from `a69e6e61e`.
+The [installation record](../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md#version-0010-preview-verification) covers all 38 files from `a69e6e61e`.
 The preview uses a disposable key. Linux installs the operator, Firecracker runtime and both x86-64 guest images.
 The privileged installer stops at the root directory permissions. [Issue 2532](https://github.com/ewe-studios/ewe_platform/issues/2532) tracks this check.
 A separate guest boot succeeds with a temporary copy. The check removes its temporary files and control group.
@@ -2616,7 +2616,7 @@ A separate guest boot succeeds with a temporary copy. The check removes its temp
 The Dark Tower replay uses the downloaded binaries, guest disk and kernel from [run 49619129534](https://github.com/ewe-studios/ewe_platform/actions/runs/49619129534).
 It removes two checksum entries for missing producer files in a temporary copy.
 The corrected packaging step checks all 12 portable entries.
-The [two-guest check](../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md) passes networking, service replies and cleanup.
+The [two-guest check](../../../backends/foundation_sandbox/docs/guides/local/how-to-run-guests-with-a-selected-kernel.md) passes networking, service replies and cleanup.
 
 ## Service operation recovery on 16 December 2026
 
@@ -2624,11 +2624,11 @@ The [service image test](../../../backends/foundation_sandbox/tests/sandboxfile/
 A complete upload starts one build. An identical retry returns the same operation. The service rejects changed input.
 The service rejects incomplete input before acceptance. It rejects a foreign read or cancellation.
 The owner can reconnect, cancel a running build and read a completed result after the listener restarts.
-The test also checks the build deadline. See the [image guide](../../../backends/foundation_sandbox/docs/guides/how-to-build-images-on-a-sandbox-host.md).
+The test also checks the build deadline. See the [image guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-build-images-on-a-sandbox-host.md).
 
 Seven Linux guest checks verify command output, error output, exit status, concurrent reads, expiry, truncation and explicit cancellation.
 The guest accepts a new connection from the original owner. It rejects another owner's read, input and signal.
-Replacing the guest releases retained output. The [command guide](../../../backends/foundation_sandbox/docs/guides/how-to-check-background-command-deadlines.md) describes the limits.
+Replacing the guest releases retained output. The [command guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-check-background-command-deadlines.md) describes the limits.
 
 Dark Tower runs the native operator again with the same guest after a disconnect.
 The owner reads the original output and exit code 19 without starting the command again.
@@ -2638,7 +2638,7 @@ Both guests stop. This test uses local identities. Hosted Cloudflare acceptance 
 
 ## Firecracker storage fixture on 16 December 2026
 
-The [linked Firecracker checks](../../../backends/foundation_sandbox/docs/guides/how-to-run-linked-firecracker.md) pass on Dark Tower Linux with Firecracker 1.18.0.
+The [linked Firecracker checks](../../../backends/foundation_sandbox/docs/guides/release/how-to-run-linked-firecracker.md) pass on Dark Tower Linux with Firecracker 1.18.0.
 One command boot and two recovery checks pass. Both published services survive operator termination.
 Stopping one guest releases only its port. [Issue 2553](https://github.com/ewe-studios/ewe_platform/issues/2553) awaits integration.
 
@@ -2653,7 +2653,7 @@ This build does not run the Windows tests.
 ## Linux installer on 16 December 2026
 
 All 40 isolated installer tests pass on Dark Tower.
-The [staged installation guide](../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) records the root permission check.
+The [staged installation guide](../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md) records the root permission check.
 The host permissions stay unchanged. The signed release still needs a separate installation check.
 
 ## Native recovery lint on 16 December 2026
@@ -2702,7 +2702,7 @@ The signed catalog and installed agent check remain open.
 
 ## Stored image verification on 16 December 2026
 
-Four Dark Tower Linux tests pass for [stored image verification](../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#verify-a-stored-image).
+Four Dark Tower Linux tests pass for [stored image verification](../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md#verify-a-stored-image).
 Three unchanged lookups reuse the record without a full read or rewrite.
 The explicit command detects same-length damage and exits with status 125.
 A failed staged export preserves all previous files and removes the temporary copy.
@@ -2710,7 +2710,7 @@ The offline macOS Cloudflare suite passes 133 tests. This run excludes hosted te
 
 ## Automatic guest disk capacity on 16 December 2026
 
-The [image guide](../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#choose-guest-disk-capacity) describes automatic and exact capacity.
+The [image guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md#choose-guest-disk-capacity) describes automatic and exact capacity.
 A fresh import or directory image uses its input, filesystem overhead and a configurable free space reserve.
 A stored base retains its capacity. The operator cannot predict extra writes in later build steps.
 The new option is `--guest-disk-size-mib`. The existing `--size-mib` alias works for create, import and build.
@@ -2722,7 +2722,7 @@ The startup log fixture now uses a private runtime directory. The isolated macOS
 
 ## Command cancellation on 16 December 2026
 
-Dark Tower Linux passes all nine [background command tests](../../../backends/foundation_sandbox/docs/guides/how-to-check-background-command-deadlines.md).
+Dark Tower Linux passes all nine [background command tests](../../../backends/foundation_sandbox/docs/guides/local/how-to-check-background-command-deadlines.md).
 The launch test pauses after process registration and before the guest acknowledges launch.
 The guest stops and collects the child before the test releases the reply.
 The completion test keeps an output pipe open after exit. Cancellation preserves the original exit status of 23.
@@ -2753,7 +2753,7 @@ Both native preset jobs pass for the production tag. GitHub accepts the review f
 The tag precedes the native storage migration. Package checks on that tag do not verify the migration.
 
 The macOS operator passes 90 tests. The suite skips one separate staged installation check.
-The [Windows guide](../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#windows-client) lists all five tagged checks.
+The [Windows guide](../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md#windows-client) lists all five tagged checks.
 The full macOS operator also passes strict Clippy for all targets.
 
 ## Production preset verification on 16 December 2026
@@ -2765,7 +2765,7 @@ The kernel checksums and processor types match the recipe records.
 Each disk contains the executable agent for its processor type. The guest checksums and sizes match the manifests.
 These archive checks do not execute the agent or verify the final catalog signature.
 
-The [tagged Mac operator](../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#tagged-macos-package-verification) uses the same revision's staged version 3 catalog.
+The [tagged Mac operator](../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md#tagged-macos-package-verification) uses the same revision's staged version 3 catalog.
 The default installation and both explicit installs select one runtime generation.
 After the original package moves, the operator starts Alpine without network access.
 The diagnostic identifies the missing firmware. Repair restores the packaged bytes. The second boot also prints `ready`.
@@ -2784,9 +2784,9 @@ The seventh entry matches the protected Worker image and its deployment archive.
 On macOS, 152 native Cloudflare tests and two filesystem and backup tests pass.
 The deployment digest check and three cleanup checks also pass.
 The Worker build uses source from `097e15c0f`. The WebAssembly digest is `41021226d85d131b1cb4bd92997643d80715d82074b69ac7c5edd7dcc2cae003`.
-The [two-class check](../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes) runs both pinned images with Kiri.
+The [two-class check](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes) runs both pinned images with Kiri.
 Each image returns its own reply. The Worker rejects an unknown digest. All three stop requests succeed.
-The [private services check](../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#private-services) verifies distinct replies for two local owners.
+The [private services check](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#private-services) verifies distinct replies for two local owners.
 The check uses signed test identities. Hosted checks still need the approved Cloudflare environment.
 Each owner receives the expected reply through the named service and explicit port.
 A valid owner who supplies the other sandbox identifier receives one error and no service bytes on either path.
@@ -2795,7 +2795,7 @@ The Worker rejects anonymous requests and requests from other owners. Both stop 
 ## Staged version 6 installation on 16 December 2026
 
 All seven catalog entries match the production preset inputs. All 12 installation archives match their checksums.
-The [Mac installation](../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#staged-macos-install-with-the-version-6-catalog) passes on Apple M5.
+The [Mac installation](../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md#staged-macos-install-with-the-version-6-catalog) passes on Apple M5.
 The cached catalog and checksum match the production artifacts byte for byte.
 The guest disks, preset disk, kernel, configuration, firmware and embedded guest match their source files.
 The libkrun diagnostic passes. This check does not boot the version 6 guest.
@@ -2805,7 +2805,7 @@ The libkrun diagnostic passes. This check does not boot the version 6 guest.
 The [Linux installation job](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153053413688) passes.
 The agent in the Firecracker guest returns `release-probe-model` from its capabilities call.
 The installed catalog matches the input bytes. The Firecracker and libkrun diagnostics pass.
-The [staged installation guide](../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) distinguishes these checks from published installation.
+The [staged installation guide](../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md) distinguishes these checks from published installation.
 
 The same tagged agent preset also boots on Apple M5 through libkrun.
 The read-only guest uses no external network. Its capabilities reply names `release-probe-model`.
@@ -2816,7 +2816,7 @@ The check removes the private profile after it verifies that no test processes o
 The [production job](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153069869181) publishes [48 files](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10).
 The tagged verifier and an independent OpenSSL check verify the manifest against the repository key.
 All 23 payloads and 23 checksum files match. The Worker archive and seven catalog entries match the original build.
-The [public Mac installer](../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#install-the-published-version-6-release-on-macos) and a repeat install pass.
+The [public Mac installer](../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md#install-the-published-version-6-release-on-macos) and a repeat install pass.
 The default installation caches the published catalog without changes. The libkrun diagnostic passes.
 The preset disk and firmware match the earlier guest boot. This check does not repeat that boot.
 [Issue 2076](https://github.com/ewe-studios/ewe_platform/issues/2076) closes.
@@ -2834,7 +2834,7 @@ Both issues are closed. The hosted two-agent boot check for #1686 remains open.
 
 ## Public Linux installation on 16 December 2026
 
-The [public installation check](../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#linux-execution-host) uses the signed version 0.0.10 operator on Dark Tower.
+The [public installation check](../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md#linux-execution-host) uses the signed version 0.0.10 operator on Dark Tower.
 The Firecracker retry exits successfully in six seconds. The full default installation completes in 434 seconds.
 Both commands print the final installation message once. The catalog, checksum, Firecracker kernel and agent disk match the verified inputs.
 The local guest needs the jail root. The [hosted guest](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153053413688) returns the expected model.
@@ -2847,14 +2847,14 @@ Issue #2198 closes for the configured receipt limit and disk verification above 
 [Local command routing](https://github.com/ewe-studios/ewe_platform/actions/runs/49656475150/job/152943134870) passes on master.
 The [release job](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153053413688) runs the guest without a remote address. Issue #1572 closes.
 
-The [image command checks](../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#import-and-run-a-local-docker-image) pass three cases on Dark Tower Linux.
+The [image command checks](../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md#import-and-run-a-local-docker-image) pass three cases on Dark Tower Linux.
 The tests at `c0d9b7abc` use a simulated guest. Master and version 0.0.10 contain the same test file.
 The stored command runs when the caller omits the program. An explicit program takes priority.
 The missing command case verifies cleanup. Issue #2287 closes.
 
 ## Explicit recovery socket on 16 December 2026
 
-The [linked Firecracker guide](../../../backends/foundation_sandbox/docs/guides/how-to-run-linked-firecracker.md) selects the same socket for nine control calls in #2582.
+The [linked Firecracker guide](../../../backends/foundation_sandbox/docs/guides/release/how-to-run-linked-firecracker.md) selects the same socket for nine control calls in #2582.
 Dark Tower Linux verifies the address before and after listener restart. The private socket test starts no guest.
 
 ## Two-agent Firecracker check on 16 December 2026
@@ -2866,7 +2866,7 @@ Both Firecracker agents stream two text events each. The second agent answers ag
 Both run directories disappear. The disk checksum stays the same.
 The hosted two-agent check for #1686 remains open.
 
-[Agent guest guide](../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2585](https://github.com/ewe-studios/ewe_platform/issues/2585)
+[Agent guest guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2585](https://github.com/ewe-studios/ewe_platform/issues/2585)
 
 ## Linux libkrun and stable Cargo on 16 December 2026
 
@@ -2876,7 +2876,7 @@ Both run directories disappear. The original disk checksum stays unchanged.
 The hosted job now installs the pinned protocol compiler without the nightly Cargo environment.
 The hosted kernel builds still need verification.
 
-[Agent guest guide](../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2587](https://github.com/ewe-studios/ewe_platform/issues/2587)
+[Agent guest guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2587](https://github.com/ewe-studios/ewe_platform/issues/2587)
 
 ## Create and command event checks on 16 December 2026
 
@@ -2897,7 +2897,7 @@ The 395 passes do not reproduce [issue 866](https://github.com/ewe-studios/ewe_p
 
 ## Named kernel checks on 16 December 2026
 
-Dark Tower passes nine [kernel selection checks](../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#record-a-kernel-name-for-a-local-image).
+Dark Tower passes nine [kernel selection checks](../../../backends/foundation_sandbox/docs/guides/local/how-to-run-guests-with-a-selected-kernel.md#record-a-kernel-name-for-a-local-image).
 The operator resolves a local name, rejects changed bytes and preserves the pinned default.
 An explicit kernel takes precedence. The [published guest](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153053413688) boots with the named release kernel.
 [Commit 56cac7fd5](https://github.com/ewe-studios/ewe_platform/commit/56cac7fd5) is on master. Issue #981 closes.
@@ -2913,24 +2913,24 @@ The existing path filters exclude pull requests that change only the native tunn
 
 The [hosted build](https://github.com/ewe-studios/ewe_platform/actions/runs/49707957120) reaches Firecracker and fails to link the system call filter library.
 The two-agent job now installs the release prerequisites and checks both library forms for [issue 2591](https://github.com/ewe-studios/ewe_platform/issues/2591).
-Workflow and shell checks pass. The [operator guide](../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) lists the Ubuntu package. Hosted verification remains open.
+Workflow and shell checks pass. The [operator guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) lists the Ubuntu package. Hosted verification remains open.
 
 ## Operator image commands on 16 December 2026
 
-All three [operator image checks](../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#verification) and the importer cleanup case pass on Apple silicon.
+All three [operator image checks](../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md#verification) and the importer cleanup case pass on Apple silicon.
 The operator imports, lists, runs and removes the tagged disk. The explicit command returns 7. The stored command returns 9.
 Invalid input returns 64. The command removes the guest and tag.
 The [test on master](https://github.com/ewe-studios/ewe_platform/commit/b22af4aa4) matches the candidate. Issue #997 closes.
 
 ## Python image import on 16 December 2026
 
-The signed Linux operator passes the [Python import and boot check](../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#run-python-on-linux) on Dark Tower.
+The signed Linux operator passes the [Python import and boot check](../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md#run-python-on-linux) on Dark Tower.
 The guest prints `1` with exit status zero. The import container and temporary jail are absent after cleanup.
 The full export buffer measurement and separate ownership, size and tar cases still need verification.
 
 ## Archive and ownership checks on 16 December 2026
 
-The signed 0.0.10 operator passes [three more Linux checks](../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#check-archive-size-and-file-ownership-on-linux).
+The signed 0.0.10 operator passes [three more Linux checks](../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md#check-archive-size-and-file-ownership-on-linux).
 The 32 MiB disk rejects a 64 MiB file. No image or staging file remains.
 The Alpine guest prints `ok`. The other guests report `640 1000 1000` and `4755`.
 These runs use the linked operator directly. [Issue #2594](https://github.com/ewe-studios/ewe_platform/issues/2594) tracks the automated harness.
@@ -2942,11 +2942,11 @@ All 21 image import tests pass on Dark Tower Linux. The [complete export](featur
 The [Docker ownership fixture](../../../backends/foundation_sandbox/tests/e2e_images/mod.rs) passes twice on Dark Tower Linux.
 Each run uses a new tag and verifies its label before removal.
 The pre-existing `ewe-e2e-owners:1` image, other owner tags and container identifiers stay unchanged.
-The [guest checks](../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#check-archive-size-and-file-ownership-on-linux) remain separate.
+The [guest checks](../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md#check-archive-size-and-file-ownership-on-linux) remain separate.
 
 ## Signed installer comparison on 16 December 2026
 
-The [public installation command](../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) exits successfully on Dark Tower Linux.
+The [public installation command](../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md) exits successfully on Dark Tower Linux.
 A fresh checksum-verified 0.0.9 installation takes 188.49 seconds.
 A fresh signed 0.0.10 installation takes 462.22 seconds. It exits within 0.2 seconds of the observed success message.
 The test samples process state every 0.2 seconds. Neither first installation reproduces the shutdown failure in #2139.
@@ -2967,7 +2967,7 @@ The test removes its private resources. Existing Docker tags and containers rema
 
 ## Docker imports without a default command on 16 December 2026
 
-The [first import check](../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#import-a-docker-image-without-a-default-command) verifies [#2599](https://github.com/ewe-studios/ewe_platform/issues/2599).
+The [first import check](../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md#import-a-docker-image-without-a-default-command) verifies [#2599](https://github.com/ewe-studios/ewe_platform/issues/2599).
 Dark Tower Linux imports two Docker images without a default command.
 The first manifest has no command. The second stores the explicit override.
 Docker creates, exports and removes each temporary container without starting it.
@@ -2987,7 +2987,7 @@ The removal command removed the shared disk and all aliases. The test removed on
 The simulated command-line test observed four guest commands in order: first, second, override, and second again.
 The image and concurrent build sweep passed 111 tests. Six focused tests passed after the bounded read correction.
 The command-line suite passed four tests, including the new dispatch test.
-The [import guide](../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#keep-a-different-default-command-for-each-local-tag) records the workflow.
+The [import guide](../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md#keep-a-different-default-command-for-each-local-tag) records the workflow.
 The Linux import test streams a 200 mebibyte archive. It passes with the receipt tests in an 18-test run under strict lint.
 
 ## Firecracker installation replay on 16 December 2026
@@ -2998,14 +2998,14 @@ The checks do not reproduce #2139. The separate boot check exposes #2617 with a 
 
 ## Jail input permissions on 16 December 2026
 
-The [staged installation check](../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) passes on Dark Tower with masks 077 and 022.
+The [staged installation check](../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md) passes on Dark Tower with masks 077 and 022.
 Both boots use the signed release guest assets and the updated operator. The private directories retain mode 0700.
 
 ## One-command installation on 16 December 2026
 
 [Site change 7a9e44a](https://github.com/ewe-studios/ewe-sandbox/commit/7a9e44a47faff9780a25d24df8af398b871ea74a) restores one installation command for #2621.
 The site pins version 0.0.10. Update the tag and file digests when the site adopts a new release.
-The [installation guide](../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) uses the same command.
+The [installation guide](../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md) uses the same command.
 On Apple silicon macOS, the published source script installs the operator and Linux guest in a clean profile.
 The version, help and libkrun checks pass. Failed downloads, changed files and installer errors stop installation.
 
@@ -3035,7 +3035,7 @@ The release verifier and OpenSSL both accept this signature with the committed p
 The local installer reports `agent_sandbox 0.0.11`. All package checksums, command checks, and the private libkrun probe pass.
 The installer rejects a modified copy of the archive with the same byte count.
 The candidate stays local. The signed manifest digest is `ca270e42e479662ac0237734046c68fbbf9b51f185f0cd49e75ba9967ec0bbb9`.
-[Release installation guide](../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#install-the-local-signed-version-0011-package)
+[Release installation guide](../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md#install-the-local-signed-version-0011-package)
 
 ## Acceptance review on 20 December 2026
 
@@ -3065,7 +3065,7 @@ The revised checks require this code and validate the guest path in both process
 The signed local 0.0.11 operator runs the published guide commands against the local product Worker in Kiri.
 It creates two different sandbox identifiers. The second lacks the marker, and the first still returns `kept`.
 Both stops succeed. Kiri shows no container from the guide fixture.
-[Product isolation guide](../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-isolation-in-a-cloudflare-sandbox-product-image)
+[Product isolation guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-isolation-in-a-cloudflare-sandbox-product-image)
 
 ### Focused product file-stream isolation in Kiri
 

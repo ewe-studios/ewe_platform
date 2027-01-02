@@ -16,7 +16,7 @@ pub use welcome::{
 };
 
 use alloc::{
-    borrow::Cow,
+    borrow::{Cow, ToOwned},
     collections::BTreeSet,
     format,
     string::{String, ToString},
@@ -1944,6 +1944,7 @@ pub struct GridBoard {
     compact: GridCompact,
     prevent_collision: bool,
     one_column: bool,
+    one_column_explicit: bool,
     editable: bool,
     items: Vec<GridItem>,
     initial: Vec<GridItem>,
@@ -1967,6 +1968,7 @@ impl GridBoard {
             compact: GridCompact::Vertical,
             prevent_collision: false,
             one_column: false,
+            one_column_explicit: false,
             editable: true,
             initial: items.clone(),
             items,
@@ -2021,6 +2023,16 @@ impl GridBoard {
         self.one_column
     }
 
+    /// Return whether single-column mode is active, defaulting to true on mobile viewports.
+    #[must_use]
+    pub const fn is_one_column_for_mobile(&self, mobile: bool) -> bool {
+        if self.one_column_explicit {
+            self.one_column
+        } else {
+            self.one_column || mobile
+        }
+    }
+
     /// Return whether editing is enabled.
     #[must_use]
     pub const fn is_editable(&self) -> bool {
@@ -2070,6 +2082,7 @@ impl GridBoard {
     /// Toggle one-column presentation without altering stored item bounds.
     pub fn set_one_column(&mut self, one_column: bool) {
         self.one_column = one_column;
+        self.one_column_explicit = true;
     }
 
     /// Toggle item editing.
@@ -2261,13 +2274,27 @@ impl GridBoard {
         tile_id_prefix: &str,
         render_item: impl Fn(&GridItem, bool, bool) -> Html,
     ) -> Html {
+        self.render_for_mobile(false, action, attach_state, tile_id_prefix, render_item)
+    }
+
+    /// Render the grid canvas, defaulting to a single-column vertical stack when `mobile` is true.
+    #[must_use]
+    pub fn render_for_mobile(
+        &self,
+        mobile: bool,
+        action: &str,
+        attach_state: bool,
+        tile_id_prefix: &str,
+        render_item: impl Fn(&GridItem, bool, bool) -> Html,
+    ) -> Html {
+        let one_column = self.is_one_column_for_mobile(mobile);
         let mut canvas_classes = format!(
             "{GRID_CANVAS_CLASS} grid-cols-{} grid-rowh-{} grid-gap-{}",
             self.columns.get(),
             self.row_height,
             self.gap
         );
-        if self.one_column {
+        if one_column {
             canvas_classes.push(' ');
             canvas_classes.push_str("grid-one-column");
         }
@@ -2286,7 +2313,7 @@ impl GridBoard {
         );
         for item in &self.items {
             let selected = self.selected.as_deref() == Some(item.id.as_ref());
-            let show_resize = self.editable && !self.one_column && !item.pinned;
+            let show_resize = self.editable && !one_column && !item.pinned;
             let dom_id = format!("{tile_id_prefix}{}", item.id);
             let mut tile_classes = format!(
                 "{GRID_TILE_CLASS} grid-item-{} grid-x-{} grid-y-{} grid-w-{} grid-h-{} grid-minw-{} grid-minh-{}",
@@ -2306,7 +2333,7 @@ impl GridBoard {
             }
             if item.drag_from_handle_only {
                 tile_classes.push_str(" grid-handle-only");
-            } else if self.editable && !self.one_column && !item.pinned {
+            } else if self.editable && !one_column && !item.pinned {
                 tile_classes.push(' ');
                 tile_classes.push_str(GRID_TILE_DRAG_CLASS);
             }
@@ -2694,6 +2721,7 @@ pub struct ResizableGroup {
     axis: ResizableAxis,
     classes: Cow<'static, str>,
     hidden_dividers: bool,
+    mobile: bool,
 }
 
 impl ResizableGroup {
@@ -2705,6 +2733,7 @@ impl ResizableGroup {
             axis,
             classes: Cow::Borrowed("resizable"),
             hidden_dividers: false,
+            mobile: false,
         }
     }
 
@@ -2722,6 +2751,13 @@ impl ResizableGroup {
         self
     }
 
+    /// Stack horizontal panes vertically on compact mobile viewports.
+    #[must_use]
+    pub const fn with_mobile(mut self, mobile: bool) -> Self {
+        self.mobile = mobile;
+        self
+    }
+
     /// Render visible panes with explicit dividers targeting either the leading or trailing pane.
     #[must_use]
     pub fn render_with_dividers(
@@ -2729,11 +2765,17 @@ impl ResizableGroup {
         panels: Vec<(ResizablePanel, Html)>,
         dividers: Vec<ResizableDividerSpec>,
     ) -> Html {
-        let direction = match self.axis {
+        let stacked_for_mobile = self.mobile && self.axis == ResizableAxis::Horizontal;
+        let effective_axis = if stacked_for_mobile {
+            ResizableAxis::Vertical
+        } else {
+            self.axis
+        };
+        let direction = match effective_axis {
             ResizableAxis::Horizontal => "horizontal",
             ResizableAxis::Vertical => "vertical",
         };
-        let dimension = match self.axis {
+        let dimension = match effective_axis {
             ResizableAxis::Horizontal => "width",
             ResizableAxis::Vertical => "height",
         };
@@ -2766,8 +2808,10 @@ impl ResizableGroup {
                 ("id".into(), panel.id.clone().into()),
                 ("class".into(), classes.into()),
             ];
-            if let Some(px) = panel.size {
-                attrs.push((dimension.into(), px.to_string().into()));
+            if !stacked_for_mobile {
+                if let Some(px) = panel.size {
+                    attrs.push((dimension.into(), px.to_string().into()));
+                }
             }
             let mut pane = Html::view_element("Stack", attrs, false);
             pane.children.push(body);
@@ -2782,7 +2826,7 @@ impl ResizableGroup {
                         let slider = Slider::new(spec.id, spec.label, range, spec.action);
                         let mut control = slider
                             .render(spec.value.clamp(spec.min, spec.max), spec.min != spec.max);
-                        let axis_class = match self.axis {
+                        let axis_class = match effective_axis {
                             ResizableAxis::Horizontal => SPLITTER_HORIZONTAL_CLASS,
                             ResizableAxis::Vertical => SPLITTER_VERTICAL_CLASS,
                         };

@@ -34,6 +34,8 @@ pub async fn run(
     let service = BaremetalSshService::from_ctx(ctx)?;
     let host = target.to_key_only_ssh_host();
 
+    let use_sudo = target.should_use_sudo();
+
     if config.configure_kvm_udev {
         info!(host = %target.host, path = %config.kvm_udev_rule_path, "configuring kvm udev rule");
         let rule_line = format!("{KVM_UDEV_RULE}\n");
@@ -45,7 +47,7 @@ pub async fn run(
         service.execute_checked(
             STEP_NAME,
             &host,
-            &privileged_command(target.use_sudo, &write_script),
+            &privileged_command(use_sudo, &write_script),
             target.max_error_stderr_bytes,
         )?;
 
@@ -54,7 +56,7 @@ pub async fn run(
             STEP_NAME,
             &host,
             &privileged_command(
-                target.use_sudo,
+                use_sudo,
                 "udevadm control --reload-rules && udevadm trigger",
             ),
             target.max_error_stderr_bytes,
@@ -66,7 +68,7 @@ pub async fn run(
         service.execute_checked(
             STEP_NAME,
             &host,
-            &privileged_command(target.use_sudo, "test -e /dev/kvm"),
+            &privileged_command(use_sudo, "test -e /dev/kvm"),
             target.max_error_stderr_bytes,
         )?;
     }
@@ -76,7 +78,7 @@ pub async fn run(
         service.execute_checked(
             STEP_NAME,
             &host,
-            &privileged_command(target.use_sudo, "test -e /dev/net/tun"),
+            &privileged_command(use_sudo, "test -e /dev/net/tun"),
             target.max_error_stderr_bytes,
         )?;
     }
@@ -99,7 +101,7 @@ pub async fn run(
         service.execute_checked(
             STEP_NAME,
             &host,
-            &privileged_command(target.use_sudo, &apt_script),
+            &privileged_command(use_sudo, &apt_script),
             target.max_error_stderr_bytes,
         )?;
     }
@@ -110,7 +112,7 @@ pub async fn run(
         service.execute_checked(
             STEP_NAME,
             &host,
-            &privileged_command(target.use_sudo, "systemctl enable --now docker"),
+            &privileged_command(use_sudo, "systemctl enable --now docker"),
             target.max_error_stderr_bytes,
         )?;
     }
@@ -122,7 +124,7 @@ pub async fn run(
             STEP_NAME,
             &host,
             &privileged_command(
-                target.use_sudo,
+                use_sudo,
                 "dpkg-reconfigure -f noninteractive unattended-upgrades && systemctl enable --now unattended-upgrades",
             ),
             target.max_error_stderr_bytes,

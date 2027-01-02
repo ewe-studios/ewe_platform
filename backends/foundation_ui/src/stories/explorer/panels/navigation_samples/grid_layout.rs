@@ -195,31 +195,42 @@ impl Gallery {
     pub(in crate::stories::explorer::panels) fn render<const SERVER: bool>(
         &self,
         detail: bool,
+        mobile: bool,
     ) -> Html {
         let action = gesture_action::<SERVER>();
         if !detail {
-            let canvas = self.handles.render(&action, SERVER, "grid-preview-tile-", |item, _, _| {
-                let copy = HANDLE_COPY
-                    .iter()
-                    .find(|c| c.id == item.id.as_ref())
-                    .expect("card copy");
-                render_handle_card("grid-preview-tile-", copy)
-            });
+            let canvas = self.handles.render_for_mobile(
+                mobile,
+                &action,
+                SERVER,
+                "grid-preview-tile-",
+                |item, _, _| {
+                    let copy = HANDLE_COPY
+                        .iter()
+                        .find(|c| c.id == item.id.as_ref())
+                        .expect("card copy");
+                    render_handle_card("grid-preview-tile-", copy)
+                },
+            );
             return foundation_ui_runtime::html! {
                 <Stack id="grid-layout-preview" class="kit-grid-frame">{canvas}</Stack>
             };
         }
 
-        let controls = self.render_controls::<SERVER>();
-        let dash_canvas =
-            self.dashboard
-                .render(&action, SERVER, "grid-dash-tile-", |item, _, _| {
-                    let copy = DASHBOARD_COPY
-                        .iter()
-                        .find(|c| c.id == item.id.as_ref())
-                        .expect("dashboard copy");
-                    render_dashboard_card("grid-dash-tile-", copy)
-                });
+        let controls = self.render_controls::<SERVER>(mobile);
+        let dash_canvas = self.dashboard.render_for_mobile(
+            mobile,
+            &action,
+            SERVER,
+            "grid-dash-tile-",
+            |item, _, _| {
+                let copy = DASHBOARD_COPY
+                    .iter()
+                    .find(|c| c.id == item.id.as_ref())
+                    .expect("dashboard copy");
+                render_dashboard_card("grid-dash-tile-", copy)
+            },
+        );
         let report = self.dashboard.layout_report();
         let dashboard = foundation_ui_runtime::html! {
             <Stack class="kit-grid-section" spacing="7">
@@ -235,15 +246,19 @@ impl Gallery {
             </Stack>
         };
 
-        let handle_canvas =
-            self.handles
-                .render(&action, SERVER, "grid-handle-tile-", |item, _, _| {
-                    let copy = HANDLE_COPY
-                        .iter()
-                        .find(|c| c.id == item.id.as_ref())
-                        .expect("handle copy");
-                    render_handle_card("grid-handle-tile-", copy)
-                });
+        let handle_canvas = self.handles.render_for_mobile(
+            mobile,
+            &action,
+            SERVER,
+            "grid-handle-tile-",
+            |item, _, _| {
+                let copy = HANDLE_COPY
+                    .iter()
+                    .find(|c| c.id == item.id.as_ref())
+                    .expect("handle copy");
+                render_handle_card("grid-handle-tile-", copy)
+            },
+        );
         let drag_handle = foundation_ui_runtime::html! {
             <Stack class="kit-grid-section" spacing="7">
                 <Stack spacing="2">
@@ -264,7 +279,7 @@ impl Gallery {
         }
     }
 
-    fn render_controls<const SERVER: bool>(&self) -> Html {
+    fn render_controls<const SERVER: bool>(&self, mobile: bool) -> Html {
         let mode = self.dashboard.compact_mode();
         let vertical = button::<SERVER>("GridLayout", "mode-vertical", "Vertical")
             .with_selected(mode == GridCompact::Vertical)
@@ -303,7 +318,7 @@ impl Gallery {
         let one_col = switch::<SERVER>(
             "grid-dash-one-column",
             "One column",
-            self.dashboard.is_one_column(),
+            self.dashboard.is_one_column_for_mobile(mobile),
         );
         let editable = switch::<SERVER>(
             "grid-dash-editable",

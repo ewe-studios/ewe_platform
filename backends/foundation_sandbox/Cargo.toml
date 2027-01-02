@@ -103,6 +103,9 @@ foundation_deployment_platform = { path = "../foundation_deployment_platform", v
 # (feature 10). The driver uses them as they are; it adds no request body of its
 # own (invariant I9).
 foundation_deployment_docker = { path = "../foundation_deployment_docker", version = "0.2.0", default-features = false, features = ["docker"], optional = true }
+foundation_deployment_baremetal = { path = "../foundation_deployment_baremetal", version = "0.1.0", optional = true }
+foundation_installer = { path = "../foundation_installer", version = "0.0.2", optional = true }
+foundation_sshkit = { path = "../foundation_sshkit", version = "0.1.8", default-features = false, features = ["cli"], optional = true }
 foundation_diskimage = { path = "../foundation_diskimage", version = "0.0.1", optional = true }
 ext4-view = { workspace = true, optional = true }
 
@@ -199,9 +202,11 @@ cli = [
     "dep:foundation_logging",
 ]
 # The public operator command with every supported native adapter.
-operator-cli = ["installer", "images", "firecracker", "guest-services", "deploy-cloudflare-cli", "native-lan", "native-wireguard", "workload-delivery", "address-reporter-service"]
+operator-cli = ["installer", "images", "firecracker", "guest-services", "deploy-cloudflare-cli", "native-lan", "native-wireguard", "workload-delivery", "systemd-deploy", "address-reporter-service", "baremetal"]
+baremetal = ["cli", "control", "dep:foundation_tasks", "dep:foundation_deployment_baremetal", "dep:foundation_sshkit"]
 native-wireguard = ["native-lan", "dep:foundation_wireguard"]
 workload-delivery = ["artifacts", "control", "deployment-registry-files"]
+systemd-deploy = ["workload-delivery", "dep:foundation_installer"]
 # The native HTTPS listener and named-host transport.
 native-lan = ["control", "managed-oauth", "deployment-registry-files", "foundation_auth/secret", "foundation_auth/mtls", "foundation_auth/turso", "foundation_http/ssl", "foundation_netio/ssl", "dep:foundation_connectrpc_auth"]
 # The Cloudflare part (feature 07). It needs the control plane (`SandboxManager`)

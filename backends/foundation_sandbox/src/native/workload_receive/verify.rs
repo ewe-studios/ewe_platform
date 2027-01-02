@@ -25,7 +25,12 @@ pub(super) fn check_begin(
     if begin.length == 0 || begin.length > limits.max_download_bytes {
         return Err(invalid("the workload archive length is outside the configured limit").into());
     }
-    if !valid_digest(&begin.sha256) || !valid_digest(&manifest.sandboxfile_sha256) {
+    if !valid_digest(&begin.sha256) {
+        return Err(invalid("the workload archive needs a valid SHA-256 digest").into());
+    }
+    if !matches!(begin.requirements.kind, WorkloadKind::Systemd(_))
+        && !valid_digest(&manifest.sandboxfile_sha256)
+    {
         return Err(invalid("the workload archive and recipe need valid SHA-256 digests").into());
     }
     if manifest.worker.is_some() || matches!(begin.requirements.kind, WorkloadKind::Worker { .. }) {
@@ -55,6 +60,7 @@ pub(super) fn check_begin(
         {
             Ok(())
         }
+        (WorkloadKind::Systemd(spec), None) if manifest.worker.is_none() => spec.validate(),
         _ => Err(invalid("the workload manifest does not match the requested format").into()),
     }
 }
@@ -134,6 +140,21 @@ impl<F: VfsFile> Read for VfsReader<F> {
 }
 
 pub(super) fn archive(
+    fs: &impl VfsFileSystem,
+    archive: &str,
+    disk: &str,
+    kernel: &str,
+    begin: &WorkloadBegin,
+    limits: &ArtifactLimits,
+) -> SandboxResult<Option<BaseRef>> {
+    if matches!(begin.requirements.kind, WorkloadKind::Systemd(_)) {
+        verify_systemd_archive(fs, archive, limits)?;
+        return Ok(None);
+    }
+    verify_standard_archive(fs, archive, disk, kernel, begin, limits).map(Some)
+}
+
+fn verify_standard_archive(
     fs: &impl VfsFileSystem,
     archive: &str,
     disk: &str,
@@ -238,6 +259,73 @@ pub(super) fn archive(
     }
     check_trailer(tar.into_inner())?;
     Ok(recipe)
+}
+
+fn verify_systemd_archive(
+    fs: &impl VfsFileSystem,
+    archive: &str,
+    limits: &ArtifactLimits,
+) -> SandboxResult<()> {
+    let file = fs
+        .open(archive, OpenMode::Read)
+        .map_err(|error| io("open systemd workload archive", &error))?;
+    let mut buffered = BufReader::new(VfsReader { file, offset: 0 });
+    let prefix = buffered
+        .fill_buf()
+        .map_err(|error| io("inspect systemd workload archive", &error))?;
+    let is_gzip = prefix.len() >= 2 && prefix[0] == 0x1f && prefix[1] == 0x8b;
+    let overhead = (limits.max_entries as u64)
+        .saturating_mul(1024)
+        .saturating_add(1024);
+    let limit = limits.max_unpacked_bytes.saturating_add(overhead);
+    if is_gzip {
+        let reader = GzDecoder::new(buffered).take(limit);
+        verify_systemd_tar_entries(reader, limits)
+    } else {
+        let reader = buffered.take(limit);
+        verify_systemd_tar_entries(reader, limits)
+    }
+}
+
+fn verify_systemd_tar_entries<R: Read>(reader: R, limits: &ArtifactLimits) -> SandboxResult<()> {
+    let mut tar = tar::Archive::new(reader);
+    let mut seen = HashSet::new();
+    let mut bytes = 0u64;
+    for next in tar
+        .entries()
+        .map_err(|error| io("read systemd workload archive", &error))?
+        .raw(true)
+    {
+        let mut entry = next.map_err(|error| io("read systemd archive member", &error))?;
+        let name = entry
+            .path()
+            .map_err(|error| io("read systemd archive member name", &error))?
+            .into_owned();
+        let kind = entry.header().entry_type();
+        if name == Path::new(".") && kind.is_dir() {
+            continue;
+        }
+        let size = entry.size();
+        bytes = bytes.saturating_add(size);
+        if seen.len() >= limits.max_entries || bytes > limits.max_unpacked_bytes {
+            return Err(invalid("the systemd workload archive exceeds the unpack limit").into());
+        }
+        if !safe_path(&name) || !seen.insert(name) {
+            return Err(
+                invalid("the systemd workload archive contains an unsafe or duplicate path").into(),
+            );
+        }
+        if !kind.is_dir() && !kind.is_file() {
+            return Err(
+                invalid("the systemd workload archive contains an unsupported member type").into(),
+            );
+        }
+        if kind.is_file() {
+            stdio::copy(&mut entry, &mut stdio::sink())
+                .map_err(|error| io("read a systemd archive member", &error))?;
+        }
+    }
+    Ok(())
 }
 
 fn check_trailer<R: BufRead>(mut tail: std::io::Take<GzDecoder<R>>) -> SandboxResult<()> {

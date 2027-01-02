@@ -18,7 +18,7 @@ pub mod powershell;
 pub mod runner;
 pub mod shell;
 
-pub use backends::Backend;
+pub use backends::{Backend, HostKeyChecking};
 pub use command::{Command, CommandResult};
 pub use error::{SshKitError, SshKitResult};
 pub use host::Host;
@@ -28,9 +28,11 @@ pub use runner::Runner;
 
 #[cfg(feature = "cli")]
 pub use backends::cli::{
-    CliBackend, CliBackendConfig, CliOutput, CliProcessRunner, HostKeyChecking, SystemProcessRunner,
+    CliBackend, CliBackendConfig, CliOutput, CliProcessRunner, SystemProcessRunner,
 };
 #[cfg(feature = "ssh2")]
 pub use backends::ssh2::{ChannelStream, Dialer, Ssh2Backend};
 #[cfg(feature = "ssh2")]
 pub use pool::connect_session;
+#[cfg(feature = "sunset")]
+pub use backends::sunset::{SunsetBackend, SunsetBackendConfig};

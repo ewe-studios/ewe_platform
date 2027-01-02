@@ -6,10 +6,14 @@ Wants=network-online.target
 [Service]
 Type=simple
 User={{ user }}
-{% for pair in env %}Environment={{ pair }}
+{% if supplementary_groups %}SupplementaryGroups={{ supplementary_groups }}
+{% endif %}{% if working_dir %}WorkingDirectory={{ working_dir }}
+{% endif %}{% if environment_file %}EnvironmentFile=-{{ environment_file }}
+{% endif %}{% for pair in env %}Environment={{ pair }}
 {% endfor %}Environment="EWE_ENTRY={{ name }}"
 Environment="EWE_VERSION={{ version }}"
-Restart={{ restart }}
+{% if kill_mode %}KillMode={{ kill_mode }}
+{% endif %}Restart={{ restart }}
 TimeoutStartSec={{ start_timeout_secs }}
 ExecStart={{ exec_start }}
 

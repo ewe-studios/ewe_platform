@@ -1,6 +1,6 @@
 //! Verify service-owned builds across a disconnected control client.
 //!
-//! [Task recovery guide](../../docs/guides/how-to-recover-a-sandbox-task.md).
+//! [Task recovery guide](../../docs/guides/local/how-to-recover-a-sandbox-task.md).
 
 use std::io::Write as _;
 
@@ -34,7 +34,7 @@ use foundation_sandbox::shared::Secret;
 
 use super::support::{base_name, one_step, Harness};
 
-/// [Build an image on the sandbox control host](../../docs/guides/how-to-build-images-on-a-sandbox-host.md).
+/// [Build an image on the sandbox control host](../../docs/guides/local/how-to-build-images-on-a-sandbox-host.md).
 #[test]
 #[allow(
     clippy::too_many_lines,
