@@ -216,12 +216,21 @@ jobs:
           # (issue #1238).
           mise install --locked --yes github:google/flatbuffers java gradle kotlin github:bbqsrc/cargo-ndk python github:wasm-bindgen/wasm-bindgen
           mise exec -- wasm-bindgen --version
-          # One SDK path for both names. Every command below inherits it.
-          export ANDROID_HOME=/usr/local/lib/android/sdk
-          export ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
-          # The runner image ships the SDK but not its cmdline-tools on PATH,
+          # Keep one writable SDK path for both names. Every command below inherits it.
+          if [ -n "${ANDROID_HOME:-}" ] && [ -d "$ANDROID_HOME" ] && [ -w "$ANDROID_HOME" ]; then
+            export ANDROID_HOME
+          elif [ -n "${ANDROID_SDK_ROOT:-}" ] && [ -d "$ANDROID_SDK_ROOT" ] && [ -w "$ANDROID_SDK_ROOT" ]; then
+            export ANDROID_HOME="$ANDROID_SDK_ROOT"
+          elif [ -d /usr/local/lib/android/sdk ] && [ -w /usr/local/lib/android/sdk ]; then
+            export ANDROID_HOME=/usr/local/lib/android/sdk
+          else
+            export ANDROID_HOME="$HOME/.local/share/android-sdk"
+            mkdir -p "$ANDROID_HOME"
+          fi
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          # The runner image ships the SDK without cmdline-tools on PATH,
           # and `toolchain-android` runs `sdkmanager` (issue #1238).
-          sdkmanager=$(find /usr/local/lib/android/sdk -name sdkmanager -type f -print -quit 2>/dev/null || true)
+          sdkmanager=$(find "$ANDROID_HOME" -name sdkmanager -type f -print -quit 2>/dev/null || true)
           if [ -n "${sdkmanager}" ]; then
             export PATH="$(dirname "${sdkmanager}"):${PATH}"
           fi
@@ -235,8 +244,8 @@ jobs:
           # `mise exec` loads the tool environment; `env` then keeps one SDK path
           # for the Gradle test (issue #1238).
           mise exec -- env \
-            ANDROID_HOME=/usr/local/lib/android/sdk \
-            ANDROID_SDK_ROOT=/usr/local/lib/android/sdk \
+            ANDROID_HOME="$ANDROID_HOME" \
+            ANDROID_SDK_ROOT="$ANDROID_HOME" \
             ewe_native_task task run native:todo:test-android --maven "$repo"
 
   publish:
