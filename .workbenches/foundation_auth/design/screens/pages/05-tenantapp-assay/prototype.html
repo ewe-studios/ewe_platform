@@ -362,6 +362,11 @@
       min-width: 240px;
     }
 
+    .search-pill:focus-within {
+      outline: 2px solid var(--cobalt);
+      outline-offset: 2px;
+    }
+
     .search-pill input {
       border: 0;
       background: transparent;
@@ -912,7 +917,7 @@
       cursor: pointer;
     }
 
-    .embed-tab[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(17, 24, 39, 0.08); }
+    .embed-tab[aria-selected="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(17, 24, 39, 0.08); }
 
     .sim-popup {
       background: var(--surface);
@@ -1003,9 +1008,54 @@
       z-index: 80;
     }
 
+    /* Dedicated Assay subpage helpers */
+    .kpi-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .kpi-box { padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; }
+    .kpi-box-lbl { font-size: 12.5px; color: var(--ink-4); font-weight: 500; }
+    .kpi-box-val { font-size: 26px; font-weight: 700; letter-spacing: -0.025em; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .kpi-box-sub { font-size: 12px; color: var(--ink-3); }
+
+    .issues-split { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 14px; align-items: start; }
+    .issue-item {
+      width: 100%;
+      padding: 14px 16px;
+      border: 0;
+      border-bottom: 1px solid var(--border-soft);
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .issue-item:last-child { border-bottom: 0; }
+    .issue-item:hover { background: var(--surface-hover); }
+    .issue-item[aria-selected="true"] { background: #F1F5F9; }
+
+    .prog-track { height: 7px; border-radius: 9999px; background: var(--surface-subtle); overflow: hidden; flex: 1; min-width: 80px; }
+    .prog-fill { height: 100%; border-radius: 9999px; background: #15803D; }
+
+    .close-seg-bar { display: flex; gap: 4px; height: 18px; }
+    .close-seg { flex: 1; border-radius: 3px; background: var(--slate-seg); }
+    .close-seg.done { background: var(--mint); }
+
+    .info-pill { display: inline-flex; padding: 3px 9px; border-radius: var(--radius-pill); background: #EEF2FF; color: #3730A3; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+    .bad-pill { display: inline-flex; padding: 3px 9px; border-radius: var(--radius-pill); background: var(--danger-bg); color: var(--danger-fg); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+
+    .kv-grid { display: flex; flex-direction: column; }
+    .kv-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 18px; border-bottom: 1px solid var(--border-soft); flex-wrap: wrap; }
+    .kv-line:last-child { border-bottom: 0; }
+
     @media (max-width: 1024px) {
-      .summary-grid { grid-template-columns: 1fr; }
+      .summary-grid, .kpi-3, .issues-split { grid-template-columns: 1fr; }
       .auth-wide-card { grid-template-columns: 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
     }
   </style>
 </head>
@@ -1052,6 +1102,64 @@
           { name: "AP Approver", perms: "Approve matched invoices and place holds", users: 6 },
           { name: "Vendor Viewer", perms: "Read-only queue and remittance exports", users: 9 }
         ],
+        localUsers: [
+          { name: "Marcus Vance", email: "marcus.vance@northwind.io", role: "Controller", lastSeen: "2027-01-02 12:18" },
+          { name: "Linnea Berg", email: "linnea.berg@northwind.io", role: "Controller", lastSeen: "2027-01-02 10:42" },
+          { name: "Kofi Mensah", email: "kofi.mensah@northwind.io", role: "AP Approver", lastSeen: "2027-01-01 17:09" }
+        ],
+        closeTasks: [
+          { id: "c1", task: "Sync operating bank feeds", owner: "Auto-sync", due: "Oct 30", status: "Done", done: true },
+          { id: "c2", task: "Match vendor statements (top 20)", owner: "Linnea Berg", due: "Oct 31", status: "Done", done: true },
+          { id: "c3", task: "Resolve flagged invoice exceptions", owner: "Marcus Vance", due: "Oct 31", status: "Open", done: false },
+          { id: "c4", task: "Post unbilled receipt accruals", owner: "Kofi Mensah", due: "Nov 1", status: "Open", done: false },
+          { id: "c5", task: "Verify tax withholding totals", owner: "Linnea Berg", due: "Nov 1", status: "Done", done: true },
+          { id: "c6", task: "Lock AP subledger to GL period", owner: "Marcus Vance", due: "Nov 2", status: "Open", done: false }
+        ],
+        selectedIssueId: "i1",
+        issueDetails: {
+          i1: {
+            severity: "High",
+            rule: "Price variance > 2.0%",
+            variance: "+$965.00",
+            summary: "Invoice line unit price exceeds purchase order PO-88412 by 2.5% on hot-rolled coil.",
+            lines: [
+              { item: "Hot-rolled steel coil (14 ton)", po: "$38,632.00", inv: "$39,597.00", diff: "+$965.00" }
+            ]
+          },
+          i2: {
+            severity: "Medium",
+            rule: "3-way match requires receiving dock slip",
+            variance: "No receipt",
+            summary: "Carrier delivered shipment to Dock B without a linked warehouse receiving slip.",
+            lines: [
+              { item: "LTL freight surcharge (2 pallets)", po: "$2,640.00", inv: "$2,640.00", diff: "No RCV" }
+            ]
+          },
+          i3: {
+            severity: "High",
+            rule: "Duplicate invoice fingerprint",
+            variance: "$3,450.00 risk",
+            summary: "Amount, vendor, and line description match invoice SA-2209 paid on Oct 2.",
+            lines: [
+              { item: "Ceramic abrasive discs (400 ct)", po: "$3,450.00", inv: "$3,450.00", diff: "Duplicate" }
+            ]
+          }
+        },
+        auditFilter: "All",
+        auditLog: [
+          { ts: "2027-01-02 12:12", actor: "Marcus Vance", cat: "Approvals", action: "invoice.approved", detail: "Penn Hydraulics · $27,415.00", rule: "Manual override (> $25k)" },
+          { ts: "2027-01-02 11:45", actor: "Assay Rules", cat: "Approvals", action: "invoice.auto_approved", detail: "36 invoices · $423,540.00", rule: "95%+ · 3-way match" },
+          { ts: "2027-01-02 10:28", actor: "Linnea Berg", cat: "Exceptions", action: "issue.flagged", detail: "Keystone Steel Supply · +$965.00", rule: "Price variance > 2.0%" },
+          { ts: "2027-01-01 16:04", actor: "Marcus Vance", cat: "RBAC & Vault", action: "vault.secret.rotated", detail: "BANK_WEBHOOK_SECRET", rule: "Controller policy" },
+          { ts: "2026-12-30 09:20", actor: "Kofi Mensah", cat: "Approvals", action: "invoice.held", detail: "Buckeye Bearings · $8,905.20", rule: "Confidence below 95%" }
+        ],
+        valueVendors: [
+          { name: "Keystone Steel Supply", captured: 16420, share: 92 },
+          { name: "Penn Hydraulics", captured: 11850, share: 76 },
+          { name: "Buckeye Bearings", captured: 8340, share: 61 },
+          { name: "Allegheny Coatings", captured: 6280, share: 48 }
+        ],
+        settings: { minConf: 95, maxAuto: 25000, requireThreeWay: true },
         vault: [
           { id: "av1", key: "ERP_LEDGER_API_KEY", cat: "API Key", updated: "2027-01-01 10:15", status: "Active" },
           { id: "av2", key: "BANK_WEBHOOK_SECRET", cat: "Webhook", updated: "2026-12-22 14:30", status: "Rotated" },
@@ -1063,6 +1171,7 @@
       const modalMount = document.getElementById("modalMount");
       const toastEl = document.getElementById("toast");
       let toastTimer = null;
+      let lastFocusEl = null;
 
       function esc(s) {
         return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -1127,10 +1236,11 @@
       }
 
       function sidebarHtml(activeId) {
+        const openIssuesCount = state.invoices.filter(function (i) { return i.group === "issue"; }).length;
         const itemsTop = [
           { id: "overview", label: "Close", icon: '<path d="M12 20a8 8 0 118-8"/><path d="M12 12l4-4"/><path d="M4 20h16"/>' },
           { id: "queue", label: "Queue", icon: '<path d="M4 7a2 2 0 012-2h12a2 2 0 012 2v10a2 2 0 01-2 2H6a2 2 0 01-2-2V7z"/><path d="M4 13h5l1.5 2h3L15 13h5"/>' },
-          { id: "issues", label: "Issues", badge: "3", icon: '<path d="M12 3.5L2.5 19.5h19L12 3.5z"/><path d="M12 9.5v4M12 16.5h.01"/>' },
+          { id: "issues", label: "Issues", badge: openIssuesCount > 0 ? String(openIssuesCount) : "", icon: '<path d="M12 3.5L2.5 19.5h19L12 3.5z"/><path d="M12 9.5v4M12 16.5h.01"/>' },
           { id: "audit", label: "Audit", icon: '<path d="M3.5 12a8.5 8.5 0 102.5-6L3.5 8.5"/><path d="M3.5 4v4.5H8"/><path d="M12 8v4l2.8 1.8"/>' },
           { id: "value", label: "Value", icon: '<path d="M3.5 17l5.5-5.5 4 4L20.5 8"/><path d="M15 8h5.5v5.5"/>' },
           { id: "admin", label: "Admin", icon: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>' },
@@ -1161,6 +1271,193 @@
           '<div class="sb-section-label">System</div>' +
           '<nav class="sb-nav">' + itemsBot.map(renderItem).join("") + '</nav>' +
         '</aside>';
+      }
+
+      function pageHeaderHtml(title, sub, actionsHtml) {
+        return '<header class="top-header">' +
+          '<div><h1 class="page-title">' + esc(title) + '</h1><p class="page-sub">' + esc(sub) + '</p></div>' +
+          '<div class="header-actions">' + (actionsHtml || '') + avatarPortraitSvg() + '</div>' +
+        '</header>';
+      }
+
+      function renderClosePage() {
+        const doneCount = state.closeTasks.filter(function (t) { return t.done; }).length;
+        const totalTasks = state.closeTasks.length;
+        const segs = Array.from({ length: 22 }).map(function (_, idx) {
+          const filled = idx < Math.round((doneCount / totalTasks) * 22);
+          return '<span class="close-seg' + (filled ? ' done' : '') + '"></span>';
+        }).join("");
+        return pageHeaderHtml("Period close", "October 2026 · 4 days remaining · Accounts payable", '<button type="button" class="pill-btn" id="reconcileBtn">Run reconciliation</button>') +
+          '<section class="summary-grid">' +
+            '<div class="card summary-card">' +
+              '<div class="sum-top"><span>Close checklist progress</span><span class="tabular">' + (totalTasks - doneCount) + ' open</span></div>' +
+              '<div class="sum-metric-row"><span class="big-num">' + doneCount + ' of ' + totalTasks + ' tasks complete</span><span class="muted-amt">' + Math.round((doneCount / totalTasks) * 100) + '%</span></div>' +
+              '<div class="close-seg-bar">' + segs + '</div>' +
+              '<div class="legend-row"><span class="legend-item"><span class="leg-sq" style="background:var(--mint)"></span>Completed tasks</span><span class="legend-item"><span class="leg-sq" style="background:var(--slate-seg)"></span>Remaining before GL lock</span></div>' +
+            '</div>' +
+            '<div class="card summary-card">' +
+              '<div class="sum-top"><span>AP subledger vs General Ledger</span><span class="ok-pill">Balanced</span></div>' +
+              '<div class="sum-metric-row"><span class="big-num">$0.00 variance</span></div>' +
+              '<div class="kpi-box-sub">99.8% auto-matched across 1,482 posted entries this period.</div>' +
+            '</div>' +
+          '</section>' +
+          '<section class="card">' +
+            '<div class="table-toolbar"><strong>Month-end close checklist</strong><span class="v-sub">Click any row action to toggle completion.</span></div>' +
+            '<div class="table-wrap"><table><thead><tr><th>Task</th><th>Owner</th><th>Target date</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+              state.closeTasks.map(function (t) {
+                return '<tr><td style="font-weight:600">' + esc(t.task) + '</td><td>' + esc(t.owner) + '</td><td class="tabular">' + esc(t.due) + '</td><td>' + (t.done ? '<span class="ok-pill">Done</span>' : '<span class="warn-pill">' + warnTriSvg() + '<span>Open</span></span>') + '</td><td><button type="button" class="pill-btn" style="height:28px;font-size:12px" data-close-tog="' + t.id + '">' + (t.done ? 'Reopen' : 'Mark done') + '</button></td></tr>';
+              }).join("") +
+            '</tbody></table></div>' +
+          '</section>';
+      }
+
+      function renderIssuesPage() {
+        const list = state.invoices.filter(function (i) { return i.group === "issue"; });
+        if (list.length === 0) {
+          return pageHeaderHtml("Invoice issues", "0 exceptions require your call", '') +
+            '<section class="card" style="padding:36px;text-align:center"><div class="ok-pill" style="margin-bottom:10px">All clear</div><div class="v-name" style="font-size:16px">No open invoice exceptions remain.</div><div class="v-sub" style="margin-top:4px">Every flagged variance and duplicate has been resolved and logged to Audit.</div></section>';
+        }
+        if (!list.some(function (x) { return x.id === state.selectedIssueId; })) {
+          state.selectedIssueId = list[0].id;
+        }
+        const active = list.find(function (x) { return x.id === state.selectedIssueId; });
+        const det = state.issueDetails[active.id] || { severity: "Medium", rule: active.reason, variance: "Review", summary: "Manual review required.", lines: [] };
+
+        return pageHeaderHtml("Invoice issues", list.length + " exception" + (list.length === 1 ? "" : "s") + " require your call", '') +
+          '<section class="issues-split">' +
+            '<div class="card" style="overflow:hidden">' +
+              '<div class="table-toolbar"><strong>Open exceptions</strong><span class="info-pill">' + list.length + '</span></div>' +
+              list.map(function (item) {
+                const d = state.issueDetails[item.id] || { severity: "Medium" };
+                return '<button type="button" class="issue-item" data-pick-issue="' + item.id + '" aria-selected="' + (item.id === active.id) + '">' +
+                  '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="display:inline-flex;align-items:center;gap:8px">' + (VENDOR_EMBLEMS[item.id] || '') + '<strong>' + esc(item.vendor) + '</strong></span><span class="' + (d.severity === "High" ? "bad-pill" : "warn-pill") + '">' + esc(d.severity) + '</span></div>' +
+                  '<div style="display:flex;justify-content:space-between;font-size:12px;color:#4B5563"><span>' + esc(item.reason) + '</span><span class="tabular" style="font-weight:600">' + money(item.amount) + '</span></div>' +
+                '</button>';
+              }).join("") +
+            '</div>' +
+            '<div class="card">' +
+              '<div class="table-toolbar">' +
+                '<div style="display:flex;align-items:center;gap:10px">' + (VENDOR_EMBLEMS[active.id] || '') + '<div><strong>' + esc(active.vendor) + '</strong><div class="v-sub">' + esc(active.code) + ' · ' + esc(det.rule) + '</div></div></div>' +
+                '<span class="warn-pill">' + warnTriSvg() + '<span>' + esc(det.variance) + '</span></span>' +
+              '</div>' +
+              '<div style="padding:18px 20px;display:flex;flex-direction:column;gap:16px">' +
+                '<p style="margin:0;color:#374151;font-size:13.5px">' + esc(det.summary) + '</p>' +
+                '<div class="table-wrap" style="border-top:1px solid var(--border-soft);border-bottom:1px solid var(--border-soft);background:#FAFBFD"><table style="min-width:480px"><thead><tr><th>Line item</th><th>PO amount</th><th>Invoice amount</th><th>Variance</th></tr></thead><tbody>' +
+                  det.lines.map(function (ln) {
+                    return '<tr><td style="font-weight:500">' + esc(ln.item) + '</td><td class="tabular">' + esc(ln.po) + '</td><td class="tabular" style="font-weight:600">' + esc(ln.inv) + '</td><td><span class="warn-pill">' + esc(ln.diff) + '</span></td></tr>';
+                  }).join("") +
+                '</tbody></table></div>' +
+                '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+                  '<button type="button" class="btn-cobalt" style="height:36px" data-resolve-issue="approved:' + active.id + '">Approve variance</button>' +
+                  '<button type="button" class="btn-hold" style="height:36px" data-resolve-issue="credit:' + active.id + '">Request credit memo</button>' +
+                  '<button type="button" class="pill-btn" style="height:36px;color:#B91C1C;border-color:#FECACA" data-resolve-issue="duplicate:' + active.id + '">Mark duplicate &amp; reject</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+          '</section>';
+      }
+
+      function renderAuditPage() {
+        const rows = state.auditLog.filter(function (a) { return state.auditFilter === "All" || a.cat === state.auditFilter; });
+        return pageHeaderHtml("Audit trail", "Chronological approval, exception, and policy events", '') +
+          '<section class="card">' +
+            '<div class="table-toolbar"><div class="filter-group">' +
+              ["All", "Approvals", "Exceptions", "RBAC & Vault"].map(function (f) {
+                return '<button type="button" class="filter-chip" data-af="' + f + '" aria-pressed="' + (state.auditFilter === f) + '">' + f + '</button>';
+              }).join("") +
+            '</div></div>' +
+            '<div class="table-wrap"><table><thead><tr><th>Timestamp (UTC)</th><th>Actor</th><th>Action</th><th>Detail</th><th>Policy rule</th></tr></thead><tbody>' +
+              rows.map(function (r) {
+                return '<tr><td class="tabular">' + esc(r.ts) + '</td><td style="font-weight:500">' + esc(r.actor) + '</td><td><span class="mono">' + esc(r.action) + '</span></td><td>' + esc(r.detail) + '</td><td><span class="info-pill">' + esc(r.rule) + '</span></td></tr>';
+              }).join("") +
+            '</tbody></table></div>' +
+          '</section>';
+      }
+
+      function renderValuePage() {
+        return pageHeaderHtml("Value & cash savings", "Early-pay discounts captured and straight-through efficiency (synthetic)", '') +
+          '<section class="kpi-3">' +
+            '<div class="card kpi-box"><div class="kpi-box-lbl">YTD early-pay discounts captured</div><div class="kpi-box-val">$42,890.00</div><div class="kpi-box-sub">Across 184 invoices paid early</div></div>' +
+            '<div class="card kpi-box"><div class="kpi-box-lbl">Average approval cycle time</div><div class="kpi-box-val">1.4 days</div><div class="kpi-box-sub">Down from 4.8 days manual baseline</div></div>' +
+            '<div class="card kpi-box"><div class="kpi-box-lbl">Touchless straight-through rate</div><div class="kpi-box-val">75%</div><div class="kpi-box-sub">36 of 48 invoices auto-approved today</div></div>' +
+          '</section>' +
+          '<section class="card">' +
+            '<div class="table-toolbar"><strong>Top vendor discount capture</strong><span class="ok-pill">YTD 2026</span></div>' +
+            '<div class="table-wrap"><table><thead><tr><th>Vendor</th><th>Discounts captured</th><th>Capture rate</th></tr></thead><tbody>' +
+              state.valueVendors.map(function (v) {
+                return '<tr><td style="font-weight:600">' + esc(v.name) + '</td><td class="tabular" style="font-weight:600">' + money(v.captured) + '</td><td><div style="display:flex;align-items:center;gap:10px"><span class="prog-track"><span class="prog-fill" style="width:' + v.share + '%"></span></span><span class="tabular" style="font-size:12px;color:#4B5563">' + v.share + '%</span></div></td></tr>';
+              }).join("") +
+            '</tbody></table></div>' +
+          '</section>';
+      }
+
+      function renderAdminPage() {
+        return pageHeaderHtml("Local Admin", "App-local RBAC roles and members separate from Foundation Auth", '') +
+          '<section class="card">' +
+            '<div class="table-toolbar"><strong>Local application roles</strong><span class="ok-pill">Isolated RBAC</span></div>' +
+            '<div class="table-wrap"><table><thead><tr><th>Role</th><th>App Permissions</th><th>Users</th></tr></thead><tbody>' +
+              state.roles.map(function (r) {
+                return '<tr><td style="font-weight:600">' + esc(r.name) + '</td><td>' + esc(r.perms) + '</td><td class="tabular">' + r.users + '</td></tr>';
+              }).join("") +
+            '</tbody></table></div>' +
+          '</section>' +
+          '<section class="card">' +
+            '<div class="table-toolbar"><strong>Assigned operators</strong></div>' +
+            '<div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Local role</th><th>Last active (UTC)</th></tr></thead><tbody>' +
+              state.localUsers.map(function (u) {
+                return '<tr><td style="font-weight:600">' + esc(u.name) + '</td><td>' + esc(u.email) + '</td><td><span class="info-pill">' + esc(u.role) + '</span></td><td class="tabular">' + esc(u.lastSeen) + '</td></tr>';
+              }).join("") +
+            '</tbody></table></div>' +
+          '</section>';
+      }
+
+      function renderVaultPage() {
+        return pageHeaderHtml("App Vault", "Isolated Worker-scoped foundation_secrets vault (tenantapp-one-vault)", '<button type="button" class="btn-cobalt" style="height:36px" id="addVaultBtn">+ Add secret</button>') +
+          '<section class="card">' +
+            '<div class="table-toolbar"><div><strong>tenantapp-one-vault</strong><div class="v-sub">Separate from Foundation Auth Platform Vault and all tenant vaults.</div></div><span class="ok-pill">Write-only</span></div>' +
+            '<div class="table-wrap"><table><thead><tr><th>Key</th><th>Category</th><th>Value</th><th>Updated (UTC)</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+              state.vault.map(function (v) {
+                return '<tr><td class="mono" style="font-weight:600">' + esc(v.key) + '</td><td>' + esc(v.cat) + '</td><td class="mono">••••••••</td><td class="tabular">' + esc(v.updated) + '</td><td><span class="ok-pill">' + esc(v.status) + '</span></td><td><div style="display:flex;gap:6px"><button type="button" class="pill-btn" style="height:28px;font-size:12px" data-rotv="' + v.id + '">Rotate</button><button type="button" class="pill-btn" style="height:28px;font-size:12px;color:#B91C1C;border-color:#FECACA" data-delv="' + v.id + '">Delete</button></div></td></tr>';
+              }).join("") +
+            '</tbody></table></div>' +
+          '</section>';
+      }
+
+      function renderSettingsPage() {
+        return pageHeaderHtml("Settings", "Approval thresholds and OpenID Connect (OIDC) issuer summary", '') +
+          '<section class="card">' +
+            '<div class="table-toolbar"><strong>Auto-approval rules</strong></div>' +
+            '<div class="kv-grid">' +
+              '<div class="kv-line"><div><strong>Minimum confidence score</strong><div class="v-sub">Invoices above this score qualify for rule approval.</div></div><span class="info-pill tabular">' + state.settings.minConf + '%</span></div>' +
+              '<div class="kv-line"><div><strong>Maximum auto-approve amount</strong><div class="v-sub">Invoices over this limit require a Controller.</div></div><span class="info-pill tabular">' + money(state.settings.maxAuto) + '</span></div>' +
+              '<div class="kv-line"><div><strong>Require 3-way match (INV · PO · RCV)</strong><div class="v-sub">Blocks approval when receiving slip is missing.</div></div><button type="button" class="pill-btn" id="tog3WayBtn" style="height:30px">' + (state.settings.requireThreeWay ? 'Enabled' : 'Disabled') + '</button></div>' +
+            '</div>' +
+          '</section>' +
+          '<section class="card">' +
+            '<div class="table-toolbar"><strong>OIDC issuer binding (read-only)</strong><span class="ok-pill">PKCE enforced</span></div>' +
+            '<div class="kv-grid">' +
+              '<div class="kv-line"><span>Issuer URL</span><span class="mono">https://auth.foundation.local</span></div>' +
+              '<div class="kv-line"><span>Client ID</span><span class="mono">tenantapp-one-nw</span></div>' +
+              '<div class="kv-line"><span>Redirect URI</span><span class="mono">https://app.tenantapp-one.io/callback</span></div>' +
+            '</div>' +
+          '</section>';
+      }
+
+      function renderHelpPage() {
+        return pageHeaderHtml("Help & shortcuts", "Keyboard controls and operational runbooks", '') +
+          '<section class="kpi-3">' +
+            '<div class="card kpi-box"><div class="kpi-box-lbl">Place selected on hold</div><div class="kpi-box-val mono">H</div><div class="kpi-box-sub">Works on Queue page</div></div>' +
+            '<div class="card kpi-box"><div class="kpi-box-lbl">Approve selected invoices</div><div class="kpi-box-val mono">A</div><div class="kpi-box-sub">3-way matched rows only</div></div>' +
+            '<div class="card kpi-box"><div class="kpi-box-lbl">Focus invoice search</div><div class="kpi-box-val mono">/</div><div class="kpi-box-sub">Jumps straight to search pill</div></div>' +
+          '</section>' +
+          '<section class="card">' +
+            '<div class="table-toolbar"><strong>Operator support</strong></div>' +
+            '<div class="kv-grid">' +
+              '<div class="kv-line"><span>AP escalation policy</span><span class="v-sub">Contact Controller on variances above 5%</span></div>' +
+              '<div class="kv-line"><span>Identity access issues</span><span class="v-sub">Ask your Northwind Labs TenantOwner to invite or reset passkeys</span></div>' +
+              '<div class="kv-line"><span>Secret rotation runbook</span><span class="mono">Vault -&gt; Rotate</span></div>' +
+            '</div>' +
+          '</section>';
       }
 
       function renderWorkspaceContent() {
@@ -1254,29 +1551,6 @@
           '</div>';
       }
 
-      function renderAdminAndVault() {
-        return '<header class="top-header">' +
-            '<div><h1 class="page-title">Local Admin &amp; Isolated Vault</h1><p class="page-sub">App-local RBAC permissions and separate Worker-scoped foundation_secrets Vault.</p></div>' +
-            '<div class="header-actions"><button type="button" class="btn-cobalt" style="height:36px" id="addVaultBtn">+ Add secret</button></div>' +
-          '</header>' +
-          '<section class="card">' +
-            '<div class="table-toolbar"><strong>Local Application Roles (separate from Foundation Auth)</strong><span class="ok-pill">Isolated RBAC</span></div>' +
-            '<div class="table-wrap"><table><thead><tr><th>Role</th><th>App Permissions</th><th>Assigned Users</th></tr></thead><tbody>' +
-              state.roles.map(function (r) {
-                return '<tr><td style="font-weight:600">' + esc(r.name) + '</td><td>' + esc(r.perms) + '</td><td class="tabular">' + r.users + '</td></tr>';
-              }).join("") +
-            '</tbody></table></div>' +
-          '</section>' +
-          '<section class="card">' +
-            '<div class="table-toolbar"><div><strong>assay-finance-vault</strong><div class="v-sub">Separate Worker-scoped foundation_secrets instance isolated from the auth service zone.</div></div><span class="ok-pill">Write-only</span></div>' +
-            '<div class="table-wrap"><table><thead><tr><th>Key</th><th>Category</th><th>Value</th><th>Updated (UTC)</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
-              state.vault.map(function (v) {
-                return '<tr><td class="mono" style="font-weight:600">' + esc(v.key) + '</td><td>' + esc(v.cat) + '</td><td class="mono">••••••••</td><td class="tabular">' + esc(v.updated) + '</td><td><span class="ok-pill">' + esc(v.status) + '</span></td><td><button type="button" class="pill-btn" style="height:28px;font-size:12px" data-rotv="' + v.id + '">Rotate</button></td></tr>';
-              }).join("") +
-            '</tbody></table></div>' +
-          '</section>';
-      }
-
       function renderRedirectSignIn() {
         return '<div class="sky-stage">' +
           '<svg class="sky-bg-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
@@ -1310,7 +1584,7 @@
             '</div>' +
             '<h1 class="sky-title">Sign in to TenantApp One</h1>' +
             '<p class="sky-sub">Redirect through Foundation Auth to open your invoices, team queue, and local admin controls.</p>' +
-            '<div class="sky-tenant-pill"><span style="width:6px;height:6px;border-radius:50%;background:#0D9488"></span>Northwind Labs · OIDC + PKCE</div>' +
+            '<div class="sky-tenant-pill"><span style="width:6px;height:6px;border-radius:50%;background:#0F766E"></span>Northwind Labs · OIDC + PKCE</div>' +
             '<button type="button" class="sky-cta" id="redirGoBtn">' +
               passkeySvg() +
               '<span>Continue with Foundation Auth</span>' +
@@ -1330,8 +1604,8 @@
           '<div style="padding:18px;text-align:left">' +
             '<div style="font-size:15px;font-weight:700;margin-bottom:3px">Sign in with Foundation Auth</div>' +
             '<div style="font-size:12px;color:var(--ink-4);margin-bottom:12px">Passkeys are always on. Optional methods start off by default.</div>' +
-            '<label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Work email</label>' +
-            '<input class="field-input" style="margin-bottom:10px" readonly value="marcus.vance@northwind.io" />' +
+            '<label for="embedEmail" style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">Work email</label>' +
+            '<input id="embedEmail" class="field-input" style="margin-bottom:10px" readonly value="marcus.vance@northwind.io" />' +
             '<button type="button" class="btn-dark" id="embedGoBtn">' + passkeySvg() + '<span>Continue with passkey</span></button>' +
             '<div style="font-size:11.5px;color:var(--ink-4);text-align:center;margin-top:10px">Invite only. No public registration button.</div>' +
           '</div>';
@@ -1348,39 +1622,49 @@
             '<h1 class="page-title" style="margin-bottom:6px">Embedded Sign-In (tenantapp-two)</h1>' +
             '<p class="page-sub" style="margin-bottom:16px">Switch between the three supported embedding strategies without leaving Assay Finance.</p>' +
             '<div class="embed-tabs" role="tablist" aria-label="Embedding strategy">' +
-              '<button type="button" class="embed-tab" data-etab="inline" aria-pressed="' + (state.embedTab === "inline") + '">Inline Component</button>' +
-              '<button type="button" class="embed-tab" data-etab="popup" aria-pressed="' + (state.embedTab === "popup") + '">Hosted Popup</button>' +
-              '<button type="button" class="embed-tab" data-etab="iframe" aria-pressed="' + (state.embedTab === "iframe") + '">Sandboxed Iframe</button>' +
+              '<button type="button" role="tab" class="embed-tab" data-etab="inline" aria-selected="' + (state.embedTab === "inline") + '">Inline Component</button>' +
+              '<button type="button" role="tab" class="embed-tab" data-etab="popup" aria-selected="' + (state.embedTab === "popup") + '">Hosted Popup</button>' +
+              '<button type="button" role="tab" class="embed-tab" data-etab="iframe" aria-selected="' + (state.embedTab === "iframe") + '">Sandboxed Iframe</button>' +
             '</div>' +
           '</div>' +
           '<div>' + frame + '</div>' +
         '</div></div>';
       }
 
+      function closeVaultModal() {
+        modalMount.classList.add("hidden");
+        modalMount.innerHTML = "";
+        if (lastFocusEl && typeof lastFocusEl.focus === "function") {
+          lastFocusEl.focus();
+          lastFocusEl = null;
+        }
+      }
+
       function openAddSecretModal() {
+        lastFocusEl = document.activeElement;
         modalMount.classList.remove("hidden");
         modalMount.innerHTML =
-          '<div class="modal-backdrop" id="backdrop"><div class="modal-dialog" role="dialog" aria-modal="true">' +
-            '<div class="modal-head"><strong>Add app vault secret</strong><button type="button" class="pill-btn" style="height:28px" id="closeMBtn">Close</button></div>' +
+          '<div class="modal-backdrop" id="backdrop"><div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="addVaultModalTitle">' +
+            '<div class="modal-head"><strong id="addVaultModalTitle">Add app vault secret</strong><button type="button" class="pill-btn" style="height:28px" id="closeMBtn">Close</button></div>' +
             '<form id="vForm"><div class="modal-body">' +
-              '<div><label style="display:block;font-size:12.5px;font-weight:600;margin-bottom:5px">Key name</label><input id="vk" class="field-input mono" required placeholder="WEBHOOK_SIGNING_KEY" /></div>' +
-              '<div><label style="display:block;font-size:12.5px;font-weight:600;margin-bottom:5px">Write-only secret</label><input id="vv" class="field-input mono" type="password" required placeholder="Paste secret value" /></div>' +
-              '<div style="font-size:12px;color:var(--ink-4);background:var(--canvas);padding:10px;border-radius:8px">Stored write-only inside <span class="mono">assay-finance-vault</span>.</div>' +
+              '<div><label for="vk" style="display:block;font-size:12.5px;font-weight:600;margin-bottom:5px">Key name</label><input id="vk" class="field-input mono" required placeholder="WEBHOOK_SIGNING_KEY" /></div>' +
+              '<div><label for="vv" style="display:block;font-size:12.5px;font-weight:600;margin-bottom:5px">Write-only secret</label><input id="vv" class="field-input mono" type="password" required placeholder="Paste secret value" /></div>' +
+              '<div style="font-size:12px;color:var(--ink-4);background:var(--canvas);padding:10px;border-radius:8px">Stored write-only inside <span class="mono">tenantapp-one-vault</span>.</div>' +
             '</div><div class="modal-foot"><button type="button" class="pill-btn" id="cancelMBtn">Cancel</button><button type="submit" class="btn-cobalt" style="height:34px">Save secret</button></div></form>' +
           '</div></div>';
-        const close = function () { modalMount.classList.add("hidden"); modalMount.innerHTML = ""; };
-        document.getElementById("closeMBtn").addEventListener("click", close);
-        document.getElementById("cancelMBtn").addEventListener("click", close);
-        document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") close(); });
+        document.getElementById("closeMBtn").addEventListener("click", closeVaultModal);
+        document.getElementById("cancelMBtn").addEventListener("click", closeVaultModal);
+        document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") closeVaultModal(); });
         document.getElementById("vForm").addEventListener("submit", function (e) {
           e.preventDefault();
           const key = document.getElementById("vk").value.trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
           document.getElementById("vv").value = "";
           state.vault.unshift({ id: "av_" + Date.now(), key: key, cat: "API Key", updated: "2027-01-02 12:08", status: "Active" });
-          close();
+          closeVaultModal();
           showToast(key + " saved write-only.");
           render();
         });
+        document.getElementById("vk").focus();
       }
 
       function render() {
@@ -1393,22 +1677,41 @@
 
         if (state.mode === "redirect") {
           root.innerHTML = renderRedirectSignIn();
-          document.getElementById("redirGoBtn").addEventListener("click", function () { state.mode = "workspace"; showToast("Returned from Foundation Auth OIDC callback."); render(); });
+          document.getElementById("redirGoBtn").addEventListener("click", function () { state.mode = "workspace"; state.railSection = "queue"; showToast("Returned from Foundation Auth OIDC callback."); render(); });
           return;
         }
         if (state.mode === "embedded") {
           root.innerHTML = renderEmbeddedSignIn();
-          root.querySelectorAll("[data-etab]").forEach(function (b) {
+          const eTabs = Array.from(root.querySelectorAll("[data-etab]"));
+          eTabs.forEach(function (b, idx) {
             b.addEventListener("click", function () { state.embedTab = b.getAttribute("data-etab"); render(); });
+            b.addEventListener("keydown", function (e) {
+              if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                e.preventDefault();
+                const ni = e.key === "ArrowRight" ? (idx + 1) % eTabs.length : (idx - 1 + eTabs.length) % eTabs.length;
+                state.embedTab = eTabs[ni].getAttribute("data-etab");
+                render();
+                const target = root.querySelector('[data-etab="' + state.embedTab + '"]');
+                if (target) target.focus();
+              }
+            });
           });
-          document.getElementById("embedGoBtn").addEventListener("click", function () { state.mode = "workspace"; showToast("Signed in via " + state.embedTab + " embed."); render(); });
+          document.getElementById("embedGoBtn").addEventListener("click", function () { state.mode = "workspace"; state.railSection = "queue"; showToast("Signed in via " + state.embedTab + " embed."); render(); });
           return;
         }
 
-        const activeRail = state.mode === "admin" ? "admin" : state.railSection;
-        const mainHtml = state.mode === "admin" || state.railSection === "admin" || state.railSection === "vault"
-          ? renderAdminAndVault()
-          : renderWorkspaceContent();
+        const activeRail = state.railSection;
+        let mainHtml = "";
+        if (activeRail === "overview") mainHtml = renderClosePage();
+        else if (activeRail === "queue") mainHtml = renderWorkspaceContent();
+        else if (activeRail === "issues") mainHtml = renderIssuesPage();
+        else if (activeRail === "audit") mainHtml = renderAuditPage();
+        else if (activeRail === "value") mainHtml = renderValuePage();
+        else if (activeRail === "admin") mainHtml = renderAdminPage();
+        else if (activeRail === "vault") mainHtml = renderVaultPage();
+        else if (activeRail === "settings") mainHtml = renderSettingsPage();
+        else if (activeRail === "help") mainHtml = renderHelpPage();
+        else mainHtml = renderWorkspaceContent();
 
         root.innerHTML = '<div class="app-shell' + (state.sidebarOpen ? " sidebar-open" : "") + '">' +
           sidebarHtml(activeRail) +
@@ -1428,14 +1731,57 @@
           });
         });
 
+        const recBtn = document.getElementById("reconcileBtn");
+        if (recBtn) recBtn.addEventListener("click", function () { showToast("Reconciliation check complete: $0.00 variance."); });
+        root.querySelectorAll("[data-close-tog]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const t = state.closeTasks.find(function (x) { return x.id === btn.getAttribute("data-close-tog"); });
+            if (t) { t.done = !t.done; t.status = t.done ? "Done" : "Open"; render(); }
+          });
+        });
+
+        root.querySelectorAll("[data-pick-issue]").forEach(function (btn) {
+          btn.addEventListener("click", function () { state.selectedIssueId = btn.getAttribute("data-pick-issue"); render(); });
+        });
+        root.querySelectorAll("[data-resolve-issue]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const parts = btn.getAttribute("data-resolve-issue").split(":");
+            const action = parts[0];
+            const id = parts[1];
+            const inv = state.invoices.find(function (x) { return x.id === id; });
+            if (!inv) return;
+            state.invoices = state.invoices.filter(function (x) { return x.id !== id; });
+            const labelMap = { approved: "variance approved", credit: "credit memo requested", duplicate: "marked duplicate & rejected" };
+            state.auditLog.unshift({ ts: "2027-01-02 12:34", actor: "Marcus Vance", cat: "Exceptions", action: "issue." + action, detail: inv.vendor + " · " + money(inv.amount), rule: labelMap[action] });
+            showToast(inv.vendor + " " + labelMap[action] + ".");
+            render();
+          });
+        });
+
+        root.querySelectorAll("[data-af]").forEach(function (btn) {
+          btn.addEventListener("click", function () { state.auditFilter = btn.getAttribute("data-af"); render(); });
+        });
+
         const addV = document.getElementById("addVaultBtn");
         if (addV) addV.addEventListener("click", openAddSecretModal);
         root.querySelectorAll("[data-rotv]").forEach(function (btn) {
           btn.addEventListener("click", function () {
             const item = state.vault.find(function (x) { return x.id === btn.getAttribute("data-rotv"); });
-            if (item) { item.updated = "2027-01-02 12:08"; item.status = "Rotated"; showToast(item.key + " rotated."); render(); }
+            if (item) { item.updated = "2027-01-02 12:34"; item.status = "Rotated"; state.auditLog.unshift({ ts: "2027-01-02 12:34", actor: "Marcus Vance", cat: "RBAC & Vault", action: "vault.secret.rotated", detail: item.key, rule: "Controller policy" }); showToast(item.key + " rotated."); render(); }
           });
         });
+        root.querySelectorAll("[data-delv]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const id = btn.getAttribute("data-delv");
+            const item = state.vault.find(function (x) { return x.id === id; });
+            state.vault = state.vault.filter(function (x) { return x.id !== id; });
+            if (item) { state.auditLog.unshift({ ts: "2027-01-02 12:34", actor: "Marcus Vance", cat: "RBAC & Vault", action: "vault.secret.deleted", detail: item.key, rule: "Controller policy" }); showToast(item.key + " deleted."); }
+            render();
+          });
+        });
+
+        const tog3 = document.getElementById("tog3WayBtn");
+        if (tog3) tog3.addEventListener("click", function () { state.settings.requireThreeWay = !state.settings.requireThreeWay; render(); });
 
         root.querySelectorAll("[data-qf]").forEach(function (btn) {
           btn.addEventListener("click", function () { state.queueFilter = btn.getAttribute("data-qf"); render(); });
@@ -1452,12 +1798,22 @@
           render();
         });
         const qSearch = document.getElementById("qSearch");
-        if (qSearch) qSearch.addEventListener("input", function (e) { state.query = e.target.value; render(); });
+        if (qSearch) qSearch.addEventListener("input", function (e) {
+          state.query = e.target.value;
+          const pos = e.target.selectionStart;
+          render();
+          const next = document.getElementById("qSearch");
+          if (next) {
+            next.focus();
+            if (typeof pos === "number") next.setSelectionRange(pos, pos);
+          }
+        });
         const appBtn = document.getElementById("approveBtn");
         if (appBtn) appBtn.addEventListener("click", function () {
-          const n = state.invoices.filter(function (i) { return i.selected && i.group === "held"; }).length;
+          const picked = state.invoices.filter(function (i) { return i.selected && i.group === "held"; });
           state.invoices = state.invoices.filter(function (i) { return !(i.selected && i.group === "held"); });
-          showToast("Approved " + n + " invoice" + (n === 1 ? "" : "s") + ".");
+          state.auditLog.unshift({ ts: "2027-01-02 12:34", actor: "Marcus Vance", cat: "Approvals", action: "invoice.bulk_approved", detail: picked.length + " invoices", rule: "Queue bulk action" });
+          showToast("Approved " + picked.length + " invoice" + (picked.length === 1 ? "" : "s") + ".");
           render();
         });
         const holdBtn = document.getElementById("holdBtn");
@@ -1472,11 +1828,25 @@
         btn.addEventListener("click", function () {
           state.mode = btn.getAttribute("data-mode");
           if (state.mode === "workspace") state.railSection = "queue";
+          if (state.mode === "admin") state.railSection = "admin";
           render();
         });
       });
       document.getElementById("sbClosedBtn").addEventListener("click", function () { state.sidebarOpen = false; render(); });
       document.getElementById("sbOpenBtn").addEventListener("click", function () { state.sidebarOpen = true; render(); });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && !modalMount.classList.contains("hidden")) {
+          e.preventDefault();
+          closeVaultModal();
+          return;
+        }
+        if (state.mode !== "workspace" || state.railSection !== "queue") return;
+        const tag = (e.target && e.target.tagName) || "";
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+        if (e.key === "/") { e.preventDefault(); const q = document.getElementById("qSearch"); if (q) q.focus(); }
+        else if (e.key === "h" || e.key === "H") { showToast("Selected invoices placed on hold."); }
+        else if (e.key === "a" || e.key === "A") { const ab = document.getElementById("approveBtn"); if (ab && !ab.disabled) ab.click(); }
+      });
 
       render();
     })();

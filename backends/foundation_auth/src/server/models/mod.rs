@@ -7,6 +7,7 @@ pub mod sign_in_policy;
 pub mod token;
 pub mod tos;
 pub mod user;
+pub mod vault;
 
 // Provider models are cross-platform (pure serde) and live in `shared/provider.rs`
 // so the upstream broker client can run on wasm/Workers too. Re-exported here to
@@ -25,3 +26,8 @@ pub use sign_in_policy::{
 pub use token::RefreshToken;
 pub use tos::{PendingLogin, TosAcceptance, TosCodeRecord, TosVersion};
 pub use user::User;
+pub use vault::{
+    AllVaultsResponse, SocialProviderSetupResponse, UpdateVaultSecretRequest,
+    UpsertSocialProviderRequest, VaultError, VaultScope, VaultSecretMetadata, VaultSummary,
+    WriteVaultSecretRequest, DEFAULT_SECRET_CATEGORY, MASKED_SECRET_VALUE,
+};

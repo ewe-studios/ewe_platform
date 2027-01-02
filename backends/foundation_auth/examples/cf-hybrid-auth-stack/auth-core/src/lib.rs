@@ -314,6 +314,82 @@ fn derive_key_32(raw: &str) -> [u8; 32] {
     key
 }
 
+fn derive_vault_key_32(env: &Env, totp_secret: &str) -> [u8; 32] {
+    if let Some(raw) = env_string(env, "VAULT_ENCRYPTION_KEY") {
+        return derive_key_32(&raw);
+    }
+    let mut hasher = Sha256::new();
+    hasher.update(b"foundation_auth:vault:v1:");
+    hasher.update(totp_secret.as_bytes());
+    let digest = hasher.finalize();
+    let mut key = [0u8; 32];
+    key.copy_from_slice(&digest[..32]);
+    key
+}
+
+fn allowed_embed_origins(env: &Env) -> Vec<String> {
+    let Some(raw) = env_string(env, "ALLOWED_EMBED_ORIGINS") else {
+        return Vec::new();
+    };
+    raw.split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned)
+        .collect()
+}
+
+fn matching_cors_origin(req: &Request, env: &Env) -> Option<String> {
+    let origin = req.headers().get("Origin").ok().flatten()?;
+    let trimmed = origin.trim();
+    if trimmed.is_empty() || trimmed == "null" {
+        return None;
+    }
+    let allowed = allowed_embed_origins(env);
+    allowed
+        .into_iter()
+        .find(|candidate| candidate.eq_ignore_ascii_case(trimmed))
+}
+
+fn apply_cors_headers(mut resp: Response, allowed_origin: Option<&str>) -> WResult<Response> {
+    let Some(origin) = allowed_origin else {
+        return Ok(resp);
+    };
+    let headers = resp.headers_mut();
+    headers.set("Access-Control-Allow-Origin", origin)?;
+    headers.set("Access-Control-Allow-Credentials", "true")?;
+    headers.set(
+        "Access-Control-Allow-Methods",
+        "GET, POST, PUT, DELETE, OPTIONS",
+    )?;
+    headers.set(
+        "Access-Control-Allow-Headers",
+        "Content-Type, Authorization, X-Tenant-Id",
+    )?;
+    headers.set("Vary", "Origin")?;
+    Ok(resp)
+}
+
+fn is_dispatched_api_route(path: &str) -> bool {
+    if path.starts_with("/auth/v1/")
+        || path == "/api/auth/sign-in-methods"
+        || path.starts_with("/api/auth/admin/security/")
+        || path == "/api/auth/admin/vaults"
+        || path == "/api/auth/admin/vault"
+        || path.starts_with("/api/auth/admin/vault/")
+    {
+        return true;
+    }
+    if let Some(rest) = path.strip_prefix("/api/auth/tenants/") {
+        let mut parts = rest.split('/');
+        let tenant_id = parts.next().unwrap_or("");
+        let section = parts.next().unwrap_or("");
+        if !tenant_id.is_empty() {
+            return matches!(section, "sign-in-methods" | "vault" | "providers");
+        }
+    }
+    false
+}
+
 fn normalize_issuer_origin(req_url: &Url) -> String {
     let scheme = req_url.scheme();
     let port_suffix = req_url.port().map(|p| format!(":{p}")).unwrap_or_default();
@@ -391,6 +467,7 @@ async fn build_request_app(env: &Env, req_url: &Url) -> Result<AuthCoreApp, Stri
         env_string(env, "EMAIL_FROM").unwrap_or_else(|| DEFAULT_EMAIL_FROM.to_string());
     let session_key = derive_key_32(&secrets.session_secret);
     let totp_key = derive_key_32(&secrets.totp_secret);
+    let vault_key = derive_vault_key_32(env, &secrets.totp_secret);
     let secure_cookies = issuer_url.starts_with("https://");
 
     let mut allowed_origins = vec![issuer_url.clone()];
@@ -403,11 +480,17 @@ async fn build_request_app(env: &Env, req_url: &Url) -> Result<AuthCoreApp, Stri
             allowed_origins.push(origin.to_string());
         }
     }
+    for origin in allowed_embed_origins(env) {
+        if !allowed_origins.iter().any(|existing| existing == &origin) {
+            allowed_origins.push(origin);
+        }
+    }
 
     let config = IdpConfig::new(issuer_url.clone(), &ctx)
         .map_err(|err| format!("IdpConfig init failed: {err}"))?
         .with_session_key(session_key.to_vec())
         .with_totp_keys(TotpKeyRing::new("k1", totp_key))
+        .with_vault_keys(TotpKeyRing::new("v1", vault_key))
         .with_secure_cookies(secure_cookies)
         .with_email_from(email_from)
         .with_strict_csrf_headers(true)
@@ -1244,6 +1327,13 @@ async fn fetch(mut req: Request, env: Env, _ctx: Context) -> WResult<Response> {
     let req_url = req.url()?;
     let path = req_url.path().to_string();
     let method = req.method().to_string();
+    let cors_origin = matching_cors_origin(&req, &env);
+
+    // Handle CORS preflight requests for configured embed origins.
+    if method == "OPTIONS" && cors_origin.is_some() {
+        let resp = Response::empty()?.with_status(204);
+        return apply_cors_headers(resp, cors_origin.as_deref());
+    }
 
     // Route internal vault management and secret resolution to SecretsEdgeRouter.
     if path.starts_with("/internal/vaults") || path == "/healthz" {
@@ -1257,10 +1347,11 @@ async fn fetch(mut req: Request, env: Env, _ctx: Context) -> WResult<Response> {
         Ok(a) => a,
         Err(err) => {
             error!(error = %err, "Auth Core initialization failed");
-            return json_response(
+            let resp = json_response(
                 &serde_json::json!({ "error": "service_unavailable", "error_description": err }),
                 503,
-            );
+            )?;
+            return apply_cors_headers(resp, cors_origin.as_deref());
         }
     };
 
@@ -1391,23 +1482,28 @@ async fn fetch(mut req: Request, env: Env, _ctx: Context) -> WResult<Response> {
         );
     }
 
-    if path.starts_with("/auth/v1/") {
+    if is_dispatched_api_route(&path) {
         let max_bytes = app.core.config().max_request_body_bytes;
         let simple_req = match to_simple_request(&mut req, &req_url, max_bytes).await {
             Ok(r) => r,
-            Err(err) => return idp_error_to_worker(err),
+            Err(err) => {
+                let resp = idp_error_to_worker(err)?;
+                return apply_cors_headers(resp, cors_origin.as_deref());
+            }
         };
-        return match app.core.dispatch(&app.ctx, &simple_req).await {
-            Ok(resp) => handler_response_to_worker(resp),
-            Err(err) => idp_error_to_worker(err),
+        let resp = match app.core.dispatch(&app.ctx, &simple_req).await {
+            Ok(resp) => handler_response_to_worker(resp)?,
+            Err(err) => idp_error_to_worker(err)?,
         };
+        return apply_cors_headers(resp, cors_origin.as_deref());
     }
 
-    json_response(
+    let resp = json_response(
         &serde_json::json!({
             "error": "not_found",
             "error_description": format!("Unknown endpoint: {path}"),
         }),
         404,
-    )
+    )?;
+    apply_cors_headers(resp, cors_origin.as_deref())
 }

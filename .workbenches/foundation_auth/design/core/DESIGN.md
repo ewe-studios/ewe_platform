@@ -15,12 +15,12 @@ colors:
   ink-secondary: "#525B6B"
   ink-muted: "#6B7280"
   ink-decorative: "#9CA3AF"
-  accent-teal: "#0D9488"
-  accent-teal-hover: "#0F766E"
-  tile-amber: "#F59E0B"
-  tile-indigo: "#6366F1"
-  tile-coral: "#F97316"
-  tile-green: "#65A30D"
+  accent-teal: "#0F766E"
+  accent-teal-hover: "#115E59"
+  tile-amber: "#B45309"
+  tile-indigo: "#4F46E5"
+  tile-coral: "#C2410C"
+  tile-green: "#4D7C0F"
   badge-active-bg: "#DCFCE7"
   badge-active-fg: "#15803D"
   badge-pending-bg: "#FEF3C7"
@@ -29,7 +29,7 @@ colors:
   badge-danger-fg: "#B91C1C"
   badge-neutral-bg: "#F3F4F6"
   badge-neutral-fg: "#374151"
-  error-inline: "#DC2626"
+  error-inline: "#B91C1C"
 typography:
   display:
     fontFamily: "Plus Jakarta Sans, Inter, system-ui, -apple-system, sans-serif"
@@ -140,19 +140,19 @@ Two owner visual references bind this system:
 **Key Characteristics:**
 - Pure white cards, sidebars, and form columns over cool `#F7F8FA` and `#F8F9FB` secondary planes.
 - Flat bordered surfaces instead of heavy drop shadows, reserving subtle shadow for floating authentication constellation nodes.
-- Dark `#0F172A` Call to Action (CTA) fills on authentication screens and focused `#0D9488` teal actions inside the workspace.
+- Dark `#0F172A` Call to Action (CTA) fills on authentication screens and focused `#0F766E` teal actions inside the workspace.
 - Clean `1.5px` stroke inline Scalable Vector Graphics (SVG) icons throughout navigation, method selectors, and Key Performance Indicator (KPI) tiles.
 
 ## Colors
 
 ### Primary
 - **Auth CTA Dark (`#0F172A`):** Primary authentication submit button and central brand mark fill.
-- **Workspace Teal (`#0D9488`, hover `#0F766E`):** Primary `+` creation buttons and active positive action focus inside `/dashboard`.
+- **Workspace Teal (`#0F766E`, hover `#115E59`):** Primary `+` creation buttons and active positive action focus inside `/dashboard`.
 
 ### Secondary
-- **KPI Icon Tiles:** Amber (`#F59E0B`), Indigo (`#6366F1`), Coral (`#F97316`), and Green (`#65A30D`) square icon backdrops on overview metric cards.
+- **KPI Icon Tiles:** Amber (`#B45309`), Indigo (`#4F46E5`), Coral (`#C2410C`), and Green (`#4D7C0F`) square icon backdrops on overview metric cards. All meet `>= 4.5:1` contrast with white icons.
 - **Semantic Status Badges:** Soft pills show state. Active uses `#DCFCE7` and `#15803D`. Pending uses `#FEF3C7` and `#B45309`. Revoked uses `#FEE2E2` and `#B91C1C`. Neutral uses `#F3F4F6` and `#374151`.
-- **Inline Error Red (`#DC2626`):** Validation icon and error message text directly beneath invalid inputs.
+- **Inline Error Red (`#B91C1C`):** Validation icon and error message text directly beneath invalid inputs (`5.91:1` on `#FEF2F2`).
 
 ### Neutral
 - **Pure Surface (`#FFFFFF`):** Form panes, sidebar, top bar, KPI cards, and table containers.
@@ -164,7 +164,7 @@ Two owner visual references bind this system:
 
 **The Accessible Contrast Rule.** Readable text and form metadata maintain at least `4.5:1` contrast against `#FFFFFF` or `#F7F8FA` using `#4B5563` or darker. Reserve `#9CA3AF` exclusively for large decorative dots or non-essential hints.
 
-**The Dual-Domain Action Rule.** Authentication pages use `#0F172A` for primary submission buttons, while the administrative workspace uses `#0D9488` teal for primary creation buttons.
+**The Dual-Domain Action Rule.** Authentication pages use `#0F172A` for primary submission buttons, while the administrative workspace uses `#0F766E` teal for primary creation buttons.
 
 ## Typography
 
@@ -204,12 +204,12 @@ Load a local or self-contained geometric sans-serif stack with instant system fa
 ## Components
 
 - **Primary Auth CTA Button:** Full-width `#0F172A` fill, `#FFFFFF` text, `44px` height, `8px` radius, subtle hover darkening, and visible `#0F172A` focus outline.
-- **Primary Workspace CTA Button:** `#0D9488` fill (`#0F766E` hover), `#FFFFFF` text, `36px` height, `8px` radius, with a leading `+` SVG icon.
+- **Primary Workspace CTA Button:** `#0F766E` fill (`#115E59` hover), `#FFFFFF` text, `36px` height, `8px` radius, with a leading `+` SVG icon.
 - **Text Input Field:** `#FFFFFF` fill, `1px solid #E5E7EB` border, `40px` height, `8px` radius, clear `#374151` label above, and optional right-aligned visibility toggle.
 - **Method Selector Segmented Grid:** Four compact bordered buttons (`Password`, `Passkeys`, `Email magic link`, `Email magic code`) display `1.5px` stroke SVG icons. Active buttons show border emphasis.
 - **KPI Metric Card:** `#FFFFFF` fill, `1px solid #ECEEF2` border, `12px` radius, `20px` padding, colored `36px` icon tile, label, and large tabular metric.
 - **Data Table Container:** `#FFFFFF` card holding a search-and-filter toolbar, hairline row dividers (`1px solid #F3F4F6`), soft status pills, and inline action panels.
-- **Inline Validation Alert:** Horizontal flex row pairing a `#DC2626` circular exclamation SVG icon with `13px` `#DC2626` error copy.
+- **Inline Validation Alert:** Horizontal flex row pairing a `#B91C1C` circular exclamation SVG icon with `13px` `#B91C1C` error copy.
 - **Sidebar Navigation Item:** Full-width row (`38px` height, `8px` radius) switching between `#F3F4F6` active fill and transparent resting fill.
 
 ## Do's and Don'ts
@@ -217,7 +217,7 @@ Load a local or self-contained geometric sans-serif stack with instant system fa
 ### Do:
 - **Do** use clean `1.5px` stroke inline SVG icons for every control, navigation item, and metric tile.
 - **Do** keep typography geometric, headings direct without eyebrow kickers, and numerals tabular.
-- **Do** keep `#0D9488` teal scoped to primary administrative workspace buttons and positive highlight metrics.
+- **Do** keep `#0F766E` teal scoped to primary administrative workspace buttons and positive highlight metrics.
 - **Do** keep interactive panels, validations, and captured email previews inline inside clean bordered containers.
 
 ### Do not:

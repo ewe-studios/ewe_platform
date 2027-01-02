@@ -24,7 +24,7 @@
       --badge-active-fg: #15803D;
       --badge-pending-bg: #FEF3C7;
       --badge-pending-fg: #B45309;
-      --error-inline: #DC2626;
+      --error-inline: #B91C1C;
       --error-bg: #FEF2F2;
       --error-border: #FECACA;
       --radius-sm: 8px;
@@ -290,7 +290,7 @@
 
     .text-input.has-error {
       border-color: var(--error-inline);
-      background: #FFFCFC;
+      background: var(--error-bg);
     }
 
     .text-input.with-right-btn {
@@ -820,6 +820,13 @@
         padding: 20px 20px 92px;
       }
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -953,7 +960,7 @@
         passkey_code: {
           tenant: "Harbor Freight Data",
           appName: "Harbor Analytics",
-          accent: "#1D4ED8",
+          accent: "#4F46E5",
           route: "/login?tenant=harbor",
           methods: ["passkey", "email_code"],
           socials: [],
@@ -1102,7 +1109,7 @@
 
       function errorHtml(msg) {
         if (!msg) return "";
-        return '<div class="inline-error" role="alert" aria-live="polite">' +
+        return '<div class="inline-error" id="formError" role="alert" aria-live="polite">' +
           '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
           '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>' +
           '<span>' + escapeHtml(msg) + '</span></div>';
@@ -1150,8 +1157,8 @@
             '<p class="auth-subtitle">' + escapeHtml(profile.subtitle) + '</p>' +
           '</div>' +
           '<div class="field">' +
-            '<label class="field-label">Platform owner email</label>' +
-            '<div class="setup-email-row">' +
+            '<span class="field-label" id="ownerEmailLabel">Platform owner email</span>' +
+            '<div class="setup-email-row" role="group" aria-labelledby="ownerEmailLabel">' +
               '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4B5563" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 7l10 6 10-6"/></svg>' +
               '<span class="setup-email-val">' + escapeHtml(profile.setupEmail) + '</span>' +
               '<span class="verified-pill">Awaiting proof</span>' +
@@ -1160,7 +1167,7 @@
           '<form id="setupForm" novalidate>' +
             '<div class="field">' +
               '<label class="field-label" for="setupTokenInput">Setup token</label>' +
-              '<input id="setupTokenInput" class="text-input ' + (state.error ? 'has-error' : '') + '" type="password" autocomplete="one-time-code" placeholder="Paste token from owner email" value="' + escapeHtml(state.setupToken) + '" />' +
+              '<input id="setupTokenInput" class="text-input ' + (state.error ? 'has-error' : '') + '" type="password" autocomplete="one-time-code" placeholder="Paste token from owner email" value="' + escapeHtml(state.setupToken) + '"' + (state.error ? ' aria-invalid="true" aria-describedby="formError"' : '') + ' />' +
             '</div>' +
             errorHtml(state.error) +
             successHtml(state.setupResentMsg) +
@@ -1173,7 +1180,14 @@
 
         document.getElementById("setupTokenInput").addEventListener("input", function (e) {
           state.setupToken = e.target.value;
-          if (state.error) { state.error = ""; render(); }
+          if (state.error) {
+            state.error = "";
+            e.target.classList.remove("has-error");
+            e.target.removeAttribute("aria-invalid");
+            e.target.removeAttribute("aria-describedby");
+            const errNode = document.getElementById("formError");
+            if (errNode) errNode.remove();
+          }
         });
         document.getElementById("setupForm").addEventListener("submit", function (e) {
           e.preventDefault();
@@ -1222,8 +1236,8 @@
             '<p class="auth-subtitle">' + escapeHtml(profile.subtitle) + '</p>' +
           '</div>' +
           '<div class="field">' +
-            '<label class="field-label">Invited email</label>' +
-            '<div class="setup-email-row">' +
+            '<span class="field-label" id="inviteEmailLabel">Invited email</span>' +
+            '<div class="setup-email-row" role="group" aria-labelledby="inviteEmailLabel">' +
               '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4B5563" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 7l10 6 10-6"/></svg>' +
               '<span class="setup-email-val">' + escapeHtml(profile.inviteEmail) + '</span>' +
               '<span class="verified-pill">' + escapeHtml(profile.inviteRole) + '</span>' +
@@ -1291,7 +1305,7 @@
                 '<button type="button" class="text-link-btn" id="forgotBtn">Forgot password?</button>' +
               '</div>' +
               '<div class="input-wrap">' +
-                '<input id="pwInput" class="text-input with-right-btn ' + (state.error ? 'has-error' : '') + '" type="' + (state.showPassword ? 'text' : 'password') + '" autocomplete="current-password" placeholder="Enter password" value="' + escapeHtml(state.password) + '" />' +
+                '<input id="pwInput" class="text-input with-right-btn ' + (state.error ? 'has-error' : '') + '" type="' + (state.showPassword ? 'text' : 'password') + '" autocomplete="current-password" placeholder="Enter password" value="' + escapeHtml(state.password) + '"' + (state.error ? ' aria-invalid="true" aria-describedby="formError"' : '') + ' />' +
                 '<button type="button" class="icon-btn" id="togglePwBtn" aria-label="' + (state.showPassword ? 'Hide password' : 'Show password') + '">' +
                   (state.showPassword
                     ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>'
@@ -1349,7 +1363,7 @@
             successHtml("6-digit verification code sent to " + (state.email || "your email") + ".") +
             '<div class="field">' +
               '<label class="field-label" for="otpInput">6-digit code</label>' +
-              '<input id="otpInput" class="text-input code-input ' + (state.error ? 'has-error' : '') + '" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000" value="' + escapeHtml(state.otp) + '" />' +
+              '<input id="otpInput" class="text-input code-input ' + (state.error ? 'has-error' : '') + '" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000" value="' + escapeHtml(state.otp) + '"' + (state.error ? ' aria-invalid="true" aria-describedby="formError"' : '') + ' />' +
             '</div>' +
             errorHtml(state.error) +
             '<button type="submit" class="btn-auth-primary">Verify code</button>' +
@@ -1441,7 +1455,7 @@
           '<form id="authForm" novalidate>' +
             '<div class="field">' +
               '<label class="field-label" for="emailInput">Email address</label>' +
-              '<input id="emailInput" class="text-input" type="email" autocomplete="email" placeholder="name@company.com" value="' + escapeHtml(state.email) + '" />' +
+              '<input id="emailInput" class="text-input' + (state.error && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.email.trim()) ? ' has-error' : '') + '" type="email" autocomplete="email" placeholder="name@company.com" value="' + escapeHtml(state.email) + '"' + (state.error && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.email.trim()) ? ' aria-invalid="true" aria-describedby="formError"' : '') + ' />' +
             '</div>' +
             selectorBlock +
             renderMethodPanel() +

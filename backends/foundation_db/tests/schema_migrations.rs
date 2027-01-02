@@ -22,7 +22,7 @@ use foundation_db::{
 #[test]
 fn test_migrations_defined() {
     assert_ne!(MIGRATIONS.len(), 0);
-    assert_eq!(MIGRATIONS.len(), 33);
+    assert_eq!(MIGRATIONS.len(), 34);
     for migration in MIGRATIONS {
         assert!(
             !migration.sql.trim().is_empty(),
@@ -86,6 +86,10 @@ fn test_multitenancy_migration_present() {
     assert!(
         ids.contains(&"033_create_sign_in_policy_tables"),
         "033_create_sign_in_policy_tables must be registered"
+    );
+    assert!(
+        ids.contains(&"034_create_vault_and_two_panel_policy_tables"),
+        "034_create_vault_and_two_panel_policy_tables must be registered"
     );
 }
 
@@ -174,7 +178,7 @@ async fn db_core_applies_cleanly_on_turso() {
         .run_async(&EmptyFs, &store)
         .await
         .unwrap();
-    assert_eq!(summary.applied.len(), 33);
+    assert_eq!(summary.applied.len(), 34);
 
     let tables = store
         .query(
@@ -255,7 +259,7 @@ async fn multitenancy_tables_and_constraints_apply_on_turso() {
         .run_async(&EmptyFs, &store)
         .await
         .unwrap();
-    assert_eq!(summary.applied.len(), 33);
+    assert_eq!(summary.applied.len(), 34);
 
     let expected_tables = [
         "super_admin",
@@ -270,6 +274,9 @@ async fn multitenancy_tables_and_constraints_apply_on_turso() {
         "tenant_apps",
         "instance_sign_in_settings",
         "instance_sign_in_methods",
+        "platform_sign_in_methods",
+        "vault_secrets",
+        "tenant_upstream_providers",
         "tenant_sign_in_settings",
         "tenant_sign_in_methods",
     ];
@@ -371,7 +378,7 @@ async fn sign_in_policy_tables_and_constraints_apply_on_turso() {
         .run_async(&EmptyFs, &store)
         .await
         .unwrap();
-    assert_eq!(summary.applied.len(), 33);
+    assert_eq!(summary.applied.len(), 34);
 
     // Default instance registration mode is invite_only.
     let settings = store

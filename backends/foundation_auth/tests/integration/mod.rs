@@ -12,6 +12,7 @@ mod sign_in_policy;
 mod social_upstream;
 mod tos_login_gate;
 mod upstream_client;
+mod vault;
 
 use foundation_core::valtron::BlockingFutureExt;
 use foundation_db::{StorageBackend, StorageProvider};

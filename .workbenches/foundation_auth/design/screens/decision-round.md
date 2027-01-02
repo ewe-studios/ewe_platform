@@ -42,7 +42,7 @@ The owner locks one visual direction for each surface before implementation star
 
 | Deal | Option | Palette | Layout and Thesis | Honest Risk |
 | --- | --- | --- | --- | --- |
-| `OWNER INSPIRATION` | [**Warm Stone Sheet** (Locked)](./pages/04-tenant-portal-stone/prototype.html) ([brief](./pages/04-tenant-portal-stone/design.md)) | `#F9F7F4`, `#FFFFFF`, `#231F1D`, `#3B2F2A` | Alabaster stone sidebar with curved L-connector nav wrapping an inset white rounded sheet and isolated tenant Vault. | Warm neutral restraint relies on crisp typography and iconography. |
+| `OWNER INSPIRATION` | [**Warm Stone Sheet** (Locked)](./pages/04-tenant-portal-stone/prototype.html) ([brief](./pages/04-tenant-portal-stone/design.md)) | `#F9F7F4`, `#FFFFFF`, `#231F1D`, `#3B2F2A` | Alabaster stone sidebar with curved L-connector nav wrapping an inset white rounded sheet (no Tenant Vault browsing page). | Warm neutral restraint relies on crisp typography and iconography. |
 | `THE ROLL` | **Saffron Stamp Ledger** | `#FBF8F3`, `#FFFFFF`, `#B45309`, `#1F2937` | Dual-pane charter index with warm rag paper and right policy inspector. | Amber tint leans toward finance if over-saturated. |
 | `DEALT` | **Cobalt Dispatch Deck** | `#F4F6FB`, `#FFFFFF`, `#1E40AF`, `#0F172A` | Top-nav command band with no sidebar and left quick-action rail. | Top bar can crowd if sections exceed seven items. |
 | `DEALT` | **Harbor Blueprint Grid** | `#F3F5F8`, `#FFFFFF`, `#0F4C81`, `#1E293B` | Breadcrumb header with tabular policy matrix and docked inheritance drawer. | Dense matrix can feel formal for small teams. |

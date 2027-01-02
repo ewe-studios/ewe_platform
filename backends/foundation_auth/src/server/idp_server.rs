@@ -358,6 +358,39 @@ impl<KV: KeyValueStore + Clone + 'static> IdpServer<KV> {
             SimpleMethod::PUT,
             "/api/auth/tenants/:id/sign-in-methods",
         );
+        // SuperAdmin vault and social provider endpoints
+        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/api/auth/admin/vaults");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/api/auth/admin/vault");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/api/auth/admin/vault");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::PUT, "/api/auth/admin/vault");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::DELETE, "/api/auth/admin/vault");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/api/auth/admin/vault/:key");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::PUT, "/api/auth/admin/vault/:key");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::DELETE, "/api/auth/admin/vault/:key");
+        app.route::<ServeAdapter<KV>>(
+            SimpleMethod::PUT,
+            "/api/auth/admin/security/providers/:provider",
+        );
+        app.route::<ServeAdapter<KV>>(
+            SimpleMethod::DELETE,
+            "/api/auth/admin/security/providers/:provider",
+        );
+        // Per-tenant vault and social provider endpoints
+        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/api/auth/tenants/:id/vault");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/api/auth/tenants/:id/vault");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::PUT, "/api/auth/tenants/:id/vault");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::DELETE, "/api/auth/tenants/:id/vault");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/api/auth/tenants/:id/vault/:key");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::PUT, "/api/auth/tenants/:id/vault/:key");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::DELETE, "/api/auth/tenants/:id/vault/:key");
+        app.route::<ServeAdapter<KV>>(
+            SimpleMethod::PUT,
+            "/api/auth/tenants/:id/providers/:provider",
+        );
+        app.route::<ServeAdapter<KV>>(
+            SimpleMethod::DELETE,
+            "/api/auth/tenants/:id/providers/:provider",
+        );
     }
 
     /// Register the routes that exist only in development mode

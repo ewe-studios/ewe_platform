@@ -511,6 +511,7 @@ impl TestHarness {
                 &foundation_auth::server::UpdateSignInPolicyRequest {
                     methods: Some(methods),
                     registration_mode: Some(foundation_auth::server::RegistrationMode::Open),
+                    ..Default::default()
                 },
             )
             .await

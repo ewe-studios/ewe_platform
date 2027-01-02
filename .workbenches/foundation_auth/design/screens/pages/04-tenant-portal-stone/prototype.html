@@ -203,6 +203,11 @@
       background: var(--sheet);
     }
 
+    .sb-search-box:focus-within {
+      outline: 2px solid var(--espresso);
+      outline-offset: 2px;
+    }
+
     .sb-search-box input {
       border: 0;
       background: transparent;
@@ -250,7 +255,7 @@
       background: transparent;
       color: var(--espresso);
       font-size: 14.5px;
-      font-weight: 450;
+      font-weight: 400;
       display: flex;
       align-items: center;
       gap: 12px;
@@ -307,7 +312,7 @@
       background: transparent;
       color: var(--ink-sub);
       font-size: 13.5px;
-      font-weight: 450;
+      font-weight: 400;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -652,6 +657,7 @@
     .switch input:checked + .switch-track { background: var(--espresso-btn); }
     .switch input:checked + .switch-track::after { transform: translateX(18px); }
     .switch input:disabled + .switch-track { opacity: 0.65; cursor: not-allowed; }
+    .switch input:focus-visible + .switch-track { outline: 2px solid var(--espresso); outline-offset: 2px; }
 
     .notice-bar {
       padding: 12px 14px;
@@ -681,7 +687,7 @@
     .modal-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(28, 25, 23, 0.3); display: flex; align-items: center; justify-content: center; padding: 16px; }
     .modal-dialog { width: min(490px, 100%); max-height: calc(100vh - 32px); background: var(--sheet); border: 1px solid var(--stone-line); border-radius: var(--radius-sheet); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 18px 42px rgba(28, 25, 23, 0.14); }
     .modal-head { padding: 18px 22px; border-bottom: 1px solid var(--stone-row); display: flex; align-items: center; justify-content: space-between; }
-    .modal-title { margin: 0; font-size: 16px; font-weight: 600; color: var(--espresso); }
+    .modal-title { margin: 0; font-size: 16px; font-weight: 500; color: var(--espresso); }
     .modal-body { padding: 20px 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; }
     .modal-foot { padding: 14px 22px; border-top: 1px solid var(--stone-row); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
     .modal-foot-right { display: flex; gap: 8px; margin-left: auto; }
@@ -699,6 +705,13 @@
       .kpi-grid-2, .kpi-grid-3, .perf-metrics { grid-template-columns: 1fr; gap: 14px; }
       .perf-metric + .perf-metric { padding-left: 0; border-left: 0; border-top: 1px solid var(--stone-divider); padding-top: 12px; }
       .sheet-header, .sheet-body { padding-left: 18px; padding-right: 18px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
     }
   </style>
 </head>
@@ -769,6 +782,8 @@
         securityExpanded: true,
         query: "",
         memberFilter: "All",
+        platformAllowsOpenReg: false,
+        tenantOpenReg: false,
         members: [
           { id: "m1", name: "Marcus Vance", email: "marcus.vance@northwind.io", role: "TenantOwner", factor: "Passkey", status: "Active" },
           { id: "m2", name: "Linnea Berg", email: "linnea.berg@northwind.io", role: "Admin", factor: "Passkey", status: "Active" },
@@ -783,18 +798,45 @@
           {
             id: "google",
             name: "Google OAuth",
-            desc: "Allowed by SuperAdmin policy. Credentials save write-only into Northwind Labs Vault.",
+            desc: "Allowed by SuperAdmin policy. Client Secret saves write-only to backend vault storage.",
             enabled: false,
             isSocial: true,
             configured: false,
             clientId: "",
+            clientIdPlaceholder: "Paste Google Client ID",
+            secretPlaceholder: "Paste Google Client Secret",
+            instruction: "Create an OAuth client in Google Cloud Console and enter your tenant credentials below.",
             redirectUri: "https://auth.foundation.example/api/auth/social/google/callback?tenant=northwind",
             scopes: "openid, email, profile"
+          },
+          {
+            id: "facebook",
+            name: "Facebook Login",
+            desc: "Allowed by SuperAdmin policy. App Secret saves write-only to backend vault storage.",
+            enabled: false,
+            isSocial: true,
+            configured: false,
+            clientId: "",
+            clientIdPlaceholder: "Paste Meta App ID",
+            secretPlaceholder: "Paste Meta App Secret",
+            instruction: "Create a Facebook Login app in Meta for Developers and enter your App ID and App Secret below.",
+            redirectUri: "https://auth.foundation.example/api/auth/social/facebook/callback?tenant=northwind",
+            scopes: "email, public_profile"
+          },
+          {
+            id: "x",
+            name: "X (OAuth 2.0)",
+            desc: "Allowed by SuperAdmin policy. Client Secret saves write-only to backend vault storage.",
+            enabled: false,
+            isSocial: true,
+            configured: false,
+            clientId: "",
+            clientIdPlaceholder: "Paste X Client ID",
+            secretPlaceholder: "Paste X Client Secret",
+            instruction: "Create an OAuth 2.0 app in the X Developer Portal and enter your client credentials below.",
+            redirectUri: "https://auth.foundation.example/api/auth/social/x/callback?tenant=northwind",
+            scopes: "tweet.read, users.read, offline.access"
           }
-        ],
-        vault: [
-          { id: "v1", key: "NORTHWIND_WEBHOOK_SECRET", category: "Webhook", updated: "2027-01-01 12:15", status: "Active" },
-          { id: "v2", key: "INVITE_EMAIL_SIGNING_KEY", category: "Email", updated: "2026-12-20 08:42", status: "Rotated" }
         ],
         apps: [
           { id: "a1", name: "tenantapp-one", flow: "Full OIDC Redirect", endpoint: "https://app.assay.finance/callback", users: 34, status: "Active" },
@@ -806,13 +848,13 @@
           { id: "r3", title: "Isolate tokens to Northwind Labs tenant", scope: "All connected apps", effect: "Enforced" }
         ],
         audit: [
-          { ts: "2027-01-02 11:04:12", actor: "marcus.vance@northwind.io", action: "vault.secret.viewed_meta", target: "NORTHWIND_WEBHOOK_SECRET", outcome: "Success" },
+          { ts: "2027-01-02 11:04:12", actor: "marcus.vance@northwind.io", action: "social.provider.configured", target: "google", outcome: "Success" },
           { ts: "2027-01-01 16:40:28", actor: "linnea.berg@northwind.io", action: "member.invited", target: "sora.w@northwind.io", outcome: "Success" },
           { ts: "2026-12-30 09:15:04", actor: "marcus.vance@northwind.io", action: "app.client.updated", target: "tenantapp-two", outcome: "Success" }
         ],
         alerts: [
           { id: "al1", title: "Two invitations awaiting passkey setup", detail: "devon.park@northwind.io and sora.w@northwind.io have not activated their accounts yet.", severity: "Pending", ts: "2027-01-02 09:10", unread: true },
-          { id: "al2", title: "Google OAuth credentials not configured", detail: "Add your tenant Google Client ID and Secret under Sign-In Methods to store them in Northwind Labs Vault.", severity: "Action", ts: "2027-01-01 16:40", unread: true }
+          { id: "al2", title: "Google OAuth credentials not configured", detail: "Add your tenant Google Client ID and Client Secret under Sign-In Methods to save the secret write-only.", severity: "Action", ts: "2027-01-01 16:40", unread: true }
         ]
       };
 
@@ -822,6 +864,7 @@
       const modalMount = document.getElementById("modalMount");
       const toastEl = document.getElementById("toast");
       let toastTimer = null;
+      let lastFocusEl = null;
 
       function esc(s) {
         return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -882,7 +925,7 @@
           navRow("overview", "Overview", '<circle cx="12" cy="12" r="3.6"/><path d="M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>') +
           navRow("alerts", "Alerts", '<path d="M12 3l2.2 6.3L20.5 12l-6.3 2.7L12 21l-2.2-6.3L3.5 12l6.3-2.7L12 3z"/>');
 
-        const secActive = ["methods", "rules", "vault"].includes(state.view);
+        const secActive = ["methods", "rules"].includes(state.view);
         workspaceNav.innerHTML =
           navRow("applications", "Applications", '<path d="M3 20h18M5 20V8l6-3v15M11 20V11l8 2v7M8 10h.01M8 13h.01M8 16h.01M15 15h.01"/>') +
           navRow("members", "Members", '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="16.8" cy="9.5" r="2.5"/><path d="M16.5 14.5c2 0 3.7 1.3 4.3 4"/>') +
@@ -897,9 +940,8 @@
                   '<svg class="nav-connector" viewBox="0 0 14 24" fill="none" aria-hidden="true">' +
                     '<path d="M2 0v12a6 6 0 006 6h5M9 14l4 4-4 4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>' +
                   '</svg>' +
-                  '<button type="button" class="nav-sub-btn" data-nav="methods" aria-current="' + (state.view === "methods") + '"><span>Sign-In Methods</span></button>' +
-                  '<button type="button" class="nav-sub-btn" data-nav="rules" aria-current="' + (state.view === "rules") + '"><span>Access Rules</span></button>' +
-                  '<button type="button" class="nav-sub-btn" data-nav="vault" aria-current="' + (state.view === "vault") + '"><span>Vault</span></button>' +
+                  '<button type="button" class="nav-sub-btn" data-nav="methods" aria-current="' + (state.view === "methods" ? "page" : "false") + '"><span>Sign-In Methods</span></button>' +
+                  '<button type="button" class="nav-sub-btn" data-nav="rules" aria-current="' + (state.view === "rules" ? "page" : "false") + '"><span>Access Rules</span></button>' +
                 '</div>'
               : '') +
           '</div>' +
@@ -945,10 +987,10 @@
           return '<rect x="' + x + '" y="' + y + '" width="' + barW + '" height="' + bh + '" rx="6" fill="url(#emeraldBar)" />';
         }).join("");
         return '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" style="display:block;height:auto;max-height:200px" role="img" aria-label="Sign-in volume bar chart with upward trend">' +
-          '<defs><linearGradient id="emeraldBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#86C896"/><stop offset="100%" stop-color="#D7F0DC"/></linearGradient></defs>' +
-          '<line x1="0" y1="168" x2="' + w + '" y2="92" stroke="#D1D5DB" stroke-width="1.4" stroke-dasharray="5 5"/>' +
+          '<defs><linearGradient id="emeraldBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#15803D" stop-opacity="0.48"/><stop offset="100%" stop-color="#ECFDF5"/></linearGradient></defs>' +
+          '<line x1="0" y1="168" x2="' + w + '" y2="92" stroke="#DCD7CF" stroke-width="1.4" stroke-dasharray="5 5"/>' +
           barNodes +
-          '<path d="M0 176 Q 280 154 720 112" fill="none" stroke="#16A34A" stroke-width="2.4" stroke-linecap="round"/>' +
+          '<path d="M0 176 Q 280 154 720 112" fill="none" stroke="#15803D" stroke-width="2.4" stroke-linecap="round"/>' +
         '</svg>';
       }
 
@@ -1073,36 +1115,6 @@
         bindMobileMenu();
       }
 
-      function renderVault() {
-        const q = state.query.toLowerCase();
-        const rows = state.vault.filter(function (v) { return !q || (v.key + " " + v.category).toLowerCase().includes(q); });
-        sheet.innerHTML =
-          sheetHeader("Northwind Labs Vault", '<span class="count-pill">' + state.vault.length + '</span>', '<button type="button" class="btn-primary" id="addSecretBtn">+ Add secret</button>') +
-          '<div class="sheet-body">' +
-            '<div class="notice-bar"><span>Isolated tenant vault only. Platform Vault and other tenant vaults are hidden. Raw secrets never return to the browser after save.</span>' + pill("Write-only", "Configured") + '</div>' +
-            '<div>' + rows.map(function (v) {
-              return '<div class="list-row"><div class="row-left"><div><div class="row-primary mono">' + esc(v.key) + '</div><div class="row-secondary">' + esc(v.category) + ' · Updated <span class="tabular">' + esc(v.updated) + '</span> UTC · <span class="mono">••••••••</span></div></div></div><div class="row-right">' + pill(v.status) + '<button type="button" class="btn-secondary btn-sm" data-rot="' + v.id + '">Rotate</button><button type="button" class="btn-danger-ghost" data-del="' + v.id + '">Delete</button></div></div>';
-            }).join("") + '</div>' +
-          '</div>';
-        document.getElementById("addSecretBtn").addEventListener("click", openAddSecretModal);
-        sheet.querySelectorAll("[data-rot]").forEach(function (btn) { btn.addEventListener("click", function () { openRotateModal(btn.getAttribute("data-rot")); }); });
-        sheet.querySelectorAll("[data-del]").forEach(function (btn) {
-          btn.addEventListener("click", function () {
-            const victim = state.vault.find(function (x) { return x.id === btn.getAttribute("data-del"); });
-            if (!victim) return;
-            state.vault = state.vault.filter(function (x) { return x.id !== victim.id; });
-            if (victim.providerId) {
-              const prov = state.methods.find(function (m) { return m.id === victim.providerId; });
-              if (prov) { prov.configured = false; prov.enabled = false; prov.clientId = ""; }
-              state.vault = state.vault.filter(function (x) { return x.providerId !== victim.providerId; });
-            }
-            showToast(victim.key + " deleted.");
-            render();
-          });
-        });
-        bindMobileMenu();
-      }
-
       function renderAudit() {
         sheet.innerHTML =
           sheetHeader("Audit Log", '<span class="count-pill">' + state.audit.length + '</span>', '') +
@@ -1132,35 +1144,60 @@
       }
 
       function renderSettings() {
+        const regRow = state.platformAllowsOpenReg
+          ? '<div class="kv-row"><div><div class="kv-key" style="color:var(--espresso);font-weight:500">Registration policy</div><div class="row-secondary">Allowed by SuperAdmin policy. Off keeps Invite only as default.</div></div><div class="row-right">' + pill(state.tenantOpenReg ? "Active" : "Invite only", state.tenantOpenReg ? "Active" : "Configured") + '<label class="switch" aria-label="Toggle open public registration"><input type="checkbox" id="tenantRegToggle"' + (state.tenantOpenReg ? " checked" : "") + ' /><span class="switch-track"></span></label></div></div>'
+          : '<div class="kv-row"><span class="kv-key">Registration policy</span><span class="kv-val">Invite only (enforced by SuperAdmin)</span></div>';
+
         sheet.innerHTML =
           sheetHeader("Settings", '', '') +
-          '<div class="sheet-body"><div>' +
-            '<div class="kv-row"><span class="kv-key">Workspace name</span><span class="kv-val">Northwind Labs</span></div>' +
-            '<div class="kv-row"><span class="kv-key">Tenant slug</span><span class="kv-val mono">northwind</span></div>' +
-            '<div class="kv-row"><span class="kv-key">Owner</span><span class="kv-val">marcus.vance@northwind.io</span></div>' +
-            '<div class="kv-row"><span class="kv-key">Registration policy</span><span class="kv-val">Invite only (set by platform)</span></div>' +
-            '<div class="kv-row"><span class="kv-key">Vault isolation</span><span class="kv-val mono">northwind-vault</span></div>' +
-          '</div></div>';
+          '<div class="sheet-body">' +
+            '<div class="notice-bar"><span>Preview SuperAdmin registration policy ceiling:</span><div class="filter-pills"><button type="button" class="filter-pill" id="ceilOff" aria-pressed="' + (!state.platformAllowsOpenReg) + '" style="height:28px;font-size:12px">Enforce invite only</button><button type="button" class="filter-pill" id="ceilOn" aria-pressed="' + state.platformAllowsOpenReg + '" style="height:28px;font-size:12px">Allow open registration</button></div></div>' +
+            '<div>' +
+              '<div class="kv-row"><span class="kv-key">Workspace name</span><span class="kv-val">Northwind Labs</span></div>' +
+              '<div class="kv-row"><span class="kv-key">Tenant slug</span><span class="kv-val mono">northwind</span></div>' +
+              '<div class="kv-row"><span class="kv-key">Owner</span><span class="kv-val">marcus.vance@northwind.io</span></div>' +
+              regRow +
+            '</div>' +
+          '</div>';
+
+        document.getElementById("ceilOff").addEventListener("click", function () { state.platformAllowsOpenReg = false; state.tenantOpenReg = false; renderSettings(); });
+        document.getElementById("ceilOn").addEventListener("click", function () { state.platformAllowsOpenReg = true; renderSettings(); });
+        const tr = document.getElementById("tenantRegToggle");
+        if (tr) {
+          tr.addEventListener("change", function (e) {
+            state.tenantOpenReg = e.target.checked;
+            showToast(state.tenantOpenReg ? "Open public registration enabled." : "Registration set to invite only.");
+            renderSettings();
+          });
+        }
         bindMobileMenu();
       }
 
-      function closeModal() { modalMount.classList.add("hidden"); modalMount.innerHTML = ""; }
+      function closeModal() {
+        modalMount.classList.add("hidden");
+        modalMount.innerHTML = "";
+        if (lastFocusEl && typeof lastFocusEl.focus === "function") {
+          lastFocusEl.focus();
+          lastFocusEl = null;
+        }
+      }
 
-      function upsertVault(key, category, providerId) {
-        const ex = state.vault.find(function (x) { return x.key === key; });
-        if (ex) { ex.updated = "2027-01-02 12:14"; ex.status = "Rotated"; if (providerId) ex.providerId = providerId; }
-        else { state.vault.unshift({ id: "v_" + Date.now() + "_" + Math.floor(Math.random() * 999), key: key, category: category, updated: "2027-01-02 12:14", status: "Active", providerId: providerId || "" }); }
+      function focusModal() {
+        const el = modalMount.querySelector("input, select, button");
+        if (el) el.focus();
       }
 
       function openInviteModal() {
+        lastFocusEl = document.activeElement;
         modalMount.classList.remove("hidden");
         modalMount.innerHTML =
-          '<div class="modal-backdrop" id="backdrop"><div class="modal-dialog" role="dialog" aria-modal="true">' +
-            '<div class="modal-head"><h2 class="modal-title">Invite member</h2><button type="button" class="btn-secondary btn-sm" id="closeBtn">Close</button></div>' +
-            '<form id="invForm"><div class="modal-body">' +
-              '<div><label class="field-label" for="invEmail">Email address</label><input id="invEmail" class="field-input" type="email" required placeholder="teammate@northwind.io" /></div>' +
+          '<div class="modal-backdrop" id="backdrop"><div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="invModalTitle">' +
+            '<div class="modal-head"><h2 class="modal-title" id="invModalTitle">Invite member</h2><button type="button" class="btn-secondary btn-sm" id="closeBtn">Close</button></div>' +
+            '<form id="invForm" novalidate><div class="modal-body">' +
+              '<div><label class="field-label" for="invEmail">Email address</label><input id="invEmail" class="field-input" type="email" placeholder="teammate@northwind.io" /></div>' +
               '<div><label class="field-label" for="invRole">Role</label><select id="invRole" class="field-select"><option value="Member">Member</option><option value="Admin">Admin</option></select></div>' +
               '<div class="secret-note">The recipient activates their account with a passkey.</div>' +
+              '<div id="invErr" style="font-size:13px;color:var(--danger-fg);display:none" role="alert"></div>' +
             '</div><div class="modal-foot"><span></span><div class="modal-foot-right"><button type="button" class="btn-secondary" id="cancelBtn">Cancel</button><button type="submit" class="btn-primary">Send invite</button></div></div></form>' +
           '</div></div>';
         document.getElementById("closeBtn").addEventListener("click", closeModal);
@@ -1168,27 +1205,40 @@
         document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") closeModal(); });
         document.getElementById("invForm").addEventListener("submit", function (e) {
           e.preventDefault();
-          const email = document.getElementById("invEmail").value.trim();
+          const emailInput = document.getElementById("invEmail");
+          const email = emailInput.value.trim();
+          const err = document.getElementById("invErr");
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            err.textContent = "Enter a valid teammate email address.";
+            err.style.display = "block";
+            emailInput.setAttribute("aria-invalid", "true");
+            emailInput.setAttribute("aria-describedby", "invErr");
+            emailInput.focus();
+            return;
+          }
+          emailInput.removeAttribute("aria-invalid");
           const role = document.getElementById("invRole").value;
           state.members.unshift({ id: "m_" + Date.now(), name: email.split("@")[0], email: email, role: role, factor: "Invite pending", status: "Pending" });
           closeModal(); state.view = "members"; showToast("Invitation sent to " + email + "."); render();
         });
+        focusModal();
       }
 
       function openProviderModal(id) {
         const m = state.methods.find(function (x) { return x.id === id; });
         if (!m) return;
+        lastFocusEl = document.activeElement;
         modalMount.classList.remove("hidden");
         modalMount.innerHTML =
-          '<div class="modal-backdrop" id="backdrop"><div class="modal-dialog" role="dialog" aria-modal="true">' +
-            '<div class="modal-head"><h2 class="modal-title">Configure ' + esc(m.name) + '</h2><button type="button" class="btn-secondary btn-sm" id="closeBtn">Close</button></div>' +
+          '<div class="modal-backdrop" id="backdrop"><div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="provModalTitle">' +
+            '<div class="modal-head"><h2 class="modal-title" id="provModalTitle">Configure ' + esc(m.name) + '</h2><button type="button" class="btn-secondary btn-sm" id="closeBtn">Close</button></div>' +
             '<form id="provForm" novalidate><div class="modal-body">' +
-              '<div style="font-size:13px;color:var(--ink-sub)">Create an OAuth client in Google Cloud Console and enter your tenant credentials below.</div>' +
+              '<div style="font-size:13px;color:var(--ink-sub)">' + esc(m.instruction) + '</div>' +
               '<div><label class="field-label" for="pRedir">Authorized Redirect URI</label><div class="copy-row"><input id="pRedir" class="field-input mono" readonly value="' + esc(m.redirectUri) + '" /><button type="button" class="btn-secondary" id="copyUriBtn">Copy</button></div></div>' +
-              '<div><label class="field-label" for="pCid">Client ID</label><input id="pCid" class="field-input mono" value="' + esc(m.clientId) + '" placeholder="Paste Google Client ID" /></div>' +
-              '<div><div class="field-label-bar"><label class="field-label" for="pCsec">Client Secret</label>' + (m.configured ? pill("Configured (write-only)", "Active") : '') + '</div><input id="pCsec" class="field-input mono" type="password" autocomplete="new-password" placeholder="' + (m.configured ? "Enter new secret to rotate" : "Paste Google Client Secret") + '" /></div>' +
+              '<div><label class="field-label" for="pCid">Client ID</label><input id="pCid" class="field-input mono" value="' + esc(m.clientId) + '" placeholder="' + esc(m.clientIdPlaceholder || "Paste Client ID") + '" /></div>' +
+              '<div><div class="field-label-bar"><label class="field-label" for="pCsec">Client Secret</label>' + (m.configured ? pill("Configured (write-only)", "Active") : '') + '</div><input id="pCsec" class="field-input mono" type="password" autocomplete="new-password" placeholder="' + (m.configured ? "Enter new secret to rotate" : esc(m.secretPlaceholder || "Paste Client Secret")) + '" /></div>' +
               '<div><label class="field-label" for="pScope">Requested Scopes</label><input id="pScope" class="field-input mono" readonly value="' + esc(m.scopes) + '" style="background:var(--stone-bg);color:var(--ink-sub)" /></div>' +
-              '<div class="secret-note">Stored write-only in <span class="mono">Northwind Labs Vault</span>. Secrets never return to the browser after save.</div>' +
+              '<div class="secret-note">Only the Client Secret is stored write-only in backend vault storage. Client ID stays visible configuration metadata. Secrets never return to the browser after save.</div>' +
               '<div id="pErr" style="font-size:13px;color:var(--danger-fg);display:none" role="alert"></div>' +
             '</div><div class="modal-foot">' +
               (m.configured ? '<button type="button" class="btn-danger-ghost" id="remBtn">Remove credentials</button>' : '<span></span>') +
@@ -1200,7 +1250,15 @@
         document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") closeModal(); });
         document.getElementById("copyUriBtn").addEventListener("click", function () { copyText("redirect URI", m.redirectUri); });
         const rem = document.getElementById("remBtn");
-        if (rem) rem.addEventListener("click", function () { m.configured = false; m.enabled = false; m.clientId = ""; state.vault = state.vault.filter(function (v) { return v.providerId !== m.id; }); closeModal(); showToast(m.name + " credentials removed."); render(); });
+        if (rem) rem.addEventListener("click", function () {
+          m.configured = false;
+          m.enabled = false;
+          m.clientId = "";
+          state.audit.unshift({ ts: "2027-01-02 12:30:00", actor: "marcus.vance@northwind.io", action: "social.provider.removed", target: m.id, outcome: "Success" });
+          closeModal();
+          showToast(m.name + " credentials removed.");
+          render();
+        });
         document.getElementById("provForm").addEventListener("submit", function (e) {
           e.preventDefault();
           const cid = document.getElementById("pCid").value.trim();
@@ -1210,62 +1268,10 @@
           if (!cid) { err.textContent = "Enter a Client ID."; err.style.display = "block"; return; }
           if (!m.configured && !sec) { err.textContent = "Enter a Client Secret."; err.style.display = "block"; return; }
           secEl.value = ""; m.clientId = cid; m.configured = true; m.enabled = true;
-          const pKey = m.id.toUpperCase();
-          upsertVault("SOCIAL_" + pKey + "_CLIENT_ID", "Social OAuth", m.id);
-          upsertVault("SOCIAL_" + pKey + "_CLIENT_SECRET", "Social OAuth", m.id);
-          closeModal(); showToast(m.name + " saved to Northwind Labs Vault."); render();
+          state.audit.unshift({ ts: "2027-01-02 12:30:10", actor: "marcus.vance@northwind.io", action: "social.provider.configured", target: m.id, outcome: "Success" });
+          closeModal(); showToast(m.name + " secret saved write-only."); render();
         });
-      }
-
-      function openAddSecretModal() {
-        modalMount.classList.remove("hidden");
-        modalMount.innerHTML =
-          '<div class="modal-backdrop" id="backdrop"><div class="modal-dialog" role="dialog" aria-modal="true">' +
-            '<div class="modal-head"><h2 class="modal-title">Add tenant secret</h2><button type="button" class="btn-secondary btn-sm" id="closeBtn">Close</button></div>' +
-            '<form id="secForm" novalidate><div class="modal-body">' +
-              '<div><label class="field-label" for="sKey">Key name</label><input id="sKey" class="field-input mono" placeholder="TENANT_API_KEY" /></div>' +
-              '<div><label class="field-label" for="sCat">Category</label><select id="sCat" class="field-select"><option>Webhook</option><option>API Key</option><option>Email</option><option>Social OAuth</option></select></div>' +
-              '<div><label class="field-label" for="sVal">Secret value</label><input id="sVal" class="field-input mono" type="password" autocomplete="new-password" placeholder="Paste write-only secret" /></div>' +
-              '<div class="secret-note">Stored write-only inside <span class="mono">Northwind Labs Vault</span>.</div>' +
-              '<div id="sErr" style="font-size:13px;color:var(--danger-fg);display:none" role="alert"></div>' +
-            '</div><div class="modal-foot"><span></span><div class="modal-foot-right"><button type="button" class="btn-secondary" id="cancelBtn">Cancel</button><button type="submit" class="btn-primary">Save secret</button></div></div></form>' +
-          '</div></div>';
-        document.getElementById("closeBtn").addEventListener("click", closeModal);
-        document.getElementById("cancelBtn").addEventListener("click", closeModal);
-        document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") closeModal(); });
-        document.getElementById("secForm").addEventListener("submit", function (e) {
-          e.preventDefault();
-          const key = document.getElementById("sKey").value.trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
-          const cat = document.getElementById("sCat").value;
-          const valEl = document.getElementById("sVal");
-          const err = document.getElementById("sErr");
-          if (!key || !valEl.value.trim()) { err.textContent = "Enter both key name and secret value."; err.style.display = "block"; return; }
-          valEl.value = ""; upsertVault(key, cat, ""); closeModal(); showToast(key + " saved write-only."); render();
-        });
-      }
-
-      function openRotateModal(id) {
-        const item = state.vault.find(function (x) { return x.id === id; });
-        if (!item) return;
-        modalMount.classList.remove("hidden");
-        modalMount.innerHTML =
-          '<div class="modal-backdrop" id="backdrop"><div class="modal-dialog" role="dialog" aria-modal="true">' +
-            '<div class="modal-head"><h2 class="modal-title">Rotate ' + esc(item.key) + '</h2><button type="button" class="btn-secondary btn-sm" id="closeBtn">Close</button></div>' +
-            '<form id="rotForm" novalidate><div class="modal-body">' +
-              '<div><label class="field-label" for="rVal">Replacement secret value</label><input id="rVal" class="field-input mono" type="password" autocomplete="new-password" placeholder="Enter new write-only secret" /></div>' +
-              '<div id="rErr" style="font-size:13px;color:var(--danger-fg);display:none" role="alert"></div>' +
-            '</div><div class="modal-foot"><span></span><div class="modal-foot-right"><button type="button" class="btn-secondary" id="cancelBtn">Cancel</button><button type="submit" class="btn-primary">Rotate secret</button></div></div></form>' +
-          '</div></div>';
-        document.getElementById("closeBtn").addEventListener("click", closeModal);
-        document.getElementById("cancelBtn").addEventListener("click", closeModal);
-        document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") closeModal(); });
-        document.getElementById("rotForm").addEventListener("submit", function (e) {
-          e.preventDefault();
-          const valEl = document.getElementById("rVal");
-          const err = document.getElementById("rErr");
-          if (!valEl.value.trim()) { err.textContent = "Enter a new secret value."; err.style.display = "block"; return; }
-          valEl.value = ""; item.updated = "2027-01-02 12:14"; item.status = "Rotated"; closeModal(); showToast(item.key + " rotated."); render();
-        });
+        focusModal();
       }
 
       function render() {
@@ -1275,7 +1281,6 @@
         else if (state.view === "methods") renderMethods();
         else if (state.view === "applications") renderApplications();
         else if (state.view === "rules") renderRules();
-        else if (state.view === "vault") renderVault();
         else if (state.view === "audit") renderAudit();
         else if (state.view === "alerts") renderAlerts();
         else if (state.view === "settings") renderSettings();
@@ -1284,10 +1289,33 @@
       document.getElementById("searchToggleBtn").addEventListener("click", function () { document.getElementById("searchBox").classList.toggle("hidden"); });
       document.getElementById("globalSearch").addEventListener("input", function (e) { state.query = e.target.value; render(); });
       document.getElementById("bellBtn").addEventListener("click", function () { state.view = "alerts"; render(); });
-      document.getElementById("switcherBtn").addEventListener("click", function () {
-        const menu = document.getElementById("switcherMenu");
-        const open = menu.classList.toggle("hidden");
-        document.getElementById("switcherBtn").setAttribute("aria-expanded", String(!open));
+      const switcherBtn = document.getElementById("switcherBtn");
+      const switcherMenu = document.getElementById("switcherMenu");
+      function closeSwitcher() {
+        switcherMenu.classList.add("hidden");
+        switcherBtn.setAttribute("aria-expanded", "false");
+      }
+      switcherBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        const hiddenNow = switcherMenu.classList.toggle("hidden");
+        switcherBtn.setAttribute("aria-expanded", String(!hiddenNow));
+      });
+      document.addEventListener("click", function (e) {
+        if (!switcherMenu.classList.contains("hidden") && !e.target.closest(".switcher-wrap")) {
+          closeSwitcher();
+        }
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+          if (!modalMount.classList.contains("hidden")) {
+            e.preventDefault();
+            closeModal();
+          } else if (!switcherMenu.classList.contains("hidden")) {
+            e.preventDefault();
+            closeSwitcher();
+            switcherBtn.focus();
+          }
+        }
       });
       document.getElementById("signOutBtn").addEventListener("click", function () { showToast("Signed out of Tenant Portal (prototype)."); });
 

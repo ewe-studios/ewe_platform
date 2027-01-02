@@ -270,12 +270,19 @@ pub static MIGRATIONS: &[Migration] = &[
             "../../stores/auth/sqlite/migrations/auth_sqlite/0026_create_sign_in_policy_tables.sql"
         ),
     },
+    Migration {
+        id: "034_create_vault_and_two_panel_policy_tables",
+        name: "Create platform sign-in methods, vault secrets, and tenant upstream provider tables",
+        sql: include_str!(
+            "../../stores/auth/sqlite/migrations/auth_sqlite/0027_create_vault_and_two_panel_policy_tables.sql"
+        ),
+    },
 ];
 
 /// The group name of the core migrations.
 pub const DB_CORE_GROUP: &str = "db_core";
 
-/// The core migrations of `foundation_db` as one group, numbered 1 to 33.
+/// The core migrations of `foundation_db` as one group, numbered 1 to 34.
 pub static DB_CORE: MigrationSet = MigrationSet {
     group: Cow::Borrowed(DB_CORE_GROUP),
     source: MigrationSource::Static(MIGRATIONS),

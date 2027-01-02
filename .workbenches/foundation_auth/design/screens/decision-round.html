@@ -897,7 +897,7 @@
       <div class="surface-head">
         <div>
           <h2 class="surface-title">Surface A: Tenant Portal</h2>
-          <p class="surface-sub">Company-team workspace with Overview, Members (+ Invite), Sign-In Methods (Passkeys locked on, platform-disabled locks), Applications, Access Rules, isolated tenant Vault, Alerts, and Settings.</p>
+          <p class="surface-sub">Company-team workspace with Overview, Members (+ Invite), Sign-In Methods (Passkeys locked on, allowed optional methods only), Applications, Access Rules, Alerts, and Settings. No Tenant Vault browsing page.</p>
         </div>
         <span class="seed-meta">surface-operate-r0-50e42fec1200 · dealt [3, 1, 5]</span>
       </div>
@@ -945,7 +945,7 @@
     (function () {
       const selections = { tenant: null, app1: null, app2: null };
 
-      const TP_SECTIONS = ["Overview", "Members", "Sign-In Methods", "Applications", "Access Rules", "Vault", "Alerts", "Settings"];
+      const TP_SECTIONS = ["Overview", "Members", "Sign-In Methods", "Applications", "Access Rules", "Alerts", "Settings"];
 
       const TENANT_OPTIONS = [
         {
@@ -1251,7 +1251,7 @@
             {
               id: "google",
               name: "Google OAuth",
-              desc: "Add your own client credentials to store in Northwind Labs Vault",
+              desc: "Add your own client credentials; secret saves write-only to backend vault storage",
               on: false,
               locked: null,
               isSocial: true,
@@ -1356,7 +1356,7 @@
         if (st.section === "Alerts") {
           return '<strong style="font-size:13px;display:block;margin-bottom:8px">Alerts</strong>' +
             '<div style="padding:10px 0;border-bottom:1px solid ' + t.line + ';display:flex;justify-content:space-between;gap:10px"><div><strong>Pending invite expires in 2 days</strong><div style="font-size:11px;color:' + t.sub + '">devon@northwind.io has not registered a passkey yet.</div></div><span class="m-pill warn">Pending</span></div>' +
-            '<div style="padding:10px 0;display:flex;justify-content:space-between;gap:10px"><div><strong>Google OAuth credentials missing</strong><div style="font-size:11px;color:' + t.sub + '">Configure your tenant client secret to save into Northwind Labs Vault.</div></div><span class="m-pill warn">Action</span></div>';
+            '<div style="padding:10px 0;display:flex;justify-content:space-between;gap:10px"><div><strong>Google OAuth credentials missing</strong><div style="font-size:11px;color:' + t.sub + '">Configure your tenant client secret under Sign-In Methods.</div></div><span class="m-pill warn">Action</span></div>';
         }
         return '<strong style="font-size:13px;display:block;margin-bottom:8px">Tenant Settings</strong>' +
           '<div style="display:grid;gap:8px;max-width:340px">' +
@@ -1375,7 +1375,7 @@
 
         let inner = "";
         if (opt.layout === "stone") {
-          const isSec = ["Sign-In Methods", "Access Rules", "Vault"].includes(st.section);
+          const isSec = ["Sign-In Methods", "Access Rules"].includes(st.section);
           const mkBtn = function (sec, iconPath) {
             const act = st.section === sec;
             return '<div style="position:relative;padding-left:10px">' +
@@ -1400,12 +1400,12 @@
                   '<div style="padding-left:10px;border-left:1px solid #EDE9E3"><div class="tabular" style="font-size:17px;font-weight:500;color:#1C1917">136</div><div style="font-size:10px;font-weight:400;color:#6E6862">Invited joins</div></div>' +
                 '</div>' +
                 '<svg viewBox="0 0 420 76" width="100%" style="display:block" aria-hidden="true">' +
-                  '<defs><linearGradient id="mEmB" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#86C896"/><stop offset="100%" stop-color="#D7F0DC"/></linearGradient></defs>' +
-                  '<line x1="0" y1="66" x2="420" y2="30" stroke="#D1D5DB" stroke-dasharray="4 4" stroke-width="1"/>' +
+                  '<defs><linearGradient id="mEmB" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#15803D" stop-opacity="0.48"/><stop offset="100%" stop-color="#ECFDF5"/></linearGradient></defs>' +
+                  '<line x1="0" y1="66" x2="420" y2="30" stroke="#DCD7CF" stroke-dasharray="4 4" stroke-width="1"/>' +
                   [28,44,36,22,48,38,26,20,40,44,54,60].map(function (v, idx) {
                     return '<rect x="' + (8 + idx * 34) + '" y="' + (76 - v) + '" width="18" height="' + v + '" rx="4" fill="url(#mEmB)"/>';
                   }).join("") +
-                  '<path d="M0 72 Q 160 58 420 34" fill="none" stroke="#16A34A" stroke-width="2" stroke-linecap="round"/>' +
+                  '<path d="M0 72 Q 160 58 420 34" fill="none" stroke="#15803D" stroke-width="2" stroke-linecap="round"/>' +
                 '</svg>' +
               '</div>'
             : renderTenantContent(opt);
@@ -1428,7 +1428,6 @@
                   '<svg width="11" height="18" viewBox="0 0 11 18" fill="none" style="position:absolute;left:16px;top:0;color:#6E6862"><path d="M2 0v9a4 4 0 004 4h4" stroke="currentColor" stroke-width="1.2"/></svg>' +
                   mkBtn("Sign-In Methods", "") +
                   mkBtn("Access Rules", "") +
-                  mkBtn("Vault", "") +
                 '</div>' +
                 mkBtn("Settings", '<path d="M4 7h9M17 7h3M4 17h4M12 17h8"/><circle cx="15" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>') +
               '</div>' +

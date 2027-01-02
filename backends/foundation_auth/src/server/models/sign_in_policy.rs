@@ -182,8 +182,12 @@ pub struct InstanceSignInMethodStatus {
 pub struct InstanceSignInPolicy {
     /// Effective instance registration mode.
     pub registration_mode: RegistrationMode,
-    /// Status for each of the seven canonical sign-in methods.
+    /// Legacy combined view mapped to `tenant_allowed_methods`.
     pub methods: Vec<InstanceSignInMethodStatus>,
+    /// Panel 1: Platform administrator sign-in methods. Passkey is always enabled.
+    pub platform_methods: Vec<InstanceSignInMethodStatus>,
+    /// Panel 2: Sign-in methods that tenants may see and enable. Passkey is always allowed.
+    pub tenant_allowed_methods: Vec<InstanceSignInMethodStatus>,
     /// Identifier of the administrator who last changed instance settings, if any.
     pub updated_by: Option<String>,
     /// Last update timestamp in Unix milliseconds.
@@ -191,13 +195,25 @@ pub struct InstanceSignInPolicy {
 }
 
 impl InstanceSignInPolicy {
-    /// Return `true` when `method` is enabled at the instance level.
+    /// Return `true` when tenants are allowed to enable `method` (Panel 2).
     #[must_use]
     pub fn is_enabled(&self, method: SignInMethod) -> bool {
         if method.is_always_enabled() {
             return true;
         }
-        self.methods
+        self.tenant_allowed_methods
+            .iter()
+            .find(|entry| entry.method == method)
+            .is_some_and(|entry| entry.enabled)
+    }
+
+    /// Return `true` when platform administrator sign-in allows `method` (Panel 1).
+    #[must_use]
+    pub fn is_platform_enabled(&self, method: SignInMethod) -> bool {
+        if method.is_always_enabled() {
+            return true;
+        }
+        self.platform_methods
             .iter()
             .find(|entry| entry.method == method)
             .is_some_and(|entry| entry.enabled)
@@ -213,13 +229,15 @@ pub struct TenantSignInMethodStatus {
     pub method: SignInMethod,
     /// Stored tenant toggle (`true` for passkey; defaults to `false` for optional methods).
     pub tenant_enabled: bool,
-    /// Instance toggle (`true` for passkey).
+    /// Tenant-allowed platform gate from Panel 2 (`true` for passkey).
     pub instance_enabled: bool,
     /// Final runtime decision (`tenant_enabled && instance_enabled`, always `true` for passkey).
     pub effective_enabled: bool,
+    /// Whether the Tenant Portal displays this method (`false` when disallowed by `SuperAdmin`).
+    pub visible_to_tenant: bool,
     /// Whether the method cannot be disabled.
     pub always_enabled: bool,
-    /// Whether required provider credentials exist. Always `true` for non-social methods.
+    /// Whether required provider credentials exist in this tenant scope. Always `true` for non-social methods.
     pub configured: bool,
 }
 
@@ -234,8 +252,10 @@ pub struct TenantSignInPolicy {
     pub tenant_registration_mode: RegistrationMode,
     /// Current instance registration mode ceiling.
     pub instance_registration_mode: RegistrationMode,
-    /// Status for each of the seven canonical sign-in methods.
+    /// Status for each of the seven canonical sign-in methods, including `visible_to_tenant`.
     pub methods: Vec<TenantSignInMethodStatus>,
+    /// Filtered list containing only methods allowed for tenants (`visible_to_tenant == true`).
+    pub visible_methods: Vec<TenantSignInMethodStatus>,
     /// Identifier of the actor who last changed tenant settings, if any.
     pub updated_by: Option<String>,
     /// Last update timestamp in Unix milliseconds.
@@ -285,9 +305,18 @@ pub struct SignInMethodsDiscovery {
 /// `PUT /api/auth/tenants/{tenant_id}/sign-in-methods`.
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct UpdateSignInPolicyRequest {
-    /// Optional map of canonical method slugs to enabled flags.
+    /// Optional legacy map that updates both panels on the instance endpoint,
+    /// or tenant toggles on the tenant endpoint.
     #[serde(default)]
     pub methods: Option<BTreeMap<String, bool>>,
+    /// Optional Panel 1 update for platform administrator sign-in methods.
+    /// Ignored on tenant endpoints.
+    #[serde(default)]
+    pub platform_methods: Option<BTreeMap<String, bool>>,
+    /// Optional Panel 2 update for tenant-allowed sign-in methods.
+    /// Ignored on tenant endpoints.
+    #[serde(default)]
+    pub tenant_allowed_methods: Option<BTreeMap<String, bool>>,
     /// Optional registration mode update (`invite_only` or `open`).
     #[serde(default)]
     pub registration_mode: Option<RegistrationMode>,

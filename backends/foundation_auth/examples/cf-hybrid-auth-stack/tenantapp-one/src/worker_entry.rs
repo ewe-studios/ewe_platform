@@ -1,21 +1,379 @@
 //! Cloudflare Worker fetch entry point for TenantApp One.
 
 use std::cell::RefCell;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use foundation_context::Ctx;
+use serde::Deserialize;
 use serde_json::json;
 use tracing::{debug, info, instrument, warn};
 use url::Url;
-use worker::{event, Context, Env, Fetch, Headers, Method, Request, RequestInit, Response, Result};
+use worker::{
+    durable_object, event, Context, DurableObject, Env, Fetch, Headers, Method, Request,
+    RequestInit, Response, Result, SqlStorageValue, State,
+};
 
 use crate::app::{
-    authenticate_api_token, current_time_secs, dispatch_api_route, dispatch_public_route,
-    extract_access_token, finalize_callback, handle_home, json_response, prepare_callback,
-    HttpResponseData,
+    authenticate_api_token, authorize_vault_request, current_time_secs, dispatch_api_route,
+    dispatch_public_route_with_accept, extract_access_token, finalize_callback, handle_home,
+    is_vault_route, json_response, prepare_callback, HttpResponseData,
 };
 use crate::config::AppConfig;
 use crate::local_authz::LocalAuthzStore;
+use crate::local_vault::{
+    derive_vault_key, normalize_vault_key, seal_secret_value, validate_category,
+    validate_secret_value, LocalVaultLimits, UpsertVaultSecretRequest, VaultSealedRecord,
+    VaultSecretMetadata, APP_VAULT_BINDING, APP_VAULT_DISPLAY_NAME, APP_VAULT_INSTANCE,
+    CREATE_APP_VAULT_TABLE_SQL, DEFAULT_MAX_CATEGORY_LEN, DEFAULT_MAX_KEY_LEN, DEFAULT_MAX_SECRETS,
+    DEFAULT_MAX_SECRET_VALUE_BYTES, MASKED_SECRET_VALUE,
+};
 use crate::oidc::{build_token_exchange_body, TokenExchangeResponse};
+
+#[derive(Deserialize)]
+struct VaultMetaRow {
+    key: String,
+    category: String,
+    updated_at_secs: i64,
+    status: String,
+    version: u32,
+}
+
+#[derive(Deserialize)]
+struct CountRow {
+    total: i64,
+}
+
+fn vault_limits_from_env(env: &Env) -> LocalVaultLimits {
+    let parse = |name: &str, default: usize| {
+        env_string(env, name)
+            .and_then(|v| v.parse::<usize>().ok())
+            .filter(|n| *n > 0)
+            .unwrap_or(default)
+    };
+    LocalVaultLimits {
+        max_secrets: parse("VAULT_MAX_SECRETS", DEFAULT_MAX_SECRETS),
+        max_secret_value_bytes: parse(
+            "VAULT_MAX_SECRET_VALUE_BYTES",
+            DEFAULT_MAX_SECRET_VALUE_BYTES,
+        ),
+        max_key_len: parse("VAULT_MAX_KEY_LEN", DEFAULT_MAX_KEY_LEN),
+        max_category_len: parse("VAULT_MAX_CATEGORY_LEN", DEFAULT_MAX_CATEGORY_LEN),
+    }
+}
+
+fn row_to_metadata(row: VaultMetaRow) -> VaultSecretMetadata {
+    VaultSealedRecord {
+        key: row.key,
+        category: row.category,
+        ciphertext_b64: String::new(),
+        updated_at_secs: row.updated_at_secs,
+        status: row.status,
+        version: row.version,
+    }
+    .to_metadata()
+}
+
+/// Isolated SQLite-backed Durable Object vault owned exclusively by TenantApp One.
+#[durable_object]
+pub struct TenantAppOneVault {
+    state: State,
+    env: Env,
+    schema_ready: AtomicBool,
+}
+
+impl TenantAppOneVault {
+    fn ensure_schema(&self) -> std::result::Result<(), String> {
+        if !self.schema_ready.load(Ordering::Acquire) {
+            self.state
+                .storage()
+                .sql()
+                .exec(CREATE_APP_VAULT_TABLE_SQL, None)
+                .map_err(|err| format!("vault schema init failed: {err}"))?;
+            self.schema_ready.store(true, Ordering::Release);
+        }
+        Ok(())
+    }
+}
+
+impl DurableObject for TenantAppOneVault {
+    fn new(state: State, env: Env) -> Self {
+        console_error_panic_hook::set_once();
+        Self {
+            state,
+            env,
+            schema_ready: AtomicBool::new(false),
+        }
+    }
+
+    async fn fetch(&self, mut req: Request) -> Result<Response> {
+        if let Err(err) = self.ensure_schema() {
+            return to_worker_response(json_response(
+                &json!({ "error": "vault_error", "error_description": err }),
+                500,
+            ));
+        }
+
+        let req_url = Url::parse(req.url()?.as_str())
+            .map_err(|err| worker::Error::RustError(format!("invalid vault URL: {err}")))?;
+        let path = req_url.path().to_string();
+        let method = req.method().to_string();
+        let tenant_id = env_string(&self.env, "TENANT_ID").unwrap_or_else(|| "tenant-one".to_string());
+        let limits = vault_limits_from_env(&self.env);
+        let sql = self.state.storage().sql();
+
+        if path == "/internal/vault" && method == "GET" {
+            let cursor = sql
+                .exec(
+                    "SELECT key, category, updated_at_secs, status, version FROM app_vault_secrets ORDER BY key ASC",
+                    None,
+                )
+                .map_err(|err| worker::Error::RustError(format!("vault read failed: {err}")))?;
+            let rows: Vec<VaultMetaRow> = cursor.to_array()?;
+            let secrets: Vec<VaultSecretMetadata> = rows.into_iter().map(row_to_metadata).collect();
+            return to_worker_response(json_response(
+                &json!({
+                    "tenant_id": tenant_id,
+                    "vault_name": APP_VAULT_DISPLAY_NAME,
+                    "write_only": true,
+                    "secrets": secrets,
+                }),
+                200,
+            ));
+        }
+
+        if path == "/internal/vault" && method == "POST" {
+            let ctx = match Ctx::try_host() {
+                Ok(c) => c,
+                Err(err) => {
+                    return to_worker_response(json_response(
+                        &json!({ "error": "vault_error", "error_description": err.to_string() }),
+                        500,
+                    ));
+                }
+            };
+            let body = req.bytes().await.unwrap_or_default();
+            let payload: UpsertVaultSecretRequest = match serde_json::from_slice(&body) {
+                Ok(parsed) => parsed,
+                Err(err) => {
+                    return to_worker_response(json_response(
+                        &json!({ "error": "invalid_request", "error_description": format!("Invalid JSON body: {err}") }),
+                        400,
+                    ));
+                }
+            };
+            let key = match normalize_vault_key(&payload.key, &limits) {
+                Ok(k) => k,
+                Err(err) => {
+                    let (status, code) = err.status_and_code();
+                    return to_worker_response(json_response(
+                        &json!({ "error": code, "error_description": err.message() }),
+                        status,
+                    ));
+                }
+            };
+            let category = match validate_category(payload.category.as_deref(), &limits) {
+                Ok(c) => c,
+                Err(err) => {
+                    let (status, code) = err.status_and_code();
+                    return to_worker_response(json_response(
+                        &json!({ "error": code, "error_description": err.message() }),
+                        status,
+                    ));
+                }
+            };
+            let secret = match validate_secret_value(payload.value, &limits) {
+                Ok(s) => s,
+                Err(err) => {
+                    let (status, code) = err.status_and_code();
+                    return to_worker_response(json_response(
+                        &json!({ "error": code, "error_description": err.message() }),
+                        status,
+                    ));
+                }
+            };
+            let Some(key_material) = env_string(&self.env, "APP_VAULT_KEY")
+                .or_else(|| env_string(&self.env, "APP_STATE_SECRET"))
+            else {
+                return to_worker_response(json_response(
+                    &json!({ "error": "service_unavailable", "error_description": "APP_VAULT_KEY or APP_STATE_SECRET secret is required" }),
+                    503,
+                ));
+            };
+
+            let existing_rows: Vec<VaultMetaRow> = sql
+                .exec(
+                    "SELECT key, category, updated_at_secs, status, version FROM app_vault_secrets WHERE key = ?",
+                    vec![SqlStorageValue::String(key.clone())],
+                )?
+                .to_array()?;
+            let existing = existing_rows.into_iter().next();
+
+            if existing.is_none() {
+                let counts: Vec<CountRow> = sql
+                    .exec("SELECT COUNT(*) AS total FROM app_vault_secrets", None)?
+                    .to_array()?;
+                let total = counts.first().map_or(0, |row| row.total);
+                if usize::try_from(total.max(0)).unwrap_or(usize::MAX) >= limits.max_secrets {
+                    return to_worker_response(json_response(
+                        &json!({ "error": "conflict", "error_description": format!("app vault secret limit reached ({})", limits.max_secrets) }),
+                        409,
+                    ));
+                }
+            }
+
+            let vault_key = derive_vault_key(&tenant_id, &key_material);
+            let ciphertext_b64 = match seal_secret_value(&vault_key, &tenant_id, &key, &category, &secret, &ctx) {
+                Ok(blob) => blob,
+                Err(err) => {
+                    let (status, code) = err.status_and_code();
+                    return to_worker_response(json_response(
+                        &json!({ "error": code, "error_description": err.message() }),
+                        status,
+                    ));
+                }
+            };
+            let now_secs = current_time_secs(&ctx);
+            let (status_label, version) = match existing {
+                Some(row) => ("rotated", row.version.saturating_add(1)),
+                None => ("active", 1),
+            };
+            sql.exec(
+                "INSERT INTO app_vault_secrets (key, category, ciphertext_b64, updated_at_secs, status, version) \
+                 VALUES (?, ?, ?, ?, ?, ?) \
+                 ON CONFLICT(key) DO UPDATE SET \
+                 category = excluded.category, \
+                 ciphertext_b64 = excluded.ciphertext_b64, \
+                 updated_at_secs = excluded.updated_at_secs, \
+                 status = excluded.status, \
+                 version = excluded.version",
+                vec![
+                    SqlStorageValue::String(key.clone()),
+                    SqlStorageValue::String(category.clone()),
+                    SqlStorageValue::String(ciphertext_b64),
+                    SqlStorageValue::Integer(now_secs),
+                    SqlStorageValue::String(status_label.to_string()),
+                    SqlStorageValue::Integer(i64::from(version)),
+                ],
+            )?;
+            let meta = row_to_metadata(VaultMetaRow {
+                key,
+                category,
+                updated_at_secs: now_secs,
+                status: status_label.to_string(),
+                version,
+            });
+            return to_worker_response(json_response(
+                &json!({
+                    "vault_name": APP_VAULT_DISPLAY_NAME,
+                    "write_only": true,
+                    "masked_value": MASKED_SECRET_VALUE,
+                    "secret": meta,
+                }),
+                200,
+            ));
+        }
+
+        if let Some(raw_key) = path.strip_prefix("/internal/vault/") {
+            if method == "DELETE" {
+                let key = match normalize_vault_key(raw_key, &limits) {
+                    Ok(k) => k,
+                    Err(err) => {
+                        let (status, code) = err.status_and_code();
+                        return to_worker_response(json_response(
+                            &json!({ "error": code, "error_description": err.message() }),
+                            status,
+                        ));
+                    }
+                };
+                let rows: Vec<VaultMetaRow> = sql
+                    .exec(
+                        "SELECT key, category, updated_at_secs, status, version FROM app_vault_secrets WHERE key = ?",
+                        vec![SqlStorageValue::String(key.clone())],
+                    )?
+                    .to_array()?;
+                let Some(existing) = rows.into_iter().next() else {
+                    return to_worker_response(json_response(
+                        &json!({ "error": "not_found", "error_description": format!("secret '{key}' not found") }),
+                        404,
+                    ));
+                };
+                sql.exec(
+                    "DELETE FROM app_vault_secrets WHERE key = ?",
+                    vec![SqlStorageValue::String(key)],
+                )?;
+                return to_worker_response(json_response(
+                    &json!({
+                        "vault_name": APP_VAULT_DISPLAY_NAME,
+                        "deleted": row_to_metadata(existing),
+                    }),
+                    200,
+                ));
+            }
+            return to_worker_response(json_response(
+                &json!({ "error": "method_not_allowed", "error_description": "HTTP method not allowed" }),
+                405,
+            ));
+        }
+
+        to_worker_response(json_response(
+            &json!({ "error": "not_found", "error_description": "Unknown vault route" }),
+            404,
+        ))
+    }
+}
+
+async fn forward_to_app_vault(
+    env: &Env,
+    method: &str,
+    path: &str,
+    body_bytes: &[u8],
+) -> Result<Response> {
+    let ns = match env.durable_object(APP_VAULT_BINDING) {
+        Ok(ns) => ns,
+        Err(err) => {
+            return to_worker_response(json_response(
+                &json!({
+                    "error": "service_unavailable",
+                    "error_description": format!("{APP_VAULT_BINDING} Durable Object binding missing: {err}"),
+                }),
+                503,
+            ));
+        }
+    };
+    let stub = ns.id_from_name(APP_VAULT_INSTANCE)?.get_stub()?;
+    let internal_path = if path == "/api/local-admin/vault" {
+        "/internal/vault".to_string()
+    } else if let Some(key) = path.strip_prefix("/api/local-admin/vault/") {
+        format!("/internal/vault/{key}")
+    } else {
+        "/internal/vault".to_string()
+    };
+    let headers = Headers::new();
+    let mut init = RequestInit::new();
+    match method {
+        "GET" => {
+            init.with_method(Method::Get);
+        }
+        "POST" => {
+            headers.set("Content-Type", "application/json")?;
+            init.with_method(Method::Post);
+            let body_str = String::from_utf8_lossy(body_bytes).into_owned();
+            init.with_body(Some(wasm_bindgen::JsValue::from_str(&body_str)));
+        }
+        "DELETE" => {
+            init.with_method(Method::Delete);
+        }
+        _ => {
+            return to_worker_response(json_response(
+                &json!({ "error": "method_not_allowed", "error_description": "HTTP method not allowed" }),
+                405,
+            ));
+        }
+    }
+    init.with_headers(headers);
+    let req = Request::new_with_init(&format!("https://app-vault.internal{internal_path}"), &init)?;
+    stub.fetch_with_request(req).await
+}
 
 thread_local! {
     static LOCAL_STORE: RefCell<Option<(String, LocalAuthzStore)>> = const { RefCell::new(None) };
@@ -156,14 +514,21 @@ async fn fetch(mut req: Request, env: Env, _ctx: Context) -> Result<Response> {
         }
     };
 
-    if let Some(resp) = dispatch_public_route(&config, &method, &path, &req_url, &ctx) {
+    let accept_header = req.headers().get("Accept").ok().flatten();
+    if let Some(resp) = dispatch_public_route_with_accept(
+        &config,
+        &method,
+        &path,
+        &req_url,
+        accept_header.as_deref(),
+        &ctx,
+    ) {
         debug!(path = %path, "served public TenantApp One route");
         return to_worker_response(resp);
     }
 
     let cookie_header = req.headers().get("Cookie").ok().flatten();
     let auth_header = req.headers().get("Authorization").ok().flatten();
-    let accept_header = req.headers().get("Accept").ok().flatten();
     let now_secs = current_time_secs(&ctx);
 
     if method == "GET" && path == "/" {
@@ -232,6 +597,32 @@ async fn fetch(mut req: Request, env: Env, _ctx: Context) -> Result<Response> {
         } else {
             req.bytes().await.unwrap_or_default()
         };
+        if is_vault_route(&path) {
+            if body_bytes.len() > config.max_body_bytes {
+                return to_worker_response(json_response(
+                    &json!({
+                        "error": "payload_too_large",
+                        "error_description": format!("Request body exceeds {} bytes", config.max_body_bytes),
+                    }),
+                    413,
+                ));
+            }
+            let auth_check = with_store(&config, |store| {
+                authorize_vault_request(store, &claims, &method).map(|_| ())
+            });
+            match auth_check {
+                Ok(Ok(())) => {
+                    return forward_to_app_vault(&env, &method, &path, &body_bytes).await;
+                }
+                Ok(Err(resp)) => return to_worker_response(resp),
+                Err(err) => {
+                    return to_worker_response(json_response(
+                        &json!({ "error": "service_unavailable", "error_description": err }),
+                        503,
+                    ));
+                }
+            }
+        }
         let resp = match with_store(&config, |store| {
             dispatch_api_route(&config, store, &method, &path, &body_bytes, &claims)
         }) {

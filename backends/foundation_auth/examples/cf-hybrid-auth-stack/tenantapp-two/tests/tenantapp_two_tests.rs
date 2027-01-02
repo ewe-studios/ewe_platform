@@ -414,4 +414,306 @@ fn local_admin_rbac_and_cross_tenant_isolation_match_tenant_contract() {
     assert_eq!(health.status, 200);
     assert_eq!(health.json().expect("json")["app"], "tenantapp-two");
     assert_eq!(health.json().expect("json")["auth_mode"], "embedded");
+    assert_eq!(health.json().expect("json")["isolated_app_vault"], true);
+    assert_eq!(health.json().expect("json")["app_vault_binding"], "APP_VAULT");
+    assert_eq!(
+        health.json().expect("json")["zero_shared_bindings_with_auth_core"],
+        true
+    );
+}
+
+fn assert_no_emoji(html: &str) {
+    for ch in html.chars() {
+        let code = ch as u32;
+        assert!(
+            !(0x1F000..=0x1FAFF).contains(&code)
+                && !(0x2600..=0x27BF).contains(&code)
+                && code != 0xFE0F
+                && code != 0x200D,
+            "unexpected emoji code point U+{code:X}"
+        );
+    }
+}
+
+fn assert_no_external_cdn(html: &str) {
+    let lower = html.to_ascii_lowercase();
+    for forbidden in [
+        "fonts.googleapis.com",
+        "fonts.gstatic.com",
+        "cdn.jsdelivr.net",
+        "unpkg.com",
+        "cdnjs.cloudflare.com",
+        "<script src=\"http",
+        "<link rel=\"stylesheet\" href=\"http",
+    ] {
+        assert!(!lower.contains(forbidden), "unexpected external asset: {forbidden}");
+    }
+}
+
+#[test]
+fn isolated_app_vault_redacts_encrypts_rotates_deletes_and_gates_non_admins() {
+    use cf_hybrid_tenantapp_two::app::{dispatch_vault_route, VaultRequest};
+    use cf_hybrid_tenantapp_two::local_vault::{
+        open_secret_value, LocalVaultStore, MASKED_SECRET_VALUE,
+    };
+
+    let config = test_config(&[
+        ("LOCAL_ADMIN_EMAILS", "owner@two.test"),
+        ("APP_VAULT_KEY", "distinct-tenantapp-two-vault-master-key"),
+    ]);
+    let mut store = LocalAuthzStore::from_config(&config).expect("store");
+    let mut vault = LocalVaultStore::from_config(&config);
+    let issuer = TestIssuer::new(79);
+    let ctx = test_ctx(FIXED_NOW);
+
+    let admin_tok = issuer.access_token("u-owner", "owner@two.test", TENANT_ID, &[]);
+    let admin_claims =
+        authenticate_api_token(&config, &issuer.jwks_json, Some(&admin_tok), FIXED_NOW)
+            .expect("admin claims");
+
+    let raw_secret = "sk_live_versa_ultra_secret_value_1122";
+    let create_body = json!({
+        "key": "treasury_webhook_secret",
+        "category": "Webhook",
+        "value": raw_secret,
+    })
+    .to_string();
+    let created = dispatch_vault_route(
+        &config,
+        &store,
+        &mut vault,
+        VaultRequest {
+            method: "POST",
+            path: "/api/local-admin/vault",
+            body_bytes: create_body.as_bytes(),
+        },
+        &admin_claims,
+        &ctx,
+    )
+    .expect("vault route matched");
+    assert_eq!(created.status, 200);
+    assert!(!created.body.contains(raw_secret));
+    let cj = created.json().expect("json");
+    assert_eq!(cj["secret"]["key"], "TREASURY_WEBHOOK_SECRET");
+    assert_eq!(cj["secret"]["masked_value"], MASKED_SECRET_VALUE);
+    assert_eq!(cj["secret"]["status"], "active");
+    assert_eq!(cj["secret"]["version"], 1);
+
+    let sealed = vault
+        .sealed_record("TREASURY_WEBHOOK_SECRET")
+        .expect("sealed record");
+    assert!(!sealed.ciphertext_b64.contains(raw_secret));
+    let decrypted = open_secret_value(vault.vault_key(), TENANT_ID, sealed).expect("decrypt");
+    assert_eq!(decrypted.as_slice(), raw_secret.as_bytes());
+    assert!(open_secret_value(vault.vault_key(), "tenant-one", sealed).is_err());
+
+    let listed = dispatch_vault_route(
+        &config,
+        &store,
+        &mut vault,
+        VaultRequest {
+            method: "GET",
+            path: "/api/local-admin/vault",
+            body_bytes: &[],
+        },
+        &admin_claims,
+        &ctx,
+    )
+    .expect("vault list matched");
+    assert_eq!(listed.status, 200);
+    assert!(!listed.body.contains(raw_secret));
+    assert_eq!(
+        listed.json().expect("json")["secrets"][0]["masked_value"],
+        MASKED_SECRET_VALUE
+    );
+
+    let rotated_secret = "sk_live_versa_rotated_secret_7788";
+    let rotate_body = json!({
+        "key": "TREASURY_WEBHOOK_SECRET",
+        "category": "Webhook",
+        "value": rotated_secret,
+    })
+    .to_string();
+    let rotated = dispatch_vault_route(
+        &config,
+        &store,
+        &mut vault,
+        VaultRequest {
+            method: "POST",
+            path: "/api/local-admin/vault",
+            body_bytes: rotate_body.as_bytes(),
+        },
+        &admin_claims,
+        &ctx,
+    )
+    .expect("vault rotate matched");
+    assert_eq!(rotated.status, 200);
+    assert!(!rotated.body.contains(rotated_secret));
+    assert_eq!(rotated.json().expect("json")["secret"]["status"], "rotated");
+    assert_eq!(rotated.json().expect("json")["secret"]["version"], 2);
+
+    // Non-admin roles (viewer, global super admin, custom non-app_admin role) get 403.
+    let viewer_body = json!({
+        "id": "mbr-viewer",
+        "email": "viewer@two.test",
+        "roles": ["viewer"]
+    })
+    .to_string();
+    assert_eq!(
+        dispatch_api_route(
+            &config,
+            &mut store,
+            "POST",
+            "/api/local-admin/members",
+            viewer_body.as_bytes(),
+            &admin_claims,
+        )
+        .status,
+        200
+    );
+    let custom_role = json!({
+        "id": "custom_vault_attempt",
+        "name": "Custom Vault Attempt",
+        "permissions": ["vault:read", "vault:write"]
+    })
+    .to_string();
+    assert_eq!(
+        dispatch_api_route(
+            &config,
+            &mut store,
+            "POST",
+            "/api/local-admin/roles",
+            custom_role.as_bytes(),
+            &admin_claims,
+        )
+        .status,
+        200
+    );
+    let custom_member = json!({
+        "id": "mbr-custom",
+        "email": "custom@two.test",
+        "roles": ["custom_vault_attempt"]
+    })
+    .to_string();
+    assert_eq!(
+        dispatch_api_route(
+            &config,
+            &mut store,
+            "POST",
+            "/api/local-admin/members",
+            custom_member.as_bytes(),
+            &admin_claims,
+        )
+        .status,
+        200
+    );
+
+    for (sub, email, issuer_roles) in [
+        ("u-viewer", "viewer@two.test", &[][..]),
+        ("u-global", "global@authcore.test", &["platform_super_admin", "tenant_owner"][..]),
+        ("u-custom", "custom@two.test", &[][..]),
+    ] {
+        let tok = issuer.access_token(sub, email, TENANT_ID, issuer_roles);
+        let claims = authenticate_api_token(&config, &issuer.jwks_json, Some(&tok), FIXED_NOW)
+            .expect("valid jwt");
+        for (method, path, body) in [
+            ("GET", "/api/local-admin/vault", &[][..]),
+            ("POST", "/api/local-admin/vault", create_body.as_bytes()),
+            ("DELETE", "/api/local-admin/vault/TREASURY_WEBHOOK_SECRET", &[][..]),
+        ] {
+            let denied = dispatch_vault_route(
+                &config,
+                &store,
+                &mut vault,
+                VaultRequest {
+                    method,
+                    path,
+                    body_bytes: body,
+                },
+                &claims,
+                &ctx,
+            )
+                .expect("vault route matched");
+            assert_eq!(denied.status, 403, "expected 403 for {email} on {method} {path}");
+        }
+    }
+
+    let deleted = dispatch_vault_route(
+        &config,
+        &store,
+        &mut vault,
+        VaultRequest {
+            method: "DELETE",
+            path: "/api/local-admin/vault/TREASURY_WEBHOOK_SECRET",
+            body_bytes: &[],
+        },
+        &admin_claims,
+        &ctx,
+    )
+    .expect("vault delete");
+    assert_eq!(deleted.status, 200);
+    assert!(!deleted.body.contains(rotated_secret));
+
+    let missing = dispatch_vault_route(
+        &config,
+        &store,
+        &mut vault,
+        VaultRequest {
+            method: "DELETE",
+            path: "/api/local-admin/vault/TREASURY_WEBHOOK_SECRET",
+            body_bytes: &[],
+        },
+        &admin_claims,
+        &ctx,
+    )
+    .expect("vault repeat delete");
+    assert_eq!(missing.status, 404);
+}
+
+#[test]
+fn versa_obsidian_and_admin_vault_templates_match_contracts() {
+    let config = test_config(&[("LOCAL_ADMIN_EMAILS", "owner@two.test")]);
+    let store = LocalAuthzStore::from_config(&config).expect("store");
+    let issuer = TestIssuer::new(89);
+    let ctx = test_ctx(FIXED_NOW);
+
+    let signin = handle_embed_home(&config, &store, None);
+    assert_eq!(signin.status, 200);
+    assert!(signin.body.contains("#0B0F14"));
+    assert!(signin.body.contains("#E9D28A"));
+    assert!(signin.body.contains("<em>fully</em>"));
+    assert!(signin.body.contains("$2.4B"));
+    assert!(signin.body.contains("98k"));
+    assert!(signin.body.contains("4.9"));
+    assert!(signin.body.contains("versa-bars"));
+    assert!(signin.body.contains("/api/embed/sign-in-methods"));
+    assert!(signin.body.contains("/api/embed/tx"));
+    assert!(signin.body.contains("Continue with passkey"));
+    assert!(signin.body.contains("Need access? Ask your workspace admin for an invite."));
+    assert!(!signin.body.to_ascii_lowercase().contains("sign up"));
+    assert_no_emoji(&signin.body);
+    assert_no_external_cdn(&signin.body);
+
+    let admin_tok = issuer.access_token("u-owner", "owner@two.test", TENANT_ID, &[]);
+    let admin_claims =
+        authenticate_api_token(&config, &issuer.jwks_json, Some(&admin_tok), FIXED_NOW)
+            .expect("admin claims");
+    let workspace = handle_embed_home(&config, &store, Some(&admin_claims));
+    assert_eq!(workspace.status, 200);
+    assert!(workspace.body.contains("TenantApp Two Workspace"));
+    assert!(workspace.body.contains("Northwind Treasury"));
+    assert!(workspace.body.contains("versa-finance-vault"));
+    assert!(workspace.body.contains("Open Local Admin Panel"));
+    assert_no_emoji(&workspace.body);
+    assert_no_external_cdn(&workspace.body);
+
+    let admin_url = Url::parse(&format!("{APP_URL}/admin")).expect("url");
+    let admin_page =
+        dispatch_public_route(&config, "GET", "/admin", &admin_url, &[], &ctx).expect("admin page");
+    assert_eq!(admin_page.status, 200);
+    assert!(admin_page.body.contains("App Vault"));
+    assert!(admin_page.body.contains("/api/local-admin/vault"));
+    assert!(admin_page.body.contains("versa-finance-vault"));
+    assert_no_emoji(&admin_page.body);
+    assert_no_external_cdn(&admin_page.body);
 }

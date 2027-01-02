@@ -28,7 +28,7 @@ impl SignInPolicyService {
         Self { store, ctx }
     }
 
-    /// Read the instance-level sign-in policy and provider configuration statuses.
+    /// Read the two-panel instance sign-in policy and provider configuration statuses.
     ///
     /// Missing rows fall back to `passkey = true`, all optional methods `false`,
     /// and `registration_mode = invite_only`.
@@ -40,40 +40,38 @@ impl SignInPolicyService {
     pub async fn get_instance_policy(&self) -> Result<InstanceSignInPolicy, SignInPolicyError> {
         let (registration_mode, mut updated_by, mut updated_at) =
             load_instance_settings(self.store.as_ref()).await?;
-        let stored_methods = load_instance_methods(self.store.as_ref()).await?;
+        let stored_platform = load_platform_methods(self.store.as_ref()).await?;
+        let stored_tenant_allowed = load_instance_methods(self.store.as_ref()).await?;
         let configured_social = load_configured_social_methods(self.store.as_ref()).await?;
 
-        let mut methods = Vec::with_capacity(SignInMethod::ALL.len());
-        for method in SignInMethod::ALL {
-            let (enabled, row_by, row_at) = if method.is_always_enabled() {
-                (true, None, 0)
-            } else if let Some((flag, by, at)) = stored_methods.get(&method) {
-                (*flag, by.clone(), *at)
-            } else {
-                (method.default_enabled(), None, 0)
-            };
-            if row_at > updated_at {
-                updated_at = row_at;
-                updated_by = row_by;
-            }
-            let configured = !method.is_social() || configured_social.contains(&method);
-            methods.push(InstanceSignInMethodStatus {
-                method,
-                enabled,
-                always_enabled: method.is_always_enabled(),
-                configured,
-            });
-        }
+        let platform_methods = build_instance_method_list(
+            &stored_platform,
+            &configured_social,
+            &mut updated_by,
+            &mut updated_at,
+        );
+        let tenant_allowed_methods = build_instance_method_list(
+            &stored_tenant_allowed,
+            &configured_social,
+            &mut updated_by,
+            &mut updated_at,
+        );
+        let methods = tenant_allowed_methods.clone();
 
         Ok(InstanceSignInPolicy {
             registration_mode,
             methods,
+            platform_methods,
+            tenant_allowed_methods,
             updated_by,
             updated_at,
         })
     }
 
-    /// Update instance-level sign-in method toggles and registration mode.
+    /// Update two-panel instance sign-in method toggles and registration mode.
+    ///
+    /// `methods` updates both panels for legacy callers. `platform_methods`
+    /// updates Panel 1 only. `tenant_allowed_methods` updates Panel 2 only.
     ///
     /// # Errors
     ///
@@ -85,7 +83,23 @@ impl SignInPolicyService {
         actor_id: &str,
         req: &UpdateSignInPolicyRequest,
     ) -> Result<InstanceSignInPolicy, SignInPolicyError> {
-        let parsed_methods = validate_method_updates(req.methods.as_ref())?;
+        let legacy_methods = validate_method_updates(req.methods.as_ref())?;
+        let platform_only = validate_method_updates(req.platform_methods.as_ref())?;
+        let tenant_allowed_only = validate_method_updates(req.tenant_allowed_methods.as_ref())?;
+
+        let mut platform_updates: BTreeMap<SignInMethod, bool> = BTreeMap::new();
+        let mut tenant_allowed_updates: BTreeMap<SignInMethod, bool> = BTreeMap::new();
+        for (method, enabled) in legacy_methods {
+            platform_updates.insert(method, enabled);
+            tenant_allowed_updates.insert(method, enabled);
+        }
+        for (method, enabled) in platform_only {
+            platform_updates.insert(method, enabled);
+        }
+        for (method, enabled) in tenant_allowed_only {
+            tenant_allowed_updates.insert(method, enabled);
+        }
+
         let now = now_millis(&self.ctx);
         let mut statements = Vec::new();
 
@@ -106,7 +120,26 @@ impl SignInPolicyService {
             ));
         }
 
-        for (method, enabled) in parsed_methods {
+        for (method, enabled) in platform_updates {
+            let effective = i64::from(method.is_always_enabled() || enabled);
+            statements.push((
+                "INSERT INTO platform_sign_in_methods (method, enabled, updated_by, updated_at) \
+                 VALUES (?, ?, ?, ?) \
+                 ON CONFLICT(method) DO UPDATE SET \
+                 enabled = excluded.enabled, \
+                 updated_by = excluded.updated_by, \
+                 updated_at = excluded.updated_at"
+                    .to_string(),
+                vec![
+                    DataValue::Text(method.as_str().to_string()),
+                    DataValue::Integer(effective),
+                    DataValue::Text(actor_id.to_string()),
+                    DataValue::Integer(now),
+                ],
+            ));
+        }
+
+        for (method, enabled) in tenant_allowed_updates {
             let effective = i64::from(method.is_always_enabled() || enabled);
             statements.push((
                 "INSERT INTO instance_sign_in_methods (method, enabled, updated_by, updated_at) \
@@ -138,6 +171,87 @@ impl SignInPolicyService {
         }
 
         self.get_instance_policy().await
+    }
+
+    /// Update one Panel 1 platform administrator sign-in method toggle.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SignInPolicyError`] if `passkey` is disabled or SQL fails.
+    pub async fn set_platform_method(
+        &self,
+        actor_id: &str,
+        method: SignInMethod,
+        enabled: bool,
+    ) -> Result<(), SignInPolicyError> {
+        if method.is_always_enabled() && !enabled {
+            return Err(SignInPolicyError::PasskeyAlwaysEnabled);
+        }
+        let now = now_millis(&self.ctx);
+        let effective = i64::from(method.is_always_enabled() || enabled);
+        self.store
+            .execute(
+                "INSERT INTO platform_sign_in_methods (method, enabled, updated_by, updated_at) \
+                 VALUES (?, ?, ?, ?) \
+                 ON CONFLICT(method) DO UPDATE SET \
+                 enabled = excluded.enabled, \
+                 updated_by = excluded.updated_by, \
+                 updated_at = excluded.updated_at",
+                &[
+                    DataValue::Text(method.as_str().to_string()),
+                    DataValue::Integer(effective),
+                    DataValue::Text(actor_id.to_string()),
+                    DataValue::Integer(now),
+                ],
+            )
+            .await
+            .map_err(|e| SignInPolicyError::Storage(e.to_string()))?;
+        Ok(())
+    }
+
+    /// Update one tenant sign-in method toggle without bypassing Panel 2 rules.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SignInPolicyError`] if `passkey` is disabled, Panel 2 disallows
+    /// the method when enabling, or SQL fails.
+    pub async fn set_tenant_method(
+        &self,
+        tenant_id: &str,
+        actor_id: &str,
+        method: SignInMethod,
+        enabled: bool,
+    ) -> Result<(), SignInPolicyError> {
+        if method.is_always_enabled() && !enabled {
+            return Err(SignInPolicyError::PasskeyAlwaysEnabled);
+        }
+        if enabled && !method.is_always_enabled() {
+            let allowed = load_single_instance_method(self.store.as_ref(), method).await?;
+            if !allowed {
+                return Err(SignInPolicyError::MethodDisabledOnInstance(method));
+            }
+        }
+        let now = now_millis(&self.ctx);
+        let effective = i64::from(method.is_always_enabled() || enabled);
+        self.store
+            .execute(
+                "INSERT INTO tenant_sign_in_methods (tenant_id, method, enabled, updated_by, updated_at) \
+                 VALUES (?, ?, ?, ?, ?) \
+                 ON CONFLICT(tenant_id, method) DO UPDATE SET \
+                 enabled = excluded.enabled, \
+                 updated_by = excluded.updated_by, \
+                 updated_at = excluded.updated_at",
+                &[
+                    DataValue::Text(tenant_id.to_string()),
+                    DataValue::Text(method.as_str().to_string()),
+                    DataValue::Integer(effective),
+                    DataValue::Text(actor_id.to_string()),
+                    DataValue::Integer(now),
+                ],
+            )
+            .await
+            .map_err(|e| SignInPolicyError::Storage(e.to_string()))?;
+        Ok(())
     }
 
     /// Read the effective sign-in policy for one tenant.
@@ -249,7 +363,11 @@ impl SignInPolicyService {
         self.build_tenant_policy(&tenant.id).await
     }
 
-    /// Check whether `method` is effectively enabled for the instance or target tenant.
+    /// Check whether `method` is effectively enabled for platform admin login or a target tenant.
+    ///
+    /// Platform login (`tenant_id == None`) reads Panel 1 (`platform_sign_in_methods`).
+    /// Tenant login (`tenant_id == Some(id)`) intersects Panel 2 (`instance_sign_in_methods`)
+    /// with the tenant toggle.
     ///
     /// # Errors
     ///
@@ -262,13 +380,13 @@ impl SignInPolicyService {
         if method.is_always_enabled() {
             return Ok(true);
         }
+        let Some(tid) = tenant_id else {
+            return load_single_platform_method(self.store.as_ref(), method).await;
+        };
         let instance_enabled = load_single_instance_method(self.store.as_ref(), method).await?;
         if !instance_enabled {
             return Ok(false);
         }
-        let Some(tid) = tenant_id else {
-            return Ok(true);
-        };
         let tenant_enabled = load_single_tenant_method(self.store.as_ref(), tid, method).await?;
         Ok(tenant_enabled)
     }
@@ -474,7 +592,7 @@ impl SignInPolicyService {
 
         let policy = self.get_instance_policy().await?;
         let methods: Vec<DiscoverySignInMethod> = policy
-            .methods
+            .platform_methods
             .into_iter()
             .filter(|entry| entry.enabled)
             .map(|entry| DiscoverySignInMethod {
@@ -523,9 +641,12 @@ impl SignInPolicyService {
         let (tenant_mode, mut updated_by, mut updated_at) =
             load_tenant_settings(self.store.as_ref(), tenant_id).await?;
         let stored_methods = load_tenant_methods(self.store.as_ref(), tenant_id).await?;
+        let configured_social =
+            load_tenant_configured_social_methods(self.store.as_ref(), tenant_id).await?;
 
         let mut methods = Vec::with_capacity(SignInMethod::ALL.len());
-        for entry in instance.methods {
+        let mut visible_methods = Vec::with_capacity(SignInMethod::ALL.len());
+        for entry in instance.tenant_allowed_methods {
             let method = entry.method;
             let (tenant_enabled, row_by, row_at) = if method.is_always_enabled() {
                 (true, None, 0)
@@ -538,16 +659,23 @@ impl SignInPolicyService {
                 updated_at = row_at;
                 updated_by = row_by;
             }
+            let visible_to_tenant = method.is_always_enabled() || entry.enabled;
             let effective_enabled =
                 method.is_always_enabled() || (tenant_enabled && entry.enabled);
-            methods.push(TenantSignInMethodStatus {
+            let configured = !method.is_social() || configured_social.contains(&method);
+            let status = TenantSignInMethodStatus {
                 method,
                 tenant_enabled,
                 instance_enabled: entry.enabled,
                 effective_enabled,
+                visible_to_tenant,
                 always_enabled: method.is_always_enabled(),
-                configured: entry.configured,
-            });
+                configured,
+            };
+            if visible_to_tenant {
+                visible_methods.push(status.clone());
+            }
+            methods.push(status);
         }
 
         let effective_registration_mode =
@@ -563,6 +691,7 @@ impl SignInPolicyService {
             tenant_registration_mode: tenant_mode,
             instance_registration_mode: instance.registration_mode,
             methods,
+            visible_methods,
             updated_by,
             updated_at,
         })
@@ -672,12 +801,61 @@ async fn load_tenant_settings(
 
 type MethodRowMap = BTreeMap<SignInMethod, (bool, Option<String>, i64)>;
 
+fn build_instance_method_list(
+    stored: &MethodRowMap,
+    configured_social: &BTreeSet<SignInMethod>,
+    updated_by: &mut Option<String>,
+    updated_at: &mut i64,
+) -> Vec<InstanceSignInMethodStatus> {
+    let mut methods = Vec::with_capacity(SignInMethod::ALL.len());
+    for method in SignInMethod::ALL {
+        let (enabled, row_by, row_at) = if method.is_always_enabled() {
+            (true, None, 0)
+        } else if let Some((flag, by, at)) = stored.get(&method) {
+            (*flag, by.clone(), *at)
+        } else {
+            (method.default_enabled(), None, 0)
+        };
+        if row_at > *updated_at {
+            *updated_at = row_at;
+            *updated_by = row_by;
+        }
+        let configured = !method.is_social() || configured_social.contains(&method);
+        methods.push(InstanceSignInMethodStatus {
+            method,
+            enabled,
+            always_enabled: method.is_always_enabled(),
+            configured,
+        });
+    }
+    methods
+}
+
+async fn load_platform_methods(store: &dyn QueryStore) -> Result<MethodRowMap, SignInPolicyError> {
+    load_method_table(
+        store,
+        "SELECT method, enabled, updated_by, updated_at FROM platform_sign_in_methods",
+        "platform_sign_in_methods",
+    )
+    .await
+}
+
 async fn load_instance_methods(store: &dyn QueryStore) -> Result<MethodRowMap, SignInPolicyError> {
+    load_method_table(
+        store,
+        "SELECT method, enabled, updated_by, updated_at FROM instance_sign_in_methods",
+        "instance_sign_in_methods",
+    )
+    .await
+}
+
+async fn load_method_table(
+    store: &dyn QueryStore,
+    sql: &str,
+    table_name: &str,
+) -> Result<MethodRowMap, SignInPolicyError> {
     let mut stream = store
-        .query(
-            "SELECT method, enabled, updated_by, updated_at FROM instance_sign_in_methods",
-            &[],
-        )
+        .query(sql, &[])
         .await
         .map_err(|e| SignInPolicyError::Storage(e.to_string()))?;
 
@@ -689,7 +867,7 @@ async fn load_instance_methods(store: &dyn QueryStore) -> Result<MethodRowMap, S
             .map_err(|e| SignInPolicyError::Storage(e.to_string()))?;
         let Some(method) = SignInMethod::parse(&slug) else {
             return Err(SignInPolicyError::Storage(format!(
-                "invalid method in instance_sign_in_methods: {slug}"
+                "invalid method in {table_name}: {slug}"
             )));
         };
         let enabled: i64 = row
@@ -742,6 +920,30 @@ async fn load_tenant_methods(
         map.insert(method, (enabled != 0, updated_by, updated_at));
     }
     Ok(map)
+}
+
+async fn load_single_platform_method(
+    store: &dyn QueryStore,
+    method: SignInMethod,
+) -> Result<bool, SignInPolicyError> {
+    let mut stream = store
+        .query(
+            "SELECT enabled FROM platform_sign_in_methods WHERE method = ? LIMIT 1",
+            &[DataValue::Text(method.as_str().to_string())],
+        )
+        .await
+        .map_err(|e| SignInPolicyError::Storage(e.to_string()))?;
+
+    match stream.next().await {
+        Some(Ok(row)) => {
+            let enabled: i64 = row
+                .get_by_name("enabled")
+                .map_err(|e| SignInPolicyError::Storage(e.to_string()))?;
+            Ok(enabled != 0)
+        }
+        Some(Err(e)) => Err(SignInPolicyError::Storage(e.to_string())),
+        None => Ok(method.default_enabled()),
+    }
 }
 
 async fn load_single_instance_method(
@@ -825,5 +1027,77 @@ async fn load_configured_social_methods(
             }
         }
     }
+    drop(stream);
+
+    collect_vault_configured_social(store, "platform", &mut configured).await?;
     Ok(configured)
+}
+
+async fn load_tenant_configured_social_methods(
+    store: &dyn QueryStore,
+    tenant_id: &str,
+) -> Result<BTreeSet<SignInMethod>, SignInPolicyError> {
+    let mut stream = store
+        .query(
+            "SELECT provider_id, client_id, is_active \
+             FROM tenant_upstream_providers WHERE tenant_id = ?",
+            &[DataValue::Text(tenant_id.to_string())],
+        )
+        .await
+        .map_err(|e| SignInPolicyError::Storage(e.to_string()))?;
+
+    let mut configured = BTreeSet::new();
+    while let Some(item) = stream.next().await {
+        let row = item.map_err(|e| SignInPolicyError::Storage(e.to_string()))?;
+        let id: String = row
+            .get_by_name("provider_id")
+            .map_err(|e| SignInPolicyError::Storage(e.to_string()))?;
+        let client_id: String = row
+            .get_by_name("client_id")
+            .map_err(|e| SignInPolicyError::Storage(e.to_string()))?;
+        let is_active: i64 = row
+            .get_by_name("is_active")
+            .map_err(|e| SignInPolicyError::Storage(e.to_string()))?;
+        if is_active != 0 && !client_id.trim().is_empty() {
+            if let Some(method) = SignInMethod::from_social_provider(&id) {
+                configured.insert(method);
+            }
+        }
+    }
+    drop(stream);
+
+    let scope = format!("tenant:{tenant_id}");
+    collect_vault_configured_social(store, &scope, &mut configured).await?;
+    Ok(configured)
+}
+
+async fn collect_vault_configured_social(
+    store: &dyn QueryStore,
+    vault_scope: &str,
+    configured: &mut BTreeSet<SignInMethod>,
+) -> Result<(), SignInPolicyError> {
+    let mut stream = store
+        .query(
+            "SELECT secret_key FROM vault_secrets \
+             WHERE vault_scope = ? AND secret_key LIKE 'SOCIAL_%_CLIENT_ID'",
+            &[DataValue::Text(vault_scope.to_string())],
+        )
+        .await
+        .map_err(|e| SignInPolicyError::Storage(e.to_string()))?;
+
+    while let Some(item) = stream.next().await {
+        let row = item.map_err(|e| SignInPolicyError::Storage(e.to_string()))?;
+        let key: String = row
+            .get_by_name("secret_key")
+            .map_err(|e| SignInPolicyError::Storage(e.to_string()))?;
+        if let Some(provider_slug) = key
+            .strip_prefix("SOCIAL_")
+            .and_then(|rest| rest.strip_suffix("_CLIENT_ID"))
+        {
+            if let Some(method) = SignInMethod::from_social_provider(provider_slug) {
+                configured.insert(method);
+            }
+        }
+    }
+    Ok(())
 }

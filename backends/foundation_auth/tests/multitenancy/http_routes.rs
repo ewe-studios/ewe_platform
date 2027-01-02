@@ -84,6 +84,7 @@ async fn http_routes_cover_ownership_tenants_invitations_members_and_authorizati
             &foundation_auth::server::UpdateSignInPolicyRequest {
                 methods: Some(methods),
                 registration_mode: Some(foundation_auth::server::RegistrationMode::Open),
+                ..Default::default()
             },
         )
         .await
@@ -464,6 +465,7 @@ async fn ownership_routes_fail_closed_when_owner_email_is_missing_or_mismatched(
         &foundation_auth::server::UpdateSignInPolicyRequest {
             methods: Some(methods_m),
             registration_mode: Some(foundation_auth::server::RegistrationMode::Open),
+            ..Default::default()
         },
     )
     .await
@@ -559,6 +561,7 @@ async fn ownership_routes_fail_closed_when_owner_email_is_missing_or_mismatched(
             &foundation_auth::server::UpdateSignInPolicyRequest {
                 methods: Some(methods_c),
                 registration_mode: Some(foundation_auth::server::RegistrationMode::Open),
+                ..Default::default()
             },
         )
         .await

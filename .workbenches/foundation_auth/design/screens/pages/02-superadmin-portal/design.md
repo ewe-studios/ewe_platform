@@ -38,7 +38,7 @@ Developer debug forms, raw policy editors, inactive account fields, and captured
 - Four-column KPI strip with `36px` colored icon tiles (amber, indigo, coral, green) and tabular numerals.
 - Diagonal-hatch teal bar chart showing synthetic 12-month sign-in volume.
 - Dynamic method share card reflecting enabled instance methods (defaults to `100% Passkeys` while optional methods start off).
-- Recent Tenants table with search, status filter, and `#0D9488` teal `+ Create tenant` button.
+- Recent Tenants table with search, status filter, and `#0F766E` teal `+ Create tenant` button.
 
 ### Platform Ownership
 - Shows the sole immutable `SuperAdmin` email, lock status, and instance identifier.
@@ -51,19 +51,18 @@ Developer debug forms, raw policy editors, inactive account fields, and captured
 
 ### Members
 - Lists platform administrators and `DelegatedAdmin` accounts with role badges, delegated scopes, and status pills.
-- Teal `+ Invite member` button opens a slide-over drawer with email, role selector, assigned tenant checkboxes, and permission checkboxes.
+- Teal `+ Invite member` button opens a slide-over drawer with email, role selector, assigned tenant checkboxes, and permission checkboxes including `Manage assigned tenant vaults`.
 - Includes a `Pending invitations` tab with resend and revoke actions.
 
 ### Security
 - The screen contains two separate sign-in policy panels:
-  1. **Platform Admin Sign-In:** Controls how `SuperAdmin` and `DelegatedAdmin` sign in. `Passkeys (WebAuthn)` stays locked `Always on`. All six optional methods start `OFF`. Social rows (`Google`, `Facebook`, `X`) provide `Configure` or `Edit credentials`, opening the **Provider Credential Setup Modal** and saving write-only into the **Platform Vault**.
-  2. **Allowed Methods for Tenants:** Pure policy toggles controlling which methods tenants can see and enable. `Passkeys (WebAuthn)` stays locked `Always on`. All six optional methods start `OFF` (`Hidden from tenants`). This panel has zero credential inputs or `Configure` buttons.
+  1. **Platform Admin Sign-In:** Controls how `SuperAdmin` and `DelegatedAdmin` sign in. `Passkeys (WebAuthn)` stays locked `Always on`. All six optional methods start `OFF`. Social rows (`Google`, `Facebook`, `X`) provide `Configure` or `Edit credentials`, opening the **Provider Credential Setup Modal** and saving only the `Client Secret` write-only into the **Platform Vault** (`Client ID` stays visible config metadata).
+  2. **Allowed Methods for Tenants:** Pure policy toggles controlling which methods and registration modes tenants can see and enable. `Passkeys (WebAuthn)` stays locked `Always on`. All six optional methods start `OFF` (`Hidden from tenants`). This panel also includes the `Allow tenants to enable open public registration` toggle (off by default; default stays `Invite only`). This panel has zero credential inputs or `Configure` buttons.
 - Turning on an unconfigured social provider in **Platform Admin Sign-In** opens the **Provider Credential Setup Modal** automatically.
 - The modal shows one setup sentence, a read-only Authorized Redirect URI with `Copy`, a Client ID field, a masked write-only Client Secret field, and read-only Requested Scopes.
-- The modal notes that credentials are stored write-only in `foundation_secrets` and never return to the browser after save.
+- The modal notes that `Client Secret` is stored write-only in `foundation_secrets` and never returns to the browser after save.
 - When configured, the secret field shows `Configured (write-only)` with placeholder `Enter new secret to rotate` and enables `Remove credentials`.
-- Selecting `Save & enable` validates inputs, clears the secret input immediately, marks the provider configured, updates **Platform Vault**, and enables the toggle.
-- **`Registration policy`** card defaults to `Invite only` (public self-registration switch starts `OFF`).
+- Selecting `Save & enable` validates inputs, clears the secret input immediately, marks the provider configured, updates `SOCIAL_<PROVIDER>_CLIENT_SECRET` in **Platform Vault**, and enables the toggle.
 - **OIDC Discovery and JWKS** card provides one-click copy buttons for issuer, discovery URL, and JWKS endpoint.
 
 ### Vault
@@ -83,7 +82,7 @@ Developer debug forms, raw policy editors, inactive account fields, and captured
 
 ## Craft and Accessibility Rules
 
-- Primary workspace actions use `#0D9488` teal (`#0F766E` hover).
+- Primary workspace actions use `#0F766E` teal (`#115E59` hover).
 - Cards never nest bordered cards inside other bordered cards.
 - Zero emoji characters and zero uppercase eyebrow kickers appear anywhere.
 - Readable text maintains `>= 4.5:1` contrast using `#111827`, `#374151`, `#4B5563`, and `#525B6B`.

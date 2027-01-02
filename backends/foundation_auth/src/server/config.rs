@@ -131,6 +131,9 @@ pub struct IdpConfig {
     /// Keys that encrypt TOTP secrets at rest (see [`TotpKeyRing`]). Default:
     /// empty, which turns TOTP enrollment off.
     pub totp_keys: TotpKeyRing,
+    /// Keys that encrypt write-only vault secrets at rest (see [`TotpKeyRing`]).
+    /// Default: empty, which turns vault writes and decryption off (fail closed).
+    pub vault_keys: TotpKeyRing,
     /// Mark the session cookies `Secure` (sent over HTTPS only). Default
     /// `true`. Turn it off only for local development over plain HTTP.
     pub secure_cookies: bool,
@@ -292,6 +295,7 @@ impl IdpConfig {
             tos_code_ttl: Duration::from_secs(600),
             mfa_challenge_ttl: Duration::from_secs(300),
             totp_keys: TotpKeyRing::default(),
+            vault_keys: TotpKeyRing::default(),
             secure_cookies: true,
             totp_enrollment_ttl: Duration::from_secs(300),
             totp_algorithm: crate::shared::two_factor::TotpAlgorithm::default(),
@@ -434,6 +438,13 @@ impl IdpConfig {
     #[must_use]
     pub fn with_totp_keys(mut self, keys: TotpKeyRing) -> Self {
         self.totp_keys = keys;
+        self
+    }
+
+    /// Set the keys that encrypt write-only vault secrets (see [`TotpKeyRing`]).
+    #[must_use]
+    pub fn with_vault_keys(mut self, keys: TotpKeyRing) -> Self {
+        self.vault_keys = keys;
         self
     }
 
@@ -645,6 +656,7 @@ impl core::fmt::Debug for IdpConfig {
             .field("tos_code_ttl", &self.tos_code_ttl)
             .field("mfa_challenge_ttl", &self.mfa_challenge_ttl)
             .field("totp_keys", &self.totp_keys)
+            .field("vault_keys", &self.vault_keys)
             .field("secure_cookies", &self.secure_cookies)
             .field("totp_enrollment_ttl", &self.totp_enrollment_ttl)
             .field("totp_algorithm", &self.totp_algorithm)

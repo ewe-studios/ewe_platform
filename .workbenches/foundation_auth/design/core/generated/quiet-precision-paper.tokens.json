@@ -1,0 +1,461 @@
+{
+  "$description": "Generated from design/core/DESIGN.md and design/core/design.json. Normative source: design/core/DESIGN.md. Do not edit.",
+  "color": {
+    "surface-pure": {
+      "$type": "color",
+      "$value": "#FFFFFF",
+      "$description": "Pure Surface (neutral)"
+    },
+    "canvas-workspace": {
+      "$type": "color",
+      "$value": "#F7F8FA",
+      "$description": "Workspace Canvas (neutral)"
+    },
+    "surface-showcase": {
+      "$type": "color",
+      "$value": "#F8F9FB"
+    },
+    "surface-nav-active": {
+      "$type": "color",
+      "$value": "#F3F4F6"
+    },
+    "border-subtle": {
+      "$type": "color",
+      "$value": "#ECEEF2"
+    },
+    "border-control": {
+      "$type": "color",
+      "$value": "#E5E7EB"
+    },
+    "ink-primary": {
+      "$type": "color",
+      "$value": "#111827"
+    },
+    "ink-cta": {
+      "$type": "color",
+      "$value": "#0F172A",
+      "$description": "Auth CTA Dark (primary)"
+    },
+    "ink-label": {
+      "$type": "color",
+      "$value": "#374151"
+    },
+    "ink-accessible": {
+      "$type": "color",
+      "$value": "#4B5563"
+    },
+    "ink-secondary": {
+      "$type": "color",
+      "$value": "#525B6B"
+    },
+    "ink-muted": {
+      "$type": "color",
+      "$value": "#6B7280"
+    },
+    "ink-decorative": {
+      "$type": "color",
+      "$value": "#9CA3AF"
+    },
+    "accent-teal": {
+      "$type": "color",
+      "$value": "#0F766E",
+      "$description": "Workspace Teal (primary)"
+    },
+    "accent-teal-hover": {
+      "$type": "color",
+      "$value": "#115E59"
+    },
+    "tile-amber": {
+      "$type": "color",
+      "$value": "#B45309",
+      "$description": "KPI Tile Amber (secondary)"
+    },
+    "tile-indigo": {
+      "$type": "color",
+      "$value": "#4F46E5",
+      "$description": "KPI Tile Indigo (secondary)"
+    },
+    "tile-coral": {
+      "$type": "color",
+      "$value": "#C2410C",
+      "$description": "KPI Tile Coral (secondary)"
+    },
+    "tile-green": {
+      "$type": "color",
+      "$value": "#4D7C0F",
+      "$description": "KPI Tile Green (secondary)"
+    },
+    "badge-active-bg": {
+      "$type": "color",
+      "$value": "#DCFCE7"
+    },
+    "badge-active-fg": {
+      "$type": "color",
+      "$value": "#15803D"
+    },
+    "badge-pending-bg": {
+      "$type": "color",
+      "$value": "#FEF3C7"
+    },
+    "badge-pending-fg": {
+      "$type": "color",
+      "$value": "#B45309"
+    },
+    "badge-danger-bg": {
+      "$type": "color",
+      "$value": "#FEE2E2"
+    },
+    "badge-danger-fg": {
+      "$type": "color",
+      "$value": "#B91C1C"
+    },
+    "badge-neutral-bg": {
+      "$type": "color",
+      "$value": "#F3F4F6"
+    },
+    "badge-neutral-fg": {
+      "$type": "color",
+      "$value": "#374151"
+    },
+    "error-inline": {
+      "$type": "color",
+      "$value": "#B91C1C",
+      "$description": "Inline Error Red (semantic)"
+    }
+  },
+  "typography": {
+    "display": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Plus Jakarta Sans, Inter, system-ui, -apple-system, sans-serif",
+        "fontSize": "1.5rem",
+        "fontWeight": 700,
+        "lineHeight": 1.25,
+        "letterSpacing": "-0.025em"
+      },
+      "$description": "Authentication headings and showcase titles."
+    },
+    "heading": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Plus Jakarta Sans, Inter, system-ui, -apple-system, sans-serif",
+        "fontSize": "1.25rem",
+        "fontWeight": 600,
+        "lineHeight": 1.3,
+        "letterSpacing": "-0.02em"
+      },
+      "$description": "Workspace section titles such as Overview."
+    },
+    "subheading": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Plus Jakarta Sans, Inter, system-ui, -apple-system, sans-serif",
+        "fontSize": "1rem",
+        "fontWeight": 600,
+        "lineHeight": 1.4,
+        "letterSpacing": "-0.01em"
+      },
+      "$description": "Card headers and table titles."
+    },
+    "body": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Plus Jakarta Sans, Inter, system-ui, -apple-system, sans-serif",
+        "fontSize": "0.875rem",
+        "fontWeight": 400,
+        "lineHeight": 1.5,
+        "letterSpacing": "0em"
+      },
+      "$description": "Subtitles, table cells, and descriptions."
+    },
+    "control": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Plus Jakarta Sans, Inter, system-ui, -apple-system, sans-serif",
+        "fontSize": "0.875rem",
+        "fontWeight": 500,
+        "lineHeight": 1.25,
+        "letterSpacing": "0em"
+      },
+      "$description": "Buttons, method tabs, and sidebar links."
+    },
+    "label": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Plus Jakarta Sans, Inter, system-ui, -apple-system, sans-serif",
+        "fontSize": "0.8125rem",
+        "fontWeight": 500,
+        "lineHeight": 1.3,
+        "letterSpacing": "0em"
+      },
+      "$description": "Input labels and table column headers."
+    },
+    "metric": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Plus Jakarta Sans, Inter, system-ui, -apple-system, sans-serif",
+        "fontSize": "1.625rem",
+        "fontWeight": 700,
+        "lineHeight": 1.15,
+        "letterSpacing": "-0.02em"
+      },
+      "$description": "Overview KPI counters using tabular numerals."
+    }
+  },
+  "radius": {
+    "sm": {
+      "$type": "dimension",
+      "$value": "8px"
+    },
+    "md": {
+      "$type": "dimension",
+      "$value": "10px"
+    },
+    "lg": {
+      "$type": "dimension",
+      "$value": "12px"
+    },
+    "xl": {
+      "$type": "dimension",
+      "$value": "14px"
+    },
+    "showcase": {
+      "$type": "dimension",
+      "$value": "16px"
+    },
+    "pill": {
+      "$type": "dimension",
+      "$value": "9999px"
+    },
+    "micro-5": {
+      "$type": "dimension",
+      "$value": "5px",
+      "$description": "Sidecar micro radius (control)"
+    },
+    "micro-6": {
+      "$type": "dimension",
+      "$value": "6px",
+      "$description": "Sidecar micro radius (control)"
+    },
+    "micro-7": {
+      "$type": "dimension",
+      "$value": "7px",
+      "$description": "Sidecar micro radius (control)"
+    }
+  },
+  "space": {
+    "xs": {
+      "$type": "dimension",
+      "$value": "4px"
+    },
+    "sm": {
+      "$type": "dimension",
+      "$value": "8px"
+    },
+    "md": {
+      "$type": "dimension",
+      "$value": "12px"
+    },
+    "lg": {
+      "$type": "dimension",
+      "$value": "16px"
+    },
+    "xl": {
+      "$type": "dimension",
+      "$value": "20px"
+    },
+    "xxl": {
+      "$type": "dimension",
+      "$value": "24px"
+    }
+  },
+  "shadow": {
+    "constellation-node": {
+      "$type": "shadow",
+      "$value": "0 4px 14px rgba(15, 23, 42, 0.06)",
+      "$description": "Floating authentication constellation tiles and central brand mark."
+    },
+    "subtab-active": {
+      "$type": "shadow",
+      "$value": "0 1px 2px rgba(15, 23, 42, 0.06)",
+      "$description": "Active segmented sub-tab pill inside admin cards."
+    },
+    "drawer-edge": {
+      "$type": "shadow",
+      "$value": "-8px 0 28px rgba(15, 23, 42, 0.08)",
+      "$description": "Slide-over invitation and tenant creation drawers."
+    },
+    "modal-dialog": {
+      "$type": "shadow",
+      "$value": "0 16px 40px rgba(15, 23, 42, 0.14)",
+      "$description": "Centered credential setup and vault write-only modals."
+    },
+    "toast-notice": {
+      "$type": "shadow",
+      "$value": "0 6px 18px rgba(15, 23, 42, 0.16)",
+      "$description": "Bottom-right status confirmation toasts."
+    }
+  },
+  "motion": {
+    "ease-standard": {
+      "$type": "cubicBezier",
+      "$value": "cubic-bezier(0.22, 1, 0.36, 1)",
+      "$description": "Default ease-out transition for navigation panels and toggles."
+    },
+    "duration-fast": {
+      "$type": "duration",
+      "$value": "120ms",
+      "$description": "Hover, focus, and button color changes."
+    },
+    "duration-base": {
+      "$type": "duration",
+      "$value": "150ms",
+      "$description": "Switch thumb travel and inline state reveals."
+    },
+    "duration-panel": {
+      "$type": "duration",
+      "$value": "180ms",
+      "$description": "Sidebar drawer open and collapse transition."
+    }
+  },
+  "breakpoint": {
+    "mobile": {
+      "$type": "dimension",
+      "$value": "960px"
+    },
+    "tablet": {
+      "$type": "dimension",
+      "$value": "1120px"
+    },
+    "desktop": {
+      "$type": "dimension",
+      "$value": "1440px"
+    }
+  },
+  "component": {
+    "button-auth-primary": {
+      "backgroundColor": {
+        "$type": "color",
+        "$value": "{color.ink-cta}"
+      },
+      "textColor": {
+        "$type": "color",
+        "$value": "{color.surface-pure}"
+      },
+      "rounded": {
+        "$type": "dimension",
+        "$value": "{radius.sm}"
+      },
+      "padding": {
+        "$type": "string",
+        "$value": "11px 16px"
+      },
+      "height": {
+        "$type": "dimension",
+        "$value": "44px"
+      }
+    },
+    "button-dashboard-primary": {
+      "backgroundColor": {
+        "$type": "color",
+        "$value": "{color.accent-teal}"
+      },
+      "textColor": {
+        "$type": "color",
+        "$value": "{color.surface-pure}"
+      },
+      "rounded": {
+        "$type": "dimension",
+        "$value": "{radius.sm}"
+      },
+      "padding": {
+        "$type": "string",
+        "$value": "8px 14px"
+      },
+      "height": {
+        "$type": "dimension",
+        "$value": "36px"
+      }
+    },
+    "button-dashboard-primary-hover": {
+      "backgroundColor": {
+        "$type": "color",
+        "$value": "{color.accent-teal-hover}"
+      },
+      "textColor": {
+        "$type": "color",
+        "$value": "{color.surface-pure}"
+      },
+      "rounded": {
+        "$type": "dimension",
+        "$value": "{radius.sm}"
+      },
+      "padding": {
+        "$type": "string",
+        "$value": "8px 14px"
+      },
+      "height": {
+        "$type": "dimension",
+        "$value": "36px"
+      }
+    },
+    "card-surface": {
+      "backgroundColor": {
+        "$type": "color",
+        "$value": "{color.surface-pure}"
+      },
+      "rounded": {
+        "$type": "dimension",
+        "$value": "{radius.lg}"
+      },
+      "padding": {
+        "$type": "string",
+        "$value": "20px"
+      }
+    },
+    "input-field": {
+      "backgroundColor": {
+        "$type": "color",
+        "$value": "{color.surface-pure}"
+      },
+      "textColor": {
+        "$type": "color",
+        "$value": "{color.ink-primary}"
+      },
+      "rounded": {
+        "$type": "dimension",
+        "$value": "{radius.sm}"
+      },
+      "padding": {
+        "$type": "string",
+        "$value": "10px 12px"
+      },
+      "height": {
+        "$type": "dimension",
+        "$value": "40px"
+      }
+    },
+    "nav-item-active": {
+      "backgroundColor": {
+        "$type": "color",
+        "$value": "{color.surface-nav-active}"
+      },
+      "textColor": {
+        "$type": "color",
+        "$value": "{color.ink-primary}"
+      },
+      "rounded": {
+        "$type": "dimension",
+        "$value": "{radius.sm}"
+      },
+      "padding": {
+        "$type": "string",
+        "$value": "8px 12px"
+      },
+      "height": {
+        "$type": "dimension",
+        "$value": "38px"
+      }
+    }
+  }
+}

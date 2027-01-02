@@ -97,8 +97,25 @@ pub enum Route {
     AdminDelegatedAdminsRevoke,
     AdminSignInMethodsGet,
     AdminSignInMethodsPut,
+    AdminListVaults,
+    AdminVaultList,
+    AdminVaultWrite,
+    AdminVaultDeleteQuery,
+    AdminVaultGetKey,
+    AdminVaultPutKey,
+    AdminVaultDeleteKey,
+    AdminPutProviderConfig,
+    AdminDeleteProviderConfig,
     TenantSignInMethodsGet,
     TenantSignInMethodsPut,
+    TenantVaultList,
+    TenantVaultWrite,
+    TenantVaultDeleteQuery,
+    TenantVaultGetKey,
+    TenantVaultPutKey,
+    TenantVaultDeleteKey,
+    TenantPutProviderConfig,
+    TenantDeleteProviderConfig,
     SignInMethodsDiscover,
 }
 
@@ -187,7 +204,15 @@ impl Route {
             | Self::TenantLocalRulesGet
             | Self::TenantLocalRulesSet
             | Self::TenantSignInMethodsGet
-            | Self::TenantSignInMethodsPut => RouteAccessPolicy::Authenticated {
+            | Self::TenantSignInMethodsPut
+            | Self::TenantVaultList
+            | Self::TenantVaultWrite
+            | Self::TenantVaultDeleteQuery
+            | Self::TenantVaultGetKey
+            | Self::TenantVaultPutKey
+            | Self::TenantVaultDeleteKey
+            | Self::TenantPutProviderConfig
+            | Self::TenantDeleteProviderConfig => RouteAccessPolicy::Authenticated {
                 allow_bearer: false,
                 required_scope: None,
                 require_self_or_admin: false,
@@ -212,7 +237,16 @@ impl Route {
             | Self::AdminDelegatedAdminsUpdate
             | Self::AdminDelegatedAdminsRevoke
             | Self::AdminSignInMethodsGet
-            | Self::AdminSignInMethodsPut => RouteAccessPolicy::Admin {
+            | Self::AdminSignInMethodsPut
+            | Self::AdminListVaults
+            | Self::AdminVaultList
+            | Self::AdminVaultWrite
+            | Self::AdminVaultDeleteQuery
+            | Self::AdminVaultGetKey
+            | Self::AdminVaultPutKey
+            | Self::AdminVaultDeleteKey
+            | Self::AdminPutProviderConfig
+            | Self::AdminDeleteProviderConfig => RouteAccessPolicy::Admin {
                 allow_bearer: false,
             },
         }
@@ -264,6 +298,22 @@ impl Route {
             Self::AdminDelegatedAdminsRevoke => Some(("delegated_admin.revoke", "delegated_admin")),
             Self::AdminSignInMethodsPut => Some(("security.sign_in_methods_update", "instance")),
             Self::TenantSignInMethodsPut => Some(("tenant.sign_in_methods_update", "tenant")),
+            Self::AdminVaultWrite | Self::AdminVaultPutKey => {
+                Some(("vault.secret_write", "platform_vault"))
+            }
+            Self::AdminVaultDeleteQuery | Self::AdminVaultDeleteKey => {
+                Some(("vault.secret_delete", "platform_vault"))
+            }
+            Self::AdminPutProviderConfig => Some(("security.provider_upsert", "platform")),
+            Self::AdminDeleteProviderConfig => Some(("security.provider_delete", "platform")),
+            Self::TenantVaultWrite | Self::TenantVaultPutKey => {
+                Some(("tenant.vault_secret_write", "tenant_vault"))
+            }
+            Self::TenantVaultDeleteQuery | Self::TenantVaultDeleteKey => {
+                Some(("tenant.vault_secret_delete", "tenant_vault"))
+            }
+            Self::TenantPutProviderConfig => Some(("tenant.provider_upsert", "tenant")),
+            Self::TenantDeleteProviderConfig => Some(("tenant.provider_delete", "tenant")),
             _ => None,
         }
     }
@@ -569,6 +619,79 @@ pub static ROUTES: &[RouteDef] = &[
         Put,
         "/api/auth/tenants/{id}/sign-in-methods",
         Route::TenantSignInMethodsPut,
+    ),
+    // SuperAdmin all-vaults and platform/target vault endpoints
+    def(Get, "/api/auth/admin/vaults", Route::AdminListVaults),
+    def(Get, "/api/auth/admin/vault", Route::AdminVaultList),
+    def(Post, "/api/auth/admin/vault", Route::AdminVaultWrite),
+    def(Put, "/api/auth/admin/vault", Route::AdminVaultWrite),
+    def(
+        Delete,
+        "/api/auth/admin/vault",
+        Route::AdminVaultDeleteQuery,
+    ),
+    def(Get, "/api/auth/admin/vault/{id}", Route::AdminVaultGetKey),
+    def(Put, "/api/auth/admin/vault/{id}", Route::AdminVaultPutKey),
+    def(
+        Delete,
+        "/api/auth/admin/vault/{id}",
+        Route::AdminVaultDeleteKey,
+    ),
+    def(
+        Put,
+        "/api/auth/admin/security/providers/{id}",
+        Route::AdminPutProviderConfig,
+    ),
+    def(
+        Delete,
+        "/api/auth/admin/security/providers/{id}",
+        Route::AdminDeleteProviderConfig,
+    ),
+    // Per-tenant write-only vault and social provider endpoints
+    def(
+        Get,
+        "/api/auth/tenants/{id}/vault",
+        Route::TenantVaultList,
+    ),
+    def(
+        Post,
+        "/api/auth/tenants/{id}/vault",
+        Route::TenantVaultWrite,
+    ),
+    def(
+        Put,
+        "/api/auth/tenants/{id}/vault",
+        Route::TenantVaultWrite,
+    ),
+    def(
+        Delete,
+        "/api/auth/tenants/{id}/vault",
+        Route::TenantVaultDeleteQuery,
+    ),
+    def(
+        Get,
+        "/api/auth/tenants/{id}/vault/{id}",
+        Route::TenantVaultGetKey,
+    ),
+    def(
+        Put,
+        "/api/auth/tenants/{id}/vault/{id}",
+        Route::TenantVaultPutKey,
+    ),
+    def(
+        Delete,
+        "/api/auth/tenants/{id}/vault/{id}",
+        Route::TenantVaultDeleteKey,
+    ),
+    def(
+        Put,
+        "/api/auth/tenants/{id}/providers/{id}",
+        Route::TenantPutProviderConfig,
+    ),
+    def(
+        Delete,
+        "/api/auth/tenants/{id}/providers/{id}",
+        Route::TenantDeleteProviderConfig,
     ),
 ];
 

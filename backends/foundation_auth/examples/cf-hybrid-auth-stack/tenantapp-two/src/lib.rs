@@ -9,6 +9,7 @@ pub mod app;
 pub mod config;
 pub mod embed;
 pub mod local_authz;
+pub mod local_vault;
 pub mod oidc;
 pub mod templates;
 

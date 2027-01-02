@@ -375,7 +375,7 @@
       cursor: pointer;
     }
 
-    .es-btn[aria-pressed="true"] {
+    .es-btn[aria-selected="true"] {
       background: #FFFFFF;
       color: #111827;
       box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
@@ -583,6 +583,13 @@
       .havenly-left { min-height: 360px; }
       .right-pane { padding: 26px 22px; }
       .versa-h1, .havenly-h1 { font-size: 34px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
     }
   </style>
 </head>
@@ -849,9 +856,9 @@
 
       function renderRightPane(brand) {
         const tabs = '<div class="embed-strategy-bar" role="tablist" aria-label="Embedding strategy">' +
-          '<button type="button" class="es-btn" data-embed="inline" aria-pressed="' + (state.embed === "inline") + '">Inline Component</button>' +
-          '<button type="button" class="es-btn" data-embed="popup" aria-pressed="' + (state.embed === "popup") + '">Hosted Popup</button>' +
-          '<button type="button" class="es-btn" data-embed="iframe" aria-pressed="' + (state.embed === "iframe") + '">Sandboxed Iframe</button>' +
+          '<button type="button" role="tab" class="es-btn" data-embed="inline" aria-selected="' + (state.embed === "inline") + '">Inline Component</button>' +
+          '<button type="button" role="tab" class="es-btn" data-embed="popup" aria-selected="' + (state.embed === "popup") + '">Hosted Popup</button>' +
+          '<button type="button" role="tab" class="es-btn" data-embed="iframe" aria-selected="' + (state.embed === "iframe") + '">Sandboxed Iframe</button>' +
         '</div>';
 
         const core = authFormInner(brand);
@@ -937,6 +944,19 @@
         const gg = document.getElementById("googleBtn");
         if (gg) gg.addEventListener("click", function () { state.view = "workspace"; showToast("Signed into " + brand.name + " via tenant Google OAuth."); render(); });
       }
+
+      document.body.addEventListener("keydown", function (e) {
+        const cur = e.target.closest("[data-embed]");
+        if (!cur || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
+        e.preventDefault();
+        const tabs = Array.from(document.querySelectorAll("[data-embed]"));
+        const idx = tabs.indexOf(cur);
+        const ni = e.key === "ArrowRight" ? (idx + 1) % tabs.length : (idx - 1 + tabs.length) % tabs.length;
+        state.embed = tabs[ni].getAttribute("data-embed");
+        render();
+        const next = document.querySelector('[data-embed="' + state.embed + '"]');
+        if (next) next.focus();
+      });
 
       document.body.addEventListener("click", function (e) {
         const bBtn = e.target.closest("[data-brand]");

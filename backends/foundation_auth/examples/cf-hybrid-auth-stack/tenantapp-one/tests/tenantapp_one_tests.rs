@@ -603,3 +603,355 @@ fn local_admin_panel_crud_and_scoped_resources_work() {
         })
         .is_none());
 }
+
+fn assert_no_emoji(html: &str) {
+    for ch in html.chars() {
+        let code = ch as u32;
+        assert!(
+            !(0x1F000..=0x1FAFF).contains(&code)
+                && !(0x2600..=0x27BF).contains(&code)
+                && code != 0xFE0F
+                && code != 0x200D,
+            "unexpected emoji code point U+{code:X}"
+        );
+    }
+}
+
+fn assert_no_external_cdn(html: &str) {
+    let lower = html.to_ascii_lowercase();
+    for forbidden in [
+        "fonts.googleapis.com",
+        "fonts.gstatic.com",
+        "cdn.jsdelivr.net",
+        "unpkg.com",
+        "cdnjs.cloudflare.com",
+        "<script src=\"http",
+        "<link rel=\"stylesheet\" href=\"http",
+    ] {
+        assert!(!lower.contains(forbidden), "unexpected external asset: {forbidden}");
+    }
+}
+
+#[test]
+fn isolated_app_vault_redacts_encrypts_rotates_deletes_and_gates_non_admins() {
+    use cf_hybrid_tenantapp_one::app::{dispatch_vault_route, VaultRequest};
+    use cf_hybrid_tenantapp_one::local_vault::{
+        open_secret_value, LocalVaultStore, MASKED_SECRET_VALUE,
+    };
+
+    let config = test_config(&[
+        ("LOCAL_ADMIN_EMAILS", "admin@one.test"),
+        ("APP_VAULT_KEY", "distinct-tenantapp-one-vault-master-key"),
+    ]);
+    let mut store = LocalAuthzStore::from_config(&config).expect("store");
+    let mut vault = LocalVaultStore::from_config(&config);
+    let issuer = TestIssuer::new(71);
+    let ctx = test_ctx(FIXED_NOW);
+
+    let admin_tok = issuer.access_token("u-admin", "admin@one.test", TENANT_ID, &[]);
+    let admin_claims =
+        authenticate_api_token(&config, &issuer.jwks_json, Some(&admin_tok), FIXED_NOW)
+            .expect("admin claims");
+
+    // Create secret and verify write-only redaction.
+    let raw_secret = "sk_live_assay_very_secret_value_9988";
+    let create_body = json!({
+        "key": "erp_ledger_api_key",
+        "category": "API Key",
+        "value": raw_secret,
+    })
+    .to_string();
+    let created = dispatch_vault_route(
+        &config,
+        &store,
+        &mut vault,
+        VaultRequest {
+            method: "POST",
+            path: "/api/local-admin/vault",
+            body_bytes: create_body.as_bytes(),
+        },
+        &admin_claims,
+        &ctx,
+    )
+    .expect("vault route matched");
+    assert_eq!(created.status, 200);
+    assert!(!created.body.contains(raw_secret));
+    let created_json = created.json().expect("json");
+    assert_eq!(created_json["secret"]["key"], "ERP_LEDGER_API_KEY");
+    assert_eq!(created_json["secret"]["masked_value"], MASKED_SECRET_VALUE);
+    assert_eq!(created_json["secret"]["status"], "active");
+    assert_eq!(created_json["secret"]["version"], 1);
+
+    // Ciphertext stored in vault decrypts only with the right key and tenant AAD.
+    let sealed = vault
+        .sealed_record("ERP_LEDGER_API_KEY")
+        .expect("sealed record exists");
+    assert!(!sealed.ciphertext_b64.contains(raw_secret));
+    let decrypted =
+        open_secret_value(vault.vault_key(), TENANT_ID, sealed).expect("decrypt succeeds");
+    assert_eq!(decrypted.as_slice(), raw_secret.as_bytes());
+    assert!(open_secret_value(vault.vault_key(), "tenant-two", sealed).is_err());
+
+    // GET returns metadata and fixed mask only, never raw value.
+    let listed = dispatch_vault_route(
+        &config,
+        &store,
+        &mut vault,
+        VaultRequest {
+            method: "GET",
+            path: "/api/local-admin/vault",
+            body_bytes: &[],
+        },
+        &admin_claims,
+        &ctx,
+    )
+    .expect("vault list matched");
+    assert_eq!(listed.status, 200);
+    assert!(!listed.body.contains(raw_secret));
+    let list_json = listed.json().expect("json");
+    assert_eq!(list_json["write_only"], true);
+    assert_eq!(list_json["secrets"][0]["masked_value"], MASKED_SECRET_VALUE);
+
+    // Rotate secret increments version and marks status rotated.
+    let rotated_secret = "sk_live_assay_rotated_value_4455";
+    let rotate_body = json!({
+        "key": "ERP_LEDGER_API_KEY",
+        "category": "API Key",
+        "value": rotated_secret,
+    })
+    .to_string();
+    let rotated = dispatch_vault_route(
+        &config,
+        &store,
+        &mut vault,
+        VaultRequest {
+            method: "POST",
+            path: "/api/local-admin/vault",
+            body_bytes: rotate_body.as_bytes(),
+        },
+        &admin_claims,
+        &ctx,
+    )
+    .expect("vault rotate matched");
+    assert_eq!(rotated.status, 200);
+    assert!(!rotated.body.contains(rotated_secret));
+    let rot_json = rotated.json().expect("json");
+    assert_eq!(rot_json["secret"]["status"], "rotated");
+    assert_eq!(rot_json["secret"]["version"], 2);
+    assert_eq!(rot_json["secret"]["masked_value"], MASKED_SECRET_VALUE);
+
+    // Non-admin users (editor, global super admin, custom role with vault perms) get 403.
+    let editor_body = json!({
+        "id": "mbr-editor",
+        "email": "editor@one.test",
+        "roles": ["editor"]
+    })
+    .to_string();
+    assert_eq!(
+        dispatch_api_route(
+            &config,
+            &mut store,
+            "POST",
+            "/api/local-admin/members",
+            editor_body.as_bytes(),
+            &admin_claims,
+        )
+        .status,
+        200
+    );
+    let custom_role = json!({
+        "id": "fake_vault_user",
+        "name": "Fake Vault User",
+        "permissions": ["vault:read", "vault:write"]
+    })
+    .to_string();
+    assert_eq!(
+        dispatch_api_route(
+            &config,
+            &mut store,
+            "POST",
+            "/api/local-admin/roles",
+            custom_role.as_bytes(),
+            &admin_claims,
+        )
+        .status,
+        200
+    );
+    let custom_member = json!({
+        "id": "mbr-custom",
+        "email": "custom@one.test",
+        "roles": ["fake_vault_user"]
+    })
+    .to_string();
+    assert_eq!(
+        dispatch_api_route(
+            &config,
+            &mut store,
+            "POST",
+            "/api/local-admin/members",
+            custom_member.as_bytes(),
+            &admin_claims,
+        )
+        .status,
+        200
+    );
+
+    for (sub, email, issuer_roles) in [
+        ("u-editor", "editor@one.test", &[][..]),
+        ("u-global", "global@authcore.test", &["platform_super_admin", "tenant_owner"][..]),
+        ("u-custom", "custom@one.test", &[][..]),
+    ] {
+        let tok = issuer.access_token(sub, email, TENANT_ID, issuer_roles);
+        let claims = authenticate_api_token(&config, &issuer.jwks_json, Some(&tok), FIXED_NOW)
+            .expect("valid jwt");
+        for (method, path, body) in [
+            ("GET", "/api/local-admin/vault", &[][..]),
+            ("POST", "/api/local-admin/vault", create_body.as_bytes()),
+            ("DELETE", "/api/local-admin/vault/ERP_LEDGER_API_KEY", &[][..]),
+        ] {
+            let denied = dispatch_vault_route(
+                &config,
+                &store,
+                &mut vault,
+                VaultRequest {
+                    method,
+                    path,
+                    body_bytes: body,
+                },
+                &claims,
+                &ctx,
+            )
+                .expect("vault route matched");
+            assert_eq!(denied.status, 403, "expected 403 for {email} on {method} {path}");
+        }
+    }
+
+    // Delete removes the secret and a repeat delete returns 404.
+    let deleted = dispatch_vault_route(
+        &config,
+        &store,
+        &mut vault,
+        VaultRequest {
+            method: "DELETE",
+            path: "/api/local-admin/vault/ERP_LEDGER_API_KEY",
+            body_bytes: &[],
+        },
+        &admin_claims,
+        &ctx,
+    )
+    .expect("vault delete matched");
+    assert_eq!(deleted.status, 200);
+    assert!(!deleted.body.contains(rotated_secret));
+    assert_eq!(deleted.json().expect("json")["deleted"]["masked_value"], MASKED_SECRET_VALUE);
+
+    let missing = dispatch_vault_route(
+        &config,
+        &store,
+        &mut vault,
+        VaultRequest {
+            method: "DELETE",
+            path: "/api/local-admin/vault/ERP_LEDGER_API_KEY",
+            body_bytes: &[],
+        },
+        &admin_claims,
+        &ctx,
+    )
+    .expect("vault repeat delete matched");
+    assert_eq!(missing.status, 404);
+}
+
+#[test]
+fn skyline_redirect_and_assay_workspace_templates_match_contracts() {
+    use cf_hybrid_tenantapp_one::app::dispatch_public_route_with_accept;
+
+    let config = test_config(&[("LOCAL_ADMIN_EMAILS", "admin@one.test")]);
+    let store = LocalAuthzStore::from_config(&config).expect("store");
+    let issuer = TestIssuer::new(83);
+    let ctx = test_ctx(FIXED_NOW);
+
+    // Unauthenticated `/` renders Skyline Glass Redirect.
+    let landing = handle_home(&config, &store, None);
+    assert_eq!(landing.status, 200);
+    assert!(landing.body.contains("sky-stage"));
+    assert!(landing.body.contains("cloudBlur"));
+    assert!(landing.body.contains("sky-icon-tile"));
+    assert!(landing.body.contains("Continue with Foundation Auth"));
+    assert!(landing.body.contains("href=\"/login/start\""));
+    assert!(landing.body.contains("Passkeys Ready"));
+    assert!(landing.body.contains("Invite-Only"));
+    assert!(landing.body.contains("Isolated Vault"));
+    assert!(!landing.body.to_ascii_lowercase().contains("sign up"));
+    assert_no_emoji(&landing.body);
+    assert_no_external_cdn(&landing.body);
+
+    // Browser GET /login renders Skyline Glass Redirect; /login/start redirects with PKCE.
+    let login_url = Url::parse(&format!("{APP_URL}/login")).expect("url");
+    let login_html = dispatch_public_route_with_accept(
+        &config,
+        "GET",
+        "/login",
+        &login_url,
+        Some("text/html,application/xhtml+xml"),
+        &ctx,
+    )
+    .expect("login html");
+    assert_eq!(login_html.status, 200);
+    assert!(login_html.body.contains("sky-stage"));
+
+    let start_url = Url::parse(&format!("{APP_URL}/login/start?return_to=/admin")).expect("url");
+    let start_redir = dispatch_public_route_with_accept(
+        &config,
+        "GET",
+        "/login/start",
+        &start_url,
+        Some("text/html,application/xhtml+xml"),
+        &ctx,
+    )
+    .expect("login start redirect");
+    assert_eq!(start_redir.status, 302);
+    assert!(start_redir
+        .header("Location")
+        .expect("location")
+        .contains("/oauth/authorize?"));
+
+    // Authenticated workspace renders Assay Queue Precision with collapsible 68px/224px rail.
+    let admin_tok = issuer.access_token("u-admin", "admin@one.test", TENANT_ID, &[]);
+    let admin_claims =
+        authenticate_api_token(&config, &issuer.jwks_json, Some(&admin_tok), FIXED_NOW)
+            .expect("admin claims");
+    let workspace = handle_home(&config, &store, Some(&admin_claims));
+    assert_eq!(workspace.status, 200);
+    assert!(workspace.body.contains("grid-template-columns: 68px"));
+    assert!(workspace.body.contains("grid-template-columns: 224px"));
+    assert!(workspace.body.contains("railToggleBtn"));
+    assert!(workspace.body.contains("Keystone Steel Supply"));
+    assert!(workspace.body.contains("TenantApp One Workspace"));
+    assert!(workspace.body.contains("Open Local Admin Panel"));
+    assert_no_emoji(&workspace.body);
+    assert_no_external_cdn(&workspace.body);
+
+    // Admin page exposes Local RBAC and isolated App Vault tab wired to /api/local-admin/vault.
+    let admin_url = Url::parse(&format!("{APP_URL}/admin")).expect("url");
+    let admin_page =
+        dispatch_public_route(&config, "GET", "/admin", &admin_url, &ctx).expect("admin page");
+    assert_eq!(admin_page.status, 200);
+    assert!(admin_page.body.contains("App Vault"));
+    assert!(admin_page.body.contains("/api/local-admin/vault"));
+    assert!(admin_page.body.contains("assay-finance-vault"));
+    assert_no_emoji(&admin_page.body);
+    assert_no_external_cdn(&admin_page.body);
+
+    // Health reports isolated APP_VAULT binding and zero shared bindings with auth-core.
+    let health = dispatch_public_route(
+        &config,
+        "GET",
+        "/health",
+        &Url::parse(&format!("{APP_URL}/health")).expect("url"),
+        &ctx,
+    )
+    .expect("health");
+    let h = health.json().expect("json");
+    assert_eq!(h["isolated_app_vault"], true);
+    assert_eq!(h["app_vault_binding"], "APP_VAULT");
+    assert_eq!(h["zero_shared_bindings_with_auth_core"], true);
+}

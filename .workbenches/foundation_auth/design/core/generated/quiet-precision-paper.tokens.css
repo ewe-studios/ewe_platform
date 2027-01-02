@@ -1,0 +1,130 @@
+/* Generated from design/core/DESIGN.md and design/core/design.json. Do not edit. Regenerate after a system change. */
+:root {
+  /* Colors */
+  --color-surface-pure: #FFFFFF;
+  --color-canvas-workspace: #F7F8FA;
+  --color-surface-showcase: #F8F9FB;
+  --color-surface-nav-active: #F3F4F6;
+  --color-border-subtle: #ECEEF2;
+  --color-border-control: #E5E7EB;
+  --color-ink-primary: #111827;
+  --color-ink-cta: #0F172A;
+  --color-ink-label: #374151;
+  --color-ink-accessible: #4B5563;
+  --color-ink-secondary: #525B6B;
+  --color-ink-muted: #6B7280;
+  --color-ink-decorative: #9CA3AF;
+  --color-accent-teal: #0F766E;
+  --color-accent-teal-hover: #115E59;
+  --color-tile-amber: #B45309;
+  --color-tile-indigo: #4F46E5;
+  --color-tile-coral: #C2410C;
+  --color-tile-green: #4D7C0F;
+  --color-badge-active-bg: #DCFCE7;
+  --color-badge-active-fg: #15803D;
+  --color-badge-pending-bg: #FEF3C7;
+  --color-badge-pending-fg: #B45309;
+  --color-badge-danger-bg: #FEE2E2;
+  --color-badge-danger-fg: #B91C1C;
+  --color-badge-neutral-bg: #F3F4F6;
+  --color-badge-neutral-fg: #374151;
+  --color-error-inline: #B91C1C;
+
+  /* Typography */
+  --font-family-primary: Plus Jakarta Sans, Inter, system-ui, -apple-system, sans-serif;
+  --font-size-display: 1.5rem;
+  --font-weight-display: 700;
+  --line-height-display: 1.25;
+  --letter-spacing-display: -0.025em;
+  --font-size-heading: 1.25rem;
+  --font-weight-heading: 600;
+  --line-height-heading: 1.3;
+  --letter-spacing-heading: -0.02em;
+  --font-size-subheading: 1rem;
+  --font-weight-subheading: 600;
+  --line-height-subheading: 1.4;
+  --letter-spacing-subheading: -0.01em;
+  --font-size-body: 0.875rem;
+  --font-weight-body: 400;
+  --line-height-body: 1.5;
+  --letter-spacing-body: 0em;
+  --font-size-control: 0.875rem;
+  --font-weight-control: 500;
+  --line-height-control: 1.25;
+  --letter-spacing-control: 0em;
+  --font-size-label: 0.8125rem;
+  --font-weight-label: 500;
+  --line-height-label: 1.3;
+  --letter-spacing-label: 0em;
+  --font-size-metric: 1.625rem;
+  --font-weight-metric: 700;
+  --line-height-metric: 1.15;
+  --letter-spacing-metric: -0.02em;
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-showcase: 16px;
+  --radius-pill: 9999px;
+  --radius-micro-5: 5px;
+  --radius-micro-6: 6px;
+  --radius-micro-7: 7px;
+
+  /* Spacing */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 20px;
+  --space-xxl: 24px;
+
+  /* Shadows (from design/core/design.json) */
+  --shadow-constellation-node: 0 4px 14px rgba(15, 23, 42, 0.06);
+  --shadow-subtab-active: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-drawer-edge: -8px 0 28px rgba(15, 23, 42, 0.08);
+  --shadow-modal-dialog: 0 16px 40px rgba(15, 23, 42, 0.14);
+  --shadow-toast-notice: 0 6px 18px rgba(15, 23, 42, 0.16);
+
+  /* Motion (from design/core/design.json) */
+  --motion-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-duration-fast: 120ms;
+  --motion-duration-base: 150ms;
+  --motion-duration-panel: 180ms;
+
+  /* Breakpoints (from design/core/design.json) */
+  --breakpoint-mobile: 960px;
+  --breakpoint-tablet: 1120px;
+  --breakpoint-desktop: 1440px;
+
+  /* Component bindings */
+  --component-button-auth-primary-background-color: var(--color-ink-cta);
+  --component-button-auth-primary-color: var(--color-surface-pure);
+  --component-button-auth-primary-border-radius: var(--radius-sm);
+  --component-button-auth-primary-padding: 11px 16px;
+  --component-button-auth-primary-height: 44px;
+  --component-button-dashboard-primary-background-color: var(--color-accent-teal);
+  --component-button-dashboard-primary-color: var(--color-surface-pure);
+  --component-button-dashboard-primary-border-radius: var(--radius-sm);
+  --component-button-dashboard-primary-padding: 8px 14px;
+  --component-button-dashboard-primary-height: 36px;
+  --component-button-dashboard-primary-hover-background-color: var(--color-accent-teal-hover);
+  --component-button-dashboard-primary-hover-color: var(--color-surface-pure);
+  --component-button-dashboard-primary-hover-border-radius: var(--radius-sm);
+  --component-button-dashboard-primary-hover-padding: 8px 14px;
+  --component-button-dashboard-primary-hover-height: 36px;
+  --component-card-surface-background-color: var(--color-surface-pure);
+  --component-card-surface-border-radius: var(--radius-lg);
+  --component-card-surface-padding: 20px;
+  --component-input-field-background-color: var(--color-surface-pure);
+  --component-input-field-color: var(--color-ink-primary);
+  --component-input-field-border-radius: var(--radius-sm);
+  --component-input-field-padding: 10px 12px;
+  --component-input-field-height: 40px;
+  --component-nav-item-active-background-color: var(--color-surface-nav-active);
+  --component-nav-item-active-color: var(--color-ink-primary);
+  --component-nav-item-active-border-radius: var(--radius-sm);
+  --component-nav-item-active-padding: 8px 12px;
+  --component-nav-item-active-height: 38px;
+}

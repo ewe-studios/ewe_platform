@@ -12,7 +12,11 @@ use url::Url;
 use crate::config::AppConfig;
 use crate::local_authz::{
     AuthorizedMember, LocalAuthzError, LocalAuthzStore, PrincipalIdentity, UpsertMemberRequest,
-    UpsertResourceRequest, UpsertRoleRequest, ALL_PERMISSIONS,
+    UpsertResourceRequest, UpsertRoleRequest, ALL_PERMISSIONS, APP_ADMIN_ROLE_ID,
+};
+use crate::local_vault::{
+    LocalVaultError, LocalVaultStore, UpsertVaultSecretRequest, APP_VAULT_BINDING,
+    APP_VAULT_DISPLAY_NAME,
 };
 use crate::oidc::{
     build_authorize_url, claim_email, claim_issuer_roles, create_login_transaction, now_seconds,
@@ -143,7 +147,11 @@ pub fn handle_health(config: &AppConfig) -> HttpResponseData {
             "status": "ok",
             "app": "tenantapp-one",
             "auth_mode": "redirect",
-            "zero_platform_bindings": true,
+            "zero_platform_bindings": false,
+            "isolated_app_vault": true,
+            "app_vault_binding": APP_VAULT_BINDING,
+            "app_vault_name": APP_VAULT_DISPLAY_NAME,
+            "zero_shared_bindings_with_auth_core": true,
             "local_authz_persistence": "isolate_memory",
             "tenant_id": config.tenant_id,
             "issuer_url": config.issuer_url,
@@ -631,6 +639,120 @@ pub fn dispatch_api_route(
     )
 }
 
+/// Return true when `path` targets the isolated app vault API.
+#[must_use]
+pub fn is_vault_route(path: &str) -> bool {
+    path == "/api/local-admin/vault" || path.starts_with("/api/local-admin/vault/")
+}
+
+/// Gate isolated app vault routes strictly to active local `app_admin` members.
+pub fn authorize_vault_request(
+    store: &LocalAuthzStore,
+    claims: &VerifiedClaims,
+    method: &str,
+) -> Result<AuthorizedMember, HttpResponseData> {
+    let required_permission = if method == "GET" {
+        "vault:read"
+    } else {
+        "vault:write"
+    };
+    let member = require_local_permission(store, claims, required_permission)?;
+    if !member.roles.iter().any(|role| role == APP_ADMIN_ROLE_ID) {
+        return Err(json_response(
+            &json!({
+                "error": "access_denied",
+                "error_description": "Local app_admin role is required for isolated app vault access",
+            }),
+            403,
+        ));
+    }
+    Ok(member)
+}
+
+/// HTTP request details passed to [`dispatch_vault_route`].
+#[derive(Debug, Clone, Copy)]
+pub struct VaultRequest<'a> {
+    /// HTTP method (`GET`, `POST`, or `DELETE`).
+    pub method: &'a str,
+    /// Request path (for example, `/api/local-admin/vault`).
+    pub path: &'a str,
+    /// Raw request body bytes.
+    pub body_bytes: &'a [u8],
+}
+
+/// Handle write-only isolated app vault routes using an in-memory encrypted store.
+pub fn dispatch_vault_route(
+    config: &AppConfig,
+    store: &LocalAuthzStore,
+    vault: &mut LocalVaultStore,
+    req: VaultRequest<'_>,
+    claims: &VerifiedClaims,
+    ctx: &Ctx,
+) -> Option<HttpResponseData> {
+    let method = req.method;
+    let path = req.path;
+    let body_bytes = req.body_bytes;
+    if !is_vault_route(path) {
+        return None;
+    }
+    if body_bytes.len() > config.max_body_bytes {
+        return Some(json_response(
+            &json!({
+                "error": "payload_too_large",
+                "error_description": format!("Request body exceeds {} bytes", config.max_body_bytes),
+            }),
+            413,
+        ));
+    }
+    if let Err(resp) = authorize_vault_request(store, claims, method) {
+        return Some(resp);
+    }
+
+    if path == "/api/local-admin/vault" {
+        return Some(match method {
+            "GET" => json_response(
+                &json!({
+                    "tenant_id": config.tenant_id,
+                    "vault_name": APP_VAULT_DISPLAY_NAME,
+                    "write_only": true,
+                    "secrets": vault.list_metadata(),
+                }),
+                200,
+            ),
+            "POST" => match parse_json::<UpsertVaultSecretRequest>(body_bytes) {
+                Ok(req) => match vault.upsert_secret(req, ctx) {
+                    Ok(secret) => json_response(
+                        &json!({
+                            "vault_name": APP_VAULT_DISPLAY_NAME,
+                            "write_only": true,
+                            "secret": secret,
+                        }),
+                        200,
+                    ),
+                    Err(err) => vault_error_response(err),
+                },
+                Err(resp) => resp,
+            },
+            _ => method_not_allowed(),
+        });
+    }
+
+    let key = path.strip_prefix("/api/local-admin/vault/")?;
+    Some(match method {
+        "DELETE" => match vault.delete_secret(key) {
+            Ok(deleted) => json_response(
+                &json!({
+                    "vault_name": APP_VAULT_DISPLAY_NAME,
+                    "deleted": deleted,
+                }),
+                200,
+            ),
+            Err(err) => vault_error_response(err),
+        },
+        _ => method_not_allowed(),
+    })
+}
+
 /// Dispatch routes that do not require upstream network access.
 pub fn dispatch_public_route(
     config: &AppConfig,
@@ -639,16 +761,49 @@ pub fn dispatch_public_route(
     req_url: &Url,
     ctx: &Ctx,
 ) -> Option<HttpResponseData> {
+    dispatch_public_route_with_accept(config, method, path, req_url, None, ctx)
+}
+
+/// Dispatch public routes while honoring `Accept: text/html` on `GET /login`.
+pub fn dispatch_public_route_with_accept(
+    config: &AppConfig,
+    method: &str,
+    path: &str,
+    req_url: &Url,
+    accept_header: Option<&str>,
+    ctx: &Ctx,
+) -> Option<HttpResponseData> {
     if method == "GET" && path == "/health" {
         return Some(handle_health(config));
     }
     if method == "GET" && path == "/admin" {
         return Some(handle_admin_page(config));
     }
-    if method == "GET" && path == "/login" {
+    if method == "GET" && path == "/login/start" {
         let resp = match handle_login(config, req_url, ctx) {
             Ok(data) => data,
-            Err(err) => json_response(&json!({ "error": "server_error", "error_description": err }), 500),
+            Err(err) => {
+                json_response(&json!({ "error": "server_error", "error_description": err }), 500)
+            }
+        };
+        return Some(resp);
+    }
+    if method == "GET" && path == "/login" {
+        let force_start = req_url
+            .query_pairs()
+            .any(|(k, v)| k == "start" && (v == "1" || v.eq_ignore_ascii_case("true")));
+        if !force_start && prefers_html(accept_header) {
+            return Some(html_response(
+                config,
+                render_home_page(config, None, None),
+                200,
+            ));
+        }
+        let resp = match handle_login(config, req_url, ctx) {
+            Ok(data) => data,
+            Err(err) => {
+                json_response(&json!({ "error": "server_error", "error_description": err }), 500)
+            }
         };
         return Some(resp);
     }
@@ -678,6 +833,14 @@ fn parse_json<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, HttpRes
 }
 
 fn authz_error_response(err: LocalAuthzError) -> HttpResponseData {
+    let (status, code) = err.status_and_code();
+    json_response(
+        &json!({ "error": code, "error_description": err.message() }),
+        status,
+    )
+}
+
+fn vault_error_response(err: LocalVaultError) -> HttpResponseData {
     let (status, code) = err.status_and_code();
     json_response(
         &json!({ "error": code, "error_description": err.message() }),

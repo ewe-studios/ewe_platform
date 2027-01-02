@@ -24,6 +24,8 @@ pub const ALL_PERMISSIONS: &[&str] = &[
     "workspace:read",
     "workspace:write",
     "billing:read",
+    "vault:read",
+    "vault:write",
 ];
 
 /// Status of a local member record.

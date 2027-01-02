@@ -31,9 +31,9 @@ Every front-end surface renders with zero external runtime dependencies.
 ## Separated Applications
 
 - **`web-ui` (Hosted Sign-In App):** Handles `/login`, invitation activation, and first-time `/setup?email=...` completion. Contains zero administrative controls.
-- **`admin-ui` (`SuperAdmin` Portal):** Manages platform ownership, tenants, platform administrators, instance-wide sign-in policy, registration policy, audit logs, and alerts.
-- **`admin-ui` (`DelegatedAdmin` Portal):** Provides the same administration shell scoped strictly to assigned tenants and granted permissions.
-- **`tenant-portal` (Tenant Portal):** Dedicated company-team workspace covering `Overview`, `Members`, `Sign-In Methods`, `Applications`, `Access Rules`, `Alerts`, and `Settings`.
+- **`admin-ui` (`SuperAdmin` Portal):** Manages platform ownership, tenants, platform administrators, instance-wide sign-in policy, tenant policy ceiling, all vaults, audit logs, and alerts.
+- **`admin-ui` (`DelegatedAdmin` Portal):** Provides the same administration shell scoped strictly to assigned tenants, granted permissions, and assigned tenant vaults when granted.
+- **`tenant-portal` (Tenant Portal):** Dedicated company-team workspace covering `Overview`, `Members`, `Sign-In Methods`, `Applications`, `Access Rules`, `Audit Log`, `Alerts`, and `Settings`. It contains no `Vault` browsing page.
 - **`tenantapp-one`:** Third-party company app using full-page OIDC redirect sign-in, its own product workspace, and its own local authorization admin panel.
 - **`tenantapp-two`:** Third-party company app using embedded sign-in tabs (`Inline Component`, `Hosted Popup`, `Sandboxed Iframe`), its own product workspace, and its own local authorization admin panel.
 
@@ -44,6 +44,8 @@ Every front-end surface renders with zero external runtime dependencies.
 - **Optional methods start OFF:** All six optional methods (`Password`, `Email Magic Link`, `Email 6-Digit Code`, `Google`, `Facebook`, `X`) start disabled until the `SuperAdmin` enables them.
 - **Tenant ceiling rule:** A tenant can enable or disable an optional method only when the instance enables that method.
 - **Invite-only registration default:** Public registration is disabled by default. The hosted sign-in page shows no public sign-up button. Administrators and tenant owners invite users from `Members` using `+ Invite member`.
+- **Vault visibility boundary:** `SuperAdmin` views the `Platform Vault` and all tenant vaults. A vault-scoped `DelegatedAdmin` views assigned tenant vaults only, never the `Platform Vault` and never unassigned tenant vaults. Tenant roles (`TenantOwner`, tenant `Admin`) and ordinary members never see a `Vault` browsing page; they submit social OAuth secrets write-only through the `Sign-In Methods` provider setup modal.
+- **Social client secret storage:** `Client ID` stays visible provider configuration metadata. Only `Client Secret` (`SOCIAL_<PROVIDER>_CLIENT_SECRET`) is stored write-only inside `foundation_secrets` and never returns to the browser.
 
 ## Capabilities and Constraints
 

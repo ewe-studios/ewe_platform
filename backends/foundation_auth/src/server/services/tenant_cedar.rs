@@ -128,6 +128,16 @@ action "manage_sign_in_methods" appliesTo {
     resource: [Tenant]
 };
 
+action "read_vault" appliesTo {
+    principal: [User],
+    resource: [Tenant]
+};
+
+action "manage_vault" appliesTo {
+    principal: [User],
+    resource: [Tenant]
+};
+
 action "access_tenant_app" appliesTo {
     principal: [User],
     resource: [Service]

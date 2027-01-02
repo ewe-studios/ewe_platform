@@ -18,7 +18,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 foundation_auth = { path = "../../..", version = "0.0.20", default-features = false }
-foundation_compact = { path = "../../../../foundation_compact", version = "0.2.7" }
+foundation_compact = { path = "../../../../foundation_compact", version = "0.2.7", features = ["crypto-chacha"] }
 foundation_context = { path = "../../../../foundation_context", version = "0.0.6" }
 
 serde = { version = "1.0", features = ["derive"] }

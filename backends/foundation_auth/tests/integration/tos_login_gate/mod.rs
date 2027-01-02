@@ -108,6 +108,7 @@ pub(crate) fn enable_all_methods_and_open_registration(
         let req = UpdateSignInPolicyRequest {
             methods: Some(methods),
             registration_mode: Some(RegistrationMode::Open),
+            ..Default::default()
         };
         SignInPolicyService::new(store, ctx)
             .update_instance_policy("test-setup", &req)

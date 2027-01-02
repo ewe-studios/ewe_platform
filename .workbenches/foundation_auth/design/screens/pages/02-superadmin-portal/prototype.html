@@ -19,13 +19,13 @@
       --ink-accessible: #4B5563;
       --ink-secondary: #525B6B;
       --ink-decorative: #9CA3AF;
-      --teal: #0D9488;
-      --teal-hover: #0F766E;
+      --teal: #0F766E;
+      --teal-hover: #115E59;
       --teal-soft: #CCFBF1;
-      --tile-amber: #F59E0B;
-      --tile-indigo: #6366F1;
-      --tile-coral: #F97316;
-      --tile-green: #65A30D;
+      --tile-amber: #B45309;
+      --tile-indigo: #4F46E5;
+      --tile-coral: #C2410C;
+      --tile-green: #4D7C0F;
       --ok-bg: #DCFCE7;
       --ok-fg: #15803D;
       --warn-bg: #FEF3C7;
@@ -34,7 +34,7 @@
       --danger-fg: #B91C1C;
       --info-bg: #E0E7FF;
       --info-fg: #3730A3;
-      --error-inline: #DC2626;
+      --error-inline: #B91C1C;
       --radius-sm: 8px;
       --radius-md: 10px;
       --radius-lg: 12px;
@@ -573,7 +573,7 @@
     }
 
     tbody tr:last-child td { border-bottom: 0; }
-    tbody tr:hover td { background: #FAFBFC; }
+    tbody tr:hover td { background: var(--surface-tint); }
 
     .cell-main { font-weight: 500; color: var(--ink-primary); }
     .cell-sub { font-size: 12.5px; color: var(--ink-secondary); margin-top: 1px; }
@@ -909,6 +909,13 @@
       .mobile-menu-btn { display: inline-flex; }
       .user-meta { display: none; }
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1039,7 +1046,7 @@
           { ts: "2026-12-30 11:48:33", actor: "marcus.vance@northwind.io", action: "app.client.updated", scope: "Northwind Labs", target: "tenantapp-embedded", outcome: "Success" }
         ],
         alerts: [
-          { id: "al_1", title: "Facebook OAuth client secret missing", detail: "Configure Meta client credentials before enabling Facebook Login for tenants.", severity: "Warning", ts: "2027-01-02 08:15", unread: true },
+          { id: "al_1", title: "Facebook OAuth client secret missing", detail: "Configure Meta client credentials before enabling Facebook Login for platform administrators.", severity: "Warning", ts: "2027-01-02 08:15", unread: true },
           { id: "al_2", title: "Denied platform security write by DelegatedAdmin", detail: "owen.g@foundation.local tried to modify global sign-in methods outside assigned scope.", severity: "High", ts: "2027-01-01 15:22", unread: true },
           { id: "al_3", title: "JWKS key rotation completed", detail: "Signing key fa-2027-q1 is active. Prior key fa-2026-q4 remains valid for 24 hours.", severity: "Info", ts: "2026-12-31 20:10", unread: true },
           { id: "al_4", title: "New tenant awaiting owner setup", detail: "Solstice Retail owner hannah.lindqvist@solstice.se has not accepted the setup invitation.", severity: "Info", ts: "2026-12-29 12:04", unread: false }
@@ -1060,6 +1067,7 @@
       const modalMount = document.getElementById("modalMount");
       const toastEl = document.getElementById("toast");
       let toastTimer = null;
+      let lastFocusEl = null;
 
       function esc(s) {
         return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -1135,14 +1143,14 @@
           const bh = Math.round((d.v / 100) * innerH);
           const x = padL + i * step + (step - barW) / 2;
           const y = h - padB - bh;
-          const fill = d.peak ? "#0D9488" : "url(#diagHatch)";
+          const fill = d.peak ? "#0F766E" : "url(#diagHatch)";
           return '<rect x="' + x.toFixed(1) + '" y="' + y + '" width="' + barW + '" height="' + bh + '" rx="4" fill="' + fill + '" />' +
             '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" font-size="11" fill="#4B5563">' + d.m + '</text>';
         }).join("");
 
         return '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto;display:block" role="img" aria-label="Monthly sign-in volume bar chart">' +
           '<defs><pattern id="diagHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
-            '<rect width="8" height="8" fill="#F0FDFA"/><line x1="0" y1="0" x2="0" y2="8" stroke="#5EEAD4" stroke-width="3"/></pattern></defs>' +
+            '<rect width="8" height="8" fill="#F0FDFA"/><line x1="0" y1="0" x2="0" y2="8" stroke="#99F6E4" stroke-width="3"/></pattern></defs>' +
           '<line x1="' + padL + '" y1="' + padT + '" x2="' + w + '" y2="' + padT + '" stroke="#F3F4F6"/>' +
           '<line x1="' + padL + '" y1="' + (padT + innerH * 0.33) + '" x2="' + w + '" y2="' + (padT + innerH * 0.33) + '" stroke="#F3F4F6"/>' +
           '<line x1="' + padL + '" y1="' + (padT + innerH * 0.66) + '" x2="' + w + '" y2="' + (padT + innerH * 0.66) + '" stroke="#F3F4F6"/>' +
@@ -1203,15 +1211,15 @@
 
       function buildShareRows() {
         const active = state.methods.filter(function (m) { return m.enabled; });
-        const colors = { passkey: "#0D9488", password: "#6366F1", email_code: "#F59E0B", magic_link: "#F97316", google: "#65A30D", facebook: "#1D4ED8", x: "#334155" };
+        const colors = { passkey: "#0F766E", password: "#4F46E5", email_code: "#B45309", magic_link: "#C2410C", google: "#4D7C0F", facebook: "#3730A3", x: "#334155" };
         if (active.length === 1) {
-          return '<div><div class="share-row-top"><span>Passkeys (WebAuthn)</span><strong class="tabular">100%</strong></div><div class="share-track"><div class="share-fill" style="width:100%;background:#0D9488"></div></div></div>' +
+          return '<div><div class="share-row-top"><span>Passkeys (WebAuthn)</span><strong class="tabular">100%</strong></div><div class="share-track"><div class="share-fill" style="width:100%;background:#0F766E"></div></div></div>' +
             '<div style="font-size:12.5px;color:#525B6B;padding-top:4px">All six optional methods start off. Enable optional methods in Security to allow tenants to adopt them.</div>';
         }
         const pct = Math.floor(100 / active.length);
         return active.map(function (m, idx) {
           const val = idx === 0 ? (100 - pct * (active.length - 1)) : pct;
-          return '<div><div class="share-row-top"><span>' + esc(m.name) + '</span><strong class="tabular">' + val + '%</strong></div><div class="share-track"><div class="share-fill" style="width:' + val + '%;background:' + (colors[m.id] || "#0D9488") + '"></div></div></div>';
+          return '<div><div class="share-row-top"><span>' + esc(m.name) + '</span><strong class="tabular">' + val + '%</strong></div><div class="share-track"><div class="share-fill" style="width:' + val + '%;background:' + (colors[m.id] || "#0F766E") + '"></div></div></div>';
         }).join("");
       }
 
@@ -1255,7 +1263,7 @@
             '<div class="card-pad" style="max-width:520px;display:flex;flex-direction:column;gap:14px">' +
               '<div><label class="field-label" for="transferTarget">Recipient administrator email</label><input id="transferTarget" class="field-input" type="email" placeholder="successor@company.com" /></div>' +
               '<div><label class="field-label" for="transferConfirm">Type current owner email to confirm</label><input id="transferConfirm" class="field-input" type="email" placeholder="elena.rostova@foundation.local" /></div>' +
-              (state.transferMsg ? '<div style="font-size:13px;color:' + (state.transferMsg.startsWith("Transfer") ? "#15803D" : "#DC2626") + '">' + esc(state.transferMsg) + '</div>' : '') +
+              (state.transferMsg ? '<div style="font-size:13px;color:' + (state.transferMsg.startsWith("Transfer") ? "#15803D" : "#B91C1C") + '">' + esc(state.transferMsg) + '</div>' : '') +
               '<div><button type="button" class="btn-secondary" id="transferBtn">Start ownership transfer</button></div>' +
             '</div>' +
           '</section>';
@@ -1390,7 +1398,7 @@
             '</div>' +
           '</section>' +
           '<section class="card">' +
-            '<div class="card-header"><div><h2 class="card-title">Allowed Methods for Tenants</h2><p class="card-desc">Policy toggles only. Methods switched off here are hidden from tenants. Tenants store their own social secrets in their own Vault.</p></div><span class="pill pill-neutral tabular">' + allowedCount + ' of ' + state.tenantMethods.length + ' allowed</span></div>' +
+            '<div class="card-header"><div><h2 class="card-title">Allowed Methods for Tenants</h2><p class="card-desc">Policy toggles only. Methods switched off here are hidden from tenants. Tenants store their own social secrets write-only in backend storage.</p></div><span class="pill pill-neutral tabular">' + allowedCount + ' of ' + state.tenantMethods.length + ' allowed</span></div>' +
             '<div class="method-list">' +
               state.tenantMethods.map(function (m) {
                 const badge = m.locked ? "Always on" : (m.allowed ? "Allowed for tenants" : "Hidden from tenants");
@@ -1408,19 +1416,14 @@
                   '</div>' +
                 '</div>';
               }).join("") +
-            '</div>' +
-          '</section>' +
-          '<section class="card">' +
-            '<div class="card-header"><div><h2 class="card-title">Registration policy</h2><p class="card-desc">Invite-only mode hides public registration on the hosted sign-in page.</p></div>' + statusPill(state.selfRegistration ? "Active" : "Invite only") + '</div>' +
-            '<div class="method-list">' +
               '<div class="method-row">' +
                 '<div class="method-row-left">' +
                   '<span class="method-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg></span>' +
-                  '<div><div class="cell-main">Allow public self-registration</div><div class="cell-sub">Off by default. Administrators invite members from Members using + Invite member.</div></div>' +
+                  '<div><div class="cell-main">Allow tenants to enable open public registration</div><div class="cell-sub">Off by default (invite only). When off, tenants cannot turn on public sign-up.</div></div>' +
                 '</div>' +
                 '<div class="method-row-right">' +
-                  statusPill(state.selfRegistration ? "Active" : "Off") +
-                  '<label class="switch" aria-label="Toggle public self-registration">' +
+                  statusPill(state.selfRegistration ? "Allowed for tenants" : "Invite only") +
+                  '<label class="switch" aria-label="Allow tenants to enable open public registration">' +
                     '<input type="checkbox" id="selfRegToggle"' + (state.selfRegistration ? " checked" : "") + ' />' +
                     '<span class="switch-track"></span>' +
                   '</label>' +
@@ -1605,6 +1608,7 @@
       }
 
       function openAddSecretModal(vaults) {
+        lastFocusEl = document.activeElement;
         modalMount.classList.remove("hidden");
         modalMount.innerHTML =
           '<div class="modal-backdrop centered" id="backdrop">' +
@@ -1628,6 +1632,7 @@
         document.getElementById("closeSecBtn").addEventListener("click", closeModal);
         document.getElementById("cancelSecBtn").addEventListener("click", closeModal);
         document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") closeModal(); });
+        trapOpenModal();
         document.getElementById("addSecretForm").addEventListener("submit", function (e) {
           e.preventDefault();
           const vId = document.getElementById("secVault").value;
@@ -1653,6 +1658,7 @@
       function openRotateSecretModal(secretId) {
         const item = state.vaultItems.find(function (x) { return x.id === secretId; });
         if (!item) return;
+        lastFocusEl = document.activeElement;
         modalMount.classList.remove("hidden");
         modalMount.innerHTML =
           '<div class="modal-backdrop centered" id="backdrop">' +
@@ -1671,6 +1677,7 @@
         document.getElementById("closeRotBtn").addEventListener("click", closeModal);
         document.getElementById("cancelRotBtn").addEventListener("click", closeModal);
         document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") closeModal(); });
+        trapOpenModal();
         document.getElementById("rotForm").addEventListener("submit", function (e) {
           e.preventDefault();
           const valInput = document.getElementById("rotVal");
@@ -1755,11 +1762,21 @@
       function closeModal() {
         modalMount.classList.add("hidden");
         modalMount.innerHTML = "";
+        if (lastFocusEl && typeof lastFocusEl.focus === "function") {
+          lastFocusEl.focus();
+          lastFocusEl = null;
+        }
+      }
+
+      function trapOpenModal() {
+        const focusable = modalMount.querySelector("input, select, button");
+        if (focusable) focusable.focus();
       }
 
       function openProviderModal(providerId) {
         const method = state.methods.find(function (m) { return m.id === providerId; });
         if (!method) return;
+        lastFocusEl = document.activeElement;
         modalMount.classList.remove("hidden");
         modalMount.innerHTML =
           '<div class="modal-backdrop centered" id="backdrop">' +
@@ -1793,7 +1810,7 @@
                     '<label class="field-label" for="provScopes">Requested Scopes</label>' +
                     '<input id="provScopes" class="field-input mono" type="text" readonly value="' + esc(method.scopes) + '" style="background:var(--surface-tint);color:var(--ink-label)" />' +
                   '</div>' +
-                  '<div class="secret-note">Stored write-only in <span class="mono">foundation_secrets</span>. Secrets never return to the browser after save.</div>' +
+                  '<div class="secret-note">Only the Client Secret is stored write-only in <span class="mono">foundation_secrets</span>. Client ID stays visible configuration metadata.</div>' +
                   '<div id="provError" role="alert" style="font-size:13px;color:var(--danger-fg);display:none"></div>' +
                 '</div>' +
                 '<div class="drawer-foot split">' +
@@ -1814,6 +1831,7 @@
         document.getElementById("copyRedirectBtn").addEventListener("click", function () {
           copyText("redirect URI", method.redirectUri);
         });
+        trapOpenModal();
 
         const removeBtn = document.getElementById("removeCredsBtn");
         if (removeBtn) {
@@ -1855,17 +1873,17 @@
           // Clear secret immediately so raw value is never retained in browser state
           secretInput.value = "";
           const pKey = method.id.toUpperCase();
-          upsertVaultSecret("platform", "SOCIAL_" + pKey + "_CLIENT_ID", "Social OAuth", method.id);
           upsertVaultSecret("platform", "SOCIAL_" + pKey + "_CLIENT_SECRET", "Social OAuth", method.id);
           state.securityError = "";
           state.audit.unshift({ ts: "2027-01-02 11:42:10", actor: "elena.rostova@foundation.local", action: "security.provider.configured", scope: "Platform", target: method.id, outcome: "Success" });
           closeModal();
-          showToast(method.name + " saved to Platform Vault and enabled.");
+          showToast(method.name + " secret saved write-only to Platform Vault.");
           renderSecurity();
         });
       }
 
       function openInviteDrawer() {
+        lastFocusEl = document.activeElement;
         modalMount.classList.remove("hidden");
         modalMount.innerHTML =
           '<div class="modal-backdrop" id="backdrop">' +
@@ -1887,7 +1905,8 @@
                       '<label class="check-row"><input type="checkbox" name="cap" checked /><span>View assigned tenants and applications</span></label>' +
                       '<label class="check-row"><input type="checkbox" name="cap" checked /><span>Invite and manage tenant members</span></label>' +
                       '<label class="check-row"><input type="checkbox" name="cap" checked /><span>Read scoped audit logs and alerts</span></label>' +
-                      '<label class="check-row"><input type="checkbox" name="cap" /><span>Read platform security posture (read-only)</span></label>' +
+                      '<label class="check-row"><input type="checkbox" name="cap" value="vaults" /><span>Manage assigned tenant vaults</span></label>' +
+                      '<label class="check-row"><input type="checkbox" name="cap" value="security_read" /><span>Read platform security posture (read-only)</span></label>' +
                     '</div>' +
                   '</div>' +
                 '</div>' +
@@ -1903,16 +1922,21 @@
         document.getElementById("invRole").addEventListener("change", function (e) {
           document.getElementById("scopeSection").classList.toggle("hidden", e.target.value !== "DelegatedAdmin");
         });
+        trapOpenModal();
         document.getElementById("inviteForm").addEventListener("submit", function (e) {
           e.preventDefault();
           const email = document.getElementById("invEmail").value.trim();
           const role = document.getElementById("invRole").value;
           const selectedTenants = Array.from(document.querySelectorAll('input[name="tenantScope"]:checked')).map(function (c) { return c.value; });
+          const hasVaultGrant = !!document.querySelector('input[name="cap"][value="vaults"]:checked');
+          const scopeLabel = role === "Platform Admin"
+            ? "Tenants, Members, Audit Log"
+            : ((selectedTenants.join(", ") || "No tenants selected") + (hasVaultGrant ? " + assigned vaults" : ""));
           state.pendingInvites.unshift({
             id: "inv_" + Date.now(),
             email: email,
             role: role,
-            scopes: role === "Platform Admin" ? "Tenants, Members, Audit Log" : (selectedTenants.join(", ") || "No tenants selected"),
+            scopes: scopeLabel,
             sent: "2027-01-02",
             status: "Pending"
           });
@@ -1924,6 +1948,7 @@
       }
 
       function openCreateTenantDrawer() {
+        lastFocusEl = document.activeElement;
         modalMount.classList.remove("hidden");
         modalMount.innerHTML =
           '<div class="modal-backdrop" id="backdrop">' +
@@ -1944,6 +1969,7 @@
         document.getElementById("closeDrawerBtn").addEventListener("click", close);
         document.getElementById("cancelDrawerBtn").addEventListener("click", close);
         document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") close(); });
+        trapOpenModal();
         document.getElementById("tenantForm").addEventListener("submit", function (e) {
           e.preventDefault();
           const name = document.getElementById("tenName").value.trim();
@@ -1989,6 +2015,13 @@
       document.getElementById("menuBtn").addEventListener("click", function () {
         document.getElementById("sidebar").classList.toggle("open");
       });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && !modalMount.classList.contains("hidden")) {
+          e.preventDefault();
+          closeModal();
+        }
+      });
+
       document.getElementById("signOutBtn").addEventListener("click", function () {
         showToast("Signed out of SuperAdmin session (prototype).");
       });

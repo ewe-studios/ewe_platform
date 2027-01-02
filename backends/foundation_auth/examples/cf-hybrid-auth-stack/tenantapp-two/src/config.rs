@@ -5,6 +5,11 @@
 
 use url::Url;
 
+use crate::local_vault::{
+    LocalVaultLimits, DEFAULT_MAX_CATEGORY_LEN, DEFAULT_MAX_KEY_LEN, DEFAULT_MAX_SECRETS,
+    DEFAULT_MAX_SECRET_VALUE_BYTES,
+};
+
 /// Default OpenID Connect (OIDC) transaction cookie lifetime in seconds (5 minutes).
 /// Matches the authorization code lifetime in Auth Core.
 pub const DEFAULT_TX_TTL_SECS: i64 = 300;
@@ -78,6 +83,10 @@ pub struct AppConfig {
     pub max_body_bytes: usize,
     /// Capacity limits for the local RBAC store.
     pub local_authz_limits: LocalAuthzLimits,
+    /// Optional dedicated encryption key material for the isolated app vault.
+    pub vault_key: Option<String>,
+    /// Capacity and size limits for the isolated app vault.
+    pub vault_limits: LocalVaultLimits,
 }
 
 impl AppConfig {
@@ -128,6 +137,17 @@ impl AppConfig {
         let max_members = parse_positive_usize(clean("LOCAL_MAX_MEMBERS"), DEFAULT_MAX_MEMBERS)?;
         let max_resources =
             parse_positive_usize(clean("LOCAL_MAX_RESOURCES"), DEFAULT_MAX_RESOURCES)?;
+        let vault_key = clean("APP_VAULT_KEY");
+        let vault_max_secrets =
+            parse_positive_usize(clean("VAULT_MAX_SECRETS"), DEFAULT_MAX_SECRETS)?;
+        let vault_max_secret_value_bytes = parse_positive_usize(
+            clean("VAULT_MAX_SECRET_VALUE_BYTES"),
+            DEFAULT_MAX_SECRET_VALUE_BYTES,
+        )?;
+        let vault_max_key_len =
+            parse_positive_usize(clean("VAULT_MAX_KEY_LEN"), DEFAULT_MAX_KEY_LEN)?;
+        let vault_max_category_len =
+            parse_positive_usize(clean("VAULT_MAX_CATEGORY_LEN"), DEFAULT_MAX_CATEGORY_LEN)?;
 
         Ok(Self {
             issuer_url,
@@ -147,6 +167,13 @@ impl AppConfig {
                 max_roles,
                 max_members,
                 max_resources,
+            },
+            vault_key,
+            vault_limits: LocalVaultLimits {
+                max_secrets: vault_max_secrets,
+                max_secret_value_bytes: vault_max_secret_value_bytes,
+                max_key_len: vault_max_key_len,
+                max_category_len: vault_max_category_len,
             },
         })
     }

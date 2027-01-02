@@ -18,12 +18,12 @@
       --ink-label: #374151;
       --ink-accessible: #4B5563;
       --ink-secondary: #525B6B;
-      --teal: #0D9488;
-      --teal-hover: #0F766E;
-      --tile-amber: #F59E0B;
-      --tile-indigo: #6366F1;
-      --tile-coral: #F97316;
-      --tile-green: #65A30D;
+      --teal: #0F766E;
+      --teal-hover: #115E59;
+      --tile-amber: #B45309;
+      --tile-indigo: #4F46E5;
+      --tile-coral: #C2410C;
+      --tile-green: #4D7C0F;
       --ok-bg: #DCFCE7;
       --ok-fg: #15803D;
       --warn-bg: #FEF3C7;
@@ -32,6 +32,7 @@
       --danger-fg: #B91C1C;
       --info-bg: #E0E7FF;
       --info-fg: #3730A3;
+      --error-inline: #B91C1C;
       --radius-sm: 8px;
       --radius-lg: 12px;
       --radius-pill: 9999px;
@@ -236,7 +237,7 @@
       width: 7px;
       height: 7px;
       border-radius: 50%;
-      background: #DC2626;
+      background: var(--error-inline);
       border: 1.5px solid #FFFFFF;
     }
 
@@ -408,7 +409,7 @@
     }
 
     tbody tr:last-child td { border-bottom: 0; }
-    tbody tr:hover td { background: #FAFBFC; }
+    tbody tr:hover td { background: var(--surface-tint); }
 
     .cell-main { font-weight: 500; color: var(--ink-primary); }
     .cell-sub { font-size: 12.5px; color: var(--ink-secondary); margin-top: 1px; }
@@ -556,6 +557,13 @@
       .mobile-menu-btn { display: inline-flex; }
       .user-meta { display: none; }
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -616,6 +624,7 @@
         { id: "overview", label: "Overview", icon: '<path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-7h-6v7H4a1 1 0 01-1-1v-9.5z"/>' },
         { id: "tenants", label: "My Tenants", icon: '<path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4"/>' },
         { id: "members", label: "Members", icon: '<path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/>' },
+        { id: "vault", label: "Vault", icon: '<circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3M15 12v2"/>' },
         { id: "audit", label: "Audit Log", icon: '<path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/>' },
         { id: "alerts", label: "Alerts", icon: '<path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/>', badge: true },
         { id: "scope", label: "Access Scope", icon: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>' }
@@ -625,6 +634,7 @@
         view: "overview",
         query: "",
         membersTab: "active",
+        activeVault: "ten_nw01",
         tenants: [
           { id: "ten_nw01", name: "Northwind Labs", slug: "northwind", owner: "marcus.vance@northwind.io", members: 34, methods: ["Passkeys (Always on)"], apps: ["tenantapp-one", "tenantapp-two"], status: "Active" },
           { id: "ten_hf02", name: "Harbor Freight Data", slug: "harbor", owner: "priya.nair@harbordata.com", members: 19, methods: ["Passkeys (Always on)"], apps: ["tenantapp-one"], status: "Active" }
@@ -645,6 +655,11 @@
         ],
         alerts: [
           { id: "da_1", title: "Pending member invite in Northwind Labs", detail: "devon.park@northwind.io has not activated their passkey invitation yet.", severity: "Warning", ts: "2027-01-02 08:20", unread: true }
+        ],
+        vaultItems: [
+          { id: "dv_1", vault: "ten_nw01", key: "NORTHWIND_WEBHOOK_SECRET", category: "Webhook", updated: "2027-01-01 12:15", status: "Active" },
+          { id: "dv_2", vault: "ten_nw01", key: "NORTHWIND_SMTP_RELAY_KEY", category: "Email", updated: "2026-12-20 08:42", status: "Active" },
+          { id: "dv_3", vault: "ten_hf02", key: "HARBOR_WEBHOOK_SECRET", category: "Webhook", updated: "2026-12-18 17:05", status: "Active" }
         ]
       };
 
@@ -653,6 +668,7 @@
       const modalMount = document.getElementById("modalMount");
       const toastEl = document.getElementById("toast");
       let toastTimer = null;
+      let lastFocusEl = null;
 
       function esc(s) {
         return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -666,7 +682,7 @@
       }
 
       function statusPill(status) {
-        const map = { Active: "pill-ok", Success: "pill-ok", Pending: "pill-warn", Warning: "pill-warn", Allowed: "pill-ok", Restricted: "pill-neutral", TenantOwner: "pill-info", Admin: "pill-neutral", Member: "pill-neutral" };
+        const map = { Active: "pill-ok", Success: "pill-ok", Pending: "pill-warn", Warning: "pill-warn", Allowed: "pill-ok", Restricted: "pill-neutral", Rotated: "pill-info", TenantOwner: "pill-info", Admin: "pill-neutral", Member: "pill-neutral" };
         return '<span class="pill ' + (map[status] || "pill-neutral") + '"><span class="pill-dot"></span>' + esc(status) + '</span>';
       }
 
@@ -808,6 +824,49 @@
         });
       }
 
+      function renderVault() {
+        const vaults = state.tenants.map(function (t) { return { id: t.id, label: t.name + " Vault" }; });
+        if (!vaults.some(function (v) { return v.id === state.activeVault; })) state.activeVault = vaults[0].id;
+        const q = state.query.toLowerCase();
+        const rows = state.vaultItems.filter(function (item) {
+          return item.vault === state.activeVault && (!q || (item.key + " " + item.category + " " + item.status).toLowerCase().includes(q));
+        });
+        workspace.innerHTML =
+          '<div class="page-header">' +
+            '<div><h1 class="page-title">Vault</h1><p class="page-sub">Assigned tenant vaults only. Platform Vault and unassigned tenant vaults are hidden.</p></div>' +
+            '<button type="button" class="btn-primary" id="addVaultBtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add secret</button>' +
+          '</div>' +
+          '<section class="card">' +
+            '<div class="card-header"><div class="subtabs" role="tablist" aria-label="Assigned tenant vaults">' +
+              vaults.map(function (v) {
+                const cnt = state.vaultItems.filter(function (i) { return i.vault === v.id; }).length;
+                return '<button type="button" class="subtab" role="tab" aria-selected="' + (state.activeVault === v.id) + '" data-vtab="' + esc(v.id) + '">' + esc(v.label) + ' (' + cnt + ')</button>';
+              }).join("") +
+            '</div><span class="pill pill-neutral"><span class="pill-dot"></span>Write-only</span></div>' +
+            '<div class="table-wrap"><table><thead><tr><th>Key name</th><th>Category</th><th>Value</th><th>Last updated (UTC)</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+              rows.map(function (item) {
+                return '<tr><td class="mono" style="font-weight:600">' + esc(item.key) + '</td><td><span class="pill pill-neutral">' + esc(item.category) + '</span></td><td class="mono" style="color:var(--ink-accessible)">••••••••</td><td class="tabular">' + esc(item.updated) + '</td><td>' + statusPill(item.status) + '</td><td><div style="display:flex;gap:6px"><button type="button" class="btn-secondary btn-sm" data-rot="' + esc(item.id) + '">Rotate</button><button type="button" class="btn-danger-ghost" data-del="' + esc(item.id) + '">Delete</button></div></td></tr>';
+              }).join("") +
+              (rows.length === 0 ? '<tr><td colspan="6" style="text-align:center;color:var(--ink-secondary);padding:24px">No secrets match the current filter.</td></tr>' : '') +
+            '</tbody></table></div>' +
+          '</section>';
+        document.getElementById("addVaultBtn").addEventListener("click", function () { openAddSecretModal(vaults); });
+        workspace.querySelectorAll("[data-vtab]").forEach(function (b) {
+          b.addEventListener("click", function () { state.activeVault = b.getAttribute("data-vtab"); renderVault(); });
+        });
+        workspace.querySelectorAll("[data-rot]").forEach(function (b) {
+          b.addEventListener("click", function () { openRotateModal(b.getAttribute("data-rot")); });
+        });
+        workspace.querySelectorAll("[data-del]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            const victim = state.vaultItems.find(function (x) { return x.id === b.getAttribute("data-del"); });
+            state.vaultItems = state.vaultItems.filter(function (x) { return x.id !== b.getAttribute("data-del"); });
+            if (victim) showToast(victim.key + " deleted.");
+            renderVault();
+          });
+        });
+      }
+
       function renderScope() {
         workspace.innerHTML =
           '<div class="page-header"><div><h1 class="page-title">Access Scope</h1><p class="page-sub">Read-only view of permissions assigned by the SuperAdmin.</p></div></div>' +
@@ -816,21 +875,36 @@
             '<div class="kv-list">' +
               '<div class="kv-row"><span class="kv-key">Assigned tenants</span><span class="kv-val">Northwind Labs, Harbor Freight Data</span></div>' +
               '<div class="kv-row"><span class="kv-key">Invite members (scoped)</span>' + statusPill("Allowed") + '</div>' +
+              '<div class="kv-row"><span class="kv-key">Manage assigned tenant vaults</span>' + statusPill("Allowed") + '</div>' +
               '<div class="kv-row"><span class="kv-key">Read tenant audit logs</span>' + statusPill("Allowed") + '</div>' +
+              '<div class="kv-row"><span class="kv-key">View Platform Vault</span>' + statusPill("Restricted") + '</div>' +
               '<div class="kv-row"><span class="kv-key">Manage platform ownership</span>' + statusPill("Restricted") + '</div>' +
               '<div class="kv-row"><span class="kv-key">Modify instance sign-in methods</span>' + statusPill("Restricted") + '</div>' +
-              '<div class="kv-row"><span class="kv-key">View unassigned tenants</span>' + statusPill("Restricted") + '</div>' +
+              '<div class="kv-row"><span class="kv-key">View unassigned tenants and vaults</span>' + statusPill("Restricted") + '</div>' +
             '</div>' +
           '</section>';
       }
 
-      function closeModal() { modalMount.classList.add("hidden"); modalMount.innerHTML = ""; }
+      function closeModal() {
+        modalMount.classList.add("hidden");
+        modalMount.innerHTML = "";
+        if (lastFocusEl && typeof lastFocusEl.focus === "function") {
+          lastFocusEl.focus();
+          lastFocusEl = null;
+        }
+      }
+
+      function focusModal() {
+        const el = modalMount.querySelector("input, select, button");
+        if (el) el.focus();
+      }
 
       function openTenantDrawer(t) {
+        lastFocusEl = document.activeElement;
         modalMount.classList.remove("hidden");
         modalMount.innerHTML =
-          '<div class="modal-backdrop" id="backdrop"><div class="drawer" role="dialog" aria-modal="true">' +
-            '<div class="drawer-head"><h2 class="drawer-title">' + esc(t.name) + '</h2><button type="button" class="btn-secondary btn-sm" id="closeBtn">Close</button></div>' +
+          '<div class="modal-backdrop" id="backdrop"><div class="drawer" role="dialog" aria-modal="true" aria-labelledby="tenantDrawerTitle">' +
+            '<div class="drawer-head"><h2 class="drawer-title" id="tenantDrawerTitle">' + esc(t.name) + '</h2><button type="button" class="btn-secondary btn-sm" id="closeBtn">Close</button></div>' +
             '<div class="drawer-body"><div class="kv-list">' +
               '<div class="kv-row" style="padding-left:0;padding-right:0"><span class="kv-key">Slug</span><span class="kv-val mono">' + esc(t.slug) + '</span></div>' +
               '<div class="kv-row" style="padding-left:0;padding-right:0"><span class="kv-key">Owner</span><span class="kv-val">' + esc(t.owner) + '</span></div>' +
@@ -843,13 +917,95 @@
         document.getElementById("closeBtn").addEventListener("click", closeModal);
         document.getElementById("doneBtn").addEventListener("click", closeModal);
         document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") closeModal(); });
+        focusModal();
+      }
+
+      function openAddSecretModal(vaults) {
+        lastFocusEl = document.activeElement;
+        modalMount.classList.remove("hidden");
+        modalMount.innerHTML =
+          '<div class="modal-backdrop" id="backdrop"><div class="drawer" role="dialog" aria-modal="true" aria-labelledby="addSecTitle">' +
+            '<div class="drawer-head"><h2 class="drawer-title" id="addSecTitle">Add tenant secret</h2><button type="button" class="btn-secondary btn-sm" id="closeBtn">Close</button></div>' +
+            '<form id="secForm" novalidate style="display:flex;flex-direction:column;flex:1">' +
+              '<div class="drawer-body">' +
+                '<div><label class="field-label" for="secVault">Assigned tenant vault</label><select id="secVault" class="field-select">' +
+                  vaults.map(function (v) { return '<option value="' + esc(v.id) + '"' + (v.id === state.activeVault ? " selected" : "") + '>' + esc(v.label) + '</option>'; }).join("") +
+                '</select></div>' +
+                '<div><label class="field-label" for="secKey">Key name</label><input id="secKey" class="field-input mono" placeholder="WEBHOOK_SECRET" /></div>' +
+                '<div><label class="field-label" for="secCat">Category</label><select id="secCat" class="field-select"><option>Webhook</option><option>Email</option><option>API Key</option></select></div>' +
+                '<div><label class="field-label" for="secVal">Secret value</label><input id="secVal" class="field-input mono" type="password" autocomplete="new-password" placeholder="Paste write-only secret" /></div>' +
+                '<div id="secErr" role="alert" style="font-size:13px;color:var(--danger-fg);display:none"></div>' +
+              '</div>' +
+              '<div class="drawer-foot"><button type="button" class="btn-secondary" id="cancelBtn">Cancel</button><button type="submit" class="btn-primary">Save secret</button></div>' +
+            '</form>' +
+          '</div></div>';
+        document.getElementById("closeBtn").addEventListener("click", closeModal);
+        document.getElementById("cancelBtn").addEventListener("click", closeModal);
+        document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") closeModal(); });
+        document.getElementById("secForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          const key = document.getElementById("secKey").value.trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
+          const valEl = document.getElementById("secVal");
+          const errEl = document.getElementById("secErr");
+          if (!key || !valEl.value.trim()) {
+            errEl.textContent = "Enter both key name and secret value.";
+            errEl.style.display = "block";
+            return;
+          }
+          valEl.value = "";
+          state.activeVault = document.getElementById("secVault").value;
+          state.vaultItems.unshift({ id: "dv_" + Date.now(), vault: state.activeVault, key: key, category: document.getElementById("secCat").value, updated: "2027-01-02 12:30", status: "Active" });
+          closeModal();
+          showToast(key + " stored write-only.");
+          renderVault();
+        });
+        focusModal();
+      }
+
+      function openRotateModal(id) {
+        const item = state.vaultItems.find(function (x) { return x.id === id; });
+        if (!item) return;
+        lastFocusEl = document.activeElement;
+        modalMount.classList.remove("hidden");
+        modalMount.innerHTML =
+          '<div class="modal-backdrop" id="backdrop"><div class="drawer" role="dialog" aria-modal="true" aria-labelledby="rotTitle">' +
+            '<div class="drawer-head"><h2 class="drawer-title" id="rotTitle">Rotate ' + esc(item.key) + '</h2><button type="button" class="btn-secondary btn-sm" id="closeBtn">Close</button></div>' +
+            '<form id="rotForm" novalidate style="display:flex;flex-direction:column;flex:1">' +
+              '<div class="drawer-body">' +
+                '<div><label class="field-label" for="rotVal">Replacement secret value</label><input id="rotVal" class="field-input mono" type="password" autocomplete="new-password" placeholder="Enter new write-only secret" /></div>' +
+                '<div id="rotErr" role="alert" style="font-size:13px;color:var(--danger-fg);display:none"></div>' +
+              '</div>' +
+              '<div class="drawer-foot"><button type="button" class="btn-secondary" id="cancelBtn">Cancel</button><button type="submit" class="btn-primary">Rotate secret</button></div>' +
+            '</form>' +
+          '</div></div>';
+        document.getElementById("closeBtn").addEventListener("click", closeModal);
+        document.getElementById("cancelBtn").addEventListener("click", closeModal);
+        document.getElementById("backdrop").addEventListener("click", function (e) { if (e.target.id === "backdrop") closeModal(); });
+        document.getElementById("rotForm").addEventListener("submit", function (e) {
+          e.preventDefault();
+          const valEl = document.getElementById("rotVal");
+          const errEl = document.getElementById("rotErr");
+          if (!valEl.value.trim()) {
+            errEl.textContent = "Enter a new secret value to rotate.";
+            errEl.style.display = "block";
+            return;
+          }
+          valEl.value = "";
+          item.updated = "2027-01-02 12:30";
+          item.status = "Rotated";
+          closeModal();
+          showToast(item.key + " rotated.");
+          renderVault();
+        });
+        focusModal();
       }
 
       function openInviteDrawer() {
+        lastFocusEl = document.activeElement;
         modalMount.classList.remove("hidden");
         modalMount.innerHTML =
-          '<div class="modal-backdrop" id="backdrop"><div class="drawer" role="dialog" aria-modal="true">' +
-            '<div class="drawer-head"><h2 class="drawer-title">Invite tenant member</h2><button type="button" class="btn-secondary btn-sm" id="closeBtn">Close</button></div>' +
+          '<div class="modal-backdrop" id="backdrop"><div class="drawer" role="dialog" aria-modal="true" aria-labelledby="invTitle">' +
+            '<div class="drawer-head"><h2 class="drawer-title" id="invTitle">Invite tenant member</h2><button type="button" class="btn-secondary btn-sm" id="closeBtn">Close</button></div>' +
             '<form id="invForm" style="display:flex;flex-direction:column;flex:1">' +
               '<div class="drawer-body">' +
                 '<div><label class="field-label" for="invTenant">Assigned tenant</label><select id="invTenant" class="field-select">' +
@@ -876,6 +1032,7 @@
           state.view = "members";
           render();
         });
+        focusModal();
       }
 
       function render() {
@@ -883,6 +1040,7 @@
         if (state.view === "overview") renderOverview();
         else if (state.view === "tenants") renderTenants();
         else if (state.view === "members") renderMembers();
+        else if (state.view === "vault") renderVault();
         else if (state.view === "audit") renderAudit();
         else if (state.view === "alerts") renderAlerts();
         else if (state.view === "scope") renderScope();
@@ -891,6 +1049,12 @@
       document.getElementById("globalSearch").addEventListener("input", function (e) { state.query = e.target.value; render(); });
       document.getElementById("bellBtn").addEventListener("click", function () { state.view = "alerts"; render(); });
       document.getElementById("menuBtn").addEventListener("click", function () { document.getElementById("sidebar").classList.toggle("open"); });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && !modalMount.classList.contains("hidden")) {
+          e.preventDefault();
+          closeModal();
+        }
+      });
       document.getElementById("signOutBtn").addEventListener("click", function () { showToast("Signed out of DelegatedAdmin session (prototype)."); });
       render();
     })();
