@@ -30,7 +30,8 @@ pub mod trace;
 #[cfg(feature = "tracing")]
 pub use config::build_subscriber_with_writer;
 pub use config::{
-    format_json_event, init_with_config, try_init_with_config, LogConfig, LogFormat, LogInitError,
+    format_json_event, init_with_config, try_init_with_config, LogConfig, LogFieldVisibility,
+    LogFormat, LogInitError,
 };
 pub use metrics::{
     CounterSample, GaugeSample, HistogramSample, HistogramSnapshot, MetricKey, MetricLabels,

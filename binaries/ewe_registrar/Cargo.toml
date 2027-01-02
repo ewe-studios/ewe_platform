@@ -14,7 +14,7 @@ name = "ewe_registrar"
 path = "src/main.rs"
 
 [dependencies]
-foundation_registrar = { path = "../../backends/foundation_registrar" }
+foundation_registrar = { path = "../../backends/foundation_registrar", version = "0.0.1" }
 
 [lints]
 workspace = true

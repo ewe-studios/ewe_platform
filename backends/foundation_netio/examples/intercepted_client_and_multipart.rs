@@ -13,34 +13,147 @@ fn main() {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    use std::io::{BufRead, BufReader, Read, Write};
-    use std::net::TcpListener;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::sync::Arc;
-    use std::time::Duration;
+fn read_chunked_body<R: std::io::BufRead>(reader: &mut R) -> Vec<u8> {
+    let mut body_bytes = Vec::new();
+    loop {
+        let mut size_line = String::new();
+        if reader.read_line(&mut size_line).is_err() {
+            break;
+        }
+        let size_hex = size_line.split(';').next().unwrap_or("").trim();
+        let Ok(chunk_len) = usize::from_str_radix(size_hex, 16) else {
+            break;
+        };
+        if chunk_len == 0 {
+            let mut trailer = String::new();
+            let _ = reader.read_line(&mut trailer);
+            break;
+        }
+        let mut chunk = vec![0u8; chunk_len];
+        if reader.read_exact(&mut chunk).is_err() {
+            break;
+        }
+        body_bytes.extend_from_slice(&chunk);
+        let mut crlf = [0u8; 2];
+        if reader.read_exact(&mut crlf).is_err() {
+            break;
+        }
+    }
+    body_bytes
+}
 
-    use foundation_context::Ctx;
-    use foundation_logging::{MetricsRegistry, TraceContext};
-    use foundation_netio::shared::client::interceptor::{
-        CookieJarInterceptor, RetryConfig, RetryInterceptor, TraceClientInterceptor,
-    };
-    use foundation_netio::shared::http::{SimpleMethod, Status};
+#[cfg(not(target_arch = "wasm32"))]
+fn build_upload_response(cookie: &str, content_type: &str, body_bytes: &[u8]) -> String {
     use foundation_netio::shared::multipart::{
-        MultipartBody, MultipartEvent, MultipartLimits, MultipartPart, MultipartStreamParser,
+        MultipartEvent, MultipartLimits, MultipartStreamParser,
     };
-    use foundation_netio::{HttpClientBuilder, PreparedRequestBuilder};
 
-    // Initialize the valtron task pool used by NativeHttpClient.
-    let _pool = foundation_core::valtron::initialize_pool(42, Some(4));
+    let limits = MultipartLimits::default()
+        .with_max_parts(8)
+        .with_max_field_bytes(64 * 1024);
+    let mut parser = MultipartStreamParser::from_content_type(content_type, limits)
+        .expect("valid multipart content-type");
+    let mut parsed_parts: Vec<serde_json::Value> = Vec::new();
+    let mut current: Option<(String, Option<String>, Option<String>, usize)> = None;
 
-    // Start a real loopback HTTP/1.1 server to handle session login, retryable status, and upload.
-    let listener = TcpListener::bind("127.0.0.1:0")?;
-    let addr = listener.local_addr()?;
-    let status_attempts = Arc::new(AtomicUsize::new(0));
-    let server_attempts = Arc::clone(&status_attempts);
+    for chunk in body_bytes.chunks(19) {
+        for event in parser.push_chunk(chunk).expect("valid multipart chunk") {
+            match event {
+                MultipartEvent::PartStart(hdr) => {
+                    current = Some((hdr.name, hdr.filename, hdr.content_type, 0));
+                }
+                MultipartEvent::PartChunk(bytes) => {
+                    if let Some((_, _, _, ref mut len)) = current {
+                        *len += bytes.len();
+                    }
+                }
+                MultipartEvent::PartEnd => {
+                    if let Some((name, filename, ct, len)) = current.take() {
+                        parsed_parts.push(serde_json::json!({
+                            "name": name,
+                            "filename": filename,
+                            "content_type": ct,
+                            "bytes": len,
+                        }));
+                    }
+                }
+            }
+        }
+    }
+    parser.finish().expect("closing multipart boundary");
 
-    let server_thread = std::thread::spawn(move || {
+    let payload = serde_json::json!({
+        "cookie": cookie,
+        "parts": parsed_parts,
+    })
+    .to_string();
+    format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        payload.len(),
+        payload
+    )
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn build_loopback_response(
+    path: &str,
+    cookie: &str,
+    traceparent: &str,
+    content_type: &str,
+    body_bytes: &[u8],
+    server_attempts: &std::sync::atomic::AtomicUsize,
+) -> String {
+    use std::sync::atomic::Ordering;
+
+    match path {
+        "/v1/session" => {
+            let payload = serde_json::json!({
+                "session": "established",
+                "traceparent": traceparent,
+            })
+            .to_string();
+            format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nSet-Cookie: sid=prod-42; Path=/; HttpOnly\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                payload.len(),
+                payload
+            )
+        }
+        "/v1/status" => {
+            let attempt = server_attempts.fetch_add(1, Ordering::SeqCst);
+            if attempt == 0 {
+                let payload = r#"{"status":"warming_up"}"#;
+                format!(
+                    "HTTP/1.1 503 Service Unavailable\r\nRetry-After: 0\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    payload.len(),
+                    payload
+                )
+            } else {
+                let payload = serde_json::json!({
+                    "status": "ready",
+                    "cookie": cookie,
+                    "traceparent": traceparent,
+                })
+                .to_string();
+                format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    payload.len(),
+                    payload
+                )
+            }
+        }
+        "/v1/upload" => build_upload_response(cookie, content_type, body_bytes),
+        _ => "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_string(),
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn spawn_loopback_server(
+    listener: std::net::TcpListener,
+    server_attempts: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+) -> std::thread::JoinHandle<()> {
+    use std::io::{BufRead, BufReader, Read, Write};
+
+    std::thread::spawn(move || {
         // Expect 4 connections: /v1/session, /v1/status (503), /v1/status (200), /v1/upload.
         for _ in 0..4 {
             let Ok((stream, _)) = listener.accept() else {
@@ -92,30 +205,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             let mut body_bytes = Vec::new();
             if is_chunked {
-                loop {
-                    let mut size_line = String::new();
-                    if reader.read_line(&mut size_line).is_err() {
-                        break;
-                    }
-                    let size_hex = size_line.split(';').next().unwrap_or("").trim();
-                    let Ok(chunk_len) = usize::from_str_radix(size_hex, 16) else {
-                        break;
-                    };
-                    if chunk_len == 0 {
-                        let mut trailer = String::new();
-                        let _ = reader.read_line(&mut trailer);
-                        break;
-                    }
-                    let mut chunk = vec![0u8; chunk_len];
-                    if reader.read_exact(&mut chunk).is_err() {
-                        break;
-                    }
-                    body_bytes.extend_from_slice(&chunk);
-                    let mut crlf = [0u8; 2];
-                    if reader.read_exact(&mut crlf).is_err() {
-                        break;
-                    }
-                }
+                body_bytes = read_chunked_body(&mut reader);
             } else if content_length > 0 {
                 body_bytes.resize(content_length, 0);
                 if reader.read_exact(&mut body_bytes).is_err() {
@@ -124,95 +214,44 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
 
             let mut stream = reader.into_inner();
-            let response = match path.as_str() {
-                "/v1/session" => {
-                    let payload = serde_json::json!({
-                        "session": "established",
-                        "traceparent": traceparent,
-                    })
-                    .to_string();
-                    format!(
-                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nSet-Cookie: sid=prod-42; Path=/; HttpOnly\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-                        payload.len(),
-                        payload
-                    )
-                }
-                "/v1/status" => {
-                    let attempt = server_attempts.fetch_add(1, Ordering::SeqCst);
-                    if attempt == 0 {
-                        let payload = r#"{"status":"warming_up"}"#;
-                        format!(
-                            "HTTP/1.1 503 Service Unavailable\r\nRetry-After: 0\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-                            payload.len(),
-                            payload
-                        )
-                    } else {
-                        let payload = serde_json::json!({
-                            "status": "ready",
-                            "cookie": cookie,
-                            "traceparent": traceparent,
-                        })
-                        .to_string();
-                        format!(
-                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-                            payload.len(),
-                            payload
-                        )
-                    }
-                }
-                "/v1/upload" => {
-                    let limits = MultipartLimits::default()
-                        .with_max_parts(8)
-                        .with_max_field_bytes(64 * 1024);
-                    let mut parser = MultipartStreamParser::from_content_type(&content_type, limits)
-                        .expect("valid multipart content-type");
-                    let mut parsed_parts: Vec<serde_json::Value> = Vec::new();
-                    let mut current: Option<(String, Option<String>, Option<String>, usize)> = None;
-
-                    for chunk in body_bytes.chunks(19) {
-                        for event in parser.push_chunk(chunk).expect("valid multipart chunk") {
-                            match event {
-                                MultipartEvent::PartStart(hdr) => {
-                                    current = Some((hdr.name, hdr.filename, hdr.content_type, 0));
-                                }
-                                MultipartEvent::PartChunk(bytes) => {
-                                    if let Some((_, _, _, ref mut len)) = current {
-                                        *len += bytes.len();
-                                    }
-                                }
-                                MultipartEvent::PartEnd => {
-                                    if let Some((name, filename, ct, len)) = current.take() {
-                                        parsed_parts.push(serde_json::json!({
-                                            "name": name,
-                                            "filename": filename,
-                                            "content_type": ct,
-                                            "bytes": len,
-                                        }));
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    parser.finish().expect("closing multipart boundary");
-
-                    let payload = serde_json::json!({
-                        "cookie": cookie,
-                        "parts": parsed_parts,
-                    })
-                    .to_string();
-                    format!(
-                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-                        payload.len(),
-                        payload
-                    )
-                }
-                _ => "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-                    .to_string(),
-            };
+            let response = build_loopback_response(
+                &path,
+                &cookie,
+                &traceparent,
+                &content_type,
+                &body_bytes,
+                &server_attempts,
+            );
             let _ = stream.write_all(response.as_bytes());
             let _ = stream.flush();
         }
-    });
+    })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    use std::net::TcpListener;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use foundation_context::Ctx;
+    use foundation_logging::{MetricsRegistry, TraceContext};
+    use foundation_netio::shared::client::interceptor::{
+        CookieJarInterceptor, RetryConfig, RetryInterceptor, TraceClientInterceptor,
+    };
+    use foundation_netio::shared::http::{SimpleMethod, Status};
+    use foundation_netio::shared::multipart::{MultipartBody, MultipartPart};
+    use foundation_netio::{HttpClientBuilder, PreparedRequestBuilder};
+
+    // Initialize the valtron task pool used by NativeHttpClient.
+    let _pool = foundation_core::valtron::initialize_pool(42, Some(4));
+
+    // Start a real loopback HTTP/1.1 server to handle session login, retryable status, and upload.
+    let listener = TcpListener::bind("127.0.0.1:0")?;
+    let addr = listener.local_addr()?;
+    let status_attempts = Arc::new(AtomicUsize::new(0));
+    let server_thread = spawn_loopback_server(listener, Arc::clone(&status_attempts));
 
     // Build real host Ctx with W3C TraceContext and MetricsRegistry.
     let ctx = Ctx::host();

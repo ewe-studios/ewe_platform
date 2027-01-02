@@ -95,7 +95,7 @@ fn metrics_registry_respects_series_and_sample_caps() {
 
     registry.reset();
     let empty = registry.snapshot();
-    assert!(empty.counters.is_empty());
-    assert!(empty.gauges.is_empty());
-    assert!(empty.histograms.is_empty());
+    assert_eq!(empty.counters, Vec::new());
+    assert_eq!(empty.gauges, Vec::new());
+    assert_eq!(empty.histograms, Vec::new());
 }

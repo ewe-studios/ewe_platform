@@ -1325,3 +1325,98 @@ Path("prepared").touch(exist_ok=False)
         "{stdout}"
     );
 }
+
+#[test]
+fn strip_windows_verbatim_prefix_removes_drive_and_unc_prefixes() {
+    use foundation_ci::strip_windows_verbatim_prefix;
+
+    assert_eq!(
+        strip_windows_verbatim_prefix(Path::new(
+            r"\\?\D:\a\ewe_platform\ewe_platform\backends\foundation_ai_agentrpc_dst\Cargo.toml"
+        )),
+        Path::new(r"D:\a\ewe_platform\ewe_platform\backends\foundation_ai_agentrpc_dst\Cargo.toml")
+    );
+    assert_eq!(
+        strip_windows_verbatim_prefix(Path::new(r"\\?\C:\")),
+        Path::new(r"C:\")
+    );
+    assert_eq!(
+        strip_windows_verbatim_prefix(Path::new(r"\\?\UNC\server\share\repo\Cargo.toml")),
+        Path::new(r"\\server\share\repo\Cargo.toml")
+    );
+    assert_eq!(
+        strip_windows_verbatim_prefix(Path::new(r"\\?\unc\server\share\repo")),
+        Path::new(r"\\server\share\repo")
+    );
+    assert_eq!(
+        strip_windows_verbatim_prefix(Path::new(
+            r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\foo"
+        )),
+        Path::new(r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\foo")
+    );
+    assert_eq!(
+        strip_windows_verbatim_prefix(Path::new(r"D:\a\ewe_platform\Cargo.toml")),
+        Path::new(r"D:\a\ewe_platform\Cargo.toml")
+    );
+    assert_eq!(
+        strip_windows_verbatim_prefix(Path::new("/tmp/ewe_platform/Cargo.toml")),
+        Path::new("/tmp/ewe_platform/Cargo.toml")
+    );
+}
+
+#[test]
+fn cargo_directory_recipe_passes_non_verbatim_manifest_path() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    write_fixture(root);
+    write(
+        root,
+        "nested/Cargo.toml",
+        "[workspace]\nresolver='2'\nmembers=['.']\n[package]\nname='tiny-nested'\nversion='0.1.0'\nedition='2021'\n",
+    );
+    write(
+        root,
+        "nested/build.rs",
+        r#"
+fn main() {
+    let output = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+    if cfg!(windows) {
+        assert!(!output.to_string_lossy().starts_with(r"\\?\"), "{output:?}");
+    }
+    let manifest = std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap());
+    if cfg!(windows) {
+        assert!(!manifest.to_string_lossy().starts_with(r"\\?\"), "{manifest:?}");
+    }
+}
+"#,
+    );
+    write(
+        root,
+        "nested/src/lib.rs",
+        "#[test]\nfn nested_passes() {}\n",
+    );
+    write(
+        root,
+        "ci/packages.toml",
+        "[groups.tiny-nested]\ndirectory='nested'\nrecipe='cargo-directory'\nbuild-members=[]\n[packages.tiny-nested]\nruns=['']\n",
+    );
+
+    let target = Path::new(env!("CARGO_TARGET_TMPDIR")).parent().unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+        .current_dir(root)
+        .env("CARGO_TARGET_DIR", target)
+        .args(["run", "tiny-nested", "--step", "test", "--profile", "dev"])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("nested_passes ... ok"), "{stdout}");
+    assert!(
+        !stdout.contains(r"\\?\"),
+        "command line must not include Windows verbatim prefix: {stdout}"
+    );
+}

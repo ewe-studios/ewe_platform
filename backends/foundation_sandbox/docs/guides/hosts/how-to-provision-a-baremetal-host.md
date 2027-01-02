@@ -150,7 +150,7 @@ A non-zero exit status lists each failed check on standard error.
 
 ## Google Cloud Platform (GCP) Spot testbed workflow
 
-Use an Intel N2 Spot Virtual Machine (VM) on Google Cloud Platform (GCP) to test bare-metal provisioning with nested virtualization.
+Use an Intel C2 Spot Virtual Machine (VM) on GCP when a host needs nested KVM virtualization.
 
 ### Create the Spot VM and Virtual Private Cloud (VPC) firewall rules
 
@@ -159,7 +159,7 @@ Run these commands from the **operator machine** with the `gcloud` Command-Line 
 ```sh
 gcloud compute instances create ewe-github-runner-spot \
   --zone=us-central1-a \
-  --machine-type=n2-standard-8 \
+  --machine-type=c2-standard-4 \
   --image-family=ubuntu-2404-lts-amd64 \
   --image-project=ubuntu-os-cloud \
   --boot-disk-size=100GB \
@@ -178,6 +178,12 @@ gcloud compute firewall-rules create allow-ewe-wireguard \
 ```
 
 The `allow-ewe-ssh-5600` rule opens TCP port `5600` in the GCP VPC before dual-port SSH migration starts.
+Use `--machine-type=c2-standard-4` or `c2-standard-8` (Intel C2) with `--enable-nested-virtualization` for hosts that need nested KVM virtualization.
+
+> **Note:** Use `--machine-type=t2d-standard-8` (Advanced Micro Devices (AMD)) for Linux-only build runners that do not need nested KVM.
+> This machine type has 8 dedicated physical cores without hyperthreading and 32 gibibytes (GiB) of RAM.
+> It runs Rust builds faster at a similar Spot cost.
+> Omit `--enable-nested-virtualization` because `t2d` machines do not support nested KVM virtualization.
 
 ### Enable passwordless sudo
 
@@ -206,7 +212,7 @@ Create a fresh Spot VM from the snapshot to repeat tests:
 ```sh
 gcloud compute instances create ewe-github-runner-spot-restored \
   --zone=us-central1-a \
-  --machine-type=n2-standard-8 \
+  --machine-type=c2-standard-4 \
   --provisioning-model=SPOT \
   --instance-termination-action=STOP \
   --enable-nested-virtualization \

@@ -14,7 +14,7 @@ name = "ewe_secrets"
 path = "src/main.rs"
 
 [dependencies]
-foundation_secrets = { path = "../../backends/foundation_secrets", features = ["cli"] }
+foundation_secrets = { workspace = true, features = ["cli"] }
 
 [dev-dependencies]
 base64 = { workspace = true }

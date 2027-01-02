@@ -348,6 +348,8 @@ fn gallery_url<const REMOTE: bool>(endpoint: &str, gallery: &str) -> String {
 
 fn open_gallery(page: &Page<'_>, url: &str) -> Result<(), DriverError> {
     page.goto(url)?;
+    // Keep motion active in browser checks even when the host system sets reduced motion.
+    page.eval("document.documentElement.dataset.motion = 'full'")?;
     let completed = page
         .locator("#application:is([data-ready=true],[data-error])")
         .expect()
@@ -764,6 +766,23 @@ fn exercise_thumbnail_positions(
     Ok(())
 }
 
+/// Click the thumbnail selection button at a relative point inside a child area.
+///
+/// The button covers the thumbnail image and source badge, so hit-testing verifies
+/// that the button receives pointer input at the target coordinates.
+pub(super) fn click_thumbnail_overlay(
+    button: &foundation_browser::Locator<'_>,
+    target: &foundation_browser::Locator<'_>,
+    point: (f64, f64),
+) -> Result<(), DriverError> {
+    let button_bounds = button.bounding_box()?;
+    let target_bounds = target.bounding_box()?;
+    let offset_x = target_bounds.x + target_bounds.width * point.0 - button_bounds.x;
+    let offset_y = target_bounds.y + target_bounds.height * point.1 - button_bounds.y;
+    button.click_at_offset(offset_x, offset_y)?;
+    Ok(())
+}
+
 fn activate_thumbnail_area(
     page: &Page<'_>,
     control: &str,
@@ -771,18 +790,18 @@ fn activate_thumbnail_area(
     badge: &foundation_browser::Locator<'_>,
     point: Option<(f64, f64)>,
 ) -> Result<(), DriverError> {
-    page.locator(control).scroll_into_view()?;
+    let button = page.locator(control);
+    button.scroll_into_view()?;
     if let Some((x, y)) = point {
         let bounds = picture.bounding_box()?;
         let strip = page.locator("#thumbnails").bounding_box()?;
         if !within_horizontal_bounds(bounds, strip) {
             return Err("The thumbnail image is clipped after scrolling".into());
         }
-        picture.click_at_offset(bounds.width * x, bounds.height * y)?;
+        click_thumbnail_overlay(&button, picture, (x, y))
     } else {
-        badge.click()?;
+        click_thumbnail_overlay(&button, badge, (0.5, 0.5))
     }
-    Ok(())
 }
 
 fn wait_for_server_order(page: &Page<'_>, names: &[String]) -> Result<(), DriverError> {

@@ -489,8 +489,9 @@ impl NativeStreamDsl {
         self.rpc_read_bytes = connectrpc_read_bytes(&handle.base_url(), "orders").await;
 
         let mut ws = StreamWsTestClient::connect(handle.tcp_addr(), DEFAULT_STREAM_WS_PATH);
-        let ws_reply = ws.append("orders", "text/plain", b" world");
+        let ws_reply = ws.append("orders", "text/plain", b" world").await;
         assert_eq!(ws_reply["ok"].as_bool(), Some(true));
+        ws.close();
 
         let read = stream.read().send().await.expect("HTTP read orders");
         self.http_read_bytes = read
@@ -500,6 +501,8 @@ impl NativeStreamDsl {
             .collect();
         self.http_up_to_date = read.up_to_date;
 
+        drop(stream);
+        drop(client);
         if let Some(running) = self.handle.take() {
             running.shutdown();
         }

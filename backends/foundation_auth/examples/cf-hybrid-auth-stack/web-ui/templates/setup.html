@@ -1,46 +1,943 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <title>Platform Owner Setup</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Platform Owner Setup — Foundation Auth</title>
+  <style>
+    :root {
+      --surface-pure: #FFFFFF;
+      --canvas-workspace: #F7F8FA;
+      --surface-showcase: #F8F9FB;
+      --surface-track: #F3F4F6;
+      --border-subtle: #ECEEF2;
+      --border-control: #E5E7EB;
+      --ink-primary: #111827;
+      --ink-cta: #0F172A;
+      --ink-cta-hover: #1E293B;
+      --ink-label: #374151;
+      --ink-secondary: #525B6B;
+      --ink-decorative: #D1D5DB;
+      --badge-active-bg: #DCFCE7;
+      --badge-active-fg: #15803D;
+      --error-inline: #DC2626;
+      --font-sans: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    [hidden] { display: none !important; }
+
+    ::selection {
+      background: #E2E8F0;
+      color: var(--ink-primary);
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      overflow-x: clip;
+      background: var(--surface-pure);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      caret-color: var(--ink-cta);
+    }
+
+    button, input {
+      font-family: inherit;
+      font-size: 14px;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--ink-cta);
+      outline-offset: 2px;
+    }
+
+    .auth-shell {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      min-height: 100vh;
+      background: var(--surface-pure);
+    }
+
+    .auth-left {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 36px 28px 24px;
+      background: var(--surface-pure);
+    }
+
+    .auth-spacer {
+      height: 12px;
+    }
+
+    .auth-column {
+      width: 100%;
+      max-width: 400px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .brand-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--ink-cta);
+      color: var(--surface-pure);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 18px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+    }
+
+    .brand-header h1 {
+      margin: 0 0 6px;
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.025em;
+      color: var(--ink-primary);
+    }
+
+    .brand-header p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--ink-secondary);
+      max-width: 360px;
+    }
+
+    .owner-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 14px;
+      margin-bottom: 18px;
+      border-radius: 10px;
+      background: var(--surface-showcase);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .owner-pill-identity {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .owner-pill-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      background: var(--badge-active-bg);
+      color: var(--badge-active-fg);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .owner-pill-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .owner-pill-label {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      line-height: 1.25;
+    }
+
+    .owner-pill-email {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .owner-badge {
+      flex-shrink: 0;
+      padding: 3px 9px;
+      border-radius: 9999px;
+      background: var(--badge-active-bg);
+      color: var(--badge-active-fg);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .field label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-label);
+      line-height: 1.3;
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .text-input {
+      width: 100%;
+      height: 40px;
+      padding: 0 12px;
+      border: 1px solid var(--border-control);
+      border-radius: 8px;
+      background: var(--surface-pure);
+      color: var(--ink-primary);
+      font-size: 14px;
+      transition: border-color 140ms ease, box-shadow 140ms ease;
+    }
+
+    .text-input::placeholder {
+      color: var(--ink-secondary);
+      opacity: 0.72;
+    }
+
+    .text-input:focus {
+      outline: none;
+      border-color: var(--ink-cta);
+      box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
+    }
+
+    .text-input.has-error {
+      border-color: var(--error-inline);
+    }
+
+    .text-input.has-suffix {
+      padding-right: 40px;
+    }
+
+    .text-input.mono-input {
+      font-family: var(--font-mono);
+      font-size: 13px;
+    }
+
+    .icon-btn {
+      position: absolute;
+      right: 6px;
+      width: 30px;
+      height: 30px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--ink-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .icon-btn:hover {
+      background: var(--surface-track);
+      color: var(--ink-primary);
+    }
+
+    .helper-copy {
+      margin: 0 0 16px;
+      font-size: 13px;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+
+    .btn-primary {
+      width: 100%;
+      height: 44px;
+      padding: 0 16px;
+      border: none;
+      border-radius: 8px;
+      background: var(--ink-cta);
+      color: var(--surface-pure);
+      font-size: 14px;
+      font-weight: 500;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: background-color 140ms ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--ink-cta-hover);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      height: 40px;
+      padding: 0 14px;
+      margin-top: 10px;
+      border: 1px solid var(--border-control);
+      border-radius: 8px;
+      background: var(--surface-pure);
+      color: var(--ink-primary);
+      font-size: 13.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--surface-showcase);
+      border-color: #D1D5DB;
+    }
+
+    .btn-secondary:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    .inline-error {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      margin: 0 0 14px;
+      color: var(--error-inline);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .inline-error svg {
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .inline-notice {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin: 0 0 14px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--badge-active-bg);
+      color: var(--badge-active-fg);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .inline-notice svg {
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .subflow-panel {
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 10px;
+      background: var(--surface-showcase);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .subflow-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .auth-footer {
+      width: 100%;
+      max-width: 400px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding-top: 20px;
+      font-size: 12px;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    .auth-right {
+      padding: 16px;
+      display: flex;
+      background: var(--surface-pure);
+    }
+
+    .showcase-card {
+      flex: 1;
+      border-radius: 16px;
+      background-color: var(--surface-showcase);
+      background-image: radial-gradient(#D1D5DB 1px, transparent 1px);
+      background-size: 18px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 56px 36px 36px;
+      text-align: center;
+    }
+
+    .showcase-copy {
+      max-width: 420px;
+    }
+
+    .showcase-copy h2 {
+      margin: 0 0 8px;
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.025em;
+      color: var(--ink-primary);
+    }
+
+    .showcase-copy p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+
+    .constellation {
+      position: relative;
+      width: 340px;
+      height: 340px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      place-items: center;
+      margin: 24px 0;
+    }
+
+    .constellation-lines {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .node-wrap {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .node-tile {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      background: var(--surface-pure);
+      color: var(--ink-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+    }
+
+    .node-tile.center {
+      width: 66px;
+      height: 66px;
+      border-radius: 14px;
+      background: var(--ink-cta);
+      color: var(--surface-pure);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.16);
+    }
+
+    .node-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .carousel-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 9999px;
+      background: var(--surface-pure);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background: var(--ink-decorative);
+    }
+
+    .dot.active {
+      width: 14px;
+      background: var(--ink-cta);
+    }
+
+    @media (max-width: 960px) {
+      .auth-shell {
+        grid-template-columns: 1fr;
+      }
+      .auth-right {
+        display: none;
+      }
+      .auth-left {
+        padding: 28px 20px 20px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .auth-left {
+        padding: 24px 16px 20px;
+      }
+      .auth-footer {
+        white-space: normal;
+        text-align: center;
+      }
+    }
+  </style>
 </head>
 <body>
-  <main>
-    <h1>Platform Owner Setup</h1>
-    <p>Complete first-time platform owner bootstrap via Auth Core.</p>
-    <form id="setup-form" method="post" action="/auth/v1/platform/ownership/start">
-      <label>Setup Secret <input type="password" name="secret" required /></label>
-      <button type="submit">Start Owner Bootstrap</button>
-    </form>
-    <p id="setup-status" role="status"></p>
-  </main>
+  <div class="auth-shell">
+    <main class="auth-left">
+      <div class="auth-spacer" aria-hidden="true"></div>
+
+      <div class="auth-column">
+        <div class="brand-header">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"/>
+              <path d="M9.5 12l1.8 1.8L15 10"/>
+            </svg>
+          </div>
+          <h1>Platform Owner Setup</h1>
+          <p>Enter the deployment Setup Secret to establish sole platform ownership.</p>
+        </div>
+
+        <div id="owner-email-pill" class="owner-pill" data-testid="owner-email-pill" hidden>
+          <div class="owner-pill-identity">
+            <span class="owner-pill-icon" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="5" width="18" height="14" rx="2"/>
+                <path d="M3 7l9 6 9-6"/>
+              </svg>
+            </span>
+            <div class="owner-pill-meta">
+              <span class="owner-pill-label">Accepted Owner Email</span>
+              <span id="owner-email-display" class="owner-pill-email" data-testid="owner-email-display"></span>
+            </div>
+          </div>
+          <span class="owner-badge">Verified</span>
+        </div>
+
+        <div id="setup-notice" class="inline-notice" role="status" aria-live="polite" data-testid="setup-notice" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+          <span id="setup-status"></span>
+        </div>
+
+        <div id="setup-error" class="inline-error" role="alert" aria-live="polite" data-testid="setup-error" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M12 7v6" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="12" cy="16.5" r="1.1" fill="#FFFFFF"/>
+          </svg>
+          <span id="setup-error-text"></span>
+        </div>
+
+        <form id="setup-form" method="post" action="/auth/v1/platform/ownership/start" novalidate data-testid="form-setup-secret">
+          <div class="field">
+            <label for="setup-secret-input">Setup Secret</label>
+            <div class="input-wrap">
+              <input id="setup-secret-input" name="secret" type="password" class="text-input has-suffix" autocomplete="off" placeholder="Enter your PLATFORM_SETUP_SECRET" required data-testid="setup-secret-input">
+              <button id="btn-toggle-secret" type="button" class="icon-btn" aria-label="Show setup secret">
+                <svg id="eye-secret-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/>
+                  <circle cx="12" cy="12" r="2.5"/>
+                </svg>
+                <svg id="eye-secret-off" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                  <path d="M3 3l18 18"/>
+                  <path d="M10.6 10.6a2.5 2.5 0 0 0 3.5 3.5"/>
+                  <path d="M9.9 5.2A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17.4 17.4 0 0 1-3.2 4.3"/>
+                  <path d="M6.6 6.6C4 8.3 2 12 2 12s3.5 7 10 7c1.8 0 3.4-.5 4.8-1.2"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <p class="helper-copy">Provide the startup-only setup secret configured on Auth Core to send your ownership verification email.</p>
+          <button id="btn-start-bootstrap" type="submit" class="btn-primary" data-testid="btn-start-bootstrap">Start Owner Bootstrap</button>
+          <button id="btn-resend-setup-email" type="button" class="btn-secondary" data-testid="btn-resend-setup-email">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2"/>
+              <path d="M3 7l9 6 9-6"/>
+            </svg>
+            <span>Resend Setup Email</span>
+          </button>
+        </form>
+
+        <form id="form-setup-claim" class="subflow-panel" novalidate data-testid="form-setup-claim" hidden>
+          <p class="subflow-title">Confirm Platform Ownership</p>
+          <p class="helper-copy" style="margin:0">Paste the mailbox proof token sent to your owner email to finish setup.</p>
+          <div class="field" style="margin:0">
+            <label for="setup-ownership-token">Mailbox proof token</label>
+            <input id="setup-ownership-token" name="token" type="text" class="text-input mono-input" autocomplete="off" placeholder="Paste verification token from email" data-testid="setup-ownership-token">
+          </div>
+          <button id="btn-claim-ownership" type="submit" class="btn-primary" data-testid="btn-claim-ownership">Claim Platform Ownership</button>
+        </form>
+      </div>
+
+      <footer class="auth-footer">
+        <span>Foundation Auth — Hybrid Auth Core Setup</span>
+      </footer>
+    </main>
+
+    <aside class="auth-right" aria-label="Platform capabilities">
+      <div class="showcase-card">
+        <div class="showcase-copy">
+          <h2>Establish Sole Platform Ownership.</h2>
+          <p>Claim the single SuperAdmin role with mailbox verification before any tenant exists.</p>
+        </div>
+
+        <div class="constellation" aria-hidden="true">
+          <svg class="constellation-lines" viewBox="0 0 340 340" fill="none">
+            <line x1="56" y1="56" x2="284" y2="284" stroke="#D1D5DB" stroke-width="1" stroke-dasharray="3 4"/>
+            <line x1="284" y1="56" x2="56" y2="284" stroke="#D1D5DB" stroke-width="1" stroke-dasharray="3 4"/>
+            <line x1="170" y1="56" x2="170" y2="284" stroke="#D1D5DB" stroke-width="1" stroke-dasharray="3 4"/>
+            <line x1="56" y1="170" x2="284" y2="170" stroke="#D1D5DB" stroke-width="1" stroke-dasharray="3 4"/>
+            <rect x="56" y="56" width="228" height="228" rx="12" stroke="#E5E7EB" stroke-width="1" stroke-dasharray="3 4"/>
+          </svg>
+
+          <div class="node-wrap">
+            <div class="node-tile">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="11" width="16" height="10" rx="2"/>
+                <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+              </svg>
+            </div>
+            <span class="node-label">Password</span>
+          </div>
+
+          <div class="node-wrap">
+            <div class="node-tile">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="8.5" cy="10.5" r="4"/>
+                <path d="M12 14h8M17 14v3M20 14v2"/>
+              </svg>
+            </div>
+            <span class="node-label">Passkeys</span>
+          </div>
+
+          <div class="node-wrap">
+            <div class="node-tile">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10 13a5 5 0 0 0 7.07 0l2.12-2.12a5 5 0 0 0-7.07-7.07L10.7 5.2"/>
+                <path d="M14 11a5 5 0 0 0-7.07 0L4.8 13.12a5 5 0 0 0 7.07 7.07l1.42-1.42"/>
+              </svg>
+            </div>
+            <span class="node-label">Magic Link</span>
+          </div>
+
+          <div class="node-wrap">
+            <div class="node-tile">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="5" width="18" height="14" rx="2"/>
+                <path d="M8 12h.01M12 12h.01M16 12h.01"/>
+              </svg>
+            </div>
+            <span class="node-label">Email Code</span>
+          </div>
+
+          <div class="node-wrap">
+            <div class="node-tile center">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"/>
+                <path d="M9.5 12l1.8 1.8L15 10"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="node-wrap">
+            <div class="node-tile">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="7" height="16" rx="1.5"/>
+                <rect x="14" y="8" width="7" height="12" rx="1.5"/>
+              </svg>
+            </div>
+            <span class="node-label">Tenants</span>
+          </div>
+
+          <div class="node-wrap">
+            <div class="node-tile">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3l8 4v6c0 4-3 7-8 8-5-1-8-4-8-8V7l8-4z"/>
+                <path d="M9 12h6"/>
+              </svg>
+            </div>
+            <span class="node-label">Cedar RBAC</span>
+          </div>
+
+          <div class="node-wrap">
+            <div class="node-tile">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M3.6 9h16.8M3.6 15h16.8"/>
+                <path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>
+              </svg>
+            </div>
+            <span class="node-label">OIDC</span>
+          </div>
+
+          <div class="node-wrap">
+            <div class="node-tile">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 4h12v16H6z"/>
+                <path d="M9 9h6M9 13h6M9 17h4"/>
+              </svg>
+            </div>
+            <span class="node-label">AuthStateDo</span>
+          </div>
+        </div>
+
+        <div class="carousel-dots" aria-hidden="true">
+          <span class="dot active"></span>
+          <span class="dot"></span>
+          <span class="dot"></span>
+        </div>
+      </div>
+    </aside>
+  </div>
+
   <script>
-    document.getElementById('setup-form').addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const statusEl = document.getElementById('setup-status');
-      const secret = form.elements.namedItem('secret').value;
-      statusEl.textContent = 'Submitting...';
-      try {
-        const res = await fetch('/auth/v1/platform/ownership/start', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Requested-With': 'fetch',
-          },
-          body: JSON.stringify({ secret }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok) {
-          statusEl.textContent = 'Verification email sent. Check your inbox to claim ownership.';
-        } else {
-          statusEl.textContent = data.error_description || data.error || `Setup failed (HTTP ${res.status})`;
-        }
-      } catch (err) {
-        statusEl.textContent = `Request failed: ${err.message}`;
+    (function () {
+      'use strict';
+
+      const $ = (id) => document.getElementById(id);
+      let acceptedOwnerEmail = '';
+
+      function showError(message) {
+        $('setup-error-text').textContent = message;
+        $('setup-error').hidden = false;
       }
-    });
+
+      function clearError() {
+        $('setup-error').hidden = true;
+        $('setup-error-text').textContent = '';
+      }
+
+      function showNotice(message) {
+        $('setup-status').textContent = message;
+        $('setup-notice').hidden = false;
+      }
+
+      function clearNotice() {
+        $('setup-notice').hidden = true;
+        $('setup-status').textContent = '';
+      }
+
+      function setOwnerEmailDisplay(email) {
+        const cleaned = typeof email === 'string' ? email.trim() : '';
+        if (!cleaned) return;
+        acceptedOwnerEmail = cleaned;
+        $('owner-email-display').textContent = cleaned;
+        $('owner-email-pill').hidden = false;
+      }
+
+      async function api(method, path, body) {
+        const opts = {
+          method,
+          credentials: 'same-origin',
+          headers: { 'X-Requested-With': 'fetch' },
+        };
+        if (body !== undefined) {
+          opts.headers['Content-Type'] = 'application/json';
+          opts.body = JSON.stringify(body);
+        }
+        const res = await fetch(path, opts);
+        const text = await res.text();
+        let data = {};
+        try { data = text ? JSON.parse(text) : {}; } catch { data = { raw: text }; }
+        return { ok: res.ok, status: res.status, data };
+      }
+
+      $('setup-secret-input').addEventListener('input', () => {
+        $('setup-secret-input').classList.remove('has-error');
+      });
+      $('setup-ownership-token').addEventListener('input', () => {
+        $('setup-ownership-token').classList.remove('has-error');
+      });
+
+      $('btn-toggle-secret').addEventListener('click', () => {
+        const input = $('setup-secret-input');
+        const showing = input.type === 'text';
+        input.type = showing ? 'password' : 'text';
+        $('eye-secret-open').hidden = !showing;
+        $('eye-secret-off').hidden = showing;
+        $('btn-toggle-secret').setAttribute('aria-label', showing ? 'Show setup secret' : 'Hide setup secret');
+      });
+
+      // Start owner bootstrap with Setup Secret -> POST /auth/v1/platform/ownership/start
+      $('setup-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearError();
+        clearNotice();
+        const secret = $('setup-secret-input').value;
+        if (!secret) {
+          $('setup-secret-input').classList.add('has-error');
+          showError('Enter your Setup Secret to continue.');
+          $('setup-secret-input').focus();
+          return;
+        }
+        const btn = $('btn-start-bootstrap');
+        btn.disabled = true;
+        showNotice('Submitting...');
+        try {
+          const payload = { secret };
+          if (acceptedOwnerEmail) payload.email = acceptedOwnerEmail;
+          const r = await api('POST', '/auth/v1/platform/ownership/start', payload);
+          if (r.ok) {
+            $('setup-secret-input').value = '';
+            if (r.data.recipient) setOwnerEmailDisplay(r.data.recipient);
+            $('form-setup-claim').hidden = false;
+            showNotice('Verification email sent. Check your inbox to claim ownership.');
+            $('setup-ownership-token').focus();
+            return;
+          }
+          clearNotice();
+          if (r.status === 409) {
+            window.location.assign('/dashboard');
+            return;
+          }
+          showError(r.data.error_description || r.data.error || 'Setup failed (HTTP ' + r.status + ')');
+        } catch (err) {
+          clearNotice();
+          showError('Request failed: ' + (err && err.message ? err.message : 'network error'));
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      // Resend Setup Email -> POST /auth/v1/platform/ownership/resend-setup-email
+      $('btn-resend-setup-email').addEventListener('click', async () => {
+        clearError();
+        clearNotice();
+        const btn = $('btn-resend-setup-email');
+        btn.disabled = true;
+        try {
+          const payload = acceptedOwnerEmail ? { email: acceptedOwnerEmail } : {};
+          const r = await api('POST', '/auth/v1/platform/ownership/resend-setup-email', payload);
+          if (r.ok) {
+            showNotice(r.data.message || 'Setup email resent. Check your inbox for the verification link.');
+          } else {
+            showError(r.data.error_description || r.data.error || 'Could not resend setup email (HTTP ' + r.status + ')');
+          }
+        } catch (err) {
+          showError('Request failed: ' + (err && err.message ? err.message : 'network error'));
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      // Confirm ownership token -> POST /auth/v1/platform/ownership/claim
+      $('form-setup-claim').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearError();
+        clearNotice();
+        const token = $('setup-ownership-token').value.trim();
+        if (!token) {
+          $('setup-ownership-token').classList.add('has-error');
+          showError('Paste the verification token from your email.');
+          $('setup-ownership-token').focus();
+          return;
+        }
+        const btn = $('btn-claim-ownership');
+        btn.disabled = true;
+        try {
+          const r = await api('POST', '/auth/v1/platform/ownership/claim', { token });
+          if (r.ok || r.status === 409) {
+            window.location.assign('/dashboard');
+            return;
+          }
+          showError(r.data.error_description || r.data.error || 'Verification token is invalid or expired.');
+        } catch (err) {
+          showError('Request failed: ' + (err && err.message ? err.message : 'network error'));
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      async function boot() {
+        const params = new URLSearchParams(window.location.search);
+        const queryEmail = params.get('email') || '';
+        const urlToken = params.get('ownership_token') || params.get('token') || params.get('magic_token') || '';
+
+        if (queryEmail) {
+          setOwnerEmailDisplay(queryEmail);
+        }
+        if (urlToken) {
+          $('setup-ownership-token').value = urlToken;
+          $('form-setup-claim').hidden = false;
+        }
+
+        const [ownRes, meRes] = await Promise.all([
+          api('GET', '/auth/v1/platform/ownership').catch(() => ({ ok: false, data: {} })),
+          api('GET', '/api/auth/me').catch(() => ({ ok: false, data: {} })),
+        ]);
+
+        if (ownRes.ok && ownRes.data.state === 'closed') {
+          window.location.assign(meRes.ok && meRes.data.authenticated ? '/dashboard' : '/login');
+          return;
+        }
+
+        const serverEmail =
+          (ownRes.ok && (ownRes.data.owner_email || ownRes.data.configured_owner_email || ownRes.data.email)) ||
+          (meRes.ok && meRes.data.authenticated && meRes.data.email) ||
+          '';
+        if (serverEmail && !acceptedOwnerEmail) {
+          setOwnerEmailDisplay(serverEmail);
+        }
+      }
+
+      boot();
+    })();
   </script>
 </body>
 </html>

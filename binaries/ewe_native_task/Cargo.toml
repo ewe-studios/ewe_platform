@@ -14,7 +14,7 @@ name = "ewe_native_task"
 path = "src/main.rs"
 
 [dependencies]
-foundation_ui_native = { path = "../../backends/foundation_ui_native", features = ["tasks"] }
+foundation_ui_native = { workspace = true, features = ["tasks"] }
 
 [lints]
 workspace = true

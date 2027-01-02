@@ -1,6 +1,8 @@
 //! Acceptance scenarios for `ConstSchema` and `Validatable`.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
+#[cfg(feature = "std")]
+use std::collections::HashMap;
 
 use foundation_jsonschema::{ConstProperty, ConstSchema, ConstType, Draft, JsonSchema, Validatable};
 use serde_json::json;
@@ -133,8 +135,11 @@ fn scenario_validatable_standard_primitives_and_containers() {
     assert!(BTreeMap::<String, u16>::validate_value(&json!({"a": 1, "b": 2})).is_ok());
     assert!(BTreeMap::<String, u16>::validate_value(&json!({"a": "bad"})).is_err());
 
-    assert!(HashMap::<String, bool>::validate_value(&json!({"flag": true})).is_ok());
-    assert!(HashMap::<String, bool>::validate_value(&json!({"flag": 1})).is_err());
+    #[cfg(feature = "std")]
+    {
+        assert!(HashMap::<String, bool>::validate_value(&json!({"flag": true})).is_ok());
+        assert!(HashMap::<String, bool>::validate_value(&json!({"flag": 1})).is_err());
+    }
 
     assert!(<(String, i32)>::validate_value(&json!(["ok", 7])).is_ok());
     assert!(<(String, i32)>::validate_value(&json!([7, "ok"])).is_err());

@@ -14,7 +14,7 @@ name = "ewe_installer"
 path = "src/main.rs"
 
 [dependencies]
-foundation_installer = { path = "../../backends/foundation_installer" }
+foundation_installer = { path = "../../backends/foundation_installer", version = "0.0.2" }
 
 [lints]
 workspace = true

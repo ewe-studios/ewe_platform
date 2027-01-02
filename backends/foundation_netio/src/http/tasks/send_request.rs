@@ -157,16 +157,18 @@ where
                         tracing::error!("Failed to restore blocking mode for the body: {}", err);
                         return RequestIntro::Failed(HttpClientError::IoError(err));
                     }
-                    let timeout = self.1.blocking_body_read_timeout();
-                    if let Err(err) = conn.stream_mut().set_read_timeout_as(timeout) {
-                        tracing::error!("Failed to set the body read timeout: {}", err);
-                        return RequestIntro::Failed(HttpClientError::IoError(err));
-                    }
                 }
                 Err(err) => {
                     tracing::error!("Failed to read the socket mode: {}", err);
                     return RequestIntro::Failed(HttpClientError::IoError(err));
                 }
+            }
+            // Apply the body read timeout for all blocking handoffs, including transports
+            // that start in blocking mode (such as Windows sockets).
+            let timeout = self.1.blocking_body_read_timeout();
+            if let Err(err) = conn.stream_mut().set_read_timeout_as(timeout) {
+                tracing::error!("Failed to set the body read timeout: {}", err);
+                return RequestIntro::Failed(HttpClientError::IoError(err));
             }
         }
         RequestIntro::Success {

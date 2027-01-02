@@ -99,6 +99,32 @@ struct KrunArgs {
     dependency: Vec<std::path::PathBuf>,
 }
 
+/// Render help output for the given command-line arguments without starting a runtime.
+///
+/// Returns `Ok(Some(text))` when the arguments request help, `Ok(None)` when they
+/// parse as a runnable command, or `Err(error)` on any other parse error.
+///
+/// # Errors
+/// Returns the `clap::Error` when `args` fails to parse for a reason other than help.
+pub fn render_help_from<I, T>(args: I) -> Result<Option<String>, clap::Error>
+where
+    I: IntoIterator<Item = T>,
+    T: Into<std::ffi::OsString>,
+{
+    let args: Vec<std::ffi::OsString> = args.into_iter().map(Into::into).collect();
+    match Cli::command().try_get_matches_from(args.iter()) {
+        Ok(_) => Ok(None),
+        Err(error) if error.kind() == clap::error::ErrorKind::DisplayHelp => {
+            #[cfg(feature = "baremetal")]
+            if let Some(help) = render_baremetal_help(args.get(1..).unwrap_or_default()) {
+                return Ok(Some(help));
+            }
+            Ok(Some(error.render().to_string()))
+        }
+        Err(error) => Err(error),
+    }
+}
+
 /// Select the command before starting its runtime. Return its process exit code.
 #[must_use]
 pub fn run() -> i32 {
@@ -513,14 +539,10 @@ async fn run_install(ctx: foundation_context::Ctx, args: clap::ArgMatches) -> i3
 }
 
 #[cfg(feature = "baremetal")]
-fn try_print_baremetal_help() -> bool {
-    let args: Vec<_> = std::env::args_os().skip(1).collect();
-    let Some(pos) = args
+fn render_baremetal_help(args: &[std::ffi::OsString]) -> Option<String> {
+    let pos = args
         .iter()
-        .position(|arg| arg.to_str() == Some("baremetal"))
-    else {
-        return false;
-    };
+        .position(|arg| arg.to_str() == Some("baremetal"))?;
     let subcommand = args[pos + 1..]
         .iter()
         .filter_map(|arg| arg.to_str())
@@ -533,8 +555,18 @@ fn try_print_baremetal_help() -> bool {
         },
         None => &mut command,
     };
-    let _ = target.print_help();
-    println!();
+    let mut rendered = target.render_help().to_string();
+    rendered.push('\n');
+    Some(rendered)
+}
+
+#[cfg(feature = "baremetal")]
+fn try_print_baremetal_help() -> bool {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let Some(help) = render_baremetal_help(&args) else {
+        return false;
+    };
+    print!("{help}");
     true
 }
 

@@ -26,6 +26,54 @@ pub struct Package {
     pub direct_deps: BTreeSet<String>,
     features: Option<BTreeMap<String, Vec<String>>>,
 }
+/// Strip the Windows `\\?\` verbatim prefix from drive and Universal Naming Convention (UNC) paths.
+///
+/// External tools such as Microsoft Visual C++ (`cl.exe`) reject verbatim
+/// paths in include flags and `--manifest-path` arguments. Paths without a
+/// drive or UNC verbatim prefix stay unchanged.
+#[must_use]
+pub fn strip_windows_verbatim_prefix(path: &Path) -> PathBuf {
+    if let Some(text) = path.to_str() {
+        if let Some(unc) = text
+            .strip_prefix(r"\\?\UNC\")
+            .or_else(|| text.strip_prefix(r"\\?\unc\"))
+        {
+            return PathBuf::from(format!(r"\\{unc}"));
+        }
+        if let Some(rest) = text.strip_prefix(r"\\?\") {
+            let bytes = rest.as_bytes();
+            if bytes.first().is_some_and(u8::is_ascii_alphabetic) && bytes.get(1) == Some(&b':') {
+                return PathBuf::from(rest);
+            }
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::path::{Component, Prefix};
+        let mut components = path.components();
+        if let Some(Component::Prefix(prefix)) = components.next() {
+            match prefix.kind() {
+                Prefix::VerbatimDisk(drive) => {
+                    let mut local = PathBuf::from(format!("{}:", char::from(drive)));
+                    local.push(components.as_path());
+                    return local;
+                }
+                Prefix::VerbatimUNC(server, share) => {
+                    let mut unc = std::ffi::OsString::from(r"\\");
+                    unc.push(server);
+                    unc.push(r"\");
+                    unc.push(share);
+                    let mut local = PathBuf::from(unc);
+                    local.push(components.as_path());
+                    return local;
+                }
+                _ => {}
+            }
+        }
+    }
+    path.to_path_buf()
+}
+
 pub struct Workspace {
     pub root: PathBuf,
     pub(crate) command_root: PathBuf,
@@ -420,19 +468,19 @@ impl Workspace {
                 TaskError::operation("Run this command in a checkout with ci/packages.toml")
             })?;
         let root = checkout.canonicalize().map_err(TaskError::operation)?;
-        // Windows canonical paths add a verbatim prefix. Keep the caller's
-        // spelling for tools that do not understand that prefix.
-        let command_root = if cfg!(windows) { checkout } else { &root }.to_path_buf();
+        // Windows canonical paths add a verbatim prefix that breaks tools such as
+        // Microsoft Visual C++ (`cl.exe`). Strip it for command paths.
+        let command_root = strip_windows_verbatim_prefix(&root);
         let file = capture(
             ctx,
             ProcessCommand::new("cargo")
                 .args(["metadata", "--format-version", "1"])
-                .current_dir(&root),
+                .current_dir(&command_root),
         )
         .await?;
         let meta: Metadata =
             serde_json::from_reader(BufReader::new(file)).map_err(TaskError::operation)?;
-        let target_directory = meta.target_directory.clone();
+        let target_directory = strip_windows_verbatim_prefix(&meta.target_directory);
         let mut packages = meta.workspace_packages()?;
         let policy: Policy = toml::from_str(
             &std::fs::read_to_string(root.join("ci/packages.toml"))
