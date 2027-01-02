@@ -1,0 +1,14 @@
+name: "Ewe Platform CodeQL Config"
+
+# Keep the default query set to match the prior Default Setup behavior.
+disable-default-queries: false
+
+# Exclude templates, tests, examples, benchmarks, fixtures, and local work folders.
+paths-ignore:
+  - artefacts/temples/**
+  - "**/tests/**"
+  - "**/examples/**"
+  - "**/benches/**"
+  - "**/fixtures/**"
+  - .worktrees/**
+  - .workbenches/**
