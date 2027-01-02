@@ -71,11 +71,9 @@ static SERVICE_NAME_SCHEMA: ConstSchema = ConstSchema::string()
     .with_min_length(1)
     .with_max_length(64)
     .with_description("Registered service identifier.");
-static GET_SERVICE_PROPS: [ConstProperty; 1] = [ConstProperty::new(
-    "service_name",
-    &SERVICE_NAME_SCHEMA,
-)
-.with_description("Name of the service to inspect.")];
+static GET_SERVICE_PROPS: [ConstProperty; 1] =
+    [ConstProperty::new("service_name", &SERVICE_NAME_SCHEMA)
+        .with_description("Name of the service to inspect.")];
 
 impl Validatable for GetServiceArgs {
     const SCHEMA: ConstSchema = ConstSchema::object()
@@ -91,40 +89,45 @@ impl Validatable for GetServiceArgs {
     description = "Returns deployment metadata for one named service.",
     schema = GetServiceArgs::SCHEMA
 )]
-async fn get_service(ctx: Ctx, args: GetServiceArgs) -> McpResult<McpToolOutput> {
-    let catalog = ctx.get::<ServiceCatalog>().ok_or_else(|| {
-        ErrorTrace::new(McpError::ToolExecution {
-            tool: "catalog.get_service".to_string(),
-            message: "ServiceCatalog missing from Ctx".to_string(),
-        })
-    })?;
+fn get_service(ctx: Ctx, args: GetServiceArgs) -> McpResult<McpToolOutput> {
+    let GetServiceArgs { service_name } = args;
+    let output = {
+        let catalog = ctx.get::<ServiceCatalog>().ok_or_else(|| {
+            ErrorTrace::new(McpError::ToolExecution {
+                tool: "catalog.get_service".to_string(),
+                message: "ServiceCatalog missing from Ctx".to_string(),
+            })
+        })?;
 
-    let Some(record) = catalog.services.get(&args.service_name) else {
-        return Err(ErrorTrace::new(McpError::ToolExecution {
-            tool: "catalog.get_service".to_string(),
-            message: format!("service '{}' was not found", args.service_name),
-        }));
+        let Some(record) = catalog.services.get(&service_name) else {
+            return Err(ErrorTrace::new(McpError::ToolExecution {
+                tool: "catalog.get_service".to_string(),
+                message: format!("service '{service_name}' was not found"),
+            }));
+        };
+
+        tracing::info!(
+            service = record.name.as_str(),
+            replicas = record.replicas,
+            "resolved service catalog entry"
+        );
+
+        McpToolOutput::text(format!(
+            "{} (owner: {}, replicas: {}, healthy: {})",
+            record.name, record.owner, record.replicas, record.healthy
+        ))
+        .with_structured(serde_json::to_value(record).map_err(|err| {
+            ErrorTrace::new(McpError::Serialization {
+                message: err.to_string(),
+            })
+        })?)
     };
-
-    tracing::info!(
-        service = record.name.as_str(),
-        replicas = record.replicas,
-        "resolved service catalog entry"
-    );
-
-    Ok(McpToolOutput::text(format!(
-        "{} (owner: {}, replicas: {}, healthy: {})",
-        record.name, record.owner, record.replicas, record.healthy
-    ))
-    .with_structured(serde_json::to_value(record).map_err(|err| {
-        ErrorTrace::new(McpError::Serialization {
-            message: err.to_string(),
-        })
-    })?))
+    drop(ctx);
+    Ok(output)
 }
 
 /// Typed arguments for `catalog.capacity_summary`.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Copy, Deserialize)]
 struct CapacitySummaryArgs {
     #[serde(default)]
     only_healthy: bool,
@@ -148,31 +151,35 @@ impl Validatable for CapacitySummaryArgs {
     description = "Calculates total replica count across registered services.",
     schema = CapacitySummaryArgs::SCHEMA
 )]
-async fn capacity_summary(ctx: Ctx, args: CapacitySummaryArgs) -> McpResult<McpToolOutput> {
-    let catalog = ctx.get::<ServiceCatalog>().ok_or_else(|| {
-        ErrorTrace::new(McpError::ToolExecution {
-            tool: "catalog.capacity_summary".to_string(),
-            message: "ServiceCatalog missing from Ctx".to_string(),
-        })
-    })?;
+fn capacity_summary(ctx: Ctx, args: CapacitySummaryArgs) -> McpResult<McpToolOutput> {
+    let output = {
+        let catalog = ctx.get::<ServiceCatalog>().ok_or_else(|| {
+            ErrorTrace::new(McpError::ToolExecution {
+                tool: "catalog.capacity_summary".to_string(),
+                message: "ServiceCatalog missing from Ctx".to_string(),
+            })
+        })?;
 
-    let matched: Vec<&ServiceRecord> = catalog
-        .services
-        .values()
-        .filter(|svc| !args.only_healthy || svc.healthy)
-        .collect();
-    let total_replicas: u32 = matched.iter().map(|svc| svc.replicas).sum();
+        let matched: Vec<&ServiceRecord> = catalog
+            .services
+            .values()
+            .filter(|svc| !args.only_healthy || svc.healthy)
+            .collect();
+        let total_replicas: u32 = matched.iter().map(|svc| svc.replicas).sum();
 
-    Ok(McpToolOutput::text(format!(
-        "{} service(s), {} total replicas",
-        matched.len(),
-        total_replicas
-    ))
-    .with_structured(json!({
-        "service_count": matched.len(),
-        "total_replicas": total_replicas,
-        "only_healthy": args.only_healthy,
-    })))
+        McpToolOutput::text(format!(
+            "{} service(s), {} total replicas",
+            matched.len(),
+            total_replicas
+        ))
+        .with_structured(json!({
+            "service_count": matched.len(),
+            "total_replicas": total_replicas,
+            "only_healthy": args.only_healthy,
+        }))
+    };
+    drop(ctx);
+    Ok(output)
 }
 
 async fn send_jsonrpc(
@@ -188,124 +195,142 @@ async fn send_jsonrpc(
     }
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    block_on(async {
-        let config = McpScopeConfig::new("ewe-ops-mcp", "1.0.0")
-            .with_max_batch_size(32)
-            .with_max_body_bytes(262_144);
+fn build_demo_scope() -> McpResult<McpServiceScope> {
+    let config = McpScopeConfig::new("ewe-ops-mcp", "1.0.0")
+        .with_max_batch_size(32)
+        .with_max_body_bytes(262_144);
 
-        let mut scope = McpServiceScope::new(config);
-        scope.register_tool(Arc::new(get_service))?;
-        scope.register_tool(Arc::new(capacity_summary))?;
+    let mut scope = McpServiceScope::new(config);
+    scope.register_tool(Arc::new(get_service))?;
+    scope.register_tool(Arc::new(capacity_summary))?;
+    Ok(scope)
+}
 
-        let ctx = Ctx::host();
-        ctx.store(ServiceCatalog::production_defaults());
+async fn run_discovery_requests(
+    scope: &McpServiceScope,
+    ctx: &Ctx,
+) -> Result<(), Box<dyn std::error::Error>> {
+    // 1. JSON-RPC 2.0 initialize handshake.
+    let init_resp = send_jsonrpc(
+        scope,
+        ctx,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-03-26",
+                "capabilities": {},
+                "clientInfo": { "name": "ops-cli", "version": "1.0.0" }
+            }
+        }),
+    )
+    .await?
+    .ok_or("initialize must return a response")?;
+    println!(
+        "initialize -> {}",
+        serde_json::to_string_pretty(&init_resp)?
+    );
 
-        // 1. JSON-RPC 2.0 initialize handshake.
-        let init_resp = send_jsonrpc(
-            &scope,
-            &ctx,
-            &json!({
+    // 2. Notification produces no response.
+    let note_resp = send_jsonrpc(
+        scope,
+        ctx,
+        &json!({
+            "jsonrpc": "2.0",
+            "method": "notifications/initialized"
+        }),
+    )
+    .await?;
+    assert!(note_resp.is_none());
+
+    // 3. List registered tools and their Draft 2020-12 schemas.
+    let list_resp = send_jsonrpc(
+        scope,
+        ctx,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/list"
+        }),
+    )
+    .await?
+    .ok_or("tools/list must return a response")?;
+    println!(
+        "\ntools/list -> {}",
+        serde_json::to_string_pretty(&list_resp)?
+    );
+
+    Ok(())
+}
+
+async fn run_tool_requests(
+    scope: &McpServiceScope,
+    ctx: &Ctx,
+) -> Result<(), Box<dyn std::error::Error>> {
+    // 4. Invoke a tool with valid arguments.
+    let call_resp = send_jsonrpc(
+        scope,
+        ctx,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {
+                "name": "catalog.get_service",
+                "arguments": { "service_name": "payments-api" }
+            }
+        }),
+    )
+    .await?
+    .ok_or("tools/call must return a response")?;
+    println!(
+        "\ntools/call -> {}",
+        serde_json::to_string_pretty(&call_resp)?
+    );
+
+    // 5. Batch request containing a ping, notification, valid tool call, and invalid call.
+    let batch_resp = send_jsonrpc(
+        scope,
+        ctx,
+        &json!([
+            { "jsonrpc": "2.0", "id": "b-1", "method": "ping" },
+            { "jsonrpc": "2.0", "method": "notifications/initialized" },
+            {
                 "jsonrpc": "2.0",
-                "id": 1,
-                "method": "initialize",
+                "id": "b-2",
+                "method": "tools/call",
                 "params": {
-                    "protocolVersion": "2025-03-26",
-                    "capabilities": {},
-                    "clientInfo": { "name": "ops-cli", "version": "1.0.0" }
+                    "name": "catalog.capacity_summary",
+                    "arguments": { "only_healthy": true }
                 }
-            }),
-        )
-        .await?
-        .ok_or("initialize must return a response")?;
-        println!(
-            "initialize -> {}",
-            serde_json::to_string_pretty(&init_resp)?
-        );
-
-        // 2. Notification produces no response.
-        let note_resp = send_jsonrpc(
-            &scope,
-            &ctx,
-            &json!({
+            },
+            {
                 "jsonrpc": "2.0",
-                "method": "notifications/initialized"
-            }),
-        )
-        .await?;
-        assert!(note_resp.is_none());
-
-        // 3. List registered tools and their Draft 2020-12 schemas.
-        let list_resp = send_jsonrpc(
-            &scope,
-            &ctx,
-            &json!({
-                "jsonrpc": "2.0",
-                "id": 2,
-                "method": "tools/list"
-            }),
-        )
-        .await?
-        .ok_or("tools/list must return a response")?;
-        println!(
-            "\ntools/list -> {}",
-            serde_json::to_string_pretty(&list_resp)?
-        );
-
-        // 4. Invoke a tool with valid arguments.
-        let call_resp = send_jsonrpc(
-            &scope,
-            &ctx,
-            &json!({
-                "jsonrpc": "2.0",
-                "id": 3,
+                "id": "b-3",
                 "method": "tools/call",
                 "params": {
                     "name": "catalog.get_service",
-                    "arguments": { "service_name": "payments-api" }
+                    "arguments": { "service_name": "" }
                 }
-            }),
-        )
-        .await?
-        .ok_or("tools/call must return a response")?;
-        println!(
-            "\ntools/call -> {}",
-            serde_json::to_string_pretty(&call_resp)?
-        );
+            }
+        ]),
+    )
+    .await?
+    .ok_or("batch must return responses")?;
+    println!("\nbatch -> {}", serde_json::to_string_pretty(&batch_resp)?);
 
-        // 5. Batch request containing a ping, notification, valid tool call, and invalid call.
-        let batch_resp = send_jsonrpc(
-            &scope,
-            &ctx,
-            &json!([
-                { "jsonrpc": "2.0", "id": "b-1", "method": "ping" },
-                { "jsonrpc": "2.0", "method": "notifications/initialized" },
-                {
-                    "jsonrpc": "2.0",
-                    "id": "b-2",
-                    "method": "tools/call",
-                    "params": {
-                        "name": "catalog.capacity_summary",
-                        "arguments": { "only_healthy": true }
-                    }
-                },
-                {
-                    "jsonrpc": "2.0",
-                    "id": "b-3",
-                    "method": "tools/call",
-                    "params": {
-                        "name": "catalog.get_service",
-                        "arguments": { "service_name": "" }
-                    }
-                }
-            ]),
-        )
-        .await?
-        .ok_or("batch must return responses")?;
-        println!(
-            "\nbatch -> {}",
-            serde_json::to_string_pretty(&batch_resp)?
-        );
+    Ok(())
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    block_on(async {
+        let scope = build_demo_scope()?;
+        let ctx = Ctx::host();
+        ctx.store(ServiceCatalog::production_defaults());
+
+        run_discovery_requests(&scope, &ctx).await?;
+        run_tool_requests(&scope, &ctx).await?;
 
         Ok(())
     })

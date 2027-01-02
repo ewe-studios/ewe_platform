@@ -283,7 +283,9 @@ impl McpServiceScope {
         message: JsonRpcMessage,
     ) -> McpResult<Option<JsonRpcResponse>> {
         match message {
-            JsonRpcMessage::Request(request) => Ok(Some(self.dispatch_request(ctx, request).await?)),
+            JsonRpcMessage::Request(request) => {
+                Ok(Some(self.dispatch_request(ctx, request).await?))
+            }
             JsonRpcMessage::Notification(notification) => {
                 Self::dispatch_notification(&notification);
                 Ok(None)
@@ -357,32 +359,10 @@ impl McpServiceScope {
         id: JsonRpcId,
         params: Option<Value>,
     ) -> McpResult<JsonRpcResponse> {
-        let Some(Value::Object(mut obj)) = params else {
-            return Ok(JsonRpcResponse::err(
-                id,
-                JsonRpcError::new(
-                    JSONRPC_INVALID_PARAMS,
-                    "tools/call requires a JSON object params payload",
-                ),
-            ));
+        let (name, arguments) = match Self::parse_tool_call_params(params) {
+            Ok(parsed) => parsed,
+            Err(err) => return Ok(JsonRpcResponse::err(id, err)),
         };
-
-        let Some(name) = obj.remove("name").and_then(|v| match v {
-            Value::String(s) => Some(s),
-            _ => None,
-        }) else {
-            return Ok(JsonRpcResponse::err(
-                id,
-                JsonRpcError::new(
-                    JSONRPC_INVALID_PARAMS,
-                    "tools/call requires a string 'name' parameter",
-                ),
-            ));
-        };
-
-        let arguments = obj
-            .remove("arguments")
-            .unwrap_or_else(|| Value::Object(serde_json::Map::new()));
 
         let Some(entry) = self.tools.get(&name) else {
             return Ok(JsonRpcResponse::err(
@@ -391,9 +371,49 @@ impl McpServiceScope {
             ));
         };
 
+        if let Err(err) = Self::validate_tool_arguments(&name, entry, &arguments) {
+            return Ok(JsonRpcResponse::err(id, err));
+        }
+
+        tracing::debug!(tool = name.as_str(), "invoking MCP tool");
+
+        let result = entry.tool.call(ctx, arguments).await;
+        Self::encode_tool_call_result(id, &name, entry, result)
+    }
+
+    fn parse_tool_call_params(params: Option<Value>) -> Result<(String, Value), JsonRpcError> {
+        let Some(Value::Object(mut obj)) = params else {
+            return Err(JsonRpcError::new(
+                JSONRPC_INVALID_PARAMS,
+                "tools/call requires a JSON object params payload",
+            ));
+        };
+
+        let Some(name) = obj.remove("name").and_then(|v| match v {
+            Value::String(s) => Some(s),
+            _ => None,
+        }) else {
+            return Err(JsonRpcError::new(
+                JSONRPC_INVALID_PARAMS,
+                "tools/call requires a string 'name' parameter",
+            ));
+        };
+
+        let arguments = obj
+            .remove("arguments")
+            .unwrap_or_else(|| Value::Object(serde_json::Map::new()));
+
+        Ok((name, arguments))
+    }
+
+    fn validate_tool_arguments(
+        name: &str,
+        entry: &RegisteredTool,
+        arguments: &Value,
+    ) -> Result<(), JsonRpcError> {
         let validation_errors: Vec<Value> = entry
             .validator
-            .iter_errors(&arguments)
+            .iter_errors(arguments)
             .map(|err| {
                 if let Some(failure) = foundation_jsonschema::to_failure(&err) {
                     json!({
@@ -411,66 +431,92 @@ impl McpServiceScope {
             })
             .collect();
 
-        if !validation_errors.is_empty() {
-            return Ok(JsonRpcResponse::err(
+        if validation_errors.is_empty() {
+            Ok(())
+        } else {
+            Err(JsonRpcError::new(
+                JSONRPC_INVALID_PARAMS,
+                format!("invalid arguments for tool '{name}'"),
+            )
+            .with_data(json!({ "errors": validation_errors })))
+        }
+    }
+
+    fn validate_tool_output(
+        name: &str,
+        entry: &RegisteredTool,
+        output: &McpToolOutput,
+    ) -> McpResult<()> {
+        if output.is_error {
+            return Ok(());
+        }
+        let (Some(output_validator), Some(structured)) =
+            (&entry.output_validator, &output.structured_content)
+        else {
+            return Ok(());
+        };
+        let output_errors: Vec<String> = output_validator
+            .iter_errors(structured)
+            .map(|err| err.to_string())
+            .collect();
+        if output_errors.is_empty() {
+            Ok(())
+        } else {
+            Err(ErrorTrace::new(McpError::InvalidOutput {
+                tool: name.to_string(),
+                message: output_errors.join("; "),
+            }))
+        }
+    }
+
+    fn encode_tool_call_result(
+        id: JsonRpcId,
+        name: &str,
+        entry: &RegisteredTool,
+        result: McpResult<McpToolOutput>,
+    ) -> McpResult<JsonRpcResponse> {
+        match result {
+            Ok(output) => {
+                Self::validate_tool_output(name, entry, &output)?;
+                Self::serialize_tool_output(id, &output, "failed to serialize tool output")
+            }
+            Err(trace) => Self::encode_tool_call_error(id, &trace),
+        }
+    }
+
+    fn encode_tool_call_error(
+        id: JsonRpcId,
+        trace: &ErrorTrace<McpError>,
+    ) -> McpResult<JsonRpcResponse> {
+        match trace.current_context() {
+            McpError::Protocol { code, message } => Ok(JsonRpcResponse::err(
+                id,
+                JsonRpcError::new(*code, message.clone()),
+            )),
+            McpError::InvalidArguments { tool, message } => Ok(JsonRpcResponse::err(
                 id,
                 JsonRpcError::new(
                     JSONRPC_INVALID_PARAMS,
-                    format!("invalid arguments for tool '{name}'"),
-                )
-                .with_data(json!({ "errors": validation_errors })),
-            ));
-        }
-
-        tracing::debug!(tool = name.as_str(), "invoking MCP tool");
-
-        match entry.tool.call(ctx, arguments).await {
-            Ok(output) => {
-                if !output.is_error {
-                    if let (Some(output_validator), Some(structured)) =
-                        (&entry.output_validator, &output.structured_content)
-                    {
-                        let output_errors: Vec<String> = output_validator
-                            .iter_errors(structured)
-                            .map(|err| err.to_string())
-                            .collect();
-                        if !output_errors.is_empty() {
-                            return Err(ErrorTrace::new(McpError::InvalidOutput {
-                                tool: name,
-                                message: output_errors.join("; "),
-                            }));
-                        }
-                    }
-                }
-                let encoded = serde_json::to_value(output).map_err(|err| {
-                    ErrorTrace::new(McpError::Serialization {
-                        message: format!("failed to serialize tool output: {err}"),
-                    })
-                })?;
-                Ok(JsonRpcResponse::ok(id, encoded))
+                    format!("invalid arguments for tool '{tool}': {message}"),
+                ),
+            )),
+            _ => {
+                let output = McpToolOutput::error(trace.to_string());
+                Self::serialize_tool_output(id, &output, "failed to serialize tool error output")
             }
-            Err(trace) => match trace.current_context() {
-                McpError::Protocol { code, message } => Ok(JsonRpcResponse::err(
-                    id,
-                    JsonRpcError::new(*code, message.clone()),
-                )),
-                McpError::InvalidArguments { tool, message } => Ok(JsonRpcResponse::err(
-                    id,
-                    JsonRpcError::new(
-                        JSONRPC_INVALID_PARAMS,
-                        format!("invalid arguments for tool '{tool}': {message}"),
-                    ),
-                )),
-                _ => {
-                    let output = McpToolOutput::error(trace.to_string());
-                    let encoded = serde_json::to_value(output).map_err(|err| {
-                        ErrorTrace::new(McpError::Serialization {
-                            message: format!("failed to serialize tool error output: {err}"),
-                        })
-                    })?;
-                    Ok(JsonRpcResponse::ok(id, encoded))
-                }
-            },
         }
+    }
+
+    fn serialize_tool_output(
+        id: JsonRpcId,
+        output: &McpToolOutput,
+        error_prefix: &str,
+    ) -> McpResult<JsonRpcResponse> {
+        let encoded = serde_json::to_value(output).map_err(|err| {
+            ErrorTrace::new(McpError::Serialization {
+                message: format!("{error_prefix}: {err}"),
+            })
+        })?;
+        Ok(JsonRpcResponse::ok(id, encoded))
     }
 }

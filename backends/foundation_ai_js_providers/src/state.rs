@@ -936,6 +936,18 @@ impl ExecutionChannel {
         if self.state().is_terminal() {
             let terminal = {
                 let mut slot = recover_lock!(self.terminal_slot.lock());
+                let terminal_state = self.state();
+                if matches!(
+                    terminal_state,
+                    ExecutionState::Cancelled | ExecutionState::TimedOut
+                ) {
+                    self.drop_buffered_events();
+                } else if let Ok(event) = self.queue.pop() {
+                    // Drain items pushed before the terminal transition while holding the slot lock.
+                    drop(slot);
+                    self.wake_vacancy();
+                    return TryPopOutcome::Event(event);
+                }
                 slot.take()
             };
             if let Some(outcome) = terminal {

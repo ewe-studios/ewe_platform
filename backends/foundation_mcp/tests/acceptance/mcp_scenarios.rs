@@ -21,16 +21,23 @@ use crate::infra::McpScopeDriver;
     description = "Echoes a caller message",
     schema = r#"{"type":"object","properties":{"message":{"type":"string","minLength":1}},"required":["message"]}"#
 )]
-async fn echo_message(_ctx: Ctx, args: Value) -> McpResult<McpToolOutput> {
-    let msg = args
-        .get("message")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    Ok(McpToolOutput::text(format!("echo: {msg}"))
-        .with_structured(json!({ "echoed": msg })))
+fn echo_message(_ctx: Ctx, args: Value) -> McpResult<McpToolOutput> {
+    let Value::Object(mut obj) = args else {
+        return Err(ErrorTrace::new(McpError::InvalidArguments {
+            tool: String::from("echo_message"),
+            message: String::from("expected JSON object arguments"),
+        }));
+    };
+    let Some(Value::String(msg)) = obj.remove("message") else {
+        return Err(ErrorTrace::new(McpError::InvalidArguments {
+            tool: String::from("echo_message"),
+            message: String::from("missing string 'message' argument"),
+        }));
+    };
+    Ok(McpToolOutput::text(format!("echo: {msg}")).with_structured(json!({ "echoed": msg })))
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Copy, Deserialize)]
 struct AddArgs {
     left: i64,
     right: i64,
@@ -55,8 +62,13 @@ impl Validatable for AddArgs {
     description = "Adds two integers",
     schema = AddArgs::SCHEMA
 )]
-async fn add_integers(_ctx: Ctx, args: AddArgs) -> McpResult<McpToolOutput> {
-    let sum = args.left + args.right;
+fn add_integers(_ctx: Ctx, args: AddArgs) -> McpResult<McpToolOutput> {
+    let sum = args.left.checked_add(args.right).ok_or_else(|| {
+        ErrorTrace::new(McpError::ToolExecution {
+            tool: String::from("math.add"),
+            message: String::from("integer overflow"),
+        })
+    })?;
     Ok(McpToolOutput::text(sum.to_string()).with_structured(json!({ "sum": sum })))
 }
 
@@ -65,7 +77,7 @@ async fn add_integers(_ctx: Ctx, args: AddArgs) -> McpResult<McpToolOutput> {
     description = "Always returns a tool execution failure",
     schema = r#"{"type":"object"}"#
 )]
-async fn failing_tool(_ctx: Ctx, _args: Value) -> McpResult<McpToolOutput> {
+fn failing_tool(_ctx: Ctx, _args: Value) -> McpResult<McpToolOutput> {
     Err(ErrorTrace::new(McpError::ToolExecution {
         tool: String::from("failing_tool"),
         message: String::from("simulated downstream outage"),
