@@ -335,6 +335,62 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         self.ctx.clone()
     }
 
+    /// Return `true` when the sole platform `SuperAdmin` is established.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError::ServiceUnavailable`] when the ownership table cannot
+    /// be queried.
+    pub async fn platform_has_owner(&self) -> Result<bool, IdpError> {
+        crate::server::services::platform_setup::platform_has_owner(
+            self.storage.query_store.as_ref(),
+        )
+        .await
+    }
+
+    /// Send the initial platform setup email once if an email sender and owner
+    /// email are configured.
+    pub async fn ensure_initial_setup_email_sent(&self) -> bool {
+        let Some(sender) = self.email_sender.as_ref() else {
+            return false;
+        };
+        crate::server::services::platform_setup::ensure_initial_setup_email_sent(
+            &self.config,
+            &self.storage.cache,
+            sender.as_ref(),
+            &self.ctx,
+        )
+        .await
+    }
+
+    /// Check whether a headless JSON API route is blocked by pre-setup
+    /// lockdown.
+    ///
+    /// Returns `Ok(None)` when ownership is established or `path` is an
+    /// ownership setup route. Before setup completes, dispatches the initial
+    /// setup email once and returns `Ok(Some(403 platform_setup_required))` for
+    /// all other API routes.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError::ServiceUnavailable`] when the ownership table cannot
+    /// be queried.
+    pub async fn check_pre_setup_lockdown(
+        &self,
+        path: &str,
+    ) -> Result<Option<HandlerResponse>, IdpError> {
+        if self.platform_has_owner().await? {
+            return Ok(None);
+        }
+        let _ = self.ensure_initial_setup_email_sent().await;
+        if crate::server::services::platform_setup::is_ownership_path(path) {
+            return Ok(None);
+        }
+        Ok(Some(
+            crate::server::services::platform_setup::pre_setup_api_lockdown_response(),
+        ))
+    }
+
     /// Build the handlers over a config and storage.
     ///
     /// # Panics
@@ -3722,18 +3778,53 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
                 .await
             }
             Route::PlatformOwnershipClaim => {
-                let session_caller = self.authenticate_caller(req, route).await?;
-                self.check_csrf_for_cookie_mutation(req, &session_caller)?;
-                Box::pin(self.audit_door(route, &session_caller, req, || {
-                    multitenancy::platform_ownership_claim(
+                let body_text = extract_body_text(req.body.as_ref());
+                let is_direct_secret = serde_json::from_str::<serde_json::Value>(&body_text)
+                    .is_ok_and(|val| val.get("secret").is_some() && val.get("token").is_none());
+                if is_direct_secret {
+                    multitenancy::platform_ownership_complete(
                         &self.config,
                         &self.storage,
-                        self.email_sender.as_ref(),
-                        &session_caller,
+                        &self.session_service,
+                        self.audit_sink.as_ref(),
                         &self.ctx,
                         req,
                     )
-                }))
+                    .await
+                } else {
+                    let session_caller = self.authenticate_caller(req, route).await?;
+                    self.check_csrf_for_cookie_mutation(req, &session_caller)?;
+                    Box::pin(self.audit_door(route, &session_caller, req, || {
+                        multitenancy::platform_ownership_claim(
+                            &self.config,
+                            &self.storage,
+                            self.email_sender.as_ref(),
+                            &session_caller,
+                            &self.ctx,
+                            req,
+                        )
+                    }))
+                    .await
+                }
+            }
+            Route::PlatformOwnershipResendSetupEmail => {
+                multitenancy::platform_ownership_resend_setup_email(
+                    &self.config,
+                    &self.storage,
+                    self.email_sender.as_ref(),
+                    &self.ctx,
+                )
+                .await
+            }
+            Route::PlatformOwnershipComplete => {
+                multitenancy::platform_ownership_complete(
+                    &self.config,
+                    &self.storage,
+                    &self.session_service,
+                    self.audit_sink.as_ref(),
+                    &self.ctx,
+                    req,
+                )
                 .await
             }
             Route::TenantsList => {

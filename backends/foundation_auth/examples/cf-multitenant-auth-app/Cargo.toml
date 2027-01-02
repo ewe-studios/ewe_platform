@@ -16,6 +16,7 @@ keywords = ["cloudflare", "wasm", "auth", "multitenant", "cedar", "example"]
 foundation_auth = { path = "../..", version = "0.0.20", default-features = false, features = ["server", "wasm", "webauthn"] }
 foundation_db = { path = "../../../foundation_db", version = "0.0.15", default-features = false, features = ["wasm", "wasm-bindgen-storage", "workers-rs"] }
 foundation_email = { path = "../../../foundation_email", version = "0.0.1", default-features = false, features = ["wasm", "wasm-cf-binding"] }
+foundation_secrets = { path = "../../../foundation_secrets", version = "0.0.1", default-features = false, features = ["worker"] }
 foundation_context = { path = "../../../foundation_context", version = "0.0.6" }
 foundation_core = { path = "../../../foundation_core", version = "0.0.28", features = ["js-wasmbindgen"] }
 foundation_http = { path = "../../../foundation_http", version = "0.0.20", default-features = false, features = ["wasm"] }

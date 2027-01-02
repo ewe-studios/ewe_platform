@@ -94,6 +94,7 @@ pub use core::storage_provider::{
 };
 pub use stores::cas::{BlobStoreCasBackend, PostgresCasPinStore, SqliteCasPinStore};
 pub use stores::durable_promises::{PostgresPromiseStore, SqlitePromiseStore};
+pub use stores::kv::SqlKvStore;
 
 // Native and WASI re-exports
 #[cfg(json_file_backend)]

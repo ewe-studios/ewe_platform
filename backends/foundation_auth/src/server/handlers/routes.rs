@@ -70,6 +70,8 @@ pub enum Route {
     PlatformOwnershipStatus,
     PlatformOwnershipStart,
     PlatformOwnershipClaim,
+    PlatformOwnershipResendSetupEmail,
+    PlatformOwnershipComplete,
     TenantsList,
     TenantsCreate,
     TenantRename,
@@ -134,6 +136,8 @@ impl Route {
             | Self::PlatformOwnershipStatus
             | Self::PlatformOwnershipStart
             | Self::PlatformOwnershipClaim
+            | Self::PlatformOwnershipResendSetupEmail
+            | Self::PlatformOwnershipComplete
             | Self::TenantInvitationsAccept
             | Self::TenantInvitationsActivate => RouteAccessPolicy::Public,
             Self::Token | Self::Introspect | Self::DeviceAuthorize => RouteAccessPolicy::ClientAuth,
@@ -442,6 +446,16 @@ pub static ROUTES: &[RouteDef] = &[
         Post,
         "/auth/v1/platform/ownership/claim",
         Route::PlatformOwnershipClaim,
+    ),
+    def(
+        Post,
+        "/auth/v1/platform/ownership/resend-setup-email",
+        Route::PlatformOwnershipResendSetupEmail,
+    ),
+    def(
+        Post,
+        "/auth/v1/platform/ownership/complete",
+        Route::PlatformOwnershipComplete,
     ),
     // Multi-tenant management, invitations, members, and authorization
     def(Get, "/auth/v1/tenants", Route::TenantsList),

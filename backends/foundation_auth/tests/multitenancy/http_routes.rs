@@ -624,3 +624,171 @@ async fn ownership_routes_fail_closed_when_owner_email_is_missing_or_mismatched(
         Err(IdpError::Forbidden(ref msg)) if msg.contains("does not match configured owner email")
     ));
 }
+
+#[valtron_test(threads = 4, timeout = 60000)]
+async fn http_routes_platform_setup_email_resend_complete_and_lockdown() {
+    let (store, ctx, _clock, _dir) = new_migrated_store(940).await;
+    let email_stub = EmailStub::new();
+    let config = Arc::new(
+        IdpConfig::new(ISSUER.to_string(), &ctx)
+            .expect("config")
+            .with_platform_setup_secret(SETUP_SECRET)
+            .with_platform_owner_email("Owner+Test@Platform.Test"),
+    );
+    let storage = Arc::new(HandlerStorage::new(
+        Arc::clone(&store),
+        MemoryStorage::new(),
+        ctx.clone(),
+    ));
+    let core = IdpHandlerCore::new(Arc::clone(&config), Arc::clone(&storage), ctx.clone())
+        .with_email_sender(email_stub.sender());
+
+    // 1. Pre-setup lockdown blocks non-ownership API routes with 403 and sends the initial setup email once.
+    let blocked = core
+        .check_pre_setup_lockdown("/auth/v1/tenants")
+        .await
+        .expect("lockdown check")
+        .expect("should block non-ownership API before setup");
+    assert_eq!(blocked.status, 403);
+    assert_eq!(blocked.body["error"], "platform_setup_required");
+    assert_eq!(email_stub.sent().len(), 1);
+    let initial_mail = &email_stub.sent()[0];
+    let text = initial_mail.message.text.as_deref().unwrap_or_default();
+    assert!(
+        text.contains("https://auth.example.com/setup?email=owner%2Btest%40platform.test"),
+        "setup email must link to URL-encoded owner email: {text}"
+    );
+    assert!(
+        !text.contains(SETUP_SECRET),
+        "setup email must never contain the setup secret"
+    );
+
+    // 2. Subsequent lockdown checks are idempotent and do not duplicate the initial setup email.
+    assert!(core
+        .check_pre_setup_lockdown("/auth/v1/platform/ownership")
+        .await
+        .expect("ownership route allowed")
+        .is_none());
+    assert!(!core.ensure_initial_setup_email_sent().await);
+    assert_eq!(email_stub.sent().len(), 1);
+
+    // 3. Ownership status exposes normalized owner_email and configuration booleans while open.
+    let status = core
+        .dispatch(
+            &ctx,
+            &build_request(SimpleMethod::GET, "/auth/v1/platform/ownership", None, None),
+        )
+        .await
+        .expect("status");
+    assert_eq!(status.status, 200);
+    assert_eq!(status.body["state"], "open");
+    assert_eq!(status.body["owner_email"], "owner+test@platform.test");
+    assert_eq!(status.body["setup_secret_configured"], true);
+    assert_eq!(status.body["owner_email_configured"], true);
+
+    // 4. Resend endpoint returns 202 before setup and sends another secret-free setup email.
+    let resend = core
+        .dispatch(
+            &ctx,
+            &build_request(
+                SimpleMethod::POST,
+                "/auth/v1/platform/ownership/resend-setup-email",
+                Some(&serde_json::json!({})),
+                None,
+            ),
+        )
+        .await
+        .expect("resend before setup");
+    assert_eq!(resend.status, 202);
+    assert_eq!(resend.body["status"], "setup_email_sent");
+    assert_eq!(resend.body["recipient"], "owner+test@platform.test");
+    assert_eq!(email_stub.sent().len(), 2);
+
+    // 5. Complete rejects wrong email and wrong secret with 403.
+    let wrong_email = core
+        .dispatch(
+            &ctx,
+            &build_request(
+                SimpleMethod::POST,
+                "/auth/v1/platform/ownership/complete",
+                Some(&serde_json::json!({
+                    "secret": SETUP_SECRET,
+                    "email": "intruder@platform.test",
+                })),
+                None,
+            ),
+        )
+        .await;
+    assert!(matches!(wrong_email, Err(IdpError::Forbidden(_))));
+
+    let wrong_secret = core
+        .dispatch(
+            &ctx,
+            &build_request(
+                SimpleMethod::POST,
+                "/auth/v1/platform/ownership/complete",
+                Some(&serde_json::json!({
+                    "secret": "wrong-secret",
+                    "email": "owner+test@platform.test",
+                })),
+                None,
+            ),
+        )
+        .await;
+    assert!(matches!(wrong_secret, Err(IdpError::Forbidden(_))));
+
+    // 6. Complete succeeds with the right secret, establishes SuperAdmin, and sets session cookie.
+    let complete = core
+        .dispatch(
+            &ctx,
+            &build_request(
+                SimpleMethod::POST,
+                "/auth/v1/platform/ownership/complete",
+                Some(&serde_json::json!({
+                    "secret": SETUP_SECRET,
+                    "email": "owner+test@platform.test",
+                })),
+                None,
+            ),
+        )
+        .await
+        .expect("complete ownership");
+    assert_eq!(complete.status, 200);
+    assert_eq!(complete.body["status"], "established");
+    assert_eq!(complete.body["email"], "owner+test@platform.test");
+    assert_eq!(complete.body["authenticated"], true);
+    let _cookie = extract_session_cookie(&complete);
+
+    // 7. After setup, lockdown is lifted and both resend and complete return 409 Conflict.
+    assert!(core
+        .check_pre_setup_lockdown("/auth/v1/tenants")
+        .await
+        .expect("lockdown lifted")
+        .is_none());
+
+    let resend_after = core
+        .dispatch(
+            &ctx,
+            &build_request(
+                SimpleMethod::POST,
+                "/auth/v1/platform/ownership/resend-setup-email",
+                Some(&serde_json::json!({})),
+                None,
+            ),
+        )
+        .await;
+    assert!(matches!(resend_after, Err(IdpError::Conflict(_))));
+
+    let replay = core
+        .dispatch(
+            &ctx,
+            &build_request(
+                SimpleMethod::POST,
+                "/auth/v1/platform/ownership/complete",
+                Some(&serde_json::json!({ "secret": SETUP_SECRET })),
+                None,
+            ),
+        )
+        .await;
+    assert!(matches!(replay, Err(IdpError::Conflict(_))));
+}

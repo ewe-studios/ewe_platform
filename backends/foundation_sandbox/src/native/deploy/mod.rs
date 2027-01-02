@@ -131,9 +131,13 @@ async fn direct_worker_bundle(
 
 /// Apply the Cloudflare deployment budget to its native HTTP client.
 pub(crate) fn deployment_http_client(limits: &SandboxLimits) -> DynNetClient {
+    let read_timeout = limits
+        .create_timeout()
+        .unwrap_or(limits.boot_timeout)
+        .max(limits.boot_timeout);
     HttpClientBuilder::new()
         .max_redirects(0)
-        .read_timeout(limits.boot_timeout)
+        .read_timeout(read_timeout)
         .build()
 }
 

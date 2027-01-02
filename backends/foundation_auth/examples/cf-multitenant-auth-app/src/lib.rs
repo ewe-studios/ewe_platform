@@ -28,20 +28,18 @@ use foundation_auth::shared::credential_store::KvCredentialStore;
 use foundation_auth::{ProviderUpdate, SessionConfig, UpstreamProvider};
 use foundation_context::Ctx;
 use foundation_core::url::Uri;
-use foundation_db::core::errors::{StorageError, StorageResult};
 use foundation_db::core::schema::{MigrationRunner, DB_CORE, MIGRATIONS};
-use foundation_db::core::storage_provider::{
-    AsyncListStream, DataValue, KeyValueStore, QueryStore,
-};
-use foundation_db::{D1Database, D1WasmStorage};
+use foundation_db::core::storage_provider::{DataValue, QueryStore};
+use foundation_db::{D1Database, D1WasmStorage, SqlKvStore};
 use foundation_email::{
     CloudflareBindingEmailSender, EmailError, EmailLimits, EmailMessage, EmailReceipt, EmailSender,
 };
 use foundation_http::{SimpleIncomingRequest, SimpleMethod};
 use foundation_netio::netcap::ConnectionContext;
 use foundation_netio::shared::http::{Proto, SendSafeBody, SimpleHeader, SimpleUrl};
+use foundation_secrets::{SecretBag, SecretBagConfig, SecretBagError, SecretManifest};
 use futures_lite::StreamExt;
-use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use url::Url;
 use wasm_bindgen::prelude::*;
@@ -51,162 +49,11 @@ const SETUP_HTML: &str = include_str!("../templates/setup.html");
 const LOGIN_HTML: &str = include_str!("../templates/login.html");
 const REGISTER_HTML: &str = include_str!("../templates/register.html");
 const DASHBOARD_HTML: &str = include_str!("../templates/dashboard.html");
+const SECRETS_MANIFEST_TOML: &str = include_str!("../secrets.toml");
 const DEFAULT_EMAIL_FROM: &str = "auth@ewetumo.com";
-const DEFAULT_SESSION_SECRET: &str = "cf-multitenant-demo-session-signing-key-2026";
-const DEFAULT_TOTP_SECRET: &str = "cf-multitenant-demo-totp-encryption-key-2026";
 const DEFAULT_SECRETS_ENVIRONMENT: &str = "prod";
-const DEFAULT_SETUP_SECRET_KEY: &str = "bootstrap/PLATFORM_SETUP_SECRET";
-const DEFAULT_OWNER_EMAIL_KEY: &str = "bootstrap/PLATFORM_OWNER_EMAIL";
-const MISSING_SETUP_SECRET_MSG: &str = "PLATFORM_SETUP_SECRET is not configured. Inject it via foundation-secrets or wrangler secret put.";
-const MISSING_OWNER_EMAIL_MSG: &str = "PLATFORM_OWNER_EMAIL is not configured. Inject it via foundation-secrets or wrangler secret put.";
 
-// ===========================================================================
-// D1-backed KeyValueStore over DB_CORE's `kv_store` table
-// ===========================================================================
-
-/// D1-backed key-value store that persists sessions, WebAuthn challenges,
-/// MFA challenges, and password reset codes in the `kv_store` table.
-#[derive(Clone)]
-struct D1KvStore {
-    storage: Arc<D1WasmStorage>,
-}
-
-impl D1KvStore {
-    fn new(storage: Arc<D1WasmStorage>) -> Self {
-        Self { storage }
-    }
-}
-
-#[async_trait::async_trait]
-impl KeyValueStore for D1KvStore {
-    async fn get<V: DeserializeOwned + Send + 'static>(
-        &self,
-        key: &str,
-    ) -> StorageResult<Option<V>> {
-        let mut stream = self
-            .storage
-            .query(
-                "SELECT value FROM kv_store WHERE key = ?",
-                &[DataValue::Text(key.to_string())],
-            )
-            .await?;
-        match stream.next().await {
-            Some(Ok(row)) => {
-                let raw: String = row.get_by_name("value")?;
-                let parsed: V = serde_json::from_str(&raw)
-                    .map_err(|e| StorageError::Serialization(e.to_string()))?;
-                Ok(Some(parsed))
-            }
-            Some(Err(e)) => Err(e),
-            None => Ok(None),
-        }
-    }
-
-    async fn set<V: Serialize + Send + 'static>(&self, key: &str, value: V) -> StorageResult<()> {
-        let encoded = serde_json::to_string(&value)
-            .map_err(|e| StorageError::Serialization(e.to_string()))?;
-        self.storage
-            .execute(
-                "INSERT INTO kv_store (key, value, updated_at) \
-                 VALUES (?, ?, strftime('%s', 'now') * 1000) \
-                 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-                &[DataValue::Text(key.to_string()), DataValue::Text(encoded)],
-            )
-            .await?;
-        Ok(())
-    }
-
-    async fn delete(&self, key: &str) -> StorageResult<()> {
-        self.storage
-            .execute(
-                "DELETE FROM kv_store WHERE key = ?",
-                &[DataValue::Text(key.to_string())],
-            )
-            .await?;
-        Ok(())
-    }
-
-    fn take_is_atomic(&self) -> bool {
-        true
-    }
-
-    async fn take<V: DeserializeOwned + Send + 'static>(
-        &self,
-        key: &str,
-    ) -> StorageResult<Option<V>> {
-        let mut stream = self
-            .storage
-            .query(
-                "DELETE FROM kv_store WHERE key = ? RETURNING value",
-                &[DataValue::Text(key.to_string())],
-            )
-            .await?;
-        match stream.next().await {
-            Some(Ok(row)) => {
-                let raw: String = row.get_by_name("value")?;
-                let parsed: V = serde_json::from_str(&raw)
-                    .map_err(|e| StorageError::Serialization(e.to_string()))?;
-                Ok(Some(parsed))
-            }
-            Some(Err(e)) => Err(e),
-            None => Ok(None),
-        }
-    }
-
-    async fn exists(&self, key: &str) -> StorageResult<bool> {
-        let mut stream = self
-            .storage
-            .query(
-                "SELECT 1 FROM kv_store WHERE key = ? LIMIT 1",
-                &[DataValue::Text(key.to_string())],
-            )
-            .await?;
-        match stream.next().await {
-            Some(Ok(_)) => Ok(true),
-            Some(Err(e)) => Err(e),
-            None => Ok(false),
-        }
-    }
-
-    async fn list_keys(&self, prefix: Option<&str>) -> StorageResult<AsyncListStream> {
-        let (sql, params) = match prefix {
-            Some(p) => (
-                "SELECT key FROM kv_store WHERE key LIKE ? ORDER BY key",
-                vec![DataValue::Text(format!("{p}%"))],
-            ),
-            None => ("SELECT key FROM kv_store ORDER BY key", vec![]),
-        };
-        let mut stream = self.storage.query(sql, &params).await?;
-        let mut keys = Vec::new();
-        while let Some(row) = stream.next().await {
-            let row = row?;
-            let key: String = row.get_by_name("key")?;
-            keys.push(key);
-        }
-        Ok(AsyncListStream::new(futures_lite::stream::iter(
-            keys.into_iter().map(Ok),
-        )))
-    }
-
-    async fn insert_if_absent_async<V: Serialize + Send + 'static>(
-        &self,
-        key: &str,
-        value: V,
-    ) -> StorageResult<bool> {
-        let encoded = serde_json::to_string(&value)
-            .map_err(|e| StorageError::Serialization(e.to_string()))?;
-        let changed = self
-            .storage
-            .execute(
-                "INSERT INTO kv_store (key, value, updated_at) \
-                 VALUES (?, ?, strftime('%s', 'now') * 1000) \
-                 ON CONFLICT(key) DO NOTHING",
-                &[DataValue::Text(key.to_string()), DataValue::Text(encoded)],
-            )
-            .await?;
-        Ok(changed > 0)
-    }
-}
+type AppKvStore = SqlKvStore<D1WasmStorage>;
 
 // ===========================================================================
 // Per-request Cloudflare SEND_EMAIL binding scope (single-threaded Wasm)
@@ -348,10 +195,10 @@ impl EmailSender for D1CapturedEmailSender {
 // ===========================================================================
 
 struct LazyApp {
-    core: IdpHandlerCore<D1KvStore>,
+    core: IdpHandlerCore<AppKvStore>,
     storage: Arc<D1WasmStorage>,
-    session_service: SessionService<KvCredentialStore<D1KvStore>>,
-    webauthn_service: WebAuthnService<HandlerStorage<D1KvStore>, D1KvStore>,
+    session_service: SessionService<KvCredentialStore<AppKvStore>>,
+    webauthn_service: WebAuthnService<HandlerStorage<AppKvStore>, AppKvStore>,
     ctx: Ctx,
     issuer_url: String,
     email_from: String,
@@ -378,156 +225,67 @@ fn env_string(env: &worker::Env, name: &str) -> Option<String> {
         .filter(|v| !v.is_empty())
 }
 
-#[derive(Default)]
-struct BootstrapVaultSecrets {
+struct LoadedWorkerSecrets {
+    bag: SecretBag,
     setup_secret: Option<String>,
     owner_email: Option<String>,
-    google_client_id: Option<String>,
-    google_client_secret: Option<String>,
-    facebook_client_id: Option<String>,
-    facebook_client_secret: Option<String>,
-    x_client_id: Option<String>,
-    x_client_secret: Option<String>,
 }
 
-fn parse_vault_secret_key(raw: &str) -> Option<(&str, &str)> {
-    let (scope, name) = raw.split_once('/')?;
-    let (scope, name) = (scope.trim(), name.trim());
-    if scope.is_empty() || name.is_empty() || name.contains('/') {
-        return None;
-    }
-    Some((scope, name))
-}
-
-async fn pull_bootstrap_secrets_from_vault(env: &worker::Env) -> BootstrapVaultSecrets {
-    let Ok(fetcher) = env.service("SECRETS_VAULT") else {
-        return BootstrapVaultSecrets::default();
-    };
-    let Some(vault_name) = env_string(env, "SECRETS_VAULT_NAME") else {
-        return BootstrapVaultSecrets::default();
-    };
-    let Some(vault_token) = env_string(env, "SECRETS_VAULT_TOKEN") else {
-        return BootstrapVaultSecrets::default();
-    };
+async fn load_worker_secrets(
+    env: &worker::Env,
+    ctx: &Ctx,
+) -> Result<LoadedWorkerSecrets, String> {
     let vault_env = env_string(env, "SECRETS_ENVIRONMENT")
         .or_else(|| env_string(env, "SECRETS_VAULT_ENV"))
         .unwrap_or_else(|| DEFAULT_SECRETS_ENVIRONMENT.to_string());
-    let setup_key_raw = env_string(env, "SECRETS_SETUP_SECRET_KEY")
-        .unwrap_or_else(|| DEFAULT_SETUP_SECRET_KEY.to_string());
-    let owner_key_raw = env_string(env, "SECRETS_OWNER_EMAIL_KEY")
-        .unwrap_or_else(|| DEFAULT_OWNER_EMAIL_KEY.to_string());
+    let full_manifest = SecretManifest::parse_toml(SECRETS_MANIFEST_TOML)
+        .map_err(|e| format!("failed to parse secrets.toml: {e}"))?;
 
-    let Some((setup_scope, setup_name)) = parse_vault_secret_key(&setup_key_raw) else {
-        log::warn!("SECRETS_SETUP_SECRET_KEY must use '<scope>/<name>' format");
-        return BootstrapVaultSecrets::default();
-    };
-    let Some((owner_scope, owner_name)) = parse_vault_secret_key(&owner_key_raw) else {
-        log::warn!("SECRETS_OWNER_EMAIL_KEY must use '<scope>/<name>' format");
-        return BootstrapVaultSecrets::default();
-    };
-
-    let mut manifest_toml = format!(
-        "[{vault_env}]\nvault = \"{vault_name}\"\nPLATFORM_SETUP_SECRET = \"{setup_scope}/{setup_name}\"\nPLATFORM_OWNER_EMAIL = \"{owner_scope}/{owner_name}\"\n"
-    );
-    for (env_name, key_var) in [
-        ("GOOGLE_CLIENT_ID", "SECRETS_GOOGLE_CLIENT_ID_KEY"),
-        ("GOOGLE_CLIENT_SECRET", "SECRETS_GOOGLE_CLIENT_SECRET_KEY"),
-        ("FACEBOOK_CLIENT_ID", "SECRETS_FACEBOOK_CLIENT_ID_KEY"),
-        (
-            "FACEBOOK_CLIENT_SECRET",
-            "SECRETS_FACEBOOK_CLIENT_SECRET_KEY",
-        ),
-        ("X_CLIENT_ID", "SECRETS_X_CLIENT_ID_KEY"),
-        ("X_CLIENT_SECRET", "SECRETS_X_CLIENT_SECRET_KEY"),
-    ] {
-        if let Some(raw_key) = env_string(env, key_var) {
-            if let Some((scope, name)) = parse_vault_secret_key(&raw_key) {
-                manifest_toml.push_str(&format!("{env_name} = \"{scope}/{name}\"\n"));
-            }
+    match SecretBag::load_worker(&full_manifest, &vault_env, env, SecretBagConfig::default(), ctx)
+        .await
+    {
+        Ok(bag) => {
+            let setup_secret = bag.get("PLATFORM_SETUP_SECRET").map(ToOwned::to_owned);
+            let owner_email = bag
+                .get("PLATFORM_OWNER_EMAIL")
+                .map(|v| v.trim().to_ascii_lowercase())
+                .filter(|v| !v.is_empty());
+            Ok(LoadedWorkerSecrets {
+                bag,
+                setup_secret,
+                owner_email,
+            })
         }
-    }
-    let payload = serde_json::json!({
-        "manifest_toml": manifest_toml,
-        "env": vault_env,
-    })
-    .to_string();
-
-    let headers = worker::Headers::new();
-    let _ = headers.set("Content-Type", "application/json");
-    let _ = headers.set("Authorization", &format!("Bearer {vault_token}"));
-
-    let mut init = worker::RequestInit::new();
-    init.with_method(worker::Method::Post);
-    init.with_headers(headers);
-    init.with_body(Some(JsValue::from_str(&payload)));
-
-    let url = format!("https://internal/internal/vaults/{vault_name}/secrets/pull");
-    let request = match worker::Request::new_with_init(&url, &init) {
-        Ok(req) => req,
-        Err(err) => {
-            log::warn!("Failed to build SECRETS_VAULT pull request: {err:?}");
-            return BootstrapVaultSecrets::default();
+        Err(SecretBagError::MissingRequiredKeys { .. }) => {
+            // Require core runtime keys fail-closed while allowing missing
+            // bootstrap setup keys to surface HTTP 503 on ownership endpoints.
+            let vault_name = env_string(env, "SECRETS_VAULT_NAME")
+                .unwrap_or_else(|| format!("auth-{vault_env}"));
+            let runtime_toml = format!(
+                "[{vault_env}]\nvault = \"{vault_name}\"\nSESSION_SIGNING_SECRET = \"auth/SESSION_SIGNING_SECRET\"\nTOTP_ENCRYPTION_KEY = \"auth/TOTP_ENCRYPTION_KEY\"\n"
+            );
+            let runtime_manifest = SecretManifest::parse_toml(&runtime_toml)
+                .map_err(|e| format!("failed to build runtime secret manifest: {e}"))?;
+            let bag = SecretBag::load_worker(
+                &runtime_manifest,
+                &vault_env,
+                env,
+                SecretBagConfig::default(),
+                ctx,
+            )
+            .await
+            .map_err(|e| format!("required runtime secrets missing: {e}"))?;
+            let setup_secret = env_string(env, "PLATFORM_SETUP_SECRET");
+            let owner_email = env_string(env, "PLATFORM_OWNER_EMAIL")
+                .map(|v| v.trim().to_ascii_lowercase())
+                .filter(|v| !v.is_empty());
+            Ok(LoadedWorkerSecrets {
+                bag,
+                setup_secret,
+                owner_email,
+            })
         }
-    };
-
-    let http_response = match fetcher.fetch_request(request).await {
-        Ok(resp) => resp,
-        Err(err) => {
-            log::warn!("SECRETS_VAULT pull request failed: {err:?}");
-            return BootstrapVaultSecrets::default();
-        }
-    };
-    let mut response: worker::Response = match http_response.try_into() {
-        Ok(resp) => resp,
-        Err(err) => {
-            log::warn!("SECRETS_VAULT response conversion failed: {err:?}");
-            return BootstrapVaultSecrets::default();
-        }
-    };
-
-    if response.status_code() != 200 {
-        log::warn!(
-            "SECRETS_VAULT pull returned non-200 status {}",
-            response.status_code()
-        );
-        return BootstrapVaultSecrets::default();
-    }
-
-    let body_text = match response.text().await {
-        Ok(text) => text,
-        Err(err) => {
-            log::warn!("Failed to read SECRETS_VAULT response body: {err:?}");
-            return BootstrapVaultSecrets::default();
-        }
-    };
-
-    let parsed: serde_json::Value = match serde_json::from_str(&body_text) {
-        Ok(val) => val,
-        Err(err) => {
-            log::warn!("Failed to parse SECRETS_VAULT response JSON: {err}");
-            return BootstrapVaultSecrets::default();
-        }
-    };
-
-    let env_map = parsed.get("env");
-    let read_vault_str = |key: &str| -> Option<String> {
-        env_map
-            .and_then(|map| map.get(key))
-            .and_then(serde_json::Value::as_str)
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(ToOwned::to_owned)
-    };
-
-    BootstrapVaultSecrets {
-        setup_secret: read_vault_str("PLATFORM_SETUP_SECRET"),
-        owner_email: read_vault_str("PLATFORM_OWNER_EMAIL"),
-        google_client_id: read_vault_str("GOOGLE_CLIENT_ID"),
-        google_client_secret: read_vault_str("GOOGLE_CLIENT_SECRET"),
-        facebook_client_id: read_vault_str("FACEBOOK_CLIENT_ID"),
-        facebook_client_secret: read_vault_str("FACEBOOK_CLIENT_SECRET"),
-        x_client_id: read_vault_str("X_CLIENT_ID"),
-        x_client_secret: read_vault_str("X_CLIENT_SECRET"),
+        Err(err) => Err(format!("secret bag resolution failed: {err}")),
     }
 }
 
@@ -575,17 +333,17 @@ async fn upsert_social_provider(
 
 async fn sync_configured_social_providers(
     env: &worker::Env,
-    vault: &BootstrapVaultSecrets,
+    bag: &SecretBag,
     service: &ProviderService<dyn QueryStore>,
 ) -> Result<(), String> {
-    let google_id = vault
-        .google_client_id
-        .clone()
-        .or_else(|| env_string(env, "GOOGLE_CLIENT_ID"));
-    let google_secret = vault
-        .google_client_secret
-        .clone()
-        .or_else(|| env_string(env, "GOOGLE_CLIENT_SECRET"));
+    let read_opt = |key: &str| -> Option<String> {
+        bag.get(key)
+            .map(ToOwned::to_owned)
+            .or_else(|| env_string(env, key))
+    };
+
+    let google_id = read_opt("GOOGLE_CLIENT_ID");
+    let google_secret = read_opt("GOOGLE_CLIENT_SECRET");
     if let (Some(client_id), Some(client_secret)) = (google_id, google_secret) {
         let provider = match env_string(env, "GOOGLE_ISSUER_BASE_URL") {
             Some(issuer) => UpstreamProvider::google_with_issuer(client_id, issuer),
@@ -594,14 +352,8 @@ async fn sync_configured_social_providers(
         upsert_social_provider(service, provider, &client_secret).await?;
     }
 
-    let fb_id = vault
-        .facebook_client_id
-        .clone()
-        .or_else(|| env_string(env, "FACEBOOK_CLIENT_ID"));
-    let fb_secret = vault
-        .facebook_client_secret
-        .clone()
-        .or_else(|| env_string(env, "FACEBOOK_CLIENT_SECRET"));
+    let fb_id = read_opt("FACEBOOK_CLIENT_ID");
+    let fb_secret = read_opt("FACEBOOK_CLIENT_SECRET");
     if let (Some(client_id), Some(client_secret)) = (fb_id, fb_secret) {
         let provider = match env_string(env, "FACEBOOK_API_BASE_URL") {
             Some(base) => UpstreamProvider::facebook_with_base_url(client_id, base),
@@ -610,14 +362,8 @@ async fn sync_configured_social_providers(
         upsert_social_provider(service, provider, &client_secret).await?;
     }
 
-    let x_id = vault
-        .x_client_id
-        .clone()
-        .or_else(|| env_string(env, "X_CLIENT_ID"));
-    let x_secret = vault
-        .x_client_secret
-        .clone()
-        .or_else(|| env_string(env, "X_CLIENT_SECRET"));
+    let x_id = read_opt("X_CLIENT_ID");
+    let x_secret = read_opt("X_CLIENT_SECRET");
     if let (Some(client_id), Some(client_secret)) = (x_id, x_secret) {
         let provider = match env_string(env, "X_API_BASE_URL") {
             Some(base) => UpstreamProvider::x_with_base_url(client_id, base),
@@ -710,24 +456,23 @@ async fn get_or_init_app(env: &worker::Env, req_url: &Url) -> Result<Arc<LazyApp
     let request_origin = req_url.origin().ascii_serialization();
     let issuer_url =
         env_string(env, "ISSUER_URL").unwrap_or_else(|| normalize_issuer_origin(req_url));
-    let vault_secrets = pull_bootstrap_secrets_from_vault(env).await;
-    let setup_secret = vault_secrets
-        .setup_secret
-        .clone()
-        .or_else(|| env_string(env, "PLATFORM_SETUP_SECRET"));
-    let owner_email = vault_secrets
-        .owner_email
-        .clone()
-        .or_else(|| env_string(env, "PLATFORM_OWNER_EMAIL"));
+    let loaded_secrets = load_worker_secrets(env, &ctx).await?;
+    let setup_secret = loaded_secrets.setup_secret;
+    let owner_email = loaded_secrets.owner_email;
     let setup_secret_configured = setup_secret.is_some();
     let owner_email_configured = owner_email.is_some();
     let email_from =
         env_string(env, "EMAIL_FROM").unwrap_or_else(|| DEFAULT_EMAIL_FROM.to_string());
-    let session_secret = env_string(env, "SESSION_SIGNING_SECRET")
-        .or_else(|| env_string(env, "SESSION_SECRET"))
-        .unwrap_or_else(|| DEFAULT_SESSION_SECRET.to_string());
-    let totp_secret =
-        env_string(env, "TOTP_ENCRYPTION_KEY").unwrap_or_else(|| DEFAULT_TOTP_SECRET.to_string());
+    let session_secret = loaded_secrets
+        .bag
+        .require("SESSION_SIGNING_SECRET")
+        .map_err(|e| format!("missing SESSION_SIGNING_SECRET: {e}"))?
+        .to_string();
+    let totp_secret = loaded_secrets
+        .bag
+        .require("TOTP_ENCRYPTION_KEY")
+        .map_err(|e| format!("missing TOTP_ENCRYPTION_KEY: {e}"))?
+        .to_string();
 
     let session_key = derive_key_32(&session_secret);
     let totp_key = derive_key_32(&totp_secret);
@@ -758,7 +503,7 @@ async fn get_or_init_app(env: &worker::Env, req_url: &Url) -> Result<Arc<LazyApp
         .map_err(|e| format!("WebAuthn IdpConfig init failed: {e}"))?
         .with_allowed_origins(allowed_origins);
 
-    let kv_store = D1KvStore::new(Arc::clone(&storage));
+    let kv_store = SqlKvStore::new(storage.as_ref().clone());
     let query_store: Arc<dyn QueryStore> = storage.clone();
     let handler_storage = Arc::new(HandlerStorage::new(
         Arc::clone(&query_store),
@@ -784,7 +529,7 @@ async fn get_or_init_app(env: &worker::Env, req_url: &Url) -> Result<Arc<LazyApp
         provider_crypto,
         ctx.clone(),
     ));
-    sync_configured_social_providers(env, &vault_secrets, provider_service.as_ref()).await?;
+    sync_configured_social_providers(env, &loaded_secrets.bag, provider_service.as_ref()).await?;
 
     let server = IdpServer::try_new(config, Arc::clone(&handler_storage), ctx.clone())
         .map_err(|e| format!("IdpServer init failed: {e}"))?
@@ -838,23 +583,6 @@ async fn count_applied_migrations(storage: &D1WasmStorage) -> Result<usize, Stri
             Ok(usize::try_from(count).unwrap_or(MIGRATIONS.len()))
         }
         _ => Ok(MIGRATIONS.len()),
-    }
-}
-
-async fn platform_has_owner(storage: &D1WasmStorage) -> Result<bool, String> {
-    let mut stream = storage
-        .query("SELECT COUNT(*) AS cnt FROM super_admin", &[])
-        .await
-        .map_err(|e| format!("super_admin lookup failed: {e}"))?;
-    match stream.next().await {
-        Some(Ok(row)) => {
-            let count: i64 = row
-                .get_by_name("cnt")
-                .map_err(|e| format!("super_admin count read failed: {e}"))?;
-            Ok(count > 0)
-        }
-        Some(Err(e)) => Err(format!("super_admin row read failed: {e}")),
-        None => Ok(false),
     }
 }
 
@@ -1072,6 +800,14 @@ fn is_idp_path(path: &str) -> bool {
         || path.starts_with("/oidc/")
         || path.starts_with("/idp/")
         || path.starts_with("/auth/v1/")
+}
+
+fn is_api_path(path: &str) -> bool {
+    path.starts_with("/api/")
+        || path.starts_with("/auth/")
+        || path.starts_with("/oidc/")
+        || path.starts_with("/idp/")
+        || path.starts_with("/.well-known/")
 }
 
 // ===========================================================================
@@ -1610,17 +1346,11 @@ async fn authorize_registration_admission(
     email: &str,
     body_token: Option<&str>,
 ) -> Result<Option<ValidPendingInvitation>, web_sys::Response> {
-    let has_owner = match platform_has_owner(app.storage.as_ref()).await {
+    let has_owner = match app.core.platform_has_owner().await {
         Ok(flag) => flag,
         Err(err) => {
             log::error!("Ownership check failed during registration: {err}");
-            return Err(json_response(
-                &serde_json::json!({
-                    "error": "service_unavailable",
-                    "error_description": "Cannot confirm platform ownership state.",
-                }),
-                503,
-            ));
+            return Err(idp_error_to_response(err));
         }
     };
 
@@ -2449,29 +2179,27 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
     let path = req_url.path();
     let method = req.method();
 
-    if method == "GET" && matches!(path, "/" | "/setup" | "/login" | "/register" | "/dashboard") {
-        let has_owner = match platform_has_owner(app.storage.as_ref()).await {
-            Ok(flag) => flag,
-            Err(err) => {
-                log::error!("Ownership state check failed: {err}");
-                return json_response(
-                    &serde_json::json!({
-                        "error": "service_unavailable",
-                        "error_description": "Cannot confirm platform ownership state.",
-                    }),
-                    503,
-                );
+    match app.core.check_pre_setup_lockdown(path).await {
+        Ok(Some(lockdown_resp)) => {
+            if method == "GET" && matches!(path, "/api/demo/health" | "/health") {
+                return handle_demo_health(&app, email_binding_configured);
             }
-        };
-
-        if !has_owner {
-            return if path == "/setup" {
-                html_response(SETUP_HTML, 200)
-            } else {
-                redirect_response("/setup")
-            };
+            if method == "GET" && path == "/setup" {
+                return html_response(SETUP_HTML, 200);
+            }
+            if method == "GET" && !is_api_path(path) {
+                return redirect_response("/setup");
+            }
+            return handler_response_to_web(lockdown_resp);
         }
+        Ok(None) => {}
+        Err(err) => {
+            log::error!("Ownership state check failed: {err}");
+            return idp_error_to_response(err);
+        }
+    }
 
+    if method == "GET" && matches!(path, "/" | "/setup" | "/login" | "/register" | "/dashboard") {
         if path == "/setup" {
             return if current_session_user(&app, &req).await.is_some() {
                 redirect_response("/dashboard")
@@ -2500,7 +2228,7 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
             };
         }
     }
-    if method == "GET" && path == "/api/demo/health" {
+    if method == "GET" && matches!(path, "/api/demo/health" | "/health") {
         return handle_demo_health(&app, email_binding_configured);
     }
     if method == "GET" && path == "/api/demo/outbox" {
@@ -2541,42 +2269,6 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
         return handle_demo_grant_report(&app, &req, path).await;
     }
 
-    if method == "POST"
-        && matches!(
-            path,
-            "/auth/v1/platform/ownership/start" | "/auth/v1/platform/ownership/claim"
-        )
-        && (!app.setup_secret_configured || !app.owner_email_configured)
-    {
-        let has_owner = match platform_has_owner(app.storage.as_ref()).await {
-            Ok(flag) => flag,
-            Err(err) => {
-                log::error!("Ownership state check failed: {err}");
-                return json_response(
-                    &serde_json::json!({
-                        "error": "service_unavailable",
-                        "error_description": "Cannot confirm platform ownership state.",
-                    }),
-                    503,
-                );
-            }
-        };
-        if !has_owner {
-            let reason = if !app.setup_secret_configured {
-                MISSING_SETUP_SECRET_MSG
-            } else {
-                MISSING_OWNER_EMAIL_MSG
-            };
-            return json_response(
-                &serde_json::json!({
-                    "error": "service_unavailable",
-                    "error_description": reason,
-                }),
-                503,
-            );
-        }
-    }
-
     if method == "GET" && path == "/auth/v1/magic-link/verify" {
         if let Some(raw_token) = req_url
             .query_pairs()
@@ -2584,23 +2276,9 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
             .map(|(_, v)| v.into_owned())
             .filter(|t| !t.trim().is_empty())
         {
-            let has_owner = match platform_has_owner(app.storage.as_ref()).await {
-                Ok(flag) => flag,
-                Err(err) => {
-                    log::error!("Ownership check failed on magic link redirect: {err}");
-                    return json_response(
-                        &serde_json::json!({
-                            "error": "service_unavailable",
-                            "error_description": "Cannot confirm platform ownership state.",
-                        }),
-                        503,
-                    );
-                }
-            };
-            let target_path = if has_owner { "/login" } else { "/setup" };
             let encoded =
                 url::form_urlencoded::byte_serialize(raw_token.as_bytes()).collect::<String>();
-            return redirect_response(&format!("{target_path}?magic_token={encoded}"));
+            return redirect_response(&format!("/login?magic_token={encoded}"));
         }
     }
 

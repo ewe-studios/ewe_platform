@@ -31,11 +31,17 @@ use crate::ownership::{
 };
 use crate::server::config::IdpConfig;
 use crate::server::services::pending_sign_in_store::PendingSignInStore;
+use crate::server::services::platform_setup::{
+    self, DirectOwnershipSetupRequest,
+};
 use crate::server::services::tenant_cedar::{
     is_report_allowed, is_tenant_action_allowed, is_tenant_service_allowed,
 };
-use crate::server::services::{ProviderService, UpstreamIdentityProvider};
+use crate::server::services::{
+    AuditSink, ProviderService, SessionService, UpstreamIdentityProvider,
+};
 use crate::server::storage::{self, HandlerStorage};
+use crate::shared::credential_store::KvCredentialStore;
 
 use super::core::{HandlerResponse, IdpError};
 use super::policy::CallerIdentity;
@@ -297,8 +303,81 @@ pub async fn platform_ownership_status<KV: KeyValueStore + Clone>(
         ownership_cfg,
     );
     let ownership = service.read_ownership().await;
-    let body = serde_json::to_value(ownership).map_err(|e| IdpError::Internal(e.to_string()))?;
+    let mut body =
+        serde_json::to_value(ownership).map_err(|e| IdpError::Internal(e.to_string()))?;
+    if body.get("state").and_then(serde_json::Value::as_str) == Some("open") {
+        let setup_secret_configured = config
+            .platform_setup_secret
+            .as_deref()
+            .is_some_and(|s| !s.is_empty());
+        let owner_email = config
+            .platform_owner_email
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_ascii_lowercase);
+        if let Some(obj) = body.as_object_mut() {
+            obj.insert(
+                "owner_email".to_string(),
+                owner_email.as_deref().map_or(serde_json::Value::Null, |v| {
+                    serde_json::Value::String(v.to_string())
+                }),
+            );
+            obj.insert(
+                "setup_secret_configured".to_string(),
+                serde_json::Value::Bool(setup_secret_configured),
+            );
+            obj.insert(
+                "owner_email_configured".to_string(),
+                serde_json::Value::Bool(owner_email.is_some()),
+            );
+        }
+    }
     Ok(HandlerResponse::ok(body))
+}
+
+/// Handle `POST /auth/v1/platform/ownership/resend-setup-email`.
+///
+/// # Errors
+///
+/// Returns [`IdpError`] if ownership is already established or setup email
+/// delivery is unavailable.
+#[instrument(skip_all)]
+pub async fn platform_ownership_resend_setup_email<KV: KeyValueStore + Clone>(
+    config: &IdpConfig,
+    storage: &HandlerStorage<KV>,
+    email_sender: Option<&Arc<dyn EmailSender>>,
+    ctx: &Ctx,
+) -> Result<HandlerResponse, IdpError> {
+    platform_setup::resend_setup_email(config, storage, email_sender, ctx).await
+}
+
+/// Handle `POST /auth/v1/platform/ownership/complete` and direct secret-mode
+/// `POST /auth/v1/platform/ownership/claim`.
+///
+/// # Errors
+///
+/// Returns [`IdpError`] if the request body is invalid, ownership is already
+/// established, secrets are missing or incorrect, or session creation fails.
+#[instrument(skip_all)]
+pub async fn platform_ownership_complete<KV: KeyValueStore + Clone>(
+    config: &IdpConfig,
+    storage: &HandlerStorage<KV>,
+    session_service: &SessionService<KvCredentialStore<KV>>,
+    audit_sink: &dyn AuditSink,
+    ctx: &Ctx,
+    req: &SimpleIncomingRequest,
+) -> Result<HandlerResponse, IdpError> {
+    let payload: DirectOwnershipSetupRequest = parse_json_body(req)?;
+    platform_setup::complete_platform_ownership(
+        config,
+        storage,
+        session_service,
+        audit_sink,
+        ctx,
+        payload,
+    )
+    .await
 }
 
 /// Handle `POST /auth/v1/platform/ownership/start`.
