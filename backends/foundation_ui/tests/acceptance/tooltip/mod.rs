@@ -195,7 +195,7 @@ mod web_tooltip_tests {
                         foundation_ui_traits::ATTR_NAMES,
                     ) == Some(attr_name) =>
                 {
-                    current = row.value.clone();
+                    current.clone_from(&row.value);
                 }
                 OperationT {
                     web: Web::WebRemoveAttribute(ref row),

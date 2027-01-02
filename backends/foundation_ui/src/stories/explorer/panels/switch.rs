@@ -77,7 +77,7 @@ fn control<const SERVER: bool>(
     } else {
         typed_action_reference::<LocalChange, String>()
     };
-    let mut control = Switch::new(id, label.clone(), action)
+    let mut control = Switch::new(id, label, action)
         .with_size(state.size)
         .without_label();
     control = match id {
