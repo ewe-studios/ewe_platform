@@ -213,6 +213,9 @@ mod time_field;
 #[path = "controls/toggle/live.rs"]
 mod toggle;
 #[cfg(feature = "server")]
+#[path = "controls/toolbar/live.rs"]
+mod toolbar;
+#[cfg(feature = "server")]
 #[path = "controls/tooltip/live.rs"]
 mod tooltip;
 #[cfg(feature = "server")]

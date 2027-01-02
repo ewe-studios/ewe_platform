@@ -1,17 +1,17 @@
 //! # Toolbar (F5 — Menus)
 //!
 //! WHY: A group of mixed interactive widgets (buttons, toggles, inputs, links)
-//! that is a SINGLE tab stop, navigated with arrows — the WAI-ARIA toolbar
-//! pattern (spec-42 §F5). No popup; pure M5 composite roving.
+//! forms a single tab stop navigated with arrow keys, following the Web
+//! Accessibility Initiative - Accessible Rich Internet Applications (WAI-ARIA)
+//! toolbar pattern (spec-42 §F5). No popup is used; pure M5 composite roving.
 //!
-//! WHAT: [`toolbar`] renders `<div role="toolbar">` over child slots, marking
-//! each child as a composite member and embedding the M5
-//! [`composite_behavior`].
+//! WHAT: [`toolbar`] renders `<div role="toolbar">` over child slots, marks
+//! each child as a composite member, and embeds the M5 [`composite_behavior`].
 //!
-//! HOW: Each child slot is rendered, then tagged `data-composite-item` on its
-//! root (so callers don't wire ARIA), and the container carries `data-composite`
-//! with `data-orientation` and `data-loop`. Arrow keys move focus.
-//! Home and End move focus to the first and last items.
+//! HOW: Each child slot renders with `data-composite-item` on its root so
+//! callers do not wire Accessible Rich Internet Applications (ARIA) manually.
+//! The container carries `data-composite`, `data-orientation`, and `data-loop`.
+//! Arrow keys move focus. Home and End move focus to the first and last items.
 
 use alloc::borrow::Cow;
 use alloc::vec::Vec;
