@@ -3007,6 +3007,7 @@ dependencies = [
  "derive_more",
  "foundation_compact",
  "foundation_context",
+ "futures-lite",
  "serde",
  "serde_json",
  "tracing",
