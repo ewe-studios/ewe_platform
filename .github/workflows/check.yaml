@@ -451,7 +451,7 @@ jobs:
         run: |
           rustup target add aarch64-linux-android
           cargo check --locked --profile uat -p foundation_ui_native --lib --target aarch64-linux-android
-          cargo run --locked --profile uat -p foundation_ui_native --features tasks --bin native-task -- task run native:bindings:generate --check
+          cargo run --locked --profile uat -p ewe_native_task --bin ewe_native_task -- task run native:bindings:generate --check
 
       - name: Test the browser frame and action runtimes
         if: matrix.package == 'foundation_wasm_ui' || matrix.package == 'foundation_ui'
