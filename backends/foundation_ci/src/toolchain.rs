@@ -7,6 +7,8 @@ mod proof;
 mod release;
 mod versions;
 
+pub use android::{resolve_install_sdk_root, resolve_install_sdk_root_with};
+
 use crate::CiEnvironment;
 use clap::{Args, ValueEnum};
 use foundation_tasks::{ProcessCommand, TaskContext, TaskError, TaskResult, TaskSet};
