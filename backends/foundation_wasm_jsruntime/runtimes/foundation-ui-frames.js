@@ -1010,10 +1010,257 @@ function syncPopupLoaders(doc) {
   }
 }
 
+function delayTokenMs(el, prefix, fallback) {
+  for (const cls of el.classList) {
+    if (cls.startsWith(prefix)) {
+      const parsed = Number(cls.slice(prefix.length));
+      if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+    }
+  }
+  return fallback;
+}
+
+const hoverCardStates = new WeakMap();
+
+function openHoverCardSet(doc) {
+  if (!doc.__eweOpenHoverCards) {
+    doc.__eweOpenHoverCards = new Set();
+  }
+  return doc.__eweOpenHoverCards;
+}
+
+function positionHoverCard(doc, card) {
+  const anchorId = popupAnchorId(card);
+  if (!anchorId) return;
+  const anchor = doc.getElementById(anchorId);
+  if (!anchor || !anchor.isConnected) return;
+  const win = doc.defaultView ?? globalThis;
+  const vw = win.innerWidth || doc.documentElement?.clientWidth || 1280;
+  const vh = win.innerHeight || doc.documentElement?.clientHeight || 900;
+  const pad = 8;
+  const gap = delayTokenMs(card, "popup-gap-", 4);
+
+  card.style.position = "fixed";
+  card.style.zIndex = "75";
+  card.style.margin = "0";
+  card.style.right = "auto";
+  card.style.bottom = "auto";
+  card.style.transform = "none";
+
+  const ar = anchor.getBoundingClientRect();
+  const pr = card.getBoundingClientRect();
+  if ((!ar.width && !ar.height) || (!pr.width && !pr.height)) return;
+
+  const edge = explicitPopoverEdge(card) || "top-center";
+  let left;
+  let top;
+  switch (edge) {
+    case "top-left":
+      left = ar.left;
+      top = ar.top - pr.height - gap;
+      break;
+    case "top-center":
+      left = ar.left + (ar.width - pr.width) / 2;
+      top = ar.top - pr.height - gap;
+      break;
+    case "top-right":
+      left = ar.right - pr.width;
+      top = ar.top - pr.height - gap;
+      break;
+    case "bottom-left":
+      left = ar.left;
+      top = ar.bottom + gap;
+      break;
+    case "bottom-center":
+      left = ar.left + (ar.width - pr.width) / 2;
+      top = ar.bottom + gap;
+      break;
+    case "bottom-right":
+      left = ar.right - pr.width;
+      top = ar.bottom + gap;
+      break;
+    case "left-center":
+      left = ar.left - pr.width - gap;
+      top = ar.top + (ar.height - pr.height) / 2;
+      break;
+    case "right-center":
+      left = ar.right + gap;
+      top = ar.top + (ar.height - pr.height) / 2;
+      break;
+    default:
+      left = ar.left + (ar.width - pr.width) / 2;
+      top = ar.top - pr.height - gap;
+      break;
+  }
+
+  const maxLeft = Math.max(pad, vw - pad - pr.width);
+  const maxTop = Math.max(pad, vh - pad - pr.height);
+  left = Math.max(pad, Math.min(left, maxLeft));
+  top = Math.max(pad, Math.min(top, maxTop));
+  card.style.left = Math.round(left) + "px";
+  card.style.top = Math.round(top) + "px";
+}
+
+function closeHoverCard(doc, card) {
+  const state = hoverCardStates.get(card);
+  if (state) {
+    if (state.openTimer) {
+      clearTimeout(state.openTimer);
+      state.openTimer = null;
+    }
+    if (state.closeTimer) {
+      clearTimeout(state.closeTimer);
+      state.closeTimer = null;
+    }
+    state.open = false;
+  }
+  delete card.dataset.hoverCardOpen;
+  openHoverCardSet(doc).delete(card);
+}
+
+function disposeHoverCard(doc, card) {
+  const state = hoverCardStates.get(card);
+  if (state) {
+    state.cardAbort?.abort();
+    state.anchorAbort?.abort();
+    if (state.openTimer) {
+      clearTimeout(state.openTimer);
+      state.openTimer = null;
+    }
+    if (state.closeTimer) {
+      clearTimeout(state.closeTimer);
+      state.closeTimer = null;
+    }
+    state.open = false;
+    hoverCardStates.delete(card);
+  }
+  if (card?.dataset) delete card.dataset.hoverCardOpen;
+  if (doc) openHoverCardSet(doc).delete(card);
+}
+
+function openHoverCard(doc, card) {
+  if (!card.isConnected || card.closest("[hidden]")) {
+    closeHoverCard(doc, card);
+    return;
+  }
+  const openSet = openHoverCardSet(doc);
+  for (const other of Array.from(openSet)) {
+    if (other !== card) closeHoverCard(doc, other);
+  }
+  const state = hoverCardStates.get(card);
+  if (state) {
+    if (state.openTimer) {
+      clearTimeout(state.openTimer);
+      state.openTimer = null;
+    }
+    if (state.closeTimer) {
+      clearTimeout(state.closeTimer);
+      state.closeTimer = null;
+    }
+    state.open = true;
+  }
+  positionHoverCard(doc, card);
+  card.dataset.hoverCardOpen = "true";
+  openSet.add(card);
+}
+
+function syncHoverCards(doc) {
+  if (!doc?.querySelectorAll) return;
+  const openSet = openHoverCardSet(doc);
+  for (const card of Array.from(openSet)) {
+    if (!card.isConnected) {
+      disposeHoverCard(doc, card);
+    } else if (card.closest("[hidden]")) {
+      closeHoverCard(doc, card);
+    } else {
+      positionHoverCard(doc, card);
+    }
+  }
+  for (const card of doc.querySelectorAll('.hover-card.desktop-overlay-trigger[class*="popup-anchor-"]')) {
+    if (!card.isConnected || card.closest("[hidden]")) continue;
+    const anchorId = popupAnchorId(card);
+    if (!anchorId) continue;
+    const anchor = doc.getElementById(anchorId);
+    if (!anchor) continue;
+    card.dataset.hoverCardManaged = "true";
+    let state = hoverCardStates.get(card);
+    if (!state) {
+      const cardAbort = new AbortController();
+      state = {
+        open: false,
+        openTimer: null,
+        closeTimer: null,
+        anchor: null,
+        cardAbort,
+        anchorAbort: null,
+      };
+      hoverCardStates.set(card, state);
+      const cancelClose = () => {
+        if (state.closeTimer) {
+          clearTimeout(state.closeTimer);
+          state.closeTimer = null;
+        }
+      };
+      const scheduleClose = () => {
+        if (state.openTimer) {
+          clearTimeout(state.openTimer);
+          state.openTimer = null;
+        }
+        if (!state.open || state.closeTimer) return;
+        const closeMs = delayTokenMs(card, "hover-close-delay-", 300);
+        state.closeTimer = setTimeout(() => {
+          state.closeTimer = null;
+          closeHoverCard(doc, card);
+        }, closeMs);
+      };
+      state.cancelClose = cancelClose;
+      state.scheduleClose = scheduleClose;
+      state.scheduleOpen = () => {
+        cancelClose();
+        if (state.open || state.openTimer) return;
+        const openMs = delayTokenMs(card, "tooltip-delay-", 600);
+        if (openMs <= 0) {
+          openHoverCard(doc, card);
+        } else {
+          state.openTimer = setTimeout(() => {
+            state.openTimer = null;
+            openHoverCard(doc, card);
+          }, openMs);
+        }
+      };
+      const cardOpts = { signal: cardAbort.signal };
+      card.addEventListener("mouseenter", cancelClose, cardOpts);
+      card.addEventListener("mouseleave", scheduleClose, cardOpts);
+      card.addEventListener("focusin", cancelClose, cardOpts);
+      card.addEventListener("focusout", event => {
+        const next = event.relatedTarget;
+        if (next && (card.contains(next) || (state.anchor && state.anchor.contains(next)))) return;
+        scheduleClose();
+      }, cardOpts);
+    }
+    if (state.anchor !== anchor) {
+      state.anchorAbort?.abort();
+      const anchorAbort = new AbortController();
+      state.anchor = anchor;
+      state.anchorAbort = anchorAbort;
+      const anchorOpts = { signal: anchorAbort.signal };
+      anchor.addEventListener("mouseenter", state.scheduleOpen, anchorOpts);
+      anchor.addEventListener("mouseleave", state.scheduleClose, anchorOpts);
+      anchor.addEventListener("focusin", () => openHoverCard(doc, card), anchorOpts);
+      anchor.addEventListener("focusout", event => {
+        const next = event.relatedTarget;
+        if (next && (card.contains(next) || anchor.contains(next))) return;
+        state.scheduleClose();
+      }, anchorOpts);
+    }
+  }
+}
+
 function syncAnchoredPopovers(doc) {
   for (const popup of activeAnchoredPopovers(doc)) {
     positionAnchoredPopover(doc, popup);
   }
+  syncHoverCards(doc);
   syncPopupLoaders(doc);
 }
 
@@ -1082,6 +1329,14 @@ function installAnchoredPopoverWiring(doc) {
   });
   doc.addEventListener("keydown", event => {
     if (event.key !== "Escape") return;
+    const openHoverCards = openHoverCardSet(doc);
+    if (openHoverCards.size > 0) {
+      for (const card of Array.from(openHoverCards)) {
+        closeHoverCard(doc, card);
+      }
+      event.preventDefault();
+      return;
+    }
     const popovers = activeDismissiblePopovers(doc);
     const top = popovers.at(-1);
     if (top && dismissAnchoredPopover(doc, top)) {
@@ -3503,6 +3758,7 @@ export class FrameApplicator {
     return true;
   }
   discard(node) {
+    disposeHoverCard(this.document, node);
     this.rangeSliders.delete(node);
     labeledInputWrappers.delete(node);
     portableDrawings.get(node)?.disconnect();
