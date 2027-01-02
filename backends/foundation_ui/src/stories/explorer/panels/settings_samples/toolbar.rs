@@ -159,7 +159,7 @@ impl Gallery {
                 MenuEntry::Command(cmd)
             })
             .collect();
-        entries.push(MenuEntry::Separator);
+        entries.push(MenuEntry::separator_with_id("toolbar-size-divider"));
         let mut disabled_cmd = MenuCommand::checkbox(
             "toolbar-option-disabled",
             "Disabled",
@@ -173,7 +173,7 @@ impl Gallery {
         }
         entries.push(MenuEntry::Command(disabled_cmd));
 
-        let mut rendered = Menu::new("toolbar-size-wrap", label, trigger, entries)
+        Menu::new("toolbar-size-wrap", label, trigger, entries)
             .with_container_spacing("0")
             .with_separator_prefix("toolbar-size-divider")
             .with_popup_id("toolbar-size-menu")
@@ -181,13 +181,7 @@ impl Gallery {
             .with_popup_placement(MenuPopupPlacement::Dropdown)
             .with_popup_classes("button-demo-menu toolbar-menu")
             .with_popup_spacing("0")
-            .render(self.size_menu_open);
-        rename_id(
-            &mut rendered,
-            "toolbar-size-divider-0",
-            "toolbar-size-divider",
-        );
-        rendered
+            .render(self.size_menu_open)
     }
 
     fn render_default_bar<const SERVER: bool>(&self) -> Html {
@@ -447,7 +441,9 @@ fn change_order_status<const SERVER: bool, T>(
         state.order_status.set_open(open);
         return Some(site.replace::<SERVER>(ctx, document, "Toolbar"));
     }
-    if name == "change" && site.owns(document, "toolbar-order-status-query", event) {
+    if matches!(name, "change" | "input")
+        && site.owns(document, "toolbar-order-status-query", event)
+    {
         let state = &mut document.panel_state.settings_samples.toolbar;
         if !state.order_status.is_open() {
             return Some(Err(input_error("Open the order status menu first")));
@@ -545,24 +541,10 @@ pub(super) fn change<const SERVER: bool, T>(
         }
     }
 
-    if name == "change" && site.owns(document, "toolbar-search", event) {
+    if matches!(name, "change" | "input") && site.owns(document, "toolbar-search", event) {
         input.clone_into(&mut document.panel_state.settings_samples.toolbar.search);
         return Some(site.refresh::<SERVER>(ctx, document, "Toolbar", &["toolbar-search"]));
     }
 
     change_pickers::<SERVER, _>(ctx, document, site, event)
-}
-
-fn rename_id(node: &mut Html, from: &str, to: &'static str) {
-    if let Some((_, value)) = node
-        .attributes
-        .iter_mut()
-        .find(|(attr, value)| attr.name() == Some("id") && value.as_ref() == from)
-    {
-        *value = to.into();
-        return;
-    }
-    for child in &mut node.children {
-        rename_id(child, from, to);
-    }
 }

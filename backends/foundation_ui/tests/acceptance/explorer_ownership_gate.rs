@@ -31,7 +31,6 @@ const ALLOWED_MUT_HTML_FUNCTIONS: &[(&str, &str)] = &[
     ("mod.rs", "prefix_preview"),
     ("navigation_samples/sidebar.rs", "style_sidebar_routes"),
     ("sample_actions.rs", "add_classes"),
-    ("settings_samples/toolbar.rs", "rename_id"),
     ("visual_information/chart_card.rs", "take_plot"),
     ("visual_information/chart_replay.rs", "animate"),
 ];

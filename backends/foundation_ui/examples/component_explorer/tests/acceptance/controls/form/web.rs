@@ -1,6 +1,7 @@
 //! Run the shared Form executable specification against the live Web host.
 
 use std::future::{ready, Future};
+use std::path::PathBuf;
 
 use foundation_browser::Page;
 use foundation_core::valtron::block_on_future_scoped;
@@ -10,7 +11,10 @@ use super::{
     protocol::{FormPanel, FormSizeOption, Input, Rect},
     spec::FormSpec,
 };
-use crate::browser::{click, read, run_browser, wait_until_ready, POLL, TIMEOUT};
+use crate::browser::{
+    assert_no_browser_errors, assert_rendered_control, click, open_component_route, read,
+    run_browser, wait_until_ready, POLL, TIMEOUT,
+};
 
 const SETTLE_MS: u64 = 40;
 const REACTIVE_TIMEOUT_MS: u64 = 4_000;
@@ -115,6 +119,35 @@ impl WebForm<'_> {
         true
     }
 
+    fn cdp_click_visible(&self, selector: &str) {
+        assert_rendered_control(self.page, selector);
+        let quoted = serde_json::to_string(selector)
+            .unwrap_or_else(|error| panic!("Encode selector {selector}: {error}"));
+        let point = self
+            .page
+            .eval(&format!(
+                "(() => {{ \
+                    const el = document.querySelector({quoted}); \
+                    const r = el.getBoundingClientRect(); \
+                    return {{ x: r.left + r.width / 2, y: r.top + r.height / 2 }}; \
+                }})()"
+            ))
+            .unwrap_or_else(|error| panic!("Read bounds for {selector}: {error}"));
+        let x = point
+            .get("x")
+            .and_then(serde_json::Value::as_f64)
+            .expect("x coordinate");
+        let y = point
+            .get("y")
+            .and_then(serde_json::Value::as_f64)
+            .expect("y coordinate");
+        self.arm_mutation_watch();
+        self.page.mouse_move(x, y).unwrap();
+        self.page.mouse_down(x, y).unwrap();
+        self.page.mouse_up(x, y).unwrap();
+        self.wait_for_mutation(&format!("CDP click {selector}"));
+    }
+
     fn read_draft(&self, id: &str) -> Option<String> {
         self.page
             .eval(&format!(
@@ -154,11 +187,13 @@ impl FormPanel for WebForm<'_> {
                 if !self.wait_for_element(id) {
                     return ready(false);
                 }
-                let _ = self.page.eval(&format!(
-                    "(() => {{ const el = document.getElementById('{id}'); if (el && 'value' in el) el.value = ''; }})()"
-                ));
                 let locator = self.page.locator(&format!("#{id}"));
                 locator.scroll_into_view().unwrap();
+                locator.click().unwrap();
+                let _ = self.page.eval(&format!(
+                    "(() => {{ const el = document.getElementById('{id}'); if (el && typeof el.select === 'function') el.select(); }})()"
+                ));
+                locator.press("Backspace").unwrap();
                 locator.fill(text).unwrap();
                 self.settle();
                 true
@@ -357,6 +392,7 @@ macro_rules! register_web_case {
                 wait_until_ready(page);
                 let mut driver = WebForm { page };
                 block_on_future_scoped(FormSpec::new(&mut driver).$scenario());
+                assert_no_browser_errors(page, stringify!($scenario));
             });
         }
     };
@@ -368,3 +404,165 @@ register_web_case!(horizontal_and_multiple_columns);
 register_web_case!(linked_choices_birthday_and_color);
 register_web_case!(sizes_scale_email_height);
 register_web_case!(headings_and_descriptions);
+
+#[test]
+fn direct_route_title_droplist_real_cdp_and_full_controls() {
+    let ctx = foundation_core::env::host();
+    ctx.store(component_explorer::CalendarToday(
+        CalendarDate::new(2026, 12, 16).expect("Valid test date"),
+    ));
+    let app = component_explorer::server::app(ctx.clone()).unwrap();
+    run_browser(app, ctx, |_, page, address| {
+        page.set_viewport(1141, 1399).unwrap();
+        open_component_route(page, address, "form", "Form");
+        let driver = WebForm { page };
+        driver.settle();
+
+        for selector in [
+            "#form-size",
+            "#form-options",
+            "#form-title-select-trigger",
+            "#form-name",
+            "#form-email",
+            "#form-bio",
+            "#form-birthday-open",
+            "#form-newsletter",
+            "#form-theme-color",
+            "#form-future-events",
+        ] {
+            assert_rendered_control(page, selector);
+        }
+
+        // Verify Theme color trigger spans full width matching Email input.
+        let widths = page
+            .eval(
+                "(() => { \
+                    const email = document.getElementById('form-email').getBoundingClientRect().width; \
+                    const color = document.getElementById('form-theme-color').getBoundingClientRect().width; \
+                    return { email, color }; \
+                })()",
+            )
+            .expect("Measure email and color widths");
+        let email_w = widths["email"].as_f64().expect("email width");
+        let color_w = widths["color"].as_f64().expect("color width");
+        assert!(
+            (email_w - color_w).abs() <= 4.0,
+            "Theme color trigger ({color_w}px) must match Email input width ({email_w}px)"
+        );
+
+        // Verify Bio textarea uses UI sans-serif font matching Email input.
+        let fonts = page
+            .eval(
+                "(() => { \
+                    const email = getComputedStyle(document.getElementById('form-email')).fontFamily; \
+                    const bio = getComputedStyle(document.getElementById('form-bio')).fontFamily; \
+                    return { email, bio }; \
+                })()",
+            )
+            .expect("Read computed font families");
+        assert_eq!(
+            fonts["bio"].as_str(),
+            fonts["email"].as_str(),
+            "Bio textarea must inherit UI font family instead of monospace"
+        );
+
+        let critic_dir = std::env::var_os("EWE_FORM_CRITIC_DIR").map(PathBuf::from);
+        if let Some(dir) = &critic_dir {
+            std::fs::create_dir_all(dir).expect("Create critic capture directory");
+            page.screenshot(dir.join("web-form-light-full.png"))
+                .expect("Capture light full page");
+        }
+
+        // Open title droplist with real CDP pointer input and verify popup is unclipped and hit-testable.
+        driver.cdp_click_visible("#form-title-select-trigger");
+        assert_rendered_control(page, "#form-title-select-menu");
+        for opt in ["mr", "mrs", "ms", "dr"] {
+            assert_rendered_control(page, &format!("label:has(#form-title-select-{opt})"));
+        }
+        let menu_height = page
+            .eval(
+                "document.getElementById('form-title-select-menu').getBoundingClientRect().height",
+            )
+            .expect("Measure title select menu height")
+            .as_f64()
+            .expect("menu height");
+        assert!(
+            menu_height >= 100.0,
+            "Title droplist popup must not be clipped by InputGroup (height={menu_height}px)"
+        );
+
+        if let Some(dir) = &critic_dir {
+            page.screenshot(dir.join("web-form-light-title-open.png"))
+                .expect("Capture light open title droplist");
+        }
+
+        // Select "Dr." with real CDP pointer input and verify trigger updates and popup closes.
+        driver.cdp_click_visible("label:has(#form-title-select-dr)");
+        read(page, "form-title-select-trigger", "Dr.");
+        assert_eq!(
+            page.eval("document.getElementById('form-title-select-menu') === null")
+                .expect("Check title popup closed")
+                .as_bool(),
+            Some(true),
+            "Title droplist popup must close after selecting Dr."
+        );
+
+        // Re-open title droplist and select "Mr." with real CDP pointer input.
+        driver.cdp_click_visible("#form-title-select-trigger");
+        assert_rendered_control(page, "#form-title-select-menu");
+        driver.cdp_click_visible("label:has(#form-title-select-mr)");
+        read(page, "form-title-select-trigger", "Mr.");
+        assert_eq!(
+            page.eval("document.getElementById('form-title-select-menu') === null")
+                .expect("Check title popup closed after Mr.")
+                .as_bool(),
+            Some(true),
+            "Title droplist popup must close after selecting Mr."
+        );
+
+        if let Some(dir) = &critic_dir {
+            page.screenshot(dir.join("web-form-light-after-mr.png"))
+                .expect("Capture light after selecting Mr.");
+        }
+
+        // Verify Size menu uses clean Menu rows and updates size.
+        driver.cdp_click_visible("#form-size");
+        assert_rendered_control(page, "#form-size-menu");
+        if let Some(dir) = &critic_dir {
+            page.screenshot(dir.join("web-form-light-size-menu.png"))
+                .expect("Capture light size menu");
+        }
+        driver.cdp_click_visible("#form-size-large");
+        read(page, "form-size", "Size: Large");
+        driver.cdp_click_visible("#form-size");
+        driver.cdp_click_visible("#form-size-medium");
+        read(page, "form-size", "Size: Medium");
+
+        // Verify Theme color HSLA tab renders sliders without errors.
+        driver.cdp_click_visible("#form-theme-color");
+        assert_rendered_control(page, "#form-color-popup");
+        driver.cdp_click_visible("#form-color-tab-hsla");
+        assert_rendered_control(page, "#form-color-hue");
+        driver.cdp_click_visible("#form-color-tab-palette");
+        driver.cdp_click_visible("#form-color-shade-ef4444");
+        read(page, "form-theme-color-value", "#EF4444");
+
+        // Switch to Dark mode and capture full page + open title droplist.
+        driver.cdp_click_visible("#catalog-theme");
+        if let Some(dir) = &critic_dir {
+            page.screenshot(dir.join("web-form-dark-full.png"))
+                .expect("Capture dark full page");
+            driver.cdp_click_visible("#form-title-select-trigger");
+            assert_rendered_control(page, "#form-title-select-menu");
+            page.screenshot(dir.join("web-form-dark-title-open.png"))
+                .expect("Capture dark open title droplist");
+            driver.cdp_click_visible("label:has(#form-title-select-ms)");
+            read(page, "form-title-select-trigger", "Ms.");
+        }
+
+        assert_no_browser_errors(
+            page,
+            "direct_route_title_droplist_real_cdp_and_full_controls",
+        );
+    });
+}
