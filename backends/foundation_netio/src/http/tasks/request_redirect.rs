@@ -64,10 +64,16 @@ use std::pin::Pin;
 use std::sync::Arc;
 #[cfg(unix)]
 use std::task::{Context, Poll};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use super::nonblocking::{self, IdleDeadline, IoStep, Park, PendingBytes};
 use super::HttpOperationState;
+
+fn blocking_head_read_timeout(config: &ClientConfig) -> Duration {
+    config
+        .response_head_timeout()
+        .max(config.blocking_body_read_timeout())
+}
 
 // Type aliases for complex enum variant data
 type InitData<R> = Box<(
@@ -1091,7 +1097,12 @@ impl<R: DnsResolver + Send + 'static> GetHttpRequestRedirectTask<R> {
             return self.fail(HttpClientError::WriteFailed);
         }
 
-        let read_timeout = exchange.config.get_expect_continue_read_timeout();
+        // Only `Expect: 100-continue` uses the expect-continue timeout; ordinary
+        // head and body reads use the response-head or body read timeout.
+        let read_timeout = match next {
+            AfterHead::AwaitContinue => exchange.config.get_expect_continue_read_timeout(),
+            AfterHead::WriteBody | AfterHead::ReadHead => blocking_head_read_timeout(&exchange.config),
+        };
         if let Err(err) = exchange
             .connection
             .stream_mut()
@@ -1123,7 +1134,7 @@ impl<R: DnsResolver + Send + 'static> GetHttpRequestRedirectTask<R> {
         let intro_result = exchange.reader.next();
         let Some(Ok(IncomingResponseParts::Intro(status, proto, text))) = intro_result else {
             tracing::trace!("No interim response before the timeout; writing the body");
-            return self.write_body_blocking(exchange, None);
+            return self.write_body_blocking_with_head_timeout(exchange);
         };
         let Some(Ok(IncomingResponseParts::Headers(headers))) = exchange.reader.next() else {
             tracing::error!("Headers not received, returning timeout");
@@ -1131,7 +1142,7 @@ impl<R: DnsResolver + Send + 'static> GetHttpRequestRedirectTask<R> {
         };
 
         if status == Status::Continue {
-            return self.write_body_blocking(exchange, None);
+            return self.write_body_blocking_with_head_timeout(exchange);
         }
 
         let content_length = headers
@@ -1167,6 +1178,19 @@ impl<R: DnsResolver + Send + 'static> GetHttpRequestRedirectTask<R> {
                 ]),
             ),
         }
+    }
+
+    fn write_body_blocking_with_head_timeout(&mut self, mut exchange: Exchange<R>) -> Step {
+        let head_timeout = blocking_head_read_timeout(&exchange.config);
+        if let Err(err) = exchange
+            .connection
+            .stream_mut()
+            .set_read_timeout_as(head_timeout)
+        {
+            tracing::error!("Failed to restore read timeout before body write: {}", err);
+            return self.fail(HttpClientError::IoError(err));
+        }
+        self.write_body_blocking(exchange, None)
     }
 
     fn write_body_blocking(
