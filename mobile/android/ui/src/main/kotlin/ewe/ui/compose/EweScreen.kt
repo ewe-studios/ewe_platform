@@ -424,6 +424,24 @@ private fun RenderContent(
         record.kind == NodeKind.DESTRUCTIVE_BUTTON ||
         record.kind == NodeKind.TOGGLE_BUTTON
     val isButtonWithContentStack = record.kind == NodeKind.STACK && "button-with-content" in classes
+    val nodeIdName = record.props[PropId.ID]?.label
+    val inMaterialAlertDialog = isMaterial && LocalInsideMaterialAlertDialog.current
+    val isMaterialAlertCross = inMaterialAlertDialog && isButtonKind &&
+        ("kit-confirm-cross" in classes || nodeIdName == "alert-dialog-cross")
+    val isMaterialAlertAction = inMaterialAlertDialog && isButtonKind && !isMaterialAlertCross
+    val isMaterialAlertFooter = inMaterialAlertDialog && record.kind == NodeKind.STACK &&
+        "alert-dialog-footer" in classes
+    val isMaterialAlertContainer = inMaterialAlertDialog && (
+        isMaterialAlertFooter ||
+            "alert-dialog-content" in classes ||
+            "alert-dialog-body" in classes ||
+            "alert-dialog-header" in classes ||
+            "kit-confirm-copy" in classes
+        )
+    val isMaterialAlertIcon = inMaterialAlertDialog && record.kind == NodeKind.IMAGE &&
+        (nodeIdName == "alert-dialog-icon" || "kit-confirm-info" in classes || "kit-confirm-warning" in classes)
+    val isMaterialAlertCrossIcon = inMaterialAlertDialog && record.kind == NodeKind.IMAGE &&
+        (nodeIdName == "alert-dialog-cross-icon" || "kit-confirm-cross-icon" in classes)
     val insideMenuPopup = LocalInsideMenuPopup.current
     val popupParentClasses = parent?.props?.get(PropId.UTILITY_CLASSES)?.label?.split(' ').orEmpty()
     val isTabsInlineMenu = "tabs" in popupParentClasses && "menu-entries" in classes
@@ -496,11 +514,13 @@ private fun RenderContent(
             .limitSize(effectiveMaxWidth, appearance.maxHeight)
             .let {
                 if (isMaterialTabIcon) it.size(18.dp)
+                else if (isMaterialAlertIcon) it.size(24.dp)
+                else if (isMaterialAlertCrossIcon) it.size(18.dp)
                 else if (ignoreFixedPickerStackWidth) it.fillMaxWidth()
                 else it.sizeProp(record.props[PropId.WIDTH], true)
             }
             .let { mod ->
-                if (isMaterialTabIcon) {
+                if (isMaterialTabIcon || isMaterialAlertIcon || isMaterialAlertCrossIcon || isMaterialAlertAction) {
                     mod
                 } else {
                     val heightProp = record.props[PropId.HEIGHT]
@@ -550,8 +570,11 @@ private fun RenderContent(
         } else if (isCalendarSingleLineTitle) {
             m = m.wrapContentWidth(unbounded = false)
         } else if (record.props[PropId.WIDTH] == null && !("picker-tile" in classes) && !isMaterialCalendarOutsideSize) {
+            val isMultiActionAlertButton = isMaterialAlertAction &&
+                "alert-dialog-footer" in popupParentClasses &&
+                (parent?.children?.size ?: 0) > 1
             when {
-                appearance.fillWidth -> m = m.fillMaxWidth()
+                appearance.fillWidth && !isMultiActionAlertButton -> m = m.fillMaxWidth()
                 appearance.widthPercent != null -> m = m.fillMaxWidth(appearance.widthPercent)
                 appearance.width != null -> {
                     EweTheme.length(appearance.width)?.let { w ->
@@ -572,7 +595,7 @@ private fun RenderContent(
         val isStandaloneSearch = record.kind == NodeKind.SEARCH_INPUT &&
             "kit-combo-search" !in classes &&
             "select-search-input" !in classes
-        if (record.props[PropId.HEIGHT] == null && !("picker-tile" in classes) && !isStandaloneSearch) {
+        if (record.props[PropId.HEIGHT] == null && !("picker-tile" in classes) && !isStandaloneSearch && !isMaterialAlertAction && !isMaterialAlertCross) {
             when {
                 appearance.fillHeight -> if (!LocalInsideVerticalScroll.current) m = m.fillMaxHeight()
                 appearance.height != null -> {
@@ -779,6 +802,7 @@ private fun RenderContent(
         else -> appearance.shape
     }
     val resolvedBackground: Color? = when {
+        isMaterialAlertAction || isMaterialAlertCross || isMaterialAlertContainer -> Color.Transparent
         isMaterialCalendarSelected -> MaterialTheme.colorScheme.primary
         isMaterialCalendarInRange -> MaterialTheme.colorScheme.secondaryContainer
         isMaterialCalendarDay -> Color.Transparent
@@ -855,6 +879,7 @@ private fun RenderContent(
         else -> appearance.background
     }
     val resolvedBorderSpec: BorderSpec? = when {
+        isMaterialAlertAction || isMaterialAlertCross || isMaterialAlertContainer -> null
         isMaterialCalendarToday -> BorderSpec(
             color = if (!enabled || "calendar-disabled" in classes) {
                 MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)
@@ -961,7 +986,10 @@ private fun RenderContent(
         !isButtonWithContentStack &&
         !isPopupSurface &&
         stackChildNodes.any { forwardedChildLayout(it, store, style, dark, narrow).position in ABSOLUTE_POSITIONS }
-    if (appearance.paddingInsets.isNonZero && !styledButton && !isModal && !hasAbsoluteOverlays &&
+    if (isMaterialAlertFooter) {
+        m = m.padding(top = 24.dp)
+    } else if (appearance.paddingInsets.isNonZero && !styledButton && !isModal && !hasAbsoluteOverlays &&
+        !isMaterialAlertContainer && !isMaterialAlertAction && !isMaterialAlertCross &&
         record.kind != NodeKind.TEXT_INPUT && record.kind != NodeKind.TEXTAREA &&
         !isStandaloneSearchNode && !hidePickerTabsChrome &&
         !(isMaterial && ("kit-tabs-frame" in classes || "kit-tabs-segmented-track" in classes ||
@@ -1069,16 +1097,20 @@ private fun RenderContent(
                             ?.split(' ')?.contains("button-with-content") == true
                         val buttonTrigger = if (isButtonWithContent) {
                             nodes.firstOrNull { child ->
-                                child.kind == NodeKind.BUTTON &&
+                                (child.kind == NodeKind.BUTTON || child.kind == NodeKind.CANCEL_BUTTON) &&
                                     child.props[PropId.UTILITY_CLASSES]?.label
                                         ?.split(' ')?.contains("button-with-content-trigger") == true
-                            } ?: nodes.firstOrNull { it.kind == NodeKind.BUTTON }
+                            } ?: nodes.firstOrNull { it.kind == NodeKind.BUTTON || it.kind == NodeKind.CANCEL_BUTTON }
                         } else null
                         val title = nodes.firstOrNull { it.kind == NodeKind.NAVIGATION_TITLE }
                         val isFloatingNotification = record.kind == NodeKind.STACK &&
                             isFloatingNotificationContainer(classes, appearance.position)
                         if (isFloatingNotification) {
                             if (record.children.isEmpty()) return@CompositionLocalProvider
+                            val siblingModalActive = parent?.children?.any { siblingId ->
+                                store.record(siblingId)?.kind == NodeKind.MODAL
+                            } == true
+                            if (siblingModalActive) return@CompositionLocalProvider
                             val isBottomToast = classes.any { it.startsWith("toast-bottom-") }
                             val hasCardChildren = nodes.any { child ->
                                 val childClasses = child.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
@@ -2083,9 +2115,19 @@ private fun RenderContent(
                             val isMaterialDatePopupRow = isMaterial && LocalInsidePickerDialog.current && "kit-dp-popup-row" in classes
                             val isMaterialDateGridsTwo = isMaterial && LocalInsidePickerDialog.current && "kit-dp-grids-2" in classes
                             val isMaterialDatePresets = isMaterial && LocalInsidePickerDialog.current && "kit-dp-presets" in classes
-                            val isHorizontalStack = if (isMaterialDatePopupRow || isMaterialDateGridsTwo) {
+                            val isMaterialAlertIconHeader = inMaterialAlertDialog && "alert-dialog-header" in classes &&
+                                flowNodes.any { child ->
+                                    val childId = child.props[PropId.ID]?.label
+                                    val childCls = child.props[PropId.UTILITY_CLASSES]?.label.orEmpty()
+                                    child.kind == NodeKind.IMAGE && (
+                                        childId == "alert-dialog-icon" ||
+                                            "kit-confirm-info" in childCls ||
+                                            "kit-confirm-warning" in childCls
+                                        )
+                                }
+                            val isHorizontalStack = if (isMaterialDatePopupRow || isMaterialDateGridsTwo || isMaterialAlertIconHeader) {
                                 false
-                            } else if (isMaterialDatePresets) {
+                            } else if (isMaterialDatePresets || isMaterialAlertFooter) {
                                 true
                             } else {
                                 record.props[PropId.AXIS]?.label == "Horizontal" ||
@@ -2143,6 +2185,8 @@ private fun RenderContent(
                                         )
                                     val skipAutoWrap = insideHorizontalScroll ||
                                         isTabsBarRow ||
+                                        isMaterialAlertFooter ||
+                                        (inMaterialAlertDialog && "alert-dialog-header" in classes) ||
                                         appearance.flexShrink == 0f ||
                                         appearance.width != null ||
                                         isCarouselControlsX ||
@@ -2225,6 +2269,8 @@ private fun RenderContent(
                                         }
                                     } else {
                                         val orderedFlow = when {
+                                            isMaterialAlertFooter && flowNodes.size == 2 &&
+                                                flowNodes.last().kind == NodeKind.CANCEL_BUTTON -> flowNodes.reversed()
                                             isRowReverse -> flowNodes.reversed()
                                             isCarouselControlsX -> reorderCarouselControls(flowNodes)
                                             else -> flowNodes
@@ -2254,6 +2300,8 @@ private fun RenderContent(
                                             "kit-dp-nav-2" !in classes &&
                                             (!narrow || "kit-calendar-wide-nav" !in classes)
                                         val effectiveRowArrangement = when {
+                                            isMaterialAlertFooter -> Arrangement.spacedBy(8.dp, Alignment.End)
+                                            inMaterialAlertDialog && "alert-dialog-header" in classes -> Arrangement.spacedBy(12.dp)
                                             isMaterial && "kit-tabs-dynamic-tools" in classes -> Arrangement.spacedBy(10.dp)
                                             isMaterialCalendarNavRow -> Arrangement.SpaceBetween
                                             isMaterialCalendarSevenColRow -> Arrangement.spacedBy(0.dp)
@@ -2266,6 +2314,7 @@ private fun RenderContent(
                                             else -> horizontalArrangement
                                         }
                                         val rowModifier = when {
+                                            isMaterialAlertFooter || (inMaterialAlertDialog && "alert-dialog-header" in classes) -> flowMod.fillMaxWidth()
                                             isMaterialCalendarSevenColRow || isMaterialCalendarNavRow -> flowMod.fillMaxWidth()
                                             useHorizontalScroll -> flowMod.horizontalScroll(rememberScrollState())
                                             isSwatchRow -> flowMod.fillMaxWidth()
@@ -2275,13 +2324,18 @@ private fun RenderContent(
                                             LocalInsideHorizontalScroll provides (useHorizontalScroll || insideHorizontalScroll),
                                             LocalSuppressNegativeStartOffset provides (negativeOverlap != null),
                                         ) {
+                                            val effectiveRowVerticalAlign = if (inMaterialAlertDialog && "alert-dialog-header" in classes) {
+                                                Alignment.Top
+                                            } else {
+                                                verticalAlign
+                                            }
                                             Row(
                                                 rowModifier,
                                                 horizontalArrangement = effectiveRowArrangement,
-                                                verticalAlignment = verticalAlign,
+                                                verticalAlignment = effectiveRowVerticalAlign,
                                             ) {
                                                 NamedForm(record) {
-                                                    val hasTrailingAction = !hasFlexGrow && !isCarouselControlsX && !isJoinedGroup && !isRowReverse && orderedFlow.size >= 2 &&
+                                                    val hasTrailingAction = !isMaterialAlertFooter && !hasFlexGrow && !isCarouselControlsX && !isJoinedGroup && !isRowReverse && orderedFlow.size >= 2 &&
                                                         orderedFlow.last().let { last ->
                                                             last.kind == NodeKind.BUTTON ||
                                                                 last.props[PropId.UTILITY_CLASSES]?.label
@@ -2310,6 +2364,8 @@ private fun RenderContent(
                                                             val childClasses = childRecord.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
                                                             val grow = forwardedChildLayout(childRecord, store, style, dark, narrow).flexGrow
                                                             val childMod = when {
+                                                                isMaterialAlertFooter -> Modifier
+                                                                inMaterialAlertDialog && "alert-dialog-header" in classes && "kit-confirm-copy" in childClasses -> Modifier.weight(1f)
                                                                 isSwatchRow -> Modifier.weight(1f).aspectRatio(1f)
                                                                 isPickerHexRow && childRecord.kind == NodeKind.TEXT_INPUT -> Modifier.weight(1f)
                                                                 isTabsBarRow && (
@@ -2336,10 +2392,12 @@ private fun RenderContent(
                                 } else {
                                     val crossAlign = align ?: appearance.alignItems
                                     val isCarouselControlsY = "carousel-controls-y" in classes
-                                    val effectiveVerticalArrangement = if (isCarouselControlsY) {
-                                        Arrangement.spacedBy((appearance.carouselArrowOffset ?: 8f).dp, Alignment.CenterVertically)
-                                    } else {
-                                        verticalArrangement
+                                    val effectiveVerticalArrangement = when {
+                                        isCarouselControlsY -> Arrangement.spacedBy((appearance.carouselArrowOffset ?: 8f).dp, Alignment.CenterVertically)
+                                        inMaterialAlertDialog && ("alert-dialog-header" in classes || "kit-confirm-copy" in classes) -> Arrangement.spacedBy(16.dp)
+                                        isMaterialAlertFooter -> Arrangement.spacedBy(8.dp)
+                                        inMaterialAlertDialog && "alert-dialog-content" in classes -> Arrangement.spacedBy(0.dp)
+                                        else -> verticalArrangement
                                     }
                                     val orderedVerticalFlow = if (isCarouselControlsY) {
                                         reorderCarouselControls(flowNodes)
@@ -2420,12 +2478,16 @@ private fun RenderContent(
                                     } else {
                                         val gridCols = appearance.gridColumns?.takeIf { it > 1 }
                                         val isVerticalAlertFooter = "alert-dialog-footer" in classes
-                                        val columnMod = if (isVerticalAlertFooter) flowMod.fillMaxWidth() else flowMod
+                                        val columnMod = if (isVerticalAlertFooter || isMaterialAlertContainer) flowMod.fillMaxWidth() else flowMod
+                                        CompositionLocalProvider(
+                                            LocalMaterialAlertHasIcon provides (LocalMaterialAlertHasIcon.current || isMaterialAlertIconHeader),
+                                        ) {
                                         Column(
                                             columnMod,
                                             verticalArrangement = effectiveVerticalArrangement,
                                             horizontalAlignment =
                                                 when {
+                                                    isMaterialAlertIconHeader -> Alignment.CenterHorizontally
                                                     isCarouselControlsY || (isMaterial && "kit-dp-cal-col" in classes) -> Alignment.CenterHorizontally
                                                     crossAlign?.lowercase() == "center" -> Alignment.CenterHorizontally
                                                     crossAlign?.lowercase() == "end" -> Alignment.End
@@ -2509,6 +2571,7 @@ private fun RenderContent(
                                                 }
                                             }
                                         }
+                                        }
                                     }
                                 }
                             }
@@ -2573,8 +2636,37 @@ private fun RenderContent(
                         }
                     }
                 }
-                NodeKind.TEXT -> ControlText(record, m, appearance, MaterialTheme.typography.bodyMedium,
-                    if (parent?.kind == NodeKind.CHECKLIST_ROW && parent.flag(PropId.CHECKED)) TextDecoration.LineThrough else null)
+                NodeKind.TEXT -> if (inMaterialAlertDialog && ("kit-confirm-title" in classes || name == "alert-dialog-title")) {
+                    val centeredTitle = "kit-confirm-center" in classes || appearance.centered || LocalMaterialAlertHasIcon.current
+                    val titleMod = m.fillMaxWidth().let { base ->
+                        if (name != null) base.testTag(name).semantics { testTagsAsResourceId = true } else base
+                    }
+                    Text(
+                        text = record.text.orEmpty(),
+                        modifier = titleMod,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = if (centeredTitle) {
+                            androidx.compose.ui.text.style.TextAlign.Center
+                        } else {
+                            androidx.compose.ui.text.style.TextAlign.Start
+                        },
+                    )
+                } else if (inMaterialAlertDialog && ("kit-confirm-description" in classes || "kit-confirm-question" in classes || name == "alert-dialog-message")) {
+                    val bodyMod = m.fillMaxWidth().let { base ->
+                        if (name != null) base.testTag(name).semantics { testTagsAsResourceId = true } else base
+                    }
+                    Text(
+                        text = record.text.orEmpty(),
+                        modifier = bodyMod,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Start,
+                    )
+                } else {
+                    ControlText(record, m, appearance, MaterialTheme.typography.bodyMedium,
+                        if (parent?.kind == NodeKind.CHECKLIST_ROW && parent.flag(PropId.CHECKED)) TextDecoration.LineThrough else null)
+                }
                 NodeKind.NAVIGATION_TITLE -> NavigationTitle(record, m, appearance)
                 NodeKind.SHEET_TITLE -> SheetTitle(record, m, appearance)
                 NodeKind.LIST_FOOTER -> ListFooter(record, m, appearance)
@@ -2584,6 +2676,8 @@ private fun RenderContent(
                     val isMaterialTabGlyph = isMaterial && "kit-tabs-glyph-icon" in classes
                     val isMaterialTabStripIcon = isMaterial && "kit-tabs-strip-icon" in classes
                     val tint = when {
+                        isMaterialAlertIcon -> MaterialTheme.colorScheme.secondary
+                        isMaterialAlertCrossIcon -> MaterialTheme.colorScheme.onSurfaceVariant
                         isMaterialTabGlyph -> LocalContentColor.current
                         isMaterialTabStripIcon -> MaterialTheme.colorScheme.onSurfaceVariant
                         else -> appearance.foreground ?: LocalContentColor.current
@@ -2599,14 +2693,14 @@ private fun RenderContent(
                             record.props[PropId.HEIGHT] != null ||
                             appearance.width != null ||
                             appearance.height != null
-                        val drawingMod = if (isMaterialTabGlyph || isMaterialTabStripIcon) {
+                        val drawingMod = if (isMaterialTabGlyph || isMaterialTabStripIcon || isMaterialAlertIcon || isMaterialAlertCrossIcon) {
                             m
                         } else if (hasExplicitDrawingSize) {
                             m.requiredSizeIn(minWidth = 14.dp, minHeight = 14.dp)
                         } else {
                             m.size(16.dp)
                         }
-                        val drawingTint = if (isMaterialTabGlyph || isMaterialTabStripIcon) {
+                        val drawingTint = if (isMaterialTabGlyph || isMaterialTabStripIcon || isMaterialAlertIcon || isMaterialAlertCrossIcon) {
                             tint
                         } else {
                             appearance.drawingColor ?: if (
@@ -2713,6 +2807,59 @@ private fun RenderContent(
                             modifier = m,
                             enabled = enabled,
                         )
+                    } else if (isMaterialAlertCross) {
+                        Box(
+                            buttonModifier
+                                .defaultMinSize(minWidth = 32.dp, minHeight = 32.dp)
+                                .clip(CircleShape)
+                                .clickable(enabled = enabled, role = Role.Button, onClick = onTap)
+                                .padding(4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CompositionLocalProvider(
+                                LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
+                            ) {
+                                children()
+                            }
+                        }
+                    } else if (isMaterialAlertAction) {
+                        val actionColor = if (isDangerStyledButton) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        }
+                        val isFullWidthAction = "kit-confirm-wide" in classes &&
+                            "alert-dialog-footer" in parentClasses &&
+                            (parent?.children?.size ?: 0) == 1
+                        TextButton(
+                            onClick = onTap,
+                            modifier = buttonModifier.defaultMinSize(minWidth = 48.dp, minHeight = 40.dp),
+                            enabled = enabled,
+                            shape = RoundedCornerShape(20.dp),
+                            colors = ButtonDefaults.textButtonColors(
+                                containerColor = Color.Transparent,
+                                contentColor = actionColor,
+                                disabledContainerColor = Color.Transparent,
+                                disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                            ),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        ) {
+                            val textContent: @Composable () -> Unit = {
+                                Text(
+                                    text = record.text.orEmpty(),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (enabled) actionColor else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                                    maxLines = 1,
+                                )
+                            }
+                            if (isFullWidthAction) {
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                                    textContent()
+                                }
+                            } else {
+                                textContent()
+                            }
+                        }
                     } else if ("att-open" in classes) {
                         val openBg = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
                         val openShape = RoundedCornerShape(8.dp)
@@ -3582,9 +3729,9 @@ private fun forwardedChildLayout(
     }
     val childNodes = child.children.mapNotNull(store::record)
     val trigger = childNodes.firstOrNull { node ->
-        node.kind == NodeKind.BUTTON &&
+        (node.kind == NodeKind.BUTTON || node.kind == NodeKind.CANCEL_BUTTON) &&
             node.props[PropId.UTILITY_CLASSES]?.label?.split(' ')?.contains("button-with-content-trigger") == true
-    } ?: childNodes.firstOrNull { it.kind == NodeKind.BUTTON }
+    } ?: childNodes.firstOrNull { it.kind == NodeKind.BUTTON || it.kind == NodeKind.CANCEL_BUTTON }
     if (trigger == null) {
         return ForwardedChildLayout(own.position, own.top, own.right, own.bottom, own.left, own.flexGrow)
     }
@@ -4951,11 +5098,16 @@ internal fun DefaultEweIcon(source: String, modifier: Modifier) {
         SdkArtworkCanvas(modifier)
         return
     }
+    val canvasSize = if (LocalInsideMaterialAlertDialog.current && name != "x" && name != "close") {
+        24.dp
+    } else {
+        14.dp
+    }
     Box(
-        modifier = modifier.defaultMinSize(minWidth = 16.dp, minHeight = 16.dp),
+        modifier = modifier.defaultMinSize(minWidth = canvasSize, minHeight = canvasSize),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(14.dp)) {
+        Canvas(Modifier.size(canvasSize)) {
         val w = size.width
         val h = size.height
         val lineWidth = (minOf(w, h) * 0.13f).coerceIn(2f, 4.5f)
