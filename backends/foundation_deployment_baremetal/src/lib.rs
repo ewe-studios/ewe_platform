@@ -13,6 +13,7 @@ pub mod tasks;
 pub use config::{
     BaremetalProvisionConfig, BaremetalTarget, FirewallBackend, FirewallConfig, FirewallDefault,
     FirewallRule, HostPrereqsConfig, RootLoginPolicy, SshHardeningConfig, TransportProtocol,
+    DEFAULT_BUILD_TOOLCHAIN_PACKAGES,
 };
 pub use error::{BaremetalError, BaremetalResult};
 pub use service::BaremetalSshService;

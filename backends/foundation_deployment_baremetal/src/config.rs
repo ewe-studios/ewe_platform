@@ -612,8 +612,8 @@ pub struct HostPrereqsConfig {
     /// Defaults to `true`.
     pub enable_unattended_upgrades: bool,
     /// Install native C/Rust build toolchain packages when `true`.
-    /// Defaults to `false`.
-    #[serde(default)]
+    /// Defaults to `true`.
+    #[serde(default = "default_install_build_toolchain")]
     pub install_build_toolchain: bool,
     /// Debian `apt-get` packages installed when `install_build_toolchain` is `true`.
     #[serde(default = "default_build_toolchain_packages")]
@@ -624,25 +624,44 @@ pub struct HostPrereqsConfig {
     pub install_rustup_for_user: Option<String>,
 }
 
+/// Default native build and CI baseline packages matching GitHub `ubuntu-latest`.
+pub const DEFAULT_BUILD_TOOLCHAIN_PACKAGES: &[&str] = &[
+    "build-essential",
+    "clang",
+    "lld",
+    "libclang-dev",
+    "cmake",
+    "ninja-build",
+    "pkg-config",
+    "musl-tools",
+    "protobuf-compiler",
+    "libssl-dev",
+    "git",
+    "git-lfs",
+    "python3",
+    "python3-venv",
+    "unzip",
+    "zip",
+    "zstd",
+    "xz-utils",
+    "rsync",
+    "iproute2",
+    "iptables",
+];
+
+const fn default_install_build_toolchain() -> bool {
+    true
+}
+
 fn default_kvm_udev_mode() -> String {
     "0660".to_owned()
 }
 
 fn default_build_toolchain_packages() -> Vec<String> {
-    vec![
-        "build-essential".to_owned(),
-        "pkg-config".to_owned(),
-        "protobuf-compiler".to_owned(),
-        "cmake".to_owned(),
-        "clang".to_owned(),
-        "libclang-dev".to_owned(),
-        "musl-tools".to_owned(),
-        "libssl-dev".to_owned(),
-        "git".to_owned(),
-        "python3".to_owned(),
-        "unzip".to_owned(),
-        "zip".to_owned(),
-    ]
+    DEFAULT_BUILD_TOOLCHAIN_PACKAGES
+        .iter()
+        .map(|pkg| (*pkg).to_owned())
+        .collect()
 }
 
 impl Default for HostPrereqsConfig {
@@ -660,7 +679,7 @@ impl Default for HostPrereqsConfig {
             ],
             install_docker: true,
             enable_unattended_upgrades: true,
-            install_build_toolchain: false,
+            install_build_toolchain: true,
             build_toolchain_packages: default_build_toolchain_packages(),
             install_rustup_for_user: None,
         }

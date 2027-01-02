@@ -127,8 +127,12 @@ fn collect_apt_packages(config: &HostPrereqsConfig) -> Vec<String> {
     if config.enable_unattended_upgrades && !packages.iter().any(|p| p == "unattended-upgrades") {
         packages.push("unattended-upgrades".to_owned());
     }
-    if config.install_docker && !packages.iter().any(|p| p == "docker.io") {
-        packages.push("docker.io".to_owned());
+    if config.install_docker {
+        for pkg in ["docker.io", "docker-compose-v2", "docker-buildx"] {
+            if !packages.iter().any(|existing| existing == pkg) {
+                packages.push(pkg.to_owned());
+            }
+        }
     }
     packages
 }

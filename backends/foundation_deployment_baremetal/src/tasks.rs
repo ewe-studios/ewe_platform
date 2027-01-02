@@ -129,8 +129,15 @@ pub struct ProvisionArgs {
     /// Skip `/dev/kvm` requirement check.
     #[arg(long, default_value_t = false)]
     pub no_kvm: bool,
-    /// Install native C/Rust build toolchain packages.
-    #[arg(long = "with-build-toolchain", default_value_t = false)]
+    /// Skip installation of native C/Rust build toolchain packages.
+    #[arg(long = "no-build-toolchain", default_value_t = false)]
+    pub no_build_toolchain: bool,
+    /// Compatibility flag; native build toolchain packages install by default.
+    #[arg(
+        long = "with-build-toolchain",
+        default_value_t = false,
+        conflicts_with = "no_build_toolchain"
+    )]
     pub with_build_toolchain: bool,
     /// Install `rustup` (minimal profile) idempotently for this POSIX user.
     #[arg(long = "install-rustup-user")]
@@ -202,8 +209,15 @@ pub struct PrereqsArgs {
     /// Skip `unattended-upgrades` setup.
     #[arg(long, default_value_t = false)]
     pub no_unattended_upgrades: bool,
-    /// Install native C/Rust build toolchain packages.
-    #[arg(long = "with-build-toolchain", default_value_t = false)]
+    /// Skip installation of native C/Rust build toolchain packages.
+    #[arg(long = "no-build-toolchain", default_value_t = false)]
+    pub no_build_toolchain: bool,
+    /// Compatibility flag; native build toolchain packages install by default.
+    #[arg(
+        long = "with-build-toolchain",
+        default_value_t = false,
+        conflicts_with = "no_build_toolchain"
+    )]
     pub with_build_toolchain: bool,
     /// Install `rustup` (minimal profile) idempotently for this POSIX user.
     #[arg(long = "install-rustup-user")]
@@ -297,7 +311,7 @@ async fn run_provision(ctx: TaskContext, args: ProvisionArgs) -> TaskResult {
         .with_install_docker(!args.no_docker)
         .with_require_kvm(!args.no_kvm)
         .with_configure_kvm_udev(!args.no_kvm)
-        .with_install_build_toolchain(args.with_build_toolchain);
+        .with_install_build_toolchain(!args.no_build_toolchain);
     if let Some(user) = args.install_rustup_user {
         prereqs_cfg = prereqs_cfg.with_install_rustup_for_user(user);
     }
@@ -560,7 +574,7 @@ async fn run_prereqs(ctx: TaskContext, args: PrereqsArgs) -> TaskResult {
         .with_configure_kvm_udev(!args.no_kvm)
         .with_require_tun(!args.no_tun)
         .with_enable_unattended_upgrades(!args.no_unattended_upgrades)
-        .with_install_build_toolchain(args.with_build_toolchain);
+        .with_install_build_toolchain(!args.no_build_toolchain);
     if let Some(user) = args.install_rustup_user {
         cfg = cfg.with_install_rustup_for_user(user);
     }
