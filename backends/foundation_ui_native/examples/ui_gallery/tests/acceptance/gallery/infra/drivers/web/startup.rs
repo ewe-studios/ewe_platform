@@ -23,9 +23,9 @@ use sha2::{Digest, Sha256};
 use ui_gallery::{surface::GalleryCommand, ServerReference};
 
 use super::{
-    choose_thumbnail, gallery_url, open_gallery, publish_images, select_files,
-    wait_for_named_image, wait_for_sync, with_gallery_page, DriverError, GalleryFiles,
-    GallerySource, NamedImage, DESKTOP_HEIGHT, DESKTOP_WIDTH,
+    choose_thumbnail, click_thumbnail_overlay, gallery_url, open_gallery, publish_images,
+    select_files, wait_for_named_image, wait_for_sync, with_gallery_page, DriverError,
+    GalleryFiles, GallerySource, NamedImage, DESKTOP_HEIGHT, DESKTOP_WIDTH,
 };
 
 const ACTIVE_IMAGE: &str = "#current-photo";
@@ -299,10 +299,11 @@ fn standalone_thumbnail_controls<const REMOTE: bool>() -> Result<(), DriverError
         ("Red", ".thumbnail-select"),
     ] {
         let thumbnail = thumbnail_named(name);
+        let button = page.locator(&format!("{thumbnail} .thumbnail-select"));
         let hit = page.locator(&format!("{thumbnail} {part}"));
-        hit.scroll_into_view()?;
+        button.scroll_into_view()?;
         let started = Instant::now();
-        hit.click()?;
+        click_thumbnail_overlay(&button, &hit, (0.5, 0.5))?;
         assert_thumbnail(&page, name)?;
         eprintln!(
             "{} thumbnail {part} to rendered {name}: {:?}",
@@ -315,8 +316,13 @@ fn standalone_thumbnail_controls<const REMOTE: bool>() -> Result<(), DriverError
     assert_thumbnail(&page, "Green")?;
 
     let blue = thumbnail_named("Blue");
-    page.locator(&format!("{blue} img")).click()?;
-    page.locator(&format!("{blue} .source-tag")).click()?;
+    let blue_button = page.locator(&format!("{blue} .thumbnail-select"));
+    click_thumbnail_overlay(&blue_button, &page.locator(&format!("{blue} img")), (0.5, 0.5))?;
+    click_thumbnail_overlay(
+        &blue_button,
+        &page.locator(&format!("{blue} .source-tag")),
+        (0.5, 0.5),
+    )?;
     assert_thumbnail(&page, "Blue")?;
     open_gallery(&page, &url)?;
     wait_for_sync(&page)?;

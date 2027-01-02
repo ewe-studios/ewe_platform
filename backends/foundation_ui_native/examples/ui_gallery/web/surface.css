@@ -167,6 +167,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #gallery #current-slide { animation: none; }
-  #gallery #outgoing-slide { display: none; }
+  :root:not([data-motion="full"]) #gallery #current-slide { animation: none; }
+  :root:not([data-motion="full"]) #gallery #outgoing-slide { display: none; }
 }

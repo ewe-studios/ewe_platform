@@ -148,12 +148,14 @@ pub(super) fn message<const REMOTE: bool>(
             }
             NoticeAction::Wait => toast.expect().to_be_hidden()?,
         }
+        // Record the elapsed time immediately before follow-up browser queries run.
+        let elapsed = source.clock().now().duration_since(start);
         Ok(NoticeObservation {
             text,
             before,
             after: read_sources(page)?.current,
             visible_after: toast.is_visible()?,
-            elapsed: source.clock().now().duration_since(start),
+            elapsed,
         })
     })
 }
