@@ -402,7 +402,7 @@ impl DecisionCatalog for LocalDecisionCatalog {
             if name == requested {
                 let model = provider
                     .get_model(model_id.clone())
-                    .map_err(|err| crate::core::model::decision::map_decision_error(err))?;
+                    .map_err(crate::core::model::decision::map_decision_error)?;
                 return Ok(Box::new(model));
             }
         }

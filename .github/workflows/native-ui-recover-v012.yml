@@ -70,7 +70,7 @@ jobs:
           mise install --locked --yes protoc
           echo "$(mise where protoc)/bin" >> "$GITHUB_PATH"
       - name: Build the draft-aware publisher
-        run: cargo build --locked --profile uat -p foundation_ui_native --features tasks --bin native-task --target-dir "$RUNNER_TEMP/native-task"
+        run: cargo build --locked --profile uat -p ewe_native_task --bin ewe_native_task --target-dir "$RUNNER_TEMP/native-task"
       - name: Verify the approved public signing certificate
         run: |
           set -euo pipefail
@@ -99,7 +99,7 @@ jobs:
           CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
           NATIVE_GPG_FINGERPRINT: 9650A201269A0768F5D34DCC03A01ECE6BC5C71F
         run: |
-          "$RUNNER_TEMP/native-task/uat/native-task" task run native:release:publish \
+          "$RUNNER_TEMP/native-task/uat/ewe_native_task" task run native:release:publish \
             --candidate "$RUNNER_TEMP/approved-native-v012" --resume \
             --public-key "$GITHUB_WORKSPACE/release/native-ui-signing-public.asc"
 

@@ -47,8 +47,17 @@ fn every_agent_service_procedure_is_registered() {
     let router = agent_router(service("hi"));
     assert_eq!(
         router.len(),
-        7,
-        "Health, GetCapabilities, Create/List/DestroyInstance, Chat, ChatStream"
+        8,
+        "Health, GetCapabilities, Create/List/DestroyInstance, Chat, ChatStream, Decide"
+    );
+    assert_eq!(
+        foundation_ai_agentrpc::proto::v1::agent_service::procedure::DECIDE,
+        "/ewe.agent_rpc.v1.AgentService/Decide"
+    );
+    assert!(
+        foundation_ai_agentrpc::core::paths::SERVICE_PATHS
+            .contains(&foundation_ai_agentrpc::proto::v1::agent_service::procedure::DECIDE),
+        "SERVICE_PATHS must include Decide"
     );
 }
 

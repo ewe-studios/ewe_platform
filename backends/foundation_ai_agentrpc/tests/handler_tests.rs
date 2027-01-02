@@ -447,5 +447,9 @@ async fn a_call_without_a_principal_is_unauthenticated() {
 async fn the_router_registers_every_procedure() {
     let service = service(TurnLimits::default());
     let router = foundation_ai_agentrpc::core::service::agent_router(service);
-    assert_eq!(router.len(), 7);
+    assert_eq!(
+        router.len(),
+        8,
+        "Health, GetCapabilities, Create/List/DestroyInstance, Chat, ChatStream, Decide"
+    );
 }
