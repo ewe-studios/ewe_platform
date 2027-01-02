@@ -2288,12 +2288,21 @@ impl GridBoard {
         render_item: impl Fn(&GridItem, bool, bool) -> Html,
     ) -> Html {
         let one_column = self.is_one_column_for_mobile(mobile);
+        let compact_class = match self.compact {
+            GridCompact::Vertical => "grid-compact-vertical",
+            GridCompact::Horizontal => "grid-compact-horizontal",
+            GridCompact::Free => "grid-compact-free",
+        };
         let mut canvas_classes = format!(
-            "{GRID_CANVAS_CLASS} grid-cols-{} grid-rowh-{} grid-gap-{}",
+            "{GRID_CANVAS_CLASS} grid-cols-{} grid-rowh-{} grid-gap-{} {compact_class}",
             self.columns.get(),
             self.row_height,
             self.gap
         );
+        if self.prevent_collision {
+            canvas_classes.push(' ');
+            canvas_classes.push_str("grid-prevent-collision");
+        }
         if one_column {
             canvas_classes.push(' ');
             canvas_classes.push_str("grid-one-column");
