@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "revision": 34,
+  "revision": 64,
   "workbench": "jev-and-jev-like-providers",
-  "status": "active",
+  "status": "stopped",
   "agents": {
     "provider-research": {
       "name": "provider-research",
@@ -149,12 +149,12 @@
       "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
       "harness": "antigravity"
     },
-    "story01-verify": {
-      "name": "story01-verify",
-      "record": "workers/story01-verify.md",
+    "typesafe-source-audit": {
+      "name": "typesafe-source-audit",
+      "record": "workers/typesafe-source-audit.md",
       "parent": "main-agent",
       "role": "worker",
-      "assignment": "Fresh independent code, telemetry, spec-parity, and live test verification for Story 01 in backends/foundation_ai.",
+      "assignment": "Pull latest upstream repos in /Volumes/MacSSD/GitSources/src.typesafe and audit Story 01/02 Jev wire schema against official TypeSafe Jev SDK/API code.",
       "status": "completed",
       "revision": 1,
       "resume_required": false,
@@ -169,69 +169,8 @@
       ],
       "worktree": ".worktrees/jev-and-jev-like-providers",
       "worktree_owned": false,
-      "agent_id": "93d7e2fb-b3c7-4288-8e11-7282c4010d08",
+      "agent_id": "04f69859-b289-4f2a-9359-f5b4455f3204",
       "resume_id": null,
-      "story": "01-jev-decision-provider",
-      "worktree_history": [],
-      "worktree_path": ".worktrees/jev-and-jev-like-providers",
-      "worktree_name": "jev-and-jev-like-providers",
-      "branch": "jev-and-jev-like-providers",
-      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
-      "harness": "antigravity"
-    },
-    "story01-parity-align": {
-      "name": "story01-parity-align",
-      "record": "workers/story01-parity-align.md",
-      "parent": "main-agent",
-      "role": "worker",
-      "assignment": "Align jev_decision_acceptance.rs and core.md with ewe_specs scenario parity gate (03-scenario-parity) and verify 0 problems + 19/19 passing tests.",
-      "status": "completed",
-      "revision": 1,
-      "resume_required": false,
-      "pending": false,
-      "history": [
-        {
-          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
-          "harness": "antigravity",
-          "agent_id": null,
-          "resume_id": null
-        }
-      ],
-      "worktree": ".worktrees/jev-and-jev-like-providers",
-      "worktree_owned": false,
-      "agent_id": "49dfaa84-0cc9-450c-96d3-620dac65c8fb",
-      "resume_id": null,
-      "story": "01-jev-decision-provider",
-      "worktree_history": [],
-      "worktree_path": ".worktrees/jev-and-jev-like-providers",
-      "worktree_name": "jev-and-jev-like-providers",
-      "branch": "jev-and-jev-like-providers",
-      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
-      "harness": "antigravity"
-    },
-    "story02-clef-qwen-impl": {
-      "name": "story02-clef-qwen-impl",
-      "record": "workers/story02-clef-qwen-impl.md",
-      "parent": "main-agent",
-      "role": "worker",
-      "assignment": "Implement Story 02 in backends/foundation_ai: WorkersAiClefProvider, BindingClefProvider, QwenJevProvider, MockDecisionProvider, ewe_specs acceptance suite, unit tests, and passing scenario parity/fmt/clippy/test checks.",
-      "status": "completed",
-      "revision": 1,
-      "resume_required": false,
-      "pending": false,
-      "history": [
-        {
-          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
-          "harness": "antigravity",
-          "agent_id": null,
-          "resume_id": null
-        }
-      ],
-      "worktree": ".worktrees/jev-and-jev-like-providers",
-      "worktree_owned": false,
-      "agent_id": "d1bd9cd5-e3b8-4cdf-b23d-e85bc690f937",
-      "resume_id": null,
-      "story": "02-cloudflare-clef-and-qwen-http-providers",
       "worktree_history": [],
       "worktree_path": ".worktrees/jev-and-jev-like-providers",
       "worktree_name": "jev-and-jev-like-providers",
@@ -252,10 +191,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 16,
-    "last_event": 8,
-    "reviewed_through": 8,
-    "remaining_work": "ready",
+    "sequence": 28,
+    "last_event": 14,
+    "reviewed_through": 14,
+    "remaining_work": "none",
     "events": []
   },
   "main_agent": {
@@ -264,9 +203,9 @@
     "parent": null,
     "role": "main-agent",
     "assignment": "Coordinate jev-and-jev-like-providers.",
-    "status": "active",
-    "revision": 9,
-    "resume_required": true,
+    "status": "completed",
+    "revision": 16,
+    "resume_required": false,
     "pending": false,
     "history": [],
     "worktree": ".worktrees/jev-and-jev-like-providers",

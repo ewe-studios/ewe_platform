@@ -333,7 +333,8 @@ async fn build(
         .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
         }
     }
-    let catalog = crate::host::worker::entry::build_catalog(env, &config, &ctx).await?;
+    let (catalog, decision_catalog) =
+        crate::host::worker::entry::build_catalogs(env, &config, &ctx).await?;
 
     let mut registry_config = config.registry.clone();
     registry_config.max_instances = 1;
@@ -357,7 +358,7 @@ async fn build(
     let state = SendWrapper::new(
         <worker::worker_sys::DurableObjectState as AsRef<JsValue>>::as_ref(state.as_raw()).clone(),
     );
-    let service = AgentRpcService::new(
+    let mut service = AgentRpcService::new(
         registry_trait,
         Arc::clone(&catalog),
         registry_config,
@@ -380,6 +381,9 @@ async fn build(
         state.wait_until(&promise).map_err(|_| rejected())?;
         start.send(()).map_err(|_| rejected().into())
     }));
+    if let Some(decision_catalog) = decision_catalog {
+        service = service.with_decision_catalog(decision_catalog);
+    }
     let service = Arc::new(service);
     let interceptor: Arc<dyn Interceptor> = Arc::new(ClientAuthInterceptor::new(Arc::new(
         ForwardedPrincipalAuth::new(),

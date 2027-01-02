@@ -10,11 +10,14 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
+use base64::Engine as _;
 use foundation_context::{Ctx, MinimumElement};
 use foundation_core::valtron::SimulatedClock;
 use foundation_sshkit::{
     Backend, Command, Host, HostKeyChecking, SshKitError, SunsetBackend, SunsetBackendConfig,
 };
+use hmac::{Hmac, KeyInit as _, Mac as _};
+use sha1::Sha1;
 use sunset::{ChanData, ChanHandle, Event, KeyType, Runner, ServEvent, SignKey};
 
 /// Action executed by the loopback SSH server when a client sends an `exec` request.
@@ -26,6 +29,8 @@ enum LoopbackAction {
         expected_len: usize,
         received: Arc<Mutex<Vec<u8>>>,
     },
+    /// Drop the TCP connection immediately after accepting `exec`.
+    DropAbruptly,
 }
 
 /// Flush all queued server packets to the Transmission Control Protocol (TCP) stream.
@@ -185,6 +190,7 @@ fn pump_server_action(
             }
             (false, false)
         }
+        LoopbackAction::DropAbruptly => (true, false),
     }
 }
 
@@ -471,16 +477,19 @@ fn loopback_exec_handshake_auth_and_output_roundtrip() {
     );
 
     let host = Host::parse(&format!("deploy@127.0.0.1:{port}")).with_password("s3cret");
-    let result = backend
+    // `sunset::Server` 0.6 does not implement sending `exit-status`, so the session
+    // completes handshake, auth, exec, and data exchange, then closes without an exit code.
+    let err = backend
         .execute(&host, &Command::new("uname").arg("-s"))
-        .expect("loopback ssh execute succeeds");
+        .expect_err("closing without exit-status must return an error");
 
     server_thread.join().expect("server thread finishes");
 
-    assert_eq!(result.exit_code, 0);
-    assert_eq!(result.stdout, "hello from sunset\n");
-    assert_eq!(result.stderr, "warn line\n");
-    assert_eq!(result.host, "deploy@127.0.0.1");
+    assert!(matches!(err.current_context(), SshKitError::Operation(_)));
+    assert!(
+        format!("{err}").contains("ssh session closed without exit status"),
+        "unexpected error: {err}"
+    );
     assert_eq!(
         recorded_cmd.lock().expect("cmd lock").as_deref(),
         Some("uname -s")
@@ -489,6 +498,42 @@ fn loopback_exec_handshake_auth_and_output_roundtrip() {
     // Verify TOFU wrote the server host key.
     let stored = std::fs::read_to_string(&kh_path).expect("read known_hosts");
     assert!(stored.contains(&format!("[127.0.0.1]:{port} ssh-ed25519 ")));
+}
+
+#[test]
+fn abrupt_disconnect_without_exit_status_returns_error() {
+    let server_key = SignKey::generate(KeyType::Ed25519, None).expect("generate server key");
+    let recorded_cmd = Arc::new(Mutex::new(None));
+
+    let (port, server_thread) = spawn_loopback_server(
+        server_key,
+        "deploy",
+        "s3cret",
+        recorded_cmd,
+        LoopbackAction::DropAbruptly,
+    );
+
+    let clock = Arc::new(SimulatedClock::new(Duration::ZERO));
+    let backend = SunsetBackend::new(
+        SunsetBackendConfig::new()
+            .with_connect_timeout(Duration::from_secs(5))
+            .with_io_timeout(Duration::from_secs(5))
+            .with_host_key_checking(HostKeyChecking::No),
+        clock,
+    );
+
+    let host = Host::parse(&format!("deploy@127.0.0.1:{port}")).with_password("s3cret");
+    let err = backend
+        .execute(&host, &Command::new("echo").arg("hi"))
+        .expect_err("abrupt disconnect must return an error");
+
+    server_thread.join().expect("server thread finishes");
+
+    assert!(matches!(err.current_context(), SshKitError::Operation(_)));
+    assert!(
+        format!("{err}").contains("ssh session closed without exit status"),
+        "unexpected error: {err}"
+    );
 }
 
 #[test]
@@ -520,11 +565,16 @@ fn loopback_download_and_upload_stream_in_bounded_chunks() {
 
     let dl_host = Host::parse(&format!("deploy@127.0.0.1:{dl_port}")).with_password("s3cret");
     let local_download = temp.path().join("downloaded.bin");
-    backend
-        .download(&dl_host, PathBuf::from("/remote/data.bin").as_path(), &local_download)
-        .expect("loopback download succeeds");
+    let dl_err = backend
+        .download(
+            &dl_host,
+            PathBuf::from("/remote/data.bin").as_path(),
+            &local_download,
+        )
+        .expect_err("sunset loopback server omits exit-status");
     dl_server.join().expect("download server finishes");
 
+    assert!(format!("{dl_err}").contains("ssh session closed without exit status"));
     assert_eq!(
         std::fs::read(&local_download).expect("read downloaded file"),
         payload
@@ -552,14 +602,177 @@ fn loopback_download_and_upload_stream_in_bounded_chunks() {
     let local_upload = temp.path().join("upload.bin");
     std::fs::write(&local_upload, &payload).expect("write local upload file");
     let ul_host = Host::parse(&format!("deploy@127.0.0.1:{ul_port}")).with_password("s3cret");
-    backend
-        .upload(&ul_host, &local_upload, PathBuf::from("/remote/out.bin").as_path())
-        .expect("loopback upload succeeds");
+    let ul_err = backend
+        .upload(
+            &ul_host,
+            &local_upload,
+            PathBuf::from("/remote/out.bin").as_path(),
+        )
+        .expect_err("sunset loopback server omits exit-status");
     ul_server.join().expect("upload server finishes");
 
+    assert!(format!("{ul_err}").contains("ssh session closed without exit status"));
     assert_eq!(*received.lock().expect("received lock"), payload);
     assert_eq!(
         upload_cmd.lock().expect("cmd lock").as_deref(),
-        Some("head -c 70000 > '/remote/out.bin'")
+        Some("dd bs=1 count=70000 > '/remote/out.bin'")
     );
+}
+
+#[test]
+fn hashed_known_hosts_entries_match_and_detect_mismatch_and_revocation() {
+    let temp = tempfile::tempdir().expect("temp dir");
+    let kh_path = temp.path().join("known_hosts");
+    let clock = Arc::new(SimulatedClock::new(Duration::ZERO));
+
+    let key_a = SignKey::generate(KeyType::Ed25519, None).expect("generate key A");
+    let key_b = SignKey::generate(KeyType::Ed25519, None).expect("generate key B");
+
+    let mut wire_a = Vec::new();
+    sunset::sshwire::ssh_push_vec(&mut wire_a, &key_a.pubkey()).expect("encode key A");
+    let key_a_b64 = base64::engine::general_purpose::STANDARD.encode(&wire_a);
+
+    let salt = [0x42u8; 20];
+    let salt_b64 = base64::engine::general_purpose::STANDARD.encode(salt);
+    let mut mac = Hmac::<Sha1>::new_from_slice(&salt).expect("hmac key");
+    mac.update(b"[127.0.0.1]:2222");
+    let hash_b64 = base64::engine::general_purpose::STANDARD.encode(mac.finalize().into_bytes());
+
+    let line = format!("|1|{salt_b64}|{hash_b64} ssh-ed25519 {key_a_b64}\n");
+    std::fs::write(&kh_path, &line).expect("write hashed known_hosts");
+
+    let yes_backend = SunsetBackend::new(
+        SunsetBackendConfig::new()
+            .with_host_key_checking(HostKeyChecking::Yes)
+            .with_known_hosts_file(&kh_path),
+        clock,
+    );
+    let host = Host::parse("deploy@127.0.0.1:2222");
+
+    yes_backend
+        .verify_host_key(&host, &key_a.pubkey())
+        .expect("hashed known_hosts entry must match key A");
+
+    let mismatch_err = yes_backend
+        .verify_host_key(&host, &key_b.pubkey())
+        .expect_err("hashed known_hosts entry must reject key B");
+    assert!(matches!(
+        mismatch_err.current_context(),
+        SshKitError::HostKey(_)
+    ));
+
+    let revoked_line = format!("@revoked |1|{salt_b64}|{hash_b64} ssh-ed25519 {key_a_b64}\n");
+    std::fs::write(&kh_path, revoked_line).expect("write revoked hashed known_hosts");
+    let revoked_err = yes_backend
+        .verify_host_key(&host, &key_a.pubkey())
+        .expect_err("revoked hashed known_hosts entry must reject key A");
+    assert!(matches!(
+        revoked_err.current_context(),
+        SshKitError::HostKey(_)
+    ));
+}
+
+#[test]
+fn known_hosts_propagates_io_errors_and_sets_private_unix_permissions() {
+    let temp = tempfile::tempdir().expect("temp dir");
+    let clock = Arc::new(SimulatedClock::new(Duration::ZERO));
+    let key = SignKey::generate(KeyType::Ed25519, None).expect("generate key");
+    let host = Host::parse("deploy@127.0.0.1:2222");
+
+    // Passing a directory as known_hosts_file triggers a non-NotFound I/O error.
+    let dir_as_file = temp.path().join("known_hosts_dir");
+    std::fs::create_dir(&dir_as_file).expect("create dir");
+    let err_backend = SunsetBackend::new(
+        SunsetBackendConfig::new()
+            .with_host_key_checking(HostKeyChecking::AcceptNew)
+            .with_known_hosts_file(&dir_as_file),
+        clock.clone(),
+    );
+    let io_err = err_backend
+        .verify_host_key(&host, &key.pubkey())
+        .expect_err("reading directory as known_hosts must fail");
+    assert!(matches!(io_err.current_context(), SshKitError::HostKey(_)));
+
+    // Creating a new .ssh/known_hosts sets 0700 on .ssh and 0600 on known_hosts on Unix.
+    let ssh_dir = temp.path().join(".ssh");
+    let kh_path = ssh_dir.join("known_hosts");
+    let tofu_backend = SunsetBackend::new(
+        SunsetBackendConfig::new()
+            .with_host_key_checking(HostKeyChecking::AcceptNew)
+            .with_known_hosts_file(&kh_path),
+        clock,
+    );
+    tofu_backend
+        .verify_host_key(&host, &key.pubkey())
+        .expect("AcceptNew creates known_hosts");
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir_mode = std::fs::metadata(&ssh_dir)
+            .expect("stat .ssh dir")
+            .permissions()
+            .mode()
+            & 0o777;
+        let file_mode = std::fs::metadata(&kh_path)
+            .expect("stat known_hosts")
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(dir_mode, 0o700);
+        assert_eq!(file_mode, 0o600);
+    }
+}
+
+#[test]
+fn rejects_proxy_jump_and_pty_requests() {
+    let temp = tempfile::tempdir().expect("temp dir");
+    let clock = Arc::new(SimulatedClock::new(Duration::ZERO));
+    let backend = SunsetBackend::new(
+        SunsetBackendConfig::new().with_host_key_checking(HostKeyChecking::No),
+        clock,
+    );
+
+    let proxy_host =
+        Host::parse("deploy@127.0.0.1:2222").via(Host::parse("bastion@127.0.0.1:2200"));
+    let exec_proxy_err = backend
+        .execute(&proxy_host, &Command::new("id"))
+        .expect_err("proxy host must fail execute");
+    assert!(matches!(
+        exec_proxy_err.current_context(),
+        SshKitError::Operation(_)
+    ));
+
+    let upload_proxy_err = backend
+        .upload(
+            &proxy_host,
+            &temp.path().join("missing.bin"),
+            PathBuf::from("/remote/out.bin").as_path(),
+        )
+        .expect_err("proxy host must fail upload");
+    assert!(matches!(
+        upload_proxy_err.current_context(),
+        SshKitError::Operation(_)
+    ));
+
+    let download_proxy_err = backend
+        .download(
+            &proxy_host,
+            PathBuf::from("/remote/in.bin").as_path(),
+            &temp.path().join("local.bin"),
+        )
+        .expect_err("proxy host must fail download");
+    assert!(matches!(
+        download_proxy_err.current_context(),
+        SshKitError::Operation(_)
+    ));
+
+    let direct_host = Host::parse("deploy@127.0.0.1:2222");
+    let pty_err = backend
+        .execute(&direct_host, &Command::new("top").pty())
+        .expect_err("PTY command must fail execute");
+    assert!(matches!(
+        pty_err.current_context(),
+        SshKitError::Operation(_)
+    ));
 }

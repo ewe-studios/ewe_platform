@@ -215,6 +215,7 @@ impl LlamaBackendConfig {
         params = params.with_n_ctx(NonZeroU32::new(self.context_length as u32));
         params = params.with_n_batch(self.batch_size as u32);
         params = params.with_n_threads(self.n_threads as i32);
+        params = params.with_n_threads_batch(self.n_threads as i32);
         params
     }
 
@@ -938,17 +939,9 @@ impl Iterator for LlamaCppStream {
             };
             inner.input_tokens = tokens.len();
 
-            // Create batch and evaluate prompt
-            let mut batch = LlamaBatch::new(tokens.len(), 1);
-            tracing::trace!("stream_next: evaluating prompt Batch: LlamaBatch");
-            if let Err(err) = batch.add_sequence(&tokens, 0, true) {
-                inner.finished = true;
-                return Some(stream_error(format!("failed to build prompt batch: {err}")));
-            }
-
-            // Decode with cloned context
-            tracing::trace!("stream_next: decoding Batch with ctx");
-            if let Err(err) = ctx.decode(&mut batch) {
+            // Decode prompt tokens in chunks bounded by n_batch (only the final prompt token needs logits).
+            tracing::trace!("stream_next: decoding prompt tokens in n_batch chunks");
+            if let Err(err) = decode_prompt_tokens(ctx, &tokens) {
                 inner.finished = true;
                 return Some(stream_error(format!(
                     "failed to decode prompt batch: {err}"
@@ -958,12 +951,12 @@ impl Iterator for LlamaCppStream {
             inner.current_pos = tokens.len() as i32;
         }
 
-        // Sample next token
+        // Sample next token from the last evaluated batch position.
         let Some(sampler) = inner.sampler.as_mut() else {
             inner.finished = true;
             return Some(stream_error("sampler missing — cannot sample next token"));
         };
-        let next_token = sampler.sample(ctx, 0);
+        let next_token = sampler.sample(ctx, -1);
         tracing::trace!("stream_next: generated next token: {:?}", &next_token);
 
         // Check for end of sequence
@@ -1671,6 +1664,34 @@ fn run_mtp_generation(
     }])
 }
 
+/// Decode prompt tokens in chunks bounded by `ctx.n_batch()`, computing logits
+/// only for the final token of the prompt.
+#[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
+fn decode_prompt_tokens(
+    ctx: &mut LlamaModelContext,
+    tokens: &[LlamaToken],
+) -> GenerationResult<()> {
+    let chunk_size = (ctx.n_batch() as usize).max(1);
+    let total = tokens.len();
+    let mut offset = 0usize;
+    while offset < total {
+        let end = (offset + chunk_size).min(total);
+        let slice = &tokens[offset..end];
+        let mut batch = LlamaBatch::new(slice.len(), 1);
+        for (i, token) in slice.iter().enumerate() {
+            let pos = (offset + i) as i32;
+            let is_last = offset + i + 1 == total;
+            batch.add(*token, pos, &[0], is_last).map_err(|e| {
+                GenerationError::Generic(format!("Failed to add tokens to batch: {e}"))
+            })?;
+        }
+        ctx.decode(&mut batch)
+            .map_err(Into::<GenerationError>::into)?;
+        offset = end;
+    }
+    Ok(())
+}
+
 /// Generate text from the input prompt using autoregressive decoding.
 ///
 /// This function implements the main token generation loop:
@@ -1704,15 +1725,8 @@ fn generate_text(
     let tokens = tokenize_prompt(model, prompt, templated)?;
 
     tracing::trace!("generae: prompt={prompt}");
-    // Create batch and add sequence for prompt
-    let mut batch = LlamaBatch::new(tokens.len(), 1);
-    batch
-        .add_sequence(&tokens, 0, true)
-        .map_err(|e| GenerationError::Generic(format!("Failed to add tokens to batch: {e}")))?;
-
-    // Decode the prompt
-    ctx.decode(&mut batch)
-        .map_err(Into::<GenerationError>::into)?;
+    // Decode prompt tokens in chunks bounded by n_batch (only the final prompt token needs logits).
+    decode_prompt_tokens(ctx, &tokens)?;
 
     tracing::trace!("generate: decode prompt");
 
@@ -1725,8 +1739,8 @@ fn generate_text(
     for current_pos in (start_pos..).take(max_tokens) {
         tracing::trace!("generate: current pos: {current_pos}");
 
-        // Sample the next token (idx=0 for single sequence)
-        let next_token = sampler.sample(ctx, 0);
+        // Sample the next token from the last evaluated batch position.
+        let next_token = sampler.sample(ctx, -1);
         generated_tokens.push(next_token);
 
         // Check for end of sequence

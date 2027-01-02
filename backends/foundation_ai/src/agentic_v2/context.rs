@@ -2,7 +2,7 @@
 
 use crate::agentic_v2::descriptor::ToolActionRegistry;
 use crate::agentic_v2::error::AgenticV2Error;
-use crate::types::ProviderRouter;
+use crate::types::{DecisionRouter, ProviderRouter};
 use core::future::Future;
 use core::pin::Pin;
 use foundation_auth::authorization::Authorizer;
@@ -153,6 +153,8 @@ pub struct AgenticContext {
     pub streams: Arc<dyn AgenticStreamStore>,
     /// Model provider router for `RunModelStep` and `DistillMemory`.
     pub router: Arc<ProviderRouter>,
+    /// Optional decision provider router for `RunDecisionStep` and `AgenticHandle::decide`.
+    pub decision_router: Option<Arc<DecisionRouter>>,
     /// Key-value store persisting session records and conversation state.
     pub kv: Arc<dyn AgenticKvStore>,
     /// Live authorizer evaluated right before every tool call and stream operation.
@@ -179,11 +181,18 @@ impl AgenticContext {
             client_config: ClientConfig::default(),
             streams,
             router,
+            decision_router: None,
             kv,
             authorizer,
             tools,
             vfs_factory: None,
         }
+    }
+
+    /// Returns the configured [`DecisionRouter`] when present.
+    #[must_use]
+    pub fn decision_router(&self) -> Option<&Arc<DecisionRouter>> {
+        self.decision_router.as_ref()
     }
 
     /// Extracts the injected [`AgenticContext`] from `ctx`.
@@ -206,6 +215,7 @@ pub struct AgenticContextBuilder {
     client_config: ClientConfig,
     streams: Arc<dyn AgenticStreamStore>,
     router: Arc<ProviderRouter>,
+    decision_router: Option<Arc<DecisionRouter>>,
     kv: Arc<dyn AgenticKvStore>,
     authorizer: Arc<dyn Authorizer>,
     tools: Arc<ToolActionRegistry>,
@@ -217,6 +227,13 @@ impl AgenticContextBuilder {
     #[must_use]
     pub const fn with_client_config(mut self, client_config: ClientConfig) -> Self {
         self.client_config = client_config;
+        self
+    }
+
+    /// Attaches a [`DecisionRouter`] for System One decision model evaluation.
+    #[must_use]
+    pub fn with_decision_router(mut self, router: Arc<DecisionRouter>) -> Self {
+        self.decision_router = Some(router);
         self
     }
 
@@ -235,6 +252,7 @@ impl AgenticContextBuilder {
             client_config: self.client_config,
             streams: self.streams,
             router: self.router,
+            decision_router: self.decision_router,
             kv: self.kv,
             authorizer: self.authorizer,
             tools: self.tools,

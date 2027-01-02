@@ -82,6 +82,31 @@ fn validate_sub_agent_non_escalation(
         });
     }
 
+    if let Some(child_decision_model) = spec.decision_model.as_ref() {
+        if child_decision_model.to_string().trim().is_empty() {
+            return Err(AgenticV2Error::InvalidConfiguration {
+                reason: String::from("sub-agent decision_model must not be empty"),
+            });
+        }
+        match parent.decision_model.as_ref() {
+            None => {
+                return Err(AgenticV2Error::UnauthorizedEscalation {
+                    reason: String::from("parent holds no decision_model grant"),
+                });
+            }
+            Some(parent_decision_model) if parent_decision_model != child_decision_model => {
+                return Err(AgenticV2Error::UnauthorizedEscalation {
+                    reason: format!(
+                        "sub-agent decision_model '{}' escalates beyond parent '{}'",
+                        child_decision_model.name(),
+                        parent_decision_model.name()
+                    ),
+                });
+            }
+            Some(_) => {}
+        }
+    }
+
     if let Some(child_scope) = spec.vfs_scope.as_deref() {
         let normalized_child =
             normalize_and_validate_action_scope(child_scope, DEFAULT_MAX_SCOPE_BYTES).map_err(
@@ -877,6 +902,7 @@ impl ConversationHandle {
             parent_conversation_id: Some(self.state.conversation_id.clone()),
             model: self.state.model.clone(),
             memory_model: self.state.memory_model.clone(),
+            decision_model: self.state.decision_model.clone(),
             system_prompt_doc: self.state.system_prompt_doc.clone(),
             granted_tools: self.state.granted_tools.clone(),
             vfs_scope: self.state.vfs_scope.clone(),
@@ -994,6 +1020,9 @@ impl ConversationHandle {
             parent_conversation_id: Some(self.state.conversation_id.clone()),
             model: spec.model,
             memory_model: self.state.memory_model.clone(),
+            decision_model: spec
+                .decision_model
+                .or_else(|| self.state.decision_model.clone()),
             system_prompt_doc: spec.system_prompt_doc,
             granted_tools: spec.granted_tools,
             vfs_scope: spec.vfs_scope,
@@ -1040,6 +1069,13 @@ impl ConversationFactory {
             return Err(AgenticV2Error::InvalidConfiguration {
                 reason: String::from("model identifier must not be empty"),
             });
+        }
+        if let Some(decision_model) = spec.decision_model.as_ref() {
+            if decision_model.to_string().trim().is_empty() {
+                return Err(AgenticV2Error::InvalidConfiguration {
+                    reason: String::from("decision_model identifier must not be empty"),
+                });
+            }
         }
         if matches!(
             spec.kind,
@@ -1149,6 +1185,7 @@ impl ConversationFactory {
             stream_name: stream_name_str,
             model: spec.model,
             memory_model: spec.memory_model,
+            decision_model: spec.decision_model,
             system_prompt_doc: spec.system_prompt_doc,
             granted_tools: spec.granted_tools,
             vfs_scope: validated_scope,
@@ -1246,6 +1283,8 @@ fn build_capability_handle(
         streams: Arc::clone(&agentic_ctx.streams),
         vfs_scope: state.vfs_scope.clone(),
         granted_tools: state.granted_tools.clone(),
+        decision_model: state.decision_model.clone(),
+        deadlines: state.deadlines.clone(),
     }
 }
 

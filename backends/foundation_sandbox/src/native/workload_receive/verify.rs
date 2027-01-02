@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 use std::io::{self as stdio, BufRead, BufReader, Read};
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
 
 use flate2::bufread::GzDecoder;
 use foundation_nativeapis::shared::vfs::{OpenMode, VfsFile, VfsFileSystem};
@@ -165,12 +165,9 @@ fn verify_standard_archive(
     let file = fs
         .open(archive, OpenMode::Read)
         .map_err(|error| io("open workload archive", &error))?;
-    let overhead = (limits.max_entries as u64)
-        .saturating_mul(1024)
-        .saturating_add(1024);
+    let limit = limits.max_tar_stream_bytes();
     let decoder = GzDecoder::new(BufReader::new(VfsReader { file, offset: 0 }));
-    let mut tar =
-        tar::Archive::new(decoder.take(limits.max_unpacked_bytes.saturating_add(overhead)));
+    let mut tar = tar::Archive::new(decoder.take(limit));
     let mut seen = HashSet::new();
     let mut bytes = 0u64;
     let mut recipe = None;
@@ -274,10 +271,7 @@ fn verify_systemd_archive(
         .fill_buf()
         .map_err(|error| io("inspect systemd workload archive", &error))?;
     let is_gzip = prefix.len() >= 2 && prefix[0] == 0x1f && prefix[1] == 0x8b;
-    let overhead = (limits.max_entries as u64)
-        .saturating_mul(1024)
-        .saturating_add(1024);
-    let limit = limits.max_unpacked_bytes.saturating_add(overhead);
+    let limit = limits.max_tar_stream_bytes();
     if is_gzip {
         let reader = GzDecoder::new(buffered).take(limit);
         verify_systemd_tar_entries(reader, limits)
@@ -294,25 +288,30 @@ fn verify_systemd_tar_entries<R: Read>(reader: R, limits: &ArtifactLimits) -> Sa
     for next in tar
         .entries()
         .map_err(|error| io("read systemd workload archive", &error))?
-        .raw(true)
     {
         let mut entry = next.map_err(|error| io("read systemd archive member", &error))?;
         let name = entry
             .path()
             .map_err(|error| io("read systemd archive member name", &error))?
             .into_owned();
+        let clean = normalize_archive_path(&name)?;
         let kind = entry.header().entry_type();
-        if name == Path::new(".") && kind.is_dir() {
-            continue;
-        }
+        let Some(clean) = clean else {
+            if kind.is_dir() {
+                continue;
+            }
+            return Err(
+                invalid("the systemd workload archive contains an unsafe entry path").into(),
+            );
+        };
         let size = entry.size();
         bytes = bytes.saturating_add(size);
         if seen.len() >= limits.max_entries || bytes > limits.max_unpacked_bytes {
             return Err(invalid("the systemd workload archive exceeds the unpack limit").into());
         }
-        if !safe_path(&name) || !seen.insert(name) {
+        if !seen.insert(clean) {
             return Err(
-                invalid("the systemd workload archive contains an unsafe or duplicate path").into(),
+                invalid("the systemd workload archive contains a duplicate path").into(),
             );
         }
         if !kind.is_dir() && !kind.is_file() {
@@ -326,6 +325,31 @@ fn verify_systemd_tar_entries<R: Read>(reader: R, limits: &ArtifactLimits) -> Sa
         }
     }
     Ok(())
+}
+
+/// Normalize a tar entry path. Returns `None` for `.` and rejects traversal or absolute paths.
+pub(super) fn normalize_archive_path(path: &Path) -> SandboxResult<Option<PathBuf>> {
+    if path.as_os_str().is_empty() {
+        return Err(invalid("the systemd archive contains an empty path").into());
+    }
+    let raw = path.to_string_lossy();
+    if raw.contains('\0') || raw.contains('\\') {
+        return Err(invalid("the systemd archive contains an invalid path").into());
+    }
+    let mut normalized = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::Normal(part) => normalized.push(part),
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+                return Err(invalid("the systemd archive contains an unsafe path").into());
+            }
+        }
+    }
+    if normalized.as_os_str().is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(normalized))
 }
 
 fn check_trailer<R: BufRead>(mut tail: std::io::Take<GzDecoder<R>>) -> SandboxResult<()> {

@@ -42,6 +42,15 @@ pub enum McpError {
         message: String,
     },
 
+    /// Tool structured output failed JSON Schema validation against `output_schema`.
+    #[display("invalid structured output for MCP tool '{tool}': {message}")]
+    InvalidOutput {
+        /// Target tool name.
+        tool: String,
+        /// Validation diagnostic message.
+        message: String,
+    },
+
     /// Tool execution failed and should be reported as an MCP `isError: true` result.
     #[display("MCP tool '{tool}' execution failed: {message}")]
     ToolExecution {

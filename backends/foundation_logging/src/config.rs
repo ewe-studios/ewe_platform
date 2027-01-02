@@ -7,8 +7,11 @@
 use std::sync::Arc;
 
 use derive_more::{Display, Error};
+use foundation_context::Clock;
 use serde_json::json;
 
+#[cfg(feature = "tracing")]
+use crate::otlp::OtlpExportLayer;
 use crate::otlp::OtlpTransport;
 use crate::trace::TraceContext;
 
@@ -28,6 +31,9 @@ pub enum LogInitError {
     /// A global tracing subscriber is already installed.
     #[display("failed to initialize tracing subscriber: {_0}")]
     SubscriberAlreadySet(#[error(not(source))] String),
+    /// The configured filter directive is invalid.
+    #[display("invalid log filter directive: {_0}")]
+    InvalidFilter(#[error(not(source))] String),
 }
 
 /// Configuration for [`init_with_config`] and [`try_init_with_config`].
@@ -47,6 +53,10 @@ pub struct LogConfig {
     pub include_level: bool,
     /// Optional transport-injected OTLP exporter.
     pub otlp_transport: Option<Arc<dyn OtlpTransport>>,
+    /// Optional logical service name attached to exported OTLP span batches.
+    pub service_name: Option<String>,
+    /// Optional clock injected into the OTLP span export layer.
+    pub clock: Option<Arc<dyn Clock>>,
 }
 
 impl core::fmt::Debug for LogConfig {
@@ -59,6 +69,8 @@ impl core::fmt::Debug for LogConfig {
             .field("include_thread_names", &self.include_thread_names)
             .field("include_level", &self.include_level)
             .field("has_otlp_transport", &self.otlp_transport.is_some())
+            .field("service_name", &self.service_name)
+            .field("has_clock", &self.clock.is_some())
             .finish()
     }
 }
@@ -73,6 +85,8 @@ impl Default for LogConfig {
             include_thread_names: false,
             include_level: true,
             otlp_transport: None,
+            service_name: None,
+            clock: None,
         }
     }
 }
@@ -133,6 +147,20 @@ impl LogConfig {
         self
     }
 
+    /// Set the logical service name used by the OTLP span export layer.
+    #[must_use]
+    pub fn with_service_name(mut self, service_name: impl Into<String>) -> Self {
+        self.service_name = Some(service_name.into());
+        self
+    }
+
+    /// Inject a [`Clock`] for span timestamps in the OTLP export layer.
+    #[must_use]
+    pub fn with_clock(mut self, clock: Arc<dyn Clock>) -> Self {
+        self.clock = Some(clock);
+        self
+    }
+
     /// Return the injected [`OtlpTransport`], if one was configured.
     #[must_use]
     pub fn otlp_transport(&self) -> Option<Arc<dyn OtlpTransport>> {
@@ -169,6 +197,31 @@ pub fn format_json_event(
     serde_json::Value::Object(obj).to_string()
 }
 
+#[cfg(feature = "tracing")]
+fn build_env_filter(config: &LogConfig) -> Result<tracing_subscriber::EnvFilter, LogInitError> {
+    use tracing_subscriber::EnvFilter;
+
+    match config.filter.as_deref() {
+        Some(directive) => EnvFilter::try_new(directive)
+            .map_err(|err| LogInitError::InvalidFilter(err.to_string())),
+        None => Ok(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"))),
+    }
+}
+
+#[cfg(feature = "tracing")]
+fn build_otlp_layer(config: &LogConfig) -> Option<OtlpExportLayer> {
+    config.otlp_transport.as_ref().map(|transport| {
+        let mut layer = OtlpExportLayer::new(Arc::clone(transport));
+        if let Some(ref service_name) = config.service_name {
+            layer = layer.with_service_name(service_name.clone());
+        }
+        if let Some(ref clock) = config.clock {
+            layer = layer.with_clock(Arc::clone(clock));
+        }
+        layer
+    })
+}
+
 /// Initialize the global logging subscriber using `config`.
 ///
 /// Ignores an error when a global subscriber is already installed.
@@ -177,37 +230,45 @@ pub fn init_with_config(config: LogConfig) {
 }
 
 /// Initialize the global logging subscriber using `config`, returning an error
-/// if a subscriber is already installed.
+/// if a subscriber is already installed or the filter directive is invalid.
 ///
 /// # Errors
 ///
-/// Returns [`LogInitError::SubscriberAlreadySet`] when a global subscriber is
-/// already active.
+/// Returns [`LogInitError::InvalidFilter`] when `config.filter` cannot be
+/// parsed, or [`LogInitError::SubscriberAlreadySet`] when a global subscriber
+/// is already active.
 pub fn try_init_with_config(config: LogConfig) -> Result<(), LogInitError> {
     #[cfg(feature = "tracing")]
     {
-        use tracing_subscriber::EnvFilter;
+        use tracing_subscriber::layer::SubscriberExt;
+        use tracing_subscriber::util::SubscriberInitExt;
 
-        let filter = config.filter.as_deref().map_or_else(
-            || EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-            |directive| EnvFilter::try_new(directive).unwrap_or_else(|_| EnvFilter::new("info")),
-        );
+        let filter = build_env_filter(&config)?;
+        let otlp_layer = build_otlp_layer(&config);
 
         let result = match config.format {
-            LogFormat::Text => tracing_subscriber::fmt()
-                .with_target(config.include_target)
-                .with_thread_ids(config.include_thread_ids)
-                .with_thread_names(config.include_thread_names)
-                .with_level(config.include_level)
-                .with_env_filter(filter)
+            LogFormat::Text => tracing_subscriber::registry()
+                .with(filter)
+                .with(otlp_layer)
+                .with(
+                    tracing_subscriber::fmt::layer()
+                        .with_target(config.include_target)
+                        .with_thread_ids(config.include_thread_ids)
+                        .with_thread_names(config.include_thread_names)
+                        .with_level(config.include_level),
+                )
                 .try_init(),
-            LogFormat::Json => tracing_subscriber::fmt()
-                .json()
-                .with_target(config.include_target)
-                .with_thread_ids(config.include_thread_ids)
-                .with_thread_names(config.include_thread_names)
-                .with_level(config.include_level)
-                .with_env_filter(filter)
+            LogFormat::Json => tracing_subscriber::registry()
+                .with(filter)
+                .with(otlp_layer)
+                .with(
+                    tracing_subscriber::fmt::layer()
+                        .json()
+                        .with_target(config.include_target)
+                        .with_thread_ids(config.include_thread_ids)
+                        .with_thread_names(config.include_thread_names)
+                        .with_level(config.include_level),
+                )
                 .try_init(),
         };
 
@@ -223,43 +284,53 @@ pub fn try_init_with_config(config: LogConfig) -> Result<(), LogInitError> {
 
 /// Build a scoped `tracing::Subscriber` using `config` and `writer` for testing
 /// or isolated dispatch without modifying the process-wide subscriber.
+///
+/// # Errors
+///
+/// Returns [`LogInitError::InvalidFilter`] when `config.filter` cannot be parsed.
 #[cfg(feature = "tracing")]
 pub fn build_subscriber_with_writer<W>(
     config: &LogConfig,
     writer: W,
-) -> Box<dyn tracing::Subscriber + Send + Sync>
+) -> Result<Box<dyn tracing::Subscriber + Send + Sync>, LogInitError>
 where
     W: for<'writer> tracing_subscriber::fmt::MakeWriter<'writer> + Send + Sync + 'static,
 {
-    use tracing_subscriber::EnvFilter;
+    use tracing_subscriber::layer::SubscriberExt;
 
-    let filter = config.filter.as_deref().map_or_else(
-        || EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        |directive| EnvFilter::try_new(directive).unwrap_or_else(|_| EnvFilter::new("info")),
-    );
+    let filter = build_env_filter(config)?;
+    let otlp_layer = build_otlp_layer(config);
 
-    match config.format {
+    let subscriber: Box<dyn tracing::Subscriber + Send + Sync> = match config.format {
         LogFormat::Text => Box::new(
-            tracing_subscriber::fmt()
-                .with_ansi(false)
-                .with_target(config.include_target)
-                .with_thread_ids(config.include_thread_ids)
-                .with_thread_names(config.include_thread_names)
-                .with_level(config.include_level)
-                .with_env_filter(filter)
-                .with_writer(writer)
-                .finish(),
+            tracing_subscriber::registry()
+                .with(filter)
+                .with(otlp_layer)
+                .with(
+                    tracing_subscriber::fmt::layer()
+                        .with_ansi(false)
+                        .with_target(config.include_target)
+                        .with_thread_ids(config.include_thread_ids)
+                        .with_thread_names(config.include_thread_names)
+                        .with_level(config.include_level)
+                        .with_writer(writer),
+                ),
         ),
         LogFormat::Json => Box::new(
-            tracing_subscriber::fmt()
-                .json()
-                .with_target(config.include_target)
-                .with_thread_ids(config.include_thread_ids)
-                .with_thread_names(config.include_thread_names)
-                .with_level(config.include_level)
-                .with_env_filter(filter)
-                .with_writer(writer)
-                .finish(),
+            tracing_subscriber::registry()
+                .with(filter)
+                .with(otlp_layer)
+                .with(
+                    tracing_subscriber::fmt::layer()
+                        .json()
+                        .with_target(config.include_target)
+                        .with_thread_ids(config.include_thread_ids)
+                        .with_thread_names(config.include_thread_names)
+                        .with_level(config.include_level)
+                        .with_writer(writer),
+                ),
         ),
-    }
+    };
+
+    Ok(subscriber)
 }

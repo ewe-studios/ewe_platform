@@ -8,17 +8,25 @@ enum ChannelError: Error {
 @MainActor public final class URLSessionChannelFactory: ChannelFactory {
   let session: URLSession
   let limit: Int
-  let reconnectDelay: Duration
+  let reconnectConfig: ReconnectConfig
   let idleTimeout: TimeInterval
   let request: (URL) -> URLRequest
   let baseURL: URL?
   public init(
     session: URLSession = .shared, baseURL: URL? = nil, maxFrameBytes: Int = 4 * 1024 * 1024,
-    idleTimeout: TimeInterval = 300, reconnectDelay: Duration = .seconds(1),
+    idleTimeout: TimeInterval? = nil, reconnectDelay: Duration? = nil,
+    reconnectConfig: ReconnectConfig = ReconnectConfig(),
     request: @escaping (URL) -> URLRequest = { URLRequest(url: $0) }
   ) {
-    self.idleTimeout = idleTimeout
-    self.reconnectDelay = reconnectDelay
+    self.idleTimeout = idleTimeout ?? reconnectConfig.idleTimeout
+    if let reconnectDelay {
+      var updated = reconnectConfig
+      updated.initialDelay = reconnectDelay
+      if updated.maxDelay < reconnectDelay { updated.maxDelay = reconnectDelay }
+      self.reconnectConfig = updated
+    } else {
+      self.reconnectConfig = reconnectConfig
+    }
     self.session = session
     self.baseURL = baseURL
     self.limit = max(1, maxFrameBytes)
@@ -36,20 +44,49 @@ enum ChannelError: Error {
     let transport: String
     func open(endpoint: URL, events: ConnectionEvents) throws -> any Channel {
       let shared = ManagedChannel()
+      let backoff = ReconnectController(config: factory.reconnectConfig)
       func connect() {
         guard !shared.closed else { return }
+        shared.pendingRetry.cancel()
+        shared.active?.close()
+        shared.active = nil
         shared.active = factory.openChannel(endpoint: endpoint, transport: transport, cursor: nil,
           listening: events.listening, onFrame: { bytes in
             if transport != "websocket", SubscriptionFrames.caps(bytes) != nil { events.context(bytes) }
             else { events.deliver(bytes) }
           }, onError: { [weak shared] cause in
             guard let shared, !shared.closed else { return }
+            let delay = backoff.recordFailure(cause)
             events.disconnected(cause)
-            shared.retry = Task {
-              do { try await Task.sleep(for: factory.reconnectDelay); connect() }
-              catch { return }
+            if let delay {
+              shared.pendingRetry.schedule(
+                delay: delay,
+                using: { wait, fire in
+                  let task = Task {
+                    do {
+                      try await Task.sleep(for: wait)
+                      try Task.checkCancellation()
+                      fire()
+                    } catch { return }
+                  }
+                  return { task.cancel() }
+                },
+                action: { connect() }
+              )
+            } else {
+              shared.pendingRetry.cancel()
             }
-          }, onOpen: events.opened)
+          }, onOpen: { [weak shared] in
+            shared?.pendingRetry.cancel()
+            backoff.markConnected()
+            events.opened()
+          })
+      }
+      shared.onRetryNow = { [weak shared] in
+        guard let shared, !shared.closed else { return }
+        shared.pendingRetry.cancel()
+        backoff.beginManualRetry()
+        connect()
       }
       connect()
       return shared
@@ -89,15 +126,51 @@ enum ChannelError: Error {
         switch transport.lowercased() {
         case "websocket":
           let socket = session.webSocketTask(with: req)
-          channel.setSocket(socket)
+          let handshake = ChannelWebSocketHandshake()
+          socket.delegate = handshake
           socket.maximumMessageSize = limit
           socket.resume()
+          try await handshake.waitForOpen(socket: socket)
+          try Task.checkCancellation()
+          channel.setSocket(socket)
           onOpen?()
+          let pingInterval = reconnectConfig.pingInterval
+          let pingTask: Task<Void, Never>? = pingInterval > .zero ? Task { [weak socket] in
+            while !Task.isCancelled {
+              do {
+                try await Task.sleep(for: pingInterval)
+                try Task.checkCancellation()
+                guard let liveSocket = socket else { return }
+                let box = PingContinuationBox()
+                try await withTaskCancellationHandler {
+                  try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                    box.store(continuation)
+                    liveSocket.sendPing { error in
+                      if let error { box.finish(.failure(error)) }
+                      else { box.finish(.success(())) }
+                    }
+                  }
+                } onCancel: {
+                  box.finish(.failure(CancellationError()))
+                }
+              } catch {
+                if !Task.isCancelled {
+                  socket?.cancel(with: .goingAway, reason: nil)
+                }
+                return
+              }
+            }
+          } : nil
+          defer { pingTask?.cancel() }
           while !Task.isCancelled {
             guard case .data(let data) = try await socket.receive() else {
+              socket.cancel(with: .protocolError, reason: nil)
               throw ChannelError.invalidFrame
             }
-            guard data.count <= limit else { throw ChannelError.frameTooLarge }
+            guard data.count <= limit else {
+              socket.cancel(with: .protocolError, reason: nil)
+              throw ChannelError.frameTooLarge
+            }
             if listening() { onFrame(data) }
           }
         case "sse", "http":
@@ -176,13 +249,82 @@ enum ChannelError: Error {
 }
 @MainActor private final class ManagedChannel: Channel {
   var active: (any Channel)?
-  var retry: Task<Void, Never>?
+  let pendingRetry = SinglePendingRetry()
+  var onRetryNow: (() -> Void)?
   var closed = false
   func send(_ data: Data) async throws {
     guard !closed, let active else { throw ConnectionError.closed }
     try await active.send(data)
   }
-  func close() { closed = true; retry?.cancel(); active?.close(); active = nil }
+  func retryNow() {
+    guard !closed else { return }
+    onRetryNow?()
+  }
+  func close() { closed = true; onRetryNow = nil; pendingRetry.cancel(); active?.close(); active = nil }
+}
+
+private final class PingContinuationBox: @unchecked Sendable {
+  private let lock = NSLock()
+  private var continuation: CheckedContinuation<Void, Error>?
+  private var completed = false
+
+  func store(_ value: CheckedContinuation<Void, Error>) {
+    let alreadyDone: Bool = lock.withLock {
+      if completed { return true }
+      continuation = value
+      return false
+    }
+    if alreadyDone {
+      value.resume(throwing: CancellationError())
+    }
+  }
+
+  func finish(_ result: Result<Void, Error>) {
+    let pending: CheckedContinuation<Void, Error>? = lock.withLock {
+      guard !completed else { return nil }
+      completed = true
+      let current = continuation
+      continuation = nil
+      return current
+    }
+    pending?.resume(with: result)
+  }
+}
+
+private final class ChannelWebSocketHandshake: NSObject, URLSessionWebSocketDelegate, @unchecked Sendable {
+  private let box = PingContinuationBox()
+
+  func waitForOpen(socket: URLSessionWebSocketTask) async throws {
+    try await withTaskCancellationHandler {
+      try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+        box.store(continuation)
+      }
+    } onCancel: {
+      socket.cancel(with: .goingAway, reason: nil)
+      box.finish(.failure(CancellationError()))
+    }
+  }
+
+  func urlSession(
+    _ session: URLSession,
+    webSocketTask: URLSessionWebSocketTask,
+    didOpenWithProtocol protocol: String?
+  ) {
+    box.finish(.success(()))
+  }
+
+  func urlSession(
+    _ session: URLSession,
+    webSocketTask: URLSessionWebSocketTask,
+    didCloseWith closeCode: URLSessionWebSocketTask.CloseCode,
+    reason: Data?
+  ) {
+    box.finish(.failure(URLError(.networkConnectionLost)))
+  }
+
+  func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+    box.finish(.failure(error ?? URLError(.networkConnectionLost)))
+  }
 }
 
 @MainActor private final class URLChannel: Channel {

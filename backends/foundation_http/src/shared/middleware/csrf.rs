@@ -108,10 +108,22 @@ impl CsrfConfig {
             .any(|allowed| allowed.eq_ignore_ascii_case(origin))
     }
 
-    fn is_exempt(&self, path: &str) -> bool {
-        self.exempt_paths
-            .iter()
-            .any(|prefix| path == prefix || path.starts_with(prefix))
+    /// Return `true` when `path` matches an exempt path on a `/` segment boundary.
+    ///
+    /// For example, `"/webhook"` exempts `"/webhook"` and `"/webhook/stripe"`,
+    /// and rejects `"/webhook-admin"`.
+    #[must_use]
+    pub fn is_exempt(&self, path: &str) -> bool {
+        self.exempt_paths.iter().any(|prefix| {
+            if prefix.ends_with('/') {
+                path.starts_with(prefix)
+            } else {
+                path == prefix
+                    || path
+                        .strip_prefix(prefix)
+                        .is_some_and(|rest| rest.starts_with('/'))
+            }
+        })
     }
 }
 

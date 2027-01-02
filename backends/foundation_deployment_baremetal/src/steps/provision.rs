@@ -2,7 +2,7 @@
 
 use foundation_context::Ctx;
 use foundation_tasks::Cancellation;
-use tracing::info;
+use tracing::{info, warn};
 
 use crate::config::BaremetalProvisionConfig;
 use crate::error::BaremetalResult;
@@ -86,7 +86,36 @@ pub async fn run(
 
         // Step 3: verify a fresh key-only SSH login on target_ssh_port BEFORE closing connect_port.
         let migrated_target = config.target.clone().with_port(target_ssh_port);
-        ssh_bootstrap::verify_key_login(ctx, &migrated_target, cancellation).await?;
+        if let Err(err) = ssh_bootstrap::verify_key_login(ctx, &migrated_target, cancellation).await
+        {
+            warn!(
+                host = %config.target.host,
+                connect_port,
+                target_ssh_port,
+                "key-only login verification on target SSH port failed; rolling back to connect_port"
+            );
+            let mut rollback_ssh = config.ssh_hardening.clone();
+            rollback_ssh.port = connect_port;
+            let _ = sshd_hardening::run_with_ports(
+                ctx,
+                &config.target,
+                &rollback_ssh,
+                &[connect_port],
+                cancellation,
+            )
+            .await;
+            let mut rollback_fw = config.firewall.clone();
+            rollback_fw.ssh_port = connect_port;
+            let _ = firewall::remove_ssh_port(
+                ctx,
+                &config.target,
+                &rollback_fw,
+                target_ssh_port,
+                cancellation,
+            )
+            .await;
+            return Err(err);
+        }
         check_cancelled(STEP_NAME, cancellation)?;
 
         // Step 4: drop connect_port from sshd/ssh.socket, then remove connect_port/tcp from firewall.

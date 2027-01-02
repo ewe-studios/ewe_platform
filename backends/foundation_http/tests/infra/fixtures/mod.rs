@@ -179,7 +179,7 @@ impl H1ServerFixture {
     /// Panics if binding the loopback TCP listener fails.
     #[must_use]
     pub fn start(configure: impl FnOnce(&mut HttpApp<Arc<dyn Serve>>)) -> Self {
-        let pool_guard = initialize_pool(42, Some(2));
+        let pool_guard = initialize_pool(42, Some(8));
         let mut app = HttpApp::new_serve();
         let probe = CompletionProbe::default();
         app.middleware(probe.clone());
@@ -209,6 +209,12 @@ impl H1ServerFixture {
             probe,
             _pool_guard: Box::new(pool_guard),
         }
+    }
+
+    /// Return the bound loopback socket address of this test server.
+    #[must_use]
+    pub fn addr(&self) -> SocketAddr {
+        self.addr
     }
 }
 

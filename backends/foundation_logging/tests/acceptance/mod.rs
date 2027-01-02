@@ -36,7 +36,8 @@ fn json_subscriber_writes_structured_json_lines() {
         .with_format(LogFormat::Json)
         .with_filter("info")
         .with_target(true);
-    let subscriber = foundation_logging::build_subscriber_with_writer(&config, writer.clone());
+    let subscriber = foundation_logging::build_subscriber_with_writer(&config, writer.clone())
+        .expect("valid filter builds subscriber");
 
     tracing::subscriber::with_default(subscriber, || {
         tracing::info!(target: "story06_json", order_id = 7, "dispatched");
@@ -50,6 +51,91 @@ fn json_subscriber_writes_structured_json_lines() {
     assert_eq!(parsed["target"], "story06_json");
     assert_eq!(parsed["fields"]["message"], "dispatched");
     assert_eq!(parsed["fields"]["order_id"], 7);
+}
+
+#[cfg(feature = "tracing")]
+#[test]
+fn otlp_export_layer_exports_tracing_spans_to_in_memory_transport() {
+    let ctx = seeded_ctx(55);
+    let trace = TraceContext::new_root(&ctx);
+    let transport = Arc::new(InMemoryOtlpTransport::new());
+    let writer = crate::infra::CaptureWriter::new();
+    let config = LogConfig::new()
+        .with_format(LogFormat::Json)
+        .with_filter("info")
+        .with_target(true)
+        .with_service_name("orders-test")
+        .with_clock(ctx.clock())
+        .with_otlp_transport(Arc::clone(&transport) as Arc<dyn OtlpTransport>);
+
+    let subscriber = foundation_logging::build_subscriber_with_writer(&config, writer.clone())
+        .expect("valid config builds subscriber");
+
+    tracing::subscriber::with_default(subscriber, || {
+        let outer = tracing::info_span!(
+            "http.request",
+            trace_id = %trace.trace_id_hex(),
+            span_id = %trace.span_id_hex(),
+            http.method = "POST",
+        );
+        let _outer_guard = outer.enter();
+        {
+            let inner = tracing::info_span!("db.query", db.system = "sqlite");
+            let _inner_guard = inner.enter();
+            tracing::info!(target: "story06_otlp", "executed query");
+        }
+    });
+
+    let batches = transport.exported_spans();
+    assert_eq!(batches.len(), 2, "inner and outer spans must both export");
+    assert_eq!(batches[0].service_name, "orders-test");
+    assert_eq!(batches[1].service_name, "orders-test");
+
+    let inner_span = &batches[0].spans[0];
+    let outer_span = &batches[1].spans[0];
+
+    assert_eq!(inner_span.name, "db.query");
+    assert_eq!(inner_span.trace_id, trace.trace_id_hex());
+    assert_eq!(
+        inner_span.parent_span_id.as_deref(),
+        Some(trace.span_id_hex().as_str())
+    );
+    assert!(inner_span.end_time_unix_nanos >= inner_span.start_time_unix_nanos);
+    assert!(inner_span
+        .attributes
+        .iter()
+        .any(|(k, v)| k == "db.system" && v == "sqlite"));
+
+    assert_eq!(outer_span.name, "http.request");
+    assert_eq!(outer_span.trace_id, trace.trace_id_hex());
+    assert_eq!(outer_span.span_id, trace.span_id_hex());
+    assert_eq!(outer_span.parent_span_id, None);
+    assert!(outer_span
+        .attributes
+        .iter()
+        .any(|(k, v)| k == "http.method" && v == "POST"));
+}
+
+#[cfg(feature = "tracing")]
+#[test]
+fn invalid_filter_directive_returns_typed_error() {
+    let writer = crate::infra::CaptureWriter::new();
+    let config = LogConfig::new().with_filter("[unclosed_span");
+
+    let build_err = foundation_logging::build_subscriber_with_writer(&config, writer)
+        .err()
+        .expect("invalid filter must fail build_subscriber_with_writer");
+    assert!(matches!(
+        build_err,
+        foundation_logging::LogInitError::InvalidFilter(_)
+    ));
+
+    let init_err = foundation_logging::try_init_with_config(config)
+        .expect_err("invalid filter must fail try_init_with_config");
+    assert!(matches!(
+        init_err,
+        foundation_logging::LogInitError::InvalidFilter(_)
+    ));
 }
 
 #[test]

@@ -18,6 +18,14 @@ pub mod catalog;
     feature = "multi",
     feature = "worker",
     feature = "dst",
+    feature = "model",
+    feature = "v2"
+))]
+pub mod decision;
+#[cfg(any(
+    feature = "multi",
+    feature = "worker",
+    feature = "dst",
     feature = "model"
 ))]
 pub mod handle;
@@ -28,6 +36,14 @@ pub use catalog::{
     select, AgentRpcFuture, CatalogEntry, KindSupport, LoadState, ModelCapabilities, ModelCatalog,
     ModelDescriptor, SelectionError,
 };
+#[cfg(any(
+    feature = "multi",
+    feature = "worker",
+    feature = "dst",
+    feature = "model",
+    feature = "v2"
+))]
+pub use decision::{DecisionCatalog, EmptyDecisionCatalog};
 #[cfg(any(
     feature = "multi",
     feature = "worker",
@@ -71,6 +87,8 @@ pub enum ModelKind {
     /// A local GPT-Generated Unified Format (GGUF) model that runs on
     /// llama.cpp.
     Gguf,
+    /// A System One decision model (remote or local).
+    Decision,
 }
 
 impl ModelKind {
@@ -81,6 +99,7 @@ impl ModelKind {
             Self::Api => pb::ModelKind::MODEL_KIND_API,
             Self::Candle => pb::ModelKind::MODEL_KIND_CANDLE,
             Self::Gguf => pb::ModelKind::MODEL_KIND_GGUF,
+            Self::Decision => pb::ModelKind::MODEL_KIND_DECISION,
         }
     }
 
@@ -193,6 +212,7 @@ pub fn model_kind_from_wire(value: EnumValue<pb::ModelKind>) -> AgentRpcResult<O
         EnumValue::Known(pb::ModelKind::MODEL_KIND_API) => Ok(Some(ModelKind::Api)),
         EnumValue::Known(pb::ModelKind::MODEL_KIND_CANDLE) => Ok(Some(ModelKind::Candle)),
         EnumValue::Known(pb::ModelKind::MODEL_KIND_GGUF) => Ok(Some(ModelKind::Gguf)),
+        EnumValue::Known(pb::ModelKind::MODEL_KIND_DECISION) => Ok(Some(ModelKind::Decision)),
         EnumValue::Known(pb::ModelKind::MODEL_KIND_VIDEO) => Err(selection_error(
             SelectionError::KindUnsupported,
             "video models are not implemented",

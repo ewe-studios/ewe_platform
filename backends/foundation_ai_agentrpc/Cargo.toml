@@ -403,3 +403,8 @@ required-features = ["multi", "agent-storage"]
 name = "v2_service_tests"
 path = "tests/v2_service_tests.rs"
 required-features = ["v2"]
+
+[[test]]
+name = "decision_deploy_plan_tests"
+path = "tests/decision_deploy_plan_tests.rs"
+required-features = ["multi", "deployment"]

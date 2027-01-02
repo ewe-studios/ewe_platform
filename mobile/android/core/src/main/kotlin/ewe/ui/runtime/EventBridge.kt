@@ -152,6 +152,7 @@ class EventBridge(
                     )
                     val errorCountBefore = store.errors.size
                     val reply = core.trigger(activeRef, input)
+                    store.notifyTransportRecovered()
                     if (reply == null) {
                         onAccepted?.invoke()
                     } else {
@@ -163,7 +164,8 @@ class EventBridge(
                 } catch (cancel: CancellationException) {
                     throw cancel
                 } catch (error: Exception) {
-                    store.onError?.invoke("ActionFailed", error.message.orEmpty())
+                    val code = if (isTransportThrowable(error)) "Transport" else "ActionFailed"
+                    store.onError?.invoke(code, error.message.orEmpty())
                 } finally {
                     if (checkedChange) pendingChanges.remove(node)
                     if (isTextChange) {

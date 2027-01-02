@@ -48,9 +48,91 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  ensure-runner:
+    name: Ensure bare-metal runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      linux_runner: ${{ steps.select.outputs.linux_runner }}
+      kvm_runner: ${{ steps.select.outputs.kvm_runner }}
+    steps:
+      - name: Authenticate to Google Cloud
+        id: gcp-auth
+        if: >-
+          vars.GCP_WIF_PROVIDER != '' &&
+          vars.GCP_RUNNER_SA != '' &&
+          vars.GCP_RUNNER_VM != '' &&
+          vars.GCP_RUNNER_ZONE != ''
+        continue-on-error: true
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_RUNNER_SA }}
+
+      - name: Set up gcloud
+        id: gcloud-setup
+        if: steps.gcp-auth.outcome == 'success'
+        continue-on-error: true
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Select runner labels
+        id: select
+        env:
+          GCLOUD_READY: ${{ steps.gcp-auth.outcome == 'success' && steps.gcloud-setup.outcome == 'success' && '1' || '0' }}
+          VM: ${{ vars.GCP_RUNNER_VM }}
+          ZONE: ${{ vars.GCP_RUNNER_ZONE }}
+        run: |
+          LINUX='["ubuntu-latest"]'
+          KVM='["ubuntu-latest"]'
+          if [ "$GCLOUD_READY" = "1" ]; then
+            STARTED=0
+            STATUS=$(gcloud compute instances describe "$VM" --zone="$ZONE" --format="value(status)" 2>/dev/null || echo "UNKNOWN")
+            echo "Runner VM $VM ($ZONE) initial status: $STATUS"
+            if [ "$STATUS" = "TERMINATED" ] || [ "$STATUS" = "STOPPED" ]; then
+              STARTED=1
+              if gcloud compute instances start "$VM" --zone="$ZONE"; then
+                STATUS=$(gcloud compute instances describe "$VM" --zone="$ZONE" --format="value(status)" 2>/dev/null || echo "UNKNOWN")
+                echo "Runner VM $VM ($ZONE) status after start: $STATUS"
+              else
+                echo "Failed to start runner VM $VM; falling back to ubuntu-latest"
+                STATUS="START_FAILED"
+              fi
+            fi
+            if [ "$STATUS" = "PROVISIONING" ] || [ "$STATUS" = "STAGING" ]; then
+              STARTED=1
+              deadline=$((SECONDS + 90))
+              while [ "$SECONDS" -lt "$deadline" ]; do
+                sleep 5
+                STATUS=$(gcloud compute instances describe "$VM" --zone="$ZONE" --format="value(status)" 2>/dev/null || echo "UNKNOWN")
+                echo "Runner VM $VM ($ZONE) status: $STATUS"
+                if [ "$STATUS" = "RUNNING" ]; then
+                  break
+                fi
+                if [ "$STATUS" != "PROVISIONING" ] && [ "$STATUS" != "STAGING" ]; then
+                  break
+                fi
+              done
+            fi
+            if [ "$STATUS" = "RUNNING" ]; then
+              if [ "$STARTED" = "1" ]; then
+                sleep 20
+              fi
+              LINUX='["self-hosted","linux","x64","ewe-linux"]'
+              KVM='["self-hosted","linux","x64","ewe-kvm"]'
+            fi
+          fi
+          echo "Selected linux_runner=$LINUX kvm_runner=$KVM"
+          echo "linux_runner=$LINUX" >> "$GITHUB_OUTPUT"
+          echo "kvm_runner=$KVM" >> "$GITHUB_OUTPUT"
+
   # ── macOS VM host ───────────────────────────────────────────────────────
   macos-tests:
-    runs-on: ubuntu-latest
+    needs: ensure-runner
+    environment: ci-kvm
+    runs-on: ${{ fromJSON(needs.ensure-runner.outputs.kvm_runner) }}
     # The macOS image is large and plays its guest disk on a cold runner, which
     # installs macOS from scratch. The smoke test does not wait for that install.
     timeout-minutes: 30
@@ -110,7 +192,9 @@ jobs:
 
   # ── Windows VM host ─────────────────────────────────────────────────────
   windows-tests:
-    runs-on: ubuntu-latest
+    needs: ensure-runner
+    environment: ci-kvm
+    runs-on: ${{ fromJSON(needs.ensure-runner.outputs.kvm_runner) }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4.4.0
@@ -153,7 +237,9 @@ jobs:
   # ── Platform unit tests (in-memory, no Docker needed) ──────────────────
   platform-unit:
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    needs: ensure-runner
+    environment: ci-linux
+    runs-on: ${{ fromJSON(needs.ensure-runner.outputs.linux_runner) }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4.4.0
@@ -164,6 +250,7 @@ jobs:
       # GTK/WebKit development packages. Without them `cargo test` stops in
       # `glib-sys`'s build script: "Package 'glib-2.0' not found".
       - name: Install the Tauri Linux prerequisites
+        if: runner.environment == 'github-hosted'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -172,6 +259,14 @@ jobs:
             libwebkit2gtk-4.1-dev libjavascriptcoregtk-4.1-dev \
             librsvg2-dev libxdo-dev libayatana-appindicator3-dev \
             libssl-dev patchelf
+
+      - name: Verify the Tauri Linux prerequisites
+        if: runner.environment != 'github-hosted'
+        run: |
+          for tool in pkg-config patchelf; do
+            command -v "$tool" >/dev/null || { echo "missing required host tool: $tool" >&2; exit 1; }
+          done
+          pkg-config --exists glib-2.0 gtk+-3.0 webkit2gtk-4.1
 
       - name: Run foundation_platform tests
         run: cargo test --profile uat -p foundation_platform -- --test-threads=1

@@ -85,7 +85,7 @@ pub use native::h3_serve::ConnectRpcServeH3;
 #[cfg(not(target_family = "wasm"))]
 pub use native::server::{ConnectRpcServe, ServeTimeouts};
 #[cfg(not(target_family = "wasm"))]
-pub use native::ws_serve::ConnectRpcServeWs;
+pub use native::ws_serve::{ConnectRpcServeWs, ConnectRpcWsConfig};
 
 pub use shared::protocol::connect::{ConnectClient, ConnectHandler};
 pub use shared::protocol::grpc::{GrpcClient, GrpcHandler};

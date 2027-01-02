@@ -62,6 +62,7 @@ fn build_service() -> (Ctx, AgentRpcV2Service) {
         client_config: ClientConfig::default(),
         streams,
         router,
+        decision_router: None,
         kv,
         authorizer,
         tools,
@@ -82,6 +83,7 @@ fn sample_spec(session_id: &str, conv_id: &str) -> ConversationSpec {
         parent_conversation_id: None,
         model: ModelId::from("mock-model"),
         memory_model: None,
+        decision_model: None,
         system_prompt_doc: PromiseDocument::None,
         granted_tools: vec![read_desc, write_desc],
         vfs_scope: Some(String::from("workspace")),
@@ -160,6 +162,7 @@ fn v2_service_lifecycle_turn_stream_fork_subagent_and_private_lock() {
                 SubAgentSpawnSpec {
                     child_conversation_id: Some(String::from("conv-rpc-child")),
                     model: ModelId::from("mock-model"),
+                    decision_model: None,
                     system_prompt_doc: PromiseDocument::None,
                     granted_tools: Vec::new(),
                     vfs_scope: Some(String::from("workspace.alpha")),

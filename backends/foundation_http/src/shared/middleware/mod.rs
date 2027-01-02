@@ -13,7 +13,9 @@
 use std::future::Future;
 use std::io;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex};
+#[cfg(not(target_family = "wasm"))]
+use std::sync::Mutex;
+use std::sync::Arc;
 
 use foundation_netio::shared::http::{
     SimpleHeader, SimpleHeaders, SimpleIncomingRequest, SimpleMethod, SimpleOutgoingResponse,
@@ -311,6 +313,27 @@ pub(crate) fn apply_response_head_hooks(
     }
 }
 
+/// Encode a complete in-memory response body through an optional streaming encoder.
+///
+/// # Errors
+/// Returns an I/O error if encoding or finalizing fails.
+pub(crate) fn encode_in_memory_body(
+    encoder: Option<Box<dyn StreamingBodyEncoder + Send>>,
+    body: Vec<u8>,
+) -> io::Result<Vec<u8>> {
+    let Some(mut enc) = encoder else {
+        return Ok(body);
+    };
+    let mut encoded = if body.is_empty() {
+        Vec::new()
+    } else {
+        enc.encode(&body)?
+    };
+    let tail = enc.finish()?;
+    encoded.extend_from_slice(&tail);
+    Ok(encoded)
+}
+
 /// Notify every middleware in `chain` that a response has completed.
 pub(crate) fn notify_response_complete(
     chain: &[Arc<dyn HttpMiddleware>],
@@ -324,6 +347,7 @@ pub(crate) fn notify_response_complete(
 
 /// Per-request response hook state carried inside [`Ctx`] for native HTTP/1.1
 /// handlers writing through `ResponseWriter`.
+#[cfg(not(target_family = "wasm"))]
 #[derive(Clone)]
 pub(crate) struct ResponseMiddlewareHook {
     pub chain: Arc<[Arc<dyn HttpMiddleware>]>,
@@ -332,6 +356,7 @@ pub(crate) struct ResponseMiddlewareHook {
 }
 
 /// Mutable completion tracker shared between `ResponseWriter` and `ConnectionHandler`.
+#[cfg(not(target_family = "wasm"))]
 #[derive(Default)]
 pub(crate) struct ResponseHookState {
     pub status: Option<Status>,
@@ -340,6 +365,7 @@ pub(crate) struct ResponseHookState {
     pub completed: bool,
 }
 
+#[cfg(not(target_family = "wasm"))]
 impl ResponseMiddlewareHook {
     /// Create a new per-request hook for the given middleware slice and metadata.
     #[must_use]

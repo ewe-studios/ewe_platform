@@ -48,6 +48,9 @@ pub enum DecisionError {
     /// An explicit routing rule references an unregistered provider.
     #[display("routing rule references unregistered provider {provider} for model {model}")]
     RuleMismatch { model: String, provider: String },
+    /// The requested capability is not supported by this provider.
+    #[display("decision operation unsupported: {_0}")]
+    Unsupported(#[error(not(source))] String),
 }
 
 /// Configurable timeouts, payload caps, and numeric tolerances for decision providers.
@@ -60,7 +63,7 @@ pub struct DecisionProviderLimits {
     /// Defaults to 10 MiB, matching common API gateway payload defaults.
     pub max_request_body_bytes: usize,
     /// Maximum byte size for one image asset (decoded or encoded).
-    /// Defaults to 5 MiB.
+    /// Defaults to 16 MiB, matching upstream `TypeSafe` image limits.
     pub max_asset_bytes: usize,
     /// Maximum number of attached image assets per request.
     /// Defaults to 16 assets.
@@ -81,7 +84,7 @@ impl Default for DecisionProviderLimits {
         Self {
             request_timeout_ms: 30_000,
             max_request_body_bytes: 10 * 1024 * 1024,
-            max_asset_bytes: 5 * 1024 * 1024,
+            max_asset_bytes: 16 * 1024 * 1024,
             max_asset_count: 16,
             max_response_body_bytes: 4 * 1024 * 1024,
             max_error_body_bytes: 16 * 1024,
@@ -246,9 +249,6 @@ fn validate_structured_state(value: &serde_json::Value) -> DecisionResult<()> {
         serde_json::Value::Null => Err(DecisionError::Validation(
             "structured decision state must not be null".to_string(),
         )),
-        serde_json::Value::String(text) if text.trim().is_empty() => Err(
-            DecisionError::Validation("structured decision state must not be blank".to_string()),
-        ),
         _ => Err(DecisionError::Validation(
             "structured decision state must be a JSON object or array".to_string(),
         )),
@@ -783,8 +783,11 @@ pub enum DecisionAnswer {
         legend: BTreeMap<String, String>,
         probabilities: BTreeMap<String, f64>,
     },
-    /// Localized fractional bounding box and confidence score.
-    Box { bbox: DecisionBox, confidence: f64 },
+    /// Localized fractional bounding box and optional confidence score.
+    Box {
+        bbox: DecisionBox,
+        confidence: Option<f64>,
+    },
 }
 
 /// Verified response returned by `DecisionModel::decide`.
@@ -963,7 +966,10 @@ fn validate_answer_for_question(
         }
         (DecisionQuestion::Box { .. }, DecisionAnswer::Box { bbox, confidence }) => {
             bbox.validate()?;
-            validate_unit_float(&format!("box '{question_id}' confidence"), *confidence)
+            if let Some(conf) = confidence {
+                validate_unit_float(&format!("box '{question_id}' confidence"), *conf)?;
+            }
+            Ok(())
         }
         _ => Err(DecisionError::ResponseIntegrity(format!(
             "answer type mismatch for question '{question_id}'"

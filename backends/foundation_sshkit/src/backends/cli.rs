@@ -3,6 +3,7 @@
 //! This module executes commands and transfers files through the system `ssh`
 //! and `scp` binaries. It does not link `libssh2` or OpenSSL.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
@@ -10,7 +11,7 @@ use std::time::Duration;
 
 use foundation_context::{Clock, Ctx};
 
-use crate::backends::Backend;
+use crate::backends::{shell_quote, Backend};
 pub use crate::backends::HostKeyChecking;
 use crate::command::{Command, CommandResult};
 use crate::error::{SshKitError, SshKitResult};
@@ -23,6 +24,7 @@ use crate::host::Host;
 /// - `scp_binary`: `"scp"`
 /// - `connect_timeout`: 30 seconds (matches common OpenSSH and server defaults)
 /// - `batch_mode`: `true` (prevents interactive prompts)
+/// - `max_output_bytes`: 16,777,216 bytes (16 MiB cap for captured stdout and stderr)
 /// - `host_key_checking`: [`HostKeyChecking::AcceptNew`]
 /// - `known_hosts_file`: `None` (uses the default OpenSSH known hosts file)
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,6 +37,8 @@ pub struct CliBackendConfig {
     pub connect_timeout: Duration,
     /// Enable OpenSSH batch mode to prevent interactive password prompts.
     pub batch_mode: bool,
+    /// Maximum bytes captured for standard output or standard error.
+    pub max_output_bytes: usize,
     /// Policy for OpenSSH `StrictHostKeyChecking`.
     pub host_key_checking: HostKeyChecking,
     /// Optional path to a custom `UserKnownHostsFile`.
@@ -48,6 +52,7 @@ impl Default for CliBackendConfig {
             scp_binary: PathBuf::from("scp"),
             connect_timeout: Duration::from_secs(30),
             batch_mode: true,
+            max_output_bytes: 16 * 1024 * 1024,
             host_key_checking: HostKeyChecking::AcceptNew,
             known_hosts_file: None,
         }
@@ -89,6 +94,13 @@ impl CliBackendConfig {
         self
     }
 
+    /// Set the maximum captured bytes for standard output and standard error.
+    #[must_use]
+    pub fn with_max_output_bytes(mut self, bytes: usize) -> Self {
+        self.max_output_bytes = bytes;
+        self
+    }
+
     /// Set the host key verification policy.
     #[must_use]
     pub fn with_host_key_checking(mut self, policy: HostKeyChecking) -> Self {
@@ -119,12 +131,17 @@ pub struct CliOutput {
 ///
 /// Inject a mock implementation in tests to avoid spawning real processes.
 pub trait CliProcessRunner: Send + Sync {
-    /// Execute `program` with `args` and return the captured output.
+    /// Execute `program` with `args`, bounding each output stream to `max_output_bytes`.
     ///
     /// # Errors
     ///
     /// Returns [`SshKitError::Operation`] when the process fails to start or finish.
-    fn run(&self, program: &Path, args: &[String]) -> SshKitResult<CliOutput>;
+    fn run(
+        &self,
+        program: &Path,
+        args: &[String],
+        max_output_bytes: usize,
+    ) -> SshKitResult<CliOutput>;
 }
 
 /// Default process runner that executes operating system binaries.
@@ -139,20 +156,109 @@ impl SystemProcessRunner {
     }
 }
 
+/// Read up to `max_bytes` from `reader` and drain any remaining bytes to end of stream.
+fn read_bounded(mut reader: impl Read, max_bytes: usize) -> std::io::Result<(Vec<u8>, bool)> {
+    let mut out = Vec::new();
+    let mut truncated = false;
+    let mut buf = [0u8; 8192];
+    loop {
+        let n = reader.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        let remaining = max_bytes.saturating_sub(out.len());
+        if remaining > 0 {
+            let take = n.min(remaining);
+            out.extend_from_slice(&buf[..take]);
+            if take < n {
+                truncated = true;
+            }
+        } else {
+            truncated = true;
+        }
+    }
+    Ok((out, truncated))
+}
+
 impl CliProcessRunner for SystemProcessRunner {
-    fn run(&self, program: &Path, args: &[String]) -> SshKitResult<CliOutput> {
-        let output = std::process::Command::new(program)
+    fn run(
+        &self,
+        program: &Path,
+        args: &[String],
+        max_output_bytes: usize,
+    ) -> SshKitResult<CliOutput> {
+        tracing::debug!(
+            program = %program.display(),
+            arg_count = args.len(),
+            max_output_bytes,
+            "spawning CLI SSH process"
+        );
+        let mut child = std::process::Command::new(program)
             .args(args)
             .stdin(Stdio::null())
-            .output()
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
             .map_err(|err| {
                 SshKitError::Operation(format!("failed to run {}: {err}", program.display()))
             })?;
 
+        let stdout_pipe = child.stdout.take().ok_or_else(|| {
+            SshKitError::Operation(format!("{} stdout pipe unavailable", program.display()))
+        })?;
+        let stderr_pipe = child.stderr.take().ok_or_else(|| {
+            SshKitError::Operation(format!("{} stderr pipe unavailable", program.display()))
+        })?;
+
+        let (stdout_res, stderr_res) = std::thread::scope(|scope| {
+            let stderr_handle = scope.spawn(|| read_bounded(stderr_pipe, max_output_bytes));
+            let stdout_res = read_bounded(stdout_pipe, max_output_bytes);
+            let stderr_res = stderr_handle.join().unwrap_or_else(|_| {
+                Err(std::io::Error::other("stderr reader thread panicked"))
+            });
+            (stdout_res, stderr_res)
+        });
+
+        let (stdout_bytes, stdout_truncated) = stdout_res.map_err(|err| {
+            SshKitError::Operation(format!(
+                "failed to read {} stdout: {err}",
+                program.display()
+            ))
+        })?;
+        let (stderr_bytes, stderr_truncated) = stderr_res.map_err(|err| {
+            SshKitError::Operation(format!(
+                "failed to read {} stderr: {err}",
+                program.display()
+            ))
+        })?;
+
+        let status = child.wait().map_err(|err| {
+            SshKitError::Operation(format!("failed to wait for {}: {err}", program.display()))
+        })?;
+
+        if stdout_truncated || stderr_truncated {
+            tracing::warn!(
+                program = %program.display(),
+                max_output_bytes,
+                stdout_truncated,
+                stderr_truncated,
+                "truncated CLI process output at configured limit"
+            );
+        }
+
+        let exit_code = status.code().unwrap_or(-1);
+        tracing::debug!(
+            program = %program.display(),
+            exit_code,
+            stdout_bytes = stdout_bytes.len(),
+            stderr_bytes = stderr_bytes.len(),
+            "CLI SSH process finished"
+        );
+
         Ok(CliOutput {
-            exit_code: output.status.code().unwrap_or(-1),
-            stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
-            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+            exit_code,
+            stdout: String::from_utf8_lossy(&stdout_bytes).into_owned(),
+            stderr: String::from_utf8_lossy(&stderr_bytes).into_owned(),
         })
     }
 }
@@ -217,9 +323,15 @@ impl CliBackend {
         &self.config
     }
 
-    /// Reject password-only hosts in batch mode before invoking `ssh` or `scp`.
-    fn validate_auth(&self, host: &Host) -> SshKitResult<()> {
+    /// Validate host fields and authentication settings before invoking `ssh` or `scp`.
+    fn validate_host_and_auth(&self, host: &Host) -> SshKitResult<()> {
+        validate_host_fields(host)?;
         if self.config.batch_mode && host.password.is_some() && host.key_paths.is_empty() {
+            tracing::warn!(
+                host = %host.hostname,
+                port = host.port,
+                "rejecting password-only host in CLI batch mode"
+            );
             return Err(SshKitError::Operation(
                 "CliBackend requires key-based or ssh-agent authentication in batch mode; password-only authentication is not supported"
                     .to_string(),
@@ -274,6 +386,7 @@ impl CliBackend {
             args.push("-tt".to_string());
         }
 
+        args.push("--".to_string());
         args.push(format!("{}@{}", host.user, host.hostname));
         args.push(cmd.to_shell_command());
         args
@@ -296,6 +409,51 @@ impl CliBackend {
     }
 }
 
+/// Validate that user and hostname fields contain no leading dash or whitespace.
+fn validate_host_fields(host: &Host) -> SshKitResult<()> {
+    validate_host_token("user", &host.user)?;
+    validate_host_token("hostname", &host.hostname)?;
+    if let Some(ref proxy) = host.proxy {
+        validate_host_fields(proxy)?;
+    }
+    Ok(())
+}
+
+/// Validate a single host identifier token against option injection and whitespace.
+fn validate_host_token(field: &str, value: &str) -> SshKitResult<()> {
+    if value.is_empty() {
+        tracing::warn!(field, "rejecting empty SSH host field");
+        return Err(SshKitError::Operation(format!("SSH {field} must not be empty")).into());
+    }
+    if value.starts_with('-') {
+        tracing::warn!(field, value, "rejecting leading-dash SSH host field");
+        return Err(SshKitError::Operation(format!(
+            "SSH {field} must not start with '-': {value}"
+        ))
+        .into());
+    }
+    if value.chars().any(char::is_whitespace) {
+        tracing::warn!(field, "rejecting whitespace in SSH host field");
+        return Err(SshKitError::Operation(format!(
+            "SSH {field} must not contain whitespace: {value}"
+        ))
+        .into());
+    }
+    Ok(())
+}
+
+/// Truncate a UTF-8 string in place to at most `max_bytes` bytes on a valid char boundary.
+fn truncate_utf8(text: &mut String, max_bytes: usize) {
+    if text.len() <= max_bytes {
+        return;
+    }
+    let mut end = max_bytes;
+    while end > 0 && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    text.truncate(end);
+}
+
 /// Format a jump host chain as an OpenSSH jump specification.
 fn format_jump_spec(proxy: &Host) -> String {
     let mut hops = Vec::new();
@@ -313,11 +471,39 @@ fn format_jump_spec(proxy: &Host) -> String {
 
 impl Backend for CliBackend {
     fn execute(&self, host: &Host, cmd: &Command) -> SshKitResult<CommandResult> {
-        self.validate_auth(host)?;
+        self.validate_host_and_auth(host)?;
         let args = self.build_ssh_args(host, cmd);
+        tracing::info!(
+            host = %host.hostname,
+            port = host.port,
+            user = %host.user,
+            pty = cmd.pty,
+            "executing remote command via CLI SSH backend"
+        );
         let start = self.clock.now();
-        let output = self.runner.run(&self.config.ssh_binary, &args)?;
+        let mut output =
+            self.runner
+                .run(&self.config.ssh_binary, &args, self.config.max_output_bytes)?;
         let runtime = self.clock.now().saturating_duration_since(start);
+
+        truncate_utf8(&mut output.stdout, self.config.max_output_bytes);
+        truncate_utf8(&mut output.stderr, self.config.max_output_bytes);
+
+        if output.exit_code != 0 {
+            tracing::warn!(
+                host = %host.hostname,
+                port = host.port,
+                exit_code = output.exit_code,
+                "CLI SSH command returned non-zero exit code"
+            );
+        } else {
+            tracing::debug!(
+                host = %host.hostname,
+                port = host.port,
+                runtime_ms = runtime.as_millis(),
+                "CLI SSH command completed"
+            );
+        }
 
         Ok(CommandResult {
             exit_code: output.exit_code,
@@ -329,18 +515,34 @@ impl Backend for CliBackend {
     }
 
     fn upload(&self, host: &Host, local: &Path, remote: &Path) -> SshKitResult<()> {
-        self.validate_auth(host)?;
+        self.validate_host_and_auth(host)?;
         let mut args = self.build_scp_base_args(host);
+        args.push("--".to_string());
         args.push(local.display().to_string());
         args.push(format!(
             "{}@{}:{}",
             host.user,
             host.hostname,
-            remote.display()
+            shell_quote(&remote.to_string_lossy())
         ));
 
-        let output = self.runner.run(&self.config.scp_binary, &args)?;
+        tracing::info!(
+            host = %host.hostname,
+            port = host.port,
+            local = %local.display(),
+            remote = %remote.display(),
+            "uploading file via CLI SCP backend"
+        );
+        let output =
+            self.runner
+                .run(&self.config.scp_binary, &args, self.config.max_output_bytes)?;
         if output.exit_code != 0 {
+            tracing::warn!(
+                host = %host.hostname,
+                port = host.port,
+                exit_code = output.exit_code,
+                "CLI SCP upload failed"
+            );
             return Err(SshKitError::Operation(format!(
                 "scp upload failed with exit code {}: {}",
                 output.exit_code,
@@ -352,18 +554,34 @@ impl Backend for CliBackend {
     }
 
     fn download(&self, host: &Host, remote: &Path, local: &Path) -> SshKitResult<()> {
-        self.validate_auth(host)?;
+        self.validate_host_and_auth(host)?;
         let mut args = self.build_scp_base_args(host);
+        args.push("--".to_string());
         args.push(format!(
             "{}@{}:{}",
             host.user,
             host.hostname,
-            remote.display()
+            shell_quote(&remote.to_string_lossy())
         ));
         args.push(local.display().to_string());
 
-        let output = self.runner.run(&self.config.scp_binary, &args)?;
+        tracing::info!(
+            host = %host.hostname,
+            port = host.port,
+            remote = %remote.display(),
+            local = %local.display(),
+            "downloading file via CLI SCP backend"
+        );
+        let output =
+            self.runner
+                .run(&self.config.scp_binary, &args, self.config.max_output_bytes)?;
         if output.exit_code != 0 {
+            tracing::warn!(
+                host = %host.hostname,
+                port = host.port,
+                exit_code = output.exit_code,
+                "CLI SCP download failed"
+            );
             return Err(SshKitError::Operation(format!(
                 "scp download failed with exit code {}: {}",
                 output.exit_code,

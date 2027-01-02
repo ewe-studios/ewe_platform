@@ -214,6 +214,18 @@ impl FakeCommands {
     /// Answer a call to `program` whose argument list contains every item of
     /// `contains`. The first matching answer wins.
     pub fn respond(&self, program: &str, contains: &[&str], success: bool, stdout: &str) {
+        self.respond_with_stderr(program, contains, success, stdout, "");
+    }
+
+    /// Answer a call to `program` with explicit `stdout` and `stderr` text.
+    pub fn respond_with_stderr(
+        &self,
+        program: &str,
+        contains: &[&str],
+        success: bool,
+        stdout: &str,
+        stderr: &str,
+    ) {
         self.responses
             .lock()
             .expect("the fake lock")
@@ -223,7 +235,7 @@ impl FakeCommands {
                 output: CommandOutput {
                     status: i32::from(!success),
                     stdout: stdout.to_string(),
-                    stderr: String::new(),
+                    stderr: stderr.to_string(),
                 },
             });
     }

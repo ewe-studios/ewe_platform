@@ -21,6 +21,7 @@ import Observation
   @ObservationIgnored var viewRoots: [String: UInt32] = [:]
   @ObservationIgnored var elementTags: [UInt32: String] = [:]
   var elementNames: [UInt32: String] = [:]
+  @ObservationIgnored var uncontrolledDrafts: [String: String] = [:]
   @ObservationIgnored var records: [UInt32: NodeRecord] = [1: NodeRecord(1, .stack)]
   public internal(set) var reports: [Report] = []
   @ObservationIgnored var commandLog: [[String: Any]] = []
@@ -37,6 +38,7 @@ import Observation
   @ObservationIgnored public var onGap: ((UInt64, UInt64) -> Void)?
   @ObservationIgnored public var onError: ((String, String) -> Void)?
   @ObservationIgnored var onLiveTransportRecovered: ((String) -> Void)?
+  @ObservationIgnored var onTransportRecovered: (() -> Void)?
   @ObservationIgnored public var onData: ((UInt32, ewe_ui_Data) -> Void)?
   @ObservationIgnored public var onSnapshot: ((UInt32, UInt64) -> Void)?
   @ObservationIgnored var subscriptionReplay = false
@@ -72,6 +74,9 @@ import Observation
     gapTasks.removeValue(forKey: stream)?.cancel()
     pending.removeValue(forKey: stream)
     cursors[stream] = sequence
+  }
+  func notifyTransportRecovered() {
+    onTransportRecovered?()
   }
   func report(_ code: String, _ row: Int, _ node: UInt32? = nil, _ name: String? = nil) {
     reports.append(Report(code: code, row: row, node: node, name: name))

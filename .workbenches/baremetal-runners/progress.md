@@ -1,16 +1,14 @@
 # Progress
 
-## Completed on `baremetal-runners` (PR #3105)
+## Completed on `baremetal-runners` (PR #3105 merged, PR #3112 open)
 
-- `foundation_sshkit`: `CliBackend`, optional `ssh2`, and pure-Rust sans-I/O `SunsetBackend` (`4e67a55ab9`, `387a67f417`, zero `tokio`, zero `openssl-sys`).
-- `foundation_deployment_baremetal` and `ewe_sandbox baremetal`: anti-lockout dual-port SSH migration (`22 -> 5600`), UFW/nftables lockdown, auto-`sudo`, structured summary + `--detailed`, clean `--help` (`d5fba937bb`, `840f0bb02e`, `447f0e164f`).
-- Live GCP Spot VM proof (`35.209.59.195:5600`): dual-port migration `22 -> 5600`, `51820/udp`, `/dev/kvm`, `/dev/net/tun`, Docker 29.1.3, and online `ewe-linux-1` / `ewe-kvm-1` `systemd` runners.
-- Sandbox guides reorganized into `hosts/`, `local/`, `release/`, `cloudflare/` with 0 broken links across 257 links (`d251620fee` + new WIF/runner guide).
-- `foundation_installer` and `ewe_sandbox deploy systemd`: native Linux `systemd` service deploy target (`2f71a4ee64`, `ce30acb94c`).
-- Merged `origin/master` cleanly and fixed incoming `foundation_boringtun` `x25519-dalek` 3.0.0 build break (`a1d126aabf`).
-- Added `ensure-runner` GCP WIF auto-start and `ubuntu-latest` fallback to `sandbox-e2e.yaml` and `check.yaml` plus `hosts/how-to-run-github-actions-runners-on-baremetal.md`.
+- `foundation_sshkit`: `CliBackend`, optional `ssh2`, and pure-Rust sans-I/O `SunsetBackend` hardened for abrupt disconnects, POSIX upload verification, hashed `known_hosts`, `--` option separators, bounded output, and zeroized keys (58 `--all-features` tests, 30 `sunset` tests, 33 `cli` tests, zero `tokio` or `openssl-sys`).
+- `foundation_deployment_baremetal`: `00-ewe-hardening.conf` precedence, `nftables` forward allow and atomic temp validation, backup and restore rollback, IPv6 probe, password redaction, and CIDR and `apt` validation. Enabled the 21-package Linux build toolchain (including `lld`, `clang`, `git-lfs`, `ninja-build`, and `python3-venv`) and Docker plugins (`docker-compose-v2`, `docker-buildx`) by default, with `--no-build-toolchain` opt-out (20 tests, Clippy clean).
+- `foundation_installer` and `foundation_sandbox`: `run_systemctl` exit checks, previous unit and version backup and rollback, PAX and long-path tarballs, quoted `WorkingDirectory=` and `EnvironmentFile=`, strict `kill_mode`, shared archive normalization, and unified `ewe_sandbox baremetal` dispatch (57 + 10 tests, Clippy clean, `slave-cli` clean).
+- Workflows and guides: added `scripts/ci/ensure-linux-tools.sh` to install missing Linux runner tools (`rustup`, `clang`, `ld.lld`, `protoc`, `cmake`, `pkg-config`, `musl-gcc`, `docker-compose-v2`) automatically. Wired the script into `check.yaml` and `sandbox-e2e.yaml`. Migrated 8 remaining Linux workflows (`kms-local.yaml`, `kms-gcp-local.yaml`, `live-kms.yaml`, `platform-docker-tests.yml`, `native-ui-release.yml` Android jobs, `browser-runtime-release.yaml`, `release-plz.yaml`, `sandbox-operator-dependencies.yaml`) to `ensure-runner` with `ubuntu-latest` fallback. Updated `how-to-run-github-actions-runners-on-baremetal.md`.
+- Live GCP Spot VM (`ewe-github-runner-spot`): installed `rustup`, `clang`, `lld 18.1.3`, `protoc`, `cmake`, `musl-tools`, `docker-compose-v2 2.40.3`, `docker-buildx 0.30.1`, `git-lfs`, `ninja-build`, and `python3-venv`. Both `ewe-linux-1` and `ewe-kvm-1` are online.
 
 ## Next Action
 
-1. Watch PR #3105 checks run live via `ensure-runner` on `ewe-linux-1` and `ewe-kvm-1`.
-2. Provision OneProvider `PAR-919422` when delivered (`2027-01-06`).
+1. Verify live PR #3112 GitHub Actions checks on `ewe-linux-1` and `ewe-kvm-1`.
+2. Provision OneProvider `PAR-919422` when delivered (`2027-01-06`) and retire the temporary GCP Spot VM.

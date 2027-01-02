@@ -45,7 +45,12 @@ impl MockProcessRunner {
 }
 
 impl CliProcessRunner for MockProcessRunner {
-    fn run(&self, program: &Path, args: &[String]) -> SshKitResult<CliOutput> {
+    fn run(
+        &self,
+        program: &Path,
+        args: &[String],
+        _max_output_bytes: usize,
+    ) -> SshKitResult<CliOutput> {
         self.calls
             .lock()
             .expect("mock calls lock")
@@ -117,6 +122,7 @@ fn execute_builds_exact_ssh_args_and_captures_output_and_duration() {
             "2222",
             "-J",
             "bastion@jump.example.com:2200",
+            "--",
             "deploy@app.internal",
             "uname -a",
         ]
@@ -187,8 +193,9 @@ fn upload_builds_exact_scp_args_and_succeeds() {
             "2222",
             "-o",
             "ProxyJump=ops@bastion.example.com",
+            "--",
             "/local/app.tar.gz",
-            "deploy@10.0.0.5:/srv/app.tar.gz",
+            "deploy@10.0.0.5:'/srv/app.tar.gz'",
         ]
     );
 }
@@ -251,7 +258,8 @@ fn download_builds_exact_scp_args_and_succeeds() {
             "/keys/id_rsa",
             "-P",
             "2202",
-            "deploy@10.0.0.5:/var/log/app.log",
+            "--",
+            "deploy@10.0.0.5:'/var/log/app.log'",
             "/tmp/app.log",
         ]
     );
@@ -370,4 +378,145 @@ fn from_ctx_with_clock_uses_default_config() {
         HostKeyChecking::AcceptNew
     );
     assert!(backend.config().known_hosts_file.is_none());
+    assert_eq!(backend.config().max_output_bytes, 16 * 1024 * 1024);
+}
+
+#[test]
+fn scp_shell_quotes_remote_paths_with_spaces_and_single_quotes() {
+    let clock = Arc::new(SimulatedClock::new(Duration::ZERO));
+    let runner = Arc::new(MockProcessRunner::new(CliOutput {
+        exit_code: 0,
+        stdout: String::new(),
+        stderr: String::new(),
+    }));
+
+    let backend = CliBackend::new(CliBackendConfig::default(), clock, runner.clone());
+    let host = Host::parse("deploy@10.0.0.5");
+
+    backend
+        .upload(
+            &host,
+            Path::new("/local/a.bin"),
+            Path::new("/srv/my dir/it's.bin"),
+        )
+        .expect("upload succeeds");
+    backend
+        .download(
+            &host,
+            Path::new("/srv/my dir/it's.bin"),
+            Path::new("/local/b.bin"),
+        )
+        .expect("download succeeds");
+
+    let calls = runner.calls();
+    assert_eq!(calls.len(), 2);
+    let ul_sep = calls[0]
+        .args
+        .iter()
+        .position(|arg| arg == "--")
+        .expect("upload args contain -- separator");
+    assert_eq!(calls[0].args[ul_sep + 1], "/local/a.bin");
+    assert_eq!(
+        calls[0].args[ul_sep + 2],
+        "deploy@10.0.0.5:'/srv/my dir/it'\\''s.bin'"
+    );
+
+    let dl_sep = calls[1]
+        .args
+        .iter()
+        .position(|arg| arg == "--")
+        .expect("download args contain -- separator");
+    assert_eq!(
+        calls[1].args[dl_sep + 1],
+        "deploy@10.0.0.5:'/srv/my dir/it'\\''s.bin'"
+    );
+    assert_eq!(calls[1].args[dl_sep + 2], "/local/b.bin");
+}
+
+#[test]
+fn rejects_leading_dash_and_whitespace_in_user_hostname_or_proxy() {
+    let clock = Arc::new(SimulatedClock::new(Duration::ZERO));
+    let runner = Arc::new(MockProcessRunner::new(CliOutput {
+        exit_code: 0,
+        stdout: String::new(),
+        stderr: String::new(),
+    }));
+    let backend = CliBackend::new(CliBackendConfig::default(), clock, runner.clone());
+
+    let bad_hosts = [
+        Host::parse("deploy@-oProxyCommand=evil"),
+        Host::parse("-oProxyCommand=evil@app.internal"),
+        Host::parse("deploy@bad host.internal"),
+        Host::parse("bad user@app.internal"),
+        Host::parse("deploy@app.internal").via(Host::parse("ops@-oProxyCommand=evil")),
+    ];
+
+    for bad_host in &bad_hosts {
+        let exec_err = backend
+            .execute(bad_host, &Command::new("id"))
+            .expect_err("invalid host must fail execute");
+        assert!(matches!(
+            exec_err.current_context(),
+            SshKitError::Operation(_)
+        ));
+
+        let upload_err = backend
+            .upload(bad_host, Path::new("/a"), Path::new("/b"))
+            .expect_err("invalid host must fail upload");
+        assert!(matches!(
+            upload_err.current_context(),
+            SshKitError::Operation(_)
+        ));
+
+        let download_err = backend
+            .download(bad_host, Path::new("/a"), Path::new("/b"))
+            .expect_err("invalid host must fail download");
+        assert!(matches!(
+            download_err.current_context(),
+            SshKitError::Operation(_)
+        ));
+    }
+
+    assert!(
+        runner.calls().is_empty(),
+        "runner must not be called for invalid host identifiers"
+    );
+}
+
+#[test]
+fn max_output_bytes_bounds_captured_stdout_and_stderr() {
+    let clock = Arc::new(SimulatedClock::new(Duration::ZERO));
+    let runner = Arc::new(MockProcessRunner::new(CliOutput {
+        exit_code: 0,
+        stdout: "0123456789abcdef".to_string(),
+        stderr: "fedcba9876543210".to_string(),
+    }));
+
+    let config = CliBackendConfig::new().with_max_output_bytes(6);
+    let backend = CliBackend::new(config, clock, runner);
+    let host = Host::parse("deploy@10.0.0.5");
+
+    let result = backend
+        .execute(&host, &Command::new("echo").arg("hi"))
+        .expect("execute succeeds with bounded output");
+    assert_eq!(result.stdout, "012345");
+    assert_eq!(result.stderr, "fedcba");
+}
+
+#[cfg(unix)]
+#[test]
+fn system_process_runner_bounds_stdout_and_stderr_pipes() {
+    use foundation_sshkit::SystemProcessRunner;
+
+    let runner = SystemProcessRunner::new();
+    let args = vec![
+        "-c".to_string(),
+        "printf '0123456789'; printf 'abcdefghij' >&2".to_string(),
+    ];
+    let output = runner
+        .run(Path::new("/bin/sh"), &args, 4)
+        .expect("system runner executes /bin/sh");
+    assert_eq!(output.exit_code, 0);
+    assert_eq!(output.stdout, "0123");
+    assert_eq!(output.stderr, "abcd");
 }

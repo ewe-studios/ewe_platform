@@ -6,11 +6,11 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use foundation_context::Ctx;
-use foundation_deployment_baremetal::steps::{firewall, provision, sshd_hardening, verify};
+use foundation_deployment_baremetal::steps::{firewall, prereqs, provision, sshd_hardening, verify};
 use foundation_deployment_baremetal::{
     task_set, BaremetalAuditExpectations, BaremetalError, BaremetalProvisionConfig,
-    BaremetalSshService, BaremetalTarget, FirewallBackend, FirewallConfig, FirewallRule,
-    RootLoginPolicy, SshHardeningConfig,
+    BaremetalSshService, BaremetalTarget, FirewallBackend, FirewallConfig, FirewallDefault,
+    FirewallRule, HostPrereqsConfig, RootLoginPolicy, SshHardeningConfig,
 };
 use foundation_sshkit::{Backend, Command, CommandResult, Host, SshKitResult};
 use foundation_tasks::{Cancellation, TaskError, TaskRunner};
@@ -143,7 +143,7 @@ fn provision_enforces_anti_lockout_command_order() {
         .expect("key-only verification recorded");
     let idx_write_dropin = calls
         .iter()
-        .position(|c| c.command.contains("99-ewe-hardening.conf"))
+        .position(|c| c.command.contains("00-ewe-hardening.conf"))
         .expect("sshd drop-in write recorded");
     let idx_sshd_test = calls
         .iter()
@@ -195,7 +195,7 @@ fn sshd_hardening_rolls_back_drop_in_and_skips_reload_when_sshd_t_fails() {
             return err_result(
                 host,
                 255,
-                "/etc/ssh/sshd_config.d/99-ewe-hardening.conf line 2: Bad configuration option",
+                "/etc/ssh/sshd_config.d/00-ewe-hardening.conf line 2: Bad configuration option",
             );
         }
         ok_result(host, "")
@@ -224,10 +224,13 @@ fn sshd_hardening_rolls_back_drop_in_and_skips_reload_when_sshd_t_fails() {
 
     let calls = backend.calls();
     assert!(
-        calls
-            .iter()
-            .any(|c| c.command == "rm -f '/etc/ssh/sshd_config.d/99-ewe-hardening.conf'"),
-        "rollback must remove managed drop-in"
+        calls.iter().any(|c| {
+            c.command
+                .contains("mv -f '/etc/ssh/sshd_config.d/00-ewe-hardening.conf.ewe-bak' '/etc/ssh/sshd_config.d/00-ewe-hardening.conf'")
+                && c.command
+                    .contains("rm -f '/etc/ssh/sshd_config.d/00-ewe-hardening.conf'")
+        }),
+        "rollback must restore backup or remove managed drop-in"
     );
     assert!(
         !calls.iter().any(|c| c.command.contains("systemctl reload")),
@@ -277,14 +280,18 @@ fn firewall_renders_and_applies_ufw_and_nftables_with_cidr_ssh_and_wireguard() {
         .expect("nftables apply must succeed");
 
     let calls = backend.calls();
-    let idx_write = calls
+    let idx_write_tmp = calls
         .iter()
-        .position(|c| c.command.contains("/etc/nftables.conf"))
-        .expect("nftables config write");
+        .position(|c| c.command.contains("/etc/nftables.conf.tmp") && c.command.contains("printf"))
+        .expect("nftables temp config write");
     let idx_check = calls
         .iter()
-        .position(|c| c.command == "nft -c -f '/etc/nftables.conf'")
-        .expect("nftables syntax check");
+        .position(|c| c.command == "nft -c -f '/etc/nftables.conf.tmp'")
+        .expect("nftables temp syntax check");
+    let idx_mv = calls
+        .iter()
+        .position(|c| c.command == "mv -f '/etc/nftables.conf.tmp' '/etc/nftables.conf'")
+        .expect("nftables atomic mv");
     let idx_apply = calls
         .iter()
         .position(|c| c.command == "nft -f '/etc/nftables.conf'")
@@ -293,7 +300,12 @@ fn firewall_renders_and_applies_ufw_and_nftables_with_cidr_ssh_and_wireguard() {
         .iter()
         .position(|c| c.command == "systemctl enable --now nftables")
         .expect("nftables service enable");
-    assert!(idx_write < idx_check && idx_check < idx_apply && idx_apply < idx_enable);
+    assert!(
+        idx_write_tmp < idx_check
+            && idx_check < idx_mv
+            && idx_mv < idx_apply
+            && idx_apply < idx_enable
+    );
 }
 
 #[test]
@@ -600,7 +612,7 @@ fn target_ssh_port_5600_enforces_four_step_anti_lockout_and_socket_override() {
     let idx_keep_22 = find_call(&calls, |c| c.port == 22 && c.command.contains("ufw allow 22/tcp"), "keep 22/tcp");
     let idx_write_dual_dropin = find_call(
         &calls,
-        |c| c.port == 22 && c.command.contains("99-ewe-hardening.conf") && c.command.contains("Port 22") && c.command.contains("Port 5600"),
+        |c| c.port == 22 && c.command.contains("00-ewe-hardening.conf") && c.command.contains("Port 22") && c.command.contains("Port 5600"),
         "dual-port sshd drop-in",
     );
     let idx_write_dual_socket = find_call(
@@ -624,7 +636,7 @@ fn target_ssh_port_5600_enforces_four_step_anti_lockout_and_socket_override() {
     );
     let idx_write_single_dropin = find_call(
         &calls,
-        |c| c.port == 5600 && c.command.contains("99-ewe-hardening.conf") && c.command.contains("Port 5600") && !c.command.contains("Port 22"),
+        |c| c.port == 5600 && c.command.contains("00-ewe-hardening.conf") && c.command.contains("Port 5600") && !c.command.contains("Port 22"),
         "single-port sshd drop-in",
     );
     let idx_write_single_socket = find_call(
@@ -760,12 +772,16 @@ fn sshd_hardening_rolls_back_both_drop_in_and_socket_override_on_sshd_t_failure(
     ));
 
     let calls = backend.calls();
-    assert!(calls
-        .iter()
-        .any(|c| c.command.contains("rm -f '/etc/ssh/sshd_config.d/99-ewe-hardening.conf'")));
     assert!(calls.iter().any(|c| {
         c.command
-            .contains("rm -f '/etc/systemd/system/ssh.socket.d/override.conf' && systemctl daemon-reload")
+            .contains("mv -f '/etc/ssh/sshd_config.d/00-ewe-hardening.conf.ewe-bak' '/etc/ssh/sshd_config.d/00-ewe-hardening.conf'")
+            && c.command
+                .contains("rm -f '/etc/ssh/sshd_config.d/00-ewe-hardening.conf'")
+    }));
+    assert!(calls.iter().any(|c| {
+        c.command
+            .contains("mv -f '/etc/systemd/system/ssh.socket.d/override.conf.ewe-bak' '/etc/systemd/system/ssh.socket.d/override.conf'")
+            && c.command.contains("systemctl daemon-reload")
     }));
     assert!(!calls.iter().any(|c| c.command.contains("restart ssh.socket")));
 }
@@ -843,4 +859,458 @@ fn report_formatting_distinguishes_summary_and_detailed_output() {
     assert!(detailed.contains("Docker version 27.3.1, build ce12230"));
     assert!(detailed.contains("System Resources:"));
     assert!(detailed.contains("mem_mib=65536"));
+}
+
+#[test]
+fn sshd_hardening_restores_backup_on_reload_failure_and_omits_ipv6_when_unavailable() {
+    // 1. Reload failure restores prior drop-in and socket override backups.
+    let reload_fail_backend = MockSshBackend::new(|host, cmd| {
+        if cmd.contains("is-active ssh.socket") {
+            return ok_result(host, "active\n");
+        }
+        if cmd.contains("test -f /proc/net/if_inet6") {
+            return err_result(host, 1, "");
+        }
+        if cmd.contains("systemctl restart ssh.socket") {
+            return err_result(host, 1, "Failed to restart ssh.socket");
+        }
+        ok_result(host, "")
+    });
+    let ctx = Ctx::host();
+    ctx.store(BaremetalSshService::new(reload_fail_backend.clone()));
+
+    let target = BaremetalTarget::new("203.0.113.80");
+    let ssh_cfg = SshHardeningConfig::default().with_port(5600);
+    let err = futures_lite::future::block_on(sshd_hardening::run(
+        &ctx,
+        &target,
+        &ssh_cfg,
+        &Cancellation::new(),
+    ))
+    .expect_err("reload failure must return error");
+    assert!(matches!(err, BaremetalError::SshCommandFailed { .. }));
+
+    let calls = reload_fail_backend.calls();
+    // Backup created before overwriting drop-in.
+    assert!(calls.iter().any(|c| {
+        c.command.contains(
+            "cp -a '/etc/ssh/sshd_config.d/00-ewe-hardening.conf' '/etc/ssh/sshd_config.d/00-ewe-hardening.conf.ewe-bak'",
+        )
+    }));
+    // IPv6-disabled host only emits IPv4 ListenStream.
+    assert!(calls.iter().any(|c| {
+        c.command.contains("ListenStream=0.0.0.0:5600")
+            && !c.command.contains("ListenStream=[::]:5600")
+    }));
+    // Reload failure restores both backups.
+    assert!(calls.iter().any(|c| {
+        c.command.contains(
+            "mv -f '/etc/ssh/sshd_config.d/00-ewe-hardening.conf.ewe-bak' '/etc/ssh/sshd_config.d/00-ewe-hardening.conf'",
+        )
+    }));
+    assert!(calls.iter().any(|c| {
+        c.command.contains(
+            "mv -f '/etc/systemd/system/ssh.socket.d/override.conf.ewe-bak' '/etc/systemd/system/ssh.socket.d/override.conf'",
+        ) && c.command.contains("systemctl daemon-reload")
+    }));
+}
+
+#[test]
+fn dual_port_migration_rolls_back_sshd_and_firewall_when_target_port_login_fails() {
+    let backend = MockSshBackend::new(|host, cmd| {
+        if host.port == 5600 && cmd == "id -un" {
+            return err_result(host, 255, "connection refused on port 5600");
+        }
+        if cmd.contains("is-active ssh.socket") {
+            return ok_result(host, "active\n");
+        }
+        ok_result(host, "")
+    });
+    let ctx = Ctx::host();
+    ctx.store(BaremetalSshService::new(backend.clone()));
+
+    let target = BaremetalTarget::new("203.0.113.81").with_port(22);
+    let config = BaremetalProvisionConfig::new(target)
+        .with_ssh_hardening(SshHardeningConfig::default().with_port(5600))
+        .with_firewall(FirewallConfig::default().with_ssh_port(5600));
+
+    let err = futures_lite::future::block_on(provision::run(&ctx, &config, &Cancellation::new()))
+        .expect_err("failed target port verification must fail provision");
+    assert!(matches!(
+        err,
+        BaremetalError::KeyBootstrapVerificationFailed { .. }
+    ));
+
+    let calls = backend.calls();
+    let idx_failed_verify = find_call(
+        &calls,
+        |c| c.port == 5600 && c.command == "id -un",
+        "failed login on 5600",
+    );
+    let idx_rollback_sshd = find_call(
+        &calls,
+        |c| {
+            c.port == 22
+                && c.command.contains("00-ewe-hardening.conf")
+                && c.command.contains("Port 22")
+                && !c.command.contains("Port 5600")
+        },
+        "rollback sshd to port 22 only",
+    );
+    let idx_rollback_fw = find_call(
+        &calls,
+        |c| c.port == 22 && c.command.contains("ufw --force delete allow 5600/tcp"),
+        "rollback firewall removing 5600/tcp",
+    );
+    assert!(idx_failed_verify < idx_rollback_sshd);
+    assert!(idx_rollback_sshd < idx_rollback_fw);
+}
+
+#[test]
+fn baremetal_target_redacts_password_in_debug_and_omits_in_json() {
+    let secret = "super-secret-bootstrap-pass";
+    let target = BaremetalTarget::new("203.0.113.82").with_password(secret);
+
+    let debug_output = format!("{target:?}");
+    assert!(
+        debug_output.contains("Some(\"[REDACTED]\")"),
+        "Debug must redact password: {debug_output}"
+    );
+    assert!(
+        !debug_output.contains(secret),
+        "Debug must never expose raw password"
+    );
+
+    let json = serde_json::to_string(&target).expect("serialize BaremetalTarget");
+    assert!(
+        !json.contains(secret) && !json.contains("\"password\""),
+        "serialized JSON must omit password: {json}"
+    );
+
+    let no_pw = BaremetalTarget::new("203.0.113.82");
+    assert!(format!("{no_pw:?}").contains("password: None"));
+}
+
+#[test]
+fn config_validation_rejects_invalid_cidr_and_leading_dash_apt_packages() {
+    for bad_cidr in ["::::////", "192.168.1.0/33", "2001:db8::/129", "not-an-ip/24"] {
+        let fw = FirewallConfig::default().with_allowed_ssh_cidr(bad_cidr);
+        assert!(
+            fw.validate().is_err(),
+            "expected invalid CIDR '{bad_cidr}' to be rejected"
+        );
+    }
+
+    let valid_fw = FirewallConfig::default()
+        .with_allowed_ssh_cidr("198.51.100.0/24")
+        .with_allowed_ssh_cidr("2001:db8::/32")
+        .with_allowed_ssh_cidr("203.0.113.5");
+    assert!(valid_fw.validate().is_ok());
+
+    for bad_pkg in ["-y", "--install-recommends", "-oDpkg::Options"] {
+        let prereqs = HostPrereqsConfig::default().with_apt_packages(vec![bad_pkg.to_owned()]);
+        assert!(
+            prereqs.validate().is_err(),
+            "expected leading-dash apt package '{bad_pkg}' to be rejected"
+        );
+    }
+}
+
+#[test]
+fn nftables_forward_chain_accepts_container_traffic_and_cleans_up_temp_on_check_failure() {
+    let default_nft = FirewallConfig::default().with_backend(FirewallBackend::Nftables);
+    let default_ruleset = firewall::render_nftables_ruleset(&default_nft);
+    assert!(default_ruleset.contains("chain forward {"));
+    assert!(default_ruleset.contains("type filter hook forward priority 0; policy accept;"));
+    assert!(default_ruleset.contains("ct state established,related accept"));
+
+    let strict_nft = FirewallConfig::default()
+        .with_backend(FirewallBackend::Nftables)
+        .with_forward_policy(FirewallDefault::Deny);
+    let strict_ruleset = firewall::render_nftables_ruleset(&strict_nft);
+    assert!(strict_ruleset.contains("type filter hook forward priority 0; policy drop;"));
+    assert!(strict_ruleset.contains("ct state established,related accept"));
+
+    // Syntax check failure must remove temp file and never overwrite /etc/nftables.conf.
+    let backend = MockSshBackend::new(|host, cmd| {
+        if cmd == "nft -c -f '/etc/nftables.conf.tmp'" {
+            return err_result(host, 1, "syntax error in ruleset");
+        }
+        ok_result(host, "")
+    });
+    let ctx = Ctx::host();
+    ctx.store(BaremetalSshService::new(backend.clone()));
+    let target = BaremetalTarget::new("203.0.113.83");
+
+    let err = futures_lite::future::block_on(firewall::run(
+        &ctx,
+        &target,
+        &default_nft,
+        &Cancellation::new(),
+    ))
+    .expect_err("nft -c failure must abort apply");
+    assert!(matches!(err, BaremetalError::FirewallFailed { .. }));
+
+    let calls = backend.calls();
+    assert!(calls
+        .iter()
+        .any(|c| c.command == "rm -f '/etc/nftables.conf.tmp'"));
+    assert!(!calls
+        .iter()
+        .any(|c| c.command.contains("mv -f '/etc/nftables.conf.tmp'")));
+    assert!(!calls
+        .iter()
+        .any(|c| c.command == "nft -f '/etc/nftables.conf'"));
+}
+
+#[test]
+fn verify_collects_all_sshd_ports_and_prereqs_respects_custom_kvm_udev_path_and_mode() {
+    let backend = MockSshBackend::new(|host, cmd| {
+        if cmd == "sshd -T" {
+            return ok_result(
+                host,
+                "port 5600\nport 22\npasswordauthentication no\npermitrootlogin prohibit-password\n",
+            );
+        }
+        if cmd == "ufw status" {
+            return ok_result(host, "Status: active\n5600/tcp ALLOW Anywhere\n");
+        }
+        if cmd.contains("echo kvm=ok") {
+            return ok_result(host, "kvm=ok\ntun=ok\n");
+        }
+        if cmd == "systemctl is-active docker" {
+            return ok_result(host, "active\n");
+        }
+        ok_result(host, "")
+    });
+    let ctx = Ctx::host();
+    ctx.store(BaremetalSshService::new(backend.clone()));
+    let target = BaremetalTarget::new("203.0.113.84").with_port(5600);
+
+    let expectations = BaremetalAuditExpectations {
+        expected_ssh_port: Some(5600),
+        ..BaremetalAuditExpectations::default()
+    };
+    let report = futures_lite::future::block_on(verify::run(
+        &ctx,
+        &target,
+        &expectations,
+        &Cancellation::new(),
+    ))
+    .expect("verify runs");
+    assert_eq!(report.ssh_ports, vec![5600, 22]);
+    assert!(
+        !report.is_ok(),
+        "extra open SSH port 22 must fail expected_ssh_port=5600 audit"
+    );
+
+    // Default kvm_udev_mode is 0660; custom path creates its parent dir and supports 0666.
+    assert_eq!(HostPrereqsConfig::default().kvm_udev_mode, "0660");
+    let custom_prereqs = HostPrereqsConfig::default()
+        .with_kvm_udev_rule_path("/run/udev/rules.d/99-kvm.rules")
+        .with_kvm_udev_mode("0666")
+        .with_apt_packages(Vec::new())
+        .with_install_docker(false)
+        .with_enable_unattended_upgrades(false);
+    futures_lite::future::block_on(prereqs::run(
+        &ctx,
+        &target,
+        &custom_prereqs,
+        &Cancellation::new(),
+    ))
+    .expect("prereqs with custom udev path and mode succeeds");
+
+    let calls = backend.calls();
+    assert!(calls.iter().any(|c| {
+        c.command.contains("mkdir -p '/run/udev/rules.d'")
+            && c.command.contains(r#"GROUP="kvm", MODE="0666""#)
+    }));
+}
+
+#[test]
+fn prereqs_installs_build_toolchain_and_docker_plugins_by_default() {
+    let default_cfg = HostPrereqsConfig::default();
+    assert!(default_cfg.install_build_toolchain);
+    assert!(default_cfg.install_rustup_for_user.is_none());
+    let expected_baseline = [
+        "build-essential",
+        "clang",
+        "lld",
+        "libclang-dev",
+        "cmake",
+        "ninja-build",
+        "pkg-config",
+        "musl-tools",
+        "protobuf-compiler",
+        "libssl-dev",
+        "git",
+        "git-lfs",
+        "python3",
+        "python3-venv",
+        "unzip",
+        "zip",
+        "zstd",
+        "xz-utils",
+        "rsync",
+        "iproute2",
+        "iptables",
+    ];
+    for expected_pkg in expected_baseline {
+        assert!(
+            default_cfg
+                .build_toolchain_packages
+                .contains(&expected_pkg.to_owned()),
+            "default build_toolchain_packages must include '{expected_pkg}'"
+        );
+    }
+
+    for bad_user in ["", "-bad", "1user", "user;rm -rf /", "../root"] {
+        let invalid = HostPrereqsConfig::default().with_install_rustup_for_user(bad_user);
+        assert!(
+            invalid.validate().is_err(),
+            "expected invalid POSIX username '{bad_user}' to be rejected"
+        );
+    }
+
+    let backend = MockSshBackend::new(|host, _| ok_result(host, ""));
+    let ctx = Ctx::host();
+    ctx.store(BaremetalSshService::new(backend.clone()));
+
+    let argv = vec![
+        "platform".into(),
+        "task".into(),
+        "run".into(),
+        "baremetal:prereqs".into(),
+        "--host".into(),
+        "203.0.113.85".into(),
+        "--install-rustup-user".into(),
+        "runner".into(),
+        "--no-kvm".into(),
+        "--no-tun".into(),
+        "--no-unattended-upgrades".into(),
+    ];
+    let mut runner = TaskRunner::new(ctx, argv);
+    runner
+        .register(task_set().expect("task_set builds"))
+        .expect("task_set registers");
+    futures_lite::future::block_on(runner.run())
+        .expect("baremetal:prereqs with defaults succeeds");
+
+    let calls = backend.calls();
+    let apt_cmd = calls
+        .iter()
+        .find(|c| c.command.contains("apt-get install -y"))
+        .expect("apt-get install command recorded");
+    for pkg in expected_baseline
+        .into_iter()
+        .chain(["docker.io", "docker-compose-v2", "docker-buildx"])
+    {
+        assert!(
+            apt_cmd.command.contains(pkg),
+            "default apt-get install must include '{pkg}': {}",
+            apt_cmd.command
+        );
+    }
+    assert!(
+        calls.iter().any(|c| {
+            c.command.contains("if [ ! -x ~runner/.cargo/bin/rustup ]; then")
+                && c.command.contains("su - 'runner'")
+                && c.command.contains("--profile minimal")
+        }),
+        "idempotent rustup minimal profile install must run for runner: {calls:?}"
+    );
+}
+
+#[test]
+fn prereqs_and_provision_respect_no_build_toolchain_opt_out_and_compat_flag() {
+    // 1. --no-build-toolchain omits build toolchain packages on prereqs.
+    let opt_out_backend = MockSshBackend::new(|host, _| ok_result(host, ""));
+    let opt_out_ctx = Ctx::host();
+    opt_out_ctx.store(BaremetalSshService::new(opt_out_backend.clone()));
+
+    let opt_out_argv = vec![
+        "platform".into(),
+        "task".into(),
+        "run".into(),
+        "baremetal:prereqs".into(),
+        "--host".into(),
+        "203.0.113.86".into(),
+        "--no-build-toolchain".into(),
+        "--no-docker".into(),
+        "--no-kvm".into(),
+        "--no-tun".into(),
+        "--no-unattended-upgrades".into(),
+    ];
+    let mut opt_out_runner = TaskRunner::new(opt_out_ctx, opt_out_argv);
+    opt_out_runner
+        .register(task_set().expect("task_set builds"))
+        .expect("task_set registers");
+    futures_lite::future::block_on(opt_out_runner.run())
+        .expect("baremetal:prereqs with --no-build-toolchain succeeds");
+
+    assert!(opt_out_backend.calls().iter().any(|c| {
+        c.command.contains("apt-get install -y")
+            && !c.command.contains("build-essential")
+            && !c.command.contains("lld")
+            && !c.command.contains("docker-compose-v2")
+            && !c.command.contains("docker-buildx")
+    }));
+
+    // 2. --no-build-toolchain works on baremetal:provision while keeping Docker plugins.
+    let provision_backend = MockSshBackend::new(healthy_host_responder);
+    let provision_ctx = Ctx::host();
+    provision_ctx.store(BaremetalSshService::new(provision_backend.clone()));
+
+    let provision_argv = vec![
+        "platform".into(),
+        "task".into(),
+        "run".into(),
+        "baremetal:provision".into(),
+        "--host".into(),
+        "203.0.113.87".into(),
+        "--no-build-toolchain".into(),
+    ];
+    let mut provision_runner = TaskRunner::new(provision_ctx, provision_argv);
+    provision_runner
+        .register(task_set().expect("task_set builds"))
+        .expect("task_set registers");
+    futures_lite::future::block_on(provision_runner.run())
+        .expect("baremetal:provision with --no-build-toolchain succeeds");
+
+    assert!(provision_backend.calls().iter().any(|c| {
+        c.command.contains("apt-get install -y")
+            && !c.command.contains("build-essential")
+            && !c.command.contains("lld")
+            && c.command.contains("docker.io")
+            && c.command.contains("docker-compose-v2")
+            && c.command.contains("docker-buildx")
+    }));
+
+    // 3. --with-build-toolchain remains accepted as a compatibility flag.
+    let compat_backend = MockSshBackend::new(|host, _| ok_result(host, ""));
+    let compat_ctx = Ctx::host();
+    compat_ctx.store(BaremetalSshService::new(compat_backend.clone()));
+    let compat_argv = vec![
+        "platform".into(),
+        "task".into(),
+        "run".into(),
+        "baremetal:prereqs".into(),
+        "--host".into(),
+        "203.0.113.88".into(),
+        "--with-build-toolchain".into(),
+        "--no-docker".into(),
+        "--no-kvm".into(),
+        "--no-tun".into(),
+        "--no-unattended-upgrades".into(),
+    ];
+    let mut compat_runner = TaskRunner::new(compat_ctx, compat_argv);
+    compat_runner
+        .register(task_set().expect("task_set builds"))
+        .expect("task_set registers");
+    futures_lite::future::block_on(compat_runner.run())
+        .expect("baremetal:prereqs accepts --with-build-toolchain compatibility flag");
+    assert!(compat_backend
+        .calls()
+        .iter()
+        .any(|c| c.command.contains("apt-get install -y") && c.command.contains("lld")));
 }

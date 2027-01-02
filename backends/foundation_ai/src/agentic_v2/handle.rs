@@ -10,6 +10,7 @@ use crate::agentic_v2::state::{
     canonical_payload_bytes, AgenticSessionRecord, ApprovalBinding, BoundApprovalRequest,
     SessionVisibility, TurnDeadlinesConfig,
 };
+use crate::types::{DecisionRequest, DecisionResponse, ModelId};
 use foundation_auth::authorization::{
     ActionKind, Audience, AuthDecision, AuthPrincipal, AuthRequest, Authorizer,
 };
@@ -144,6 +145,10 @@ pub struct AgenticHandle {
     pub vfs_scope: Option<String>,
     /// Exact validated tool descriptors granted to this conversation.
     pub granted_tools: Vec<ToolDescriptor>,
+    /// Optional decision model identifier granted to this conversation.
+    pub decision_model: Option<ModelId>,
+    /// Configured deadlines for turns, tools, compaction, and approvals.
+    pub deadlines: TurnDeadlinesConfig,
 }
 
 impl AgenticHandle {
@@ -810,6 +815,243 @@ impl AgenticHandle {
             .await
             .map_err(map_promise_store_error)?;
         Ok(outcome.promise().id)
+    }
+
+    /// Evaluates a System One decision request through the configured [`crate::types::DecisionRouter`]
+    /// and records a completed durable `agentic_v2.run_decision_step` promise.
+    ///
+    /// Authorizes [`ActionKind::Read`] access and verifies router presence before
+    /// invoking [`crate::types::DecisionModel::decide`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AgenticV2Error::PolicyDenied`] or [`AgenticV2Error::Unauthorized`] on
+    /// authorization failure, [`AgenticV2Error::InvalidConfiguration`] when no decision router
+    /// is configured or the model cannot be resolved, or [`AgenticV2Error::Durable`] on
+    /// decision evaluation failure.
+    #[tracing::instrument(
+        skip(self, ctx, request),
+        fields(
+            conversation_id = %self.conversation_id,
+            model = %model_id.name(),
+            question_count = request.questions.len()
+        )
+    )]
+    pub async fn decide(
+        &self,
+        ctx: &Ctx,
+        model_id: ModelId,
+        request: DecisionRequest,
+    ) -> Result<DecisionResponse, AgenticV2Error> {
+        let agentic_ctx = AgenticContext::from_ctx(ctx)?;
+        let _ = enforce_session_access(
+            ctx,
+            &agentic_ctx,
+            &self.session_id,
+            &self.caller_principal.subject,
+        )
+        .await?;
+
+        match self.decision_model.as_ref() {
+            None => {
+                return Err(AgenticV2Error::UnauthorizedEscalation {
+                    reason: format!(
+                        "conversation '{}' holds no decision_model grant",
+                        self.conversation_id
+                    ),
+                });
+            }
+            Some(allowed) if allowed != &model_id => {
+                return Err(AgenticV2Error::UnauthorizedEscalation {
+                    reason: format!(
+                        "requested decision model '{}' does not match granted '{}'",
+                        model_id.name(),
+                        allowed.name()
+                    ),
+                });
+            }
+            Some(_) => {}
+        }
+
+        let current_ms = now_ms(ctx);
+        let auth_req = AuthRequest {
+            principal_kind: Some(self.caller_principal.kind),
+            subject: self.caller_principal.subject.clone(),
+            action_name: String::from("agentic_v2.run_decision_step"),
+            action_kind: ActionKind::Read,
+            audience: Audience::Any,
+            resource_scope: self.vfs_scope.clone(),
+            now_ms: current_ms,
+            approval_id: None,
+        };
+        match self.authorizer.authorize(&auth_req).await {
+            AuthDecision::Allow => {}
+            AuthDecision::Deny { reason } => {
+                return Err(AgenticV2Error::PolicyDenied { reason });
+            }
+            AuthDecision::RequireApproval { reason, .. } => {
+                return Err(AgenticV2Error::Unauthorized { reason });
+            }
+        }
+
+        let Some(router) = agentic_ctx.decision_router() else {
+            return Err(AgenticV2Error::InvalidConfiguration {
+                reason: String::from("no decision_router configured on AgenticContext"),
+            });
+        };
+
+        let model = router.get_model(model_id.clone()).map_err(|err| {
+            AgenticV2Error::InvalidConfiguration {
+                reason: err.to_string(),
+            }
+        })?;
+
+        let timeout_ms = self.deadlines.tool_timeout_ms;
+        if timeout_ms == 0 {
+            return Err(AgenticV2Error::InvalidConfiguration {
+                reason: String::from("tool_timeout_ms must be greater than zero"),
+            });
+        }
+        let deadline = current_ms.saturating_add(timeout_ms);
+        let promise_name = next_id(ctx, "decision");
+        let signer = signer_for_subject(&self.agent_principal.subject);
+
+        let create_req = CreatePromiseRequest {
+            unique_name: promise_name.clone(),
+            root_scope: promise_name,
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: String::from("agentic_v2.run_decision_step"),
+            version: Some(String::from("1")),
+            data: PromisePayload::Json {
+                value: serde_json::json!({
+                    "conversation_id": self.conversation_id,
+                    "model": model_id.name(),
+                    "question_count": request.questions.len(),
+                }),
+                metadata: BTreeMap::new(),
+            },
+            metadata: BTreeMap::new(),
+            start_at: None,
+            deadline: Some(deadline),
+            document: PromiseDocument::None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: self.vfs_scope.clone(),
+        };
+        let signed_create = SignedRequest::sign(signer.as_ref(), create_req).map_err(|err| {
+            AgenticV2Error::Internal {
+                reason: format!("failed to sign decision step promise: {err}"),
+            }
+        })?;
+        let created = self
+            .promise_transport
+            .create_promise(signed_create)
+            .await
+            .map_err(map_promise_store_error)?;
+        let promise = created.into_promise();
+
+        let maybe_timer = ctx
+            .env()
+            .and_then(|env| env.timer())
+            .or_else(|| ctx.try_timer().ok());
+        let maybe_deadline_instant = ctx
+            .clock()
+            .now()
+            .checked_add(std::time::Duration::from_millis(timeout_ms));
+
+        let timed_outcome = match (maybe_timer, maybe_deadline_instant) {
+            (Some(timer), Some(target_instant)) => {
+                futures_lite::future::or(async { Ok(model.decide(request).await) }, async {
+                    timer.sleep_until(ctx.clone(), target_instant).await;
+                    Err(())
+                })
+                .await
+            }
+            _ => Ok(model.decide(request).await),
+        };
+
+        let timed_out = timed_outcome.is_err() || now_ms(ctx) >= deadline;
+        if timed_out {
+            let expired = self
+                .promise_transport
+                .expire_deadline(promise.id)
+                .await
+                .is_ok();
+            if !expired {
+                let settle_req = SettlePromiseRequest {
+                    promise_id: promise.id,
+                    version: promise.version,
+                    status: PromiseStatus::RejectedTimeout,
+                    result: Some(PromisePayload::Json {
+                        value: serde_json::json!({
+                            "error": format!(
+                                "decision model '{}' exceeded deadline of {timeout_ms}ms",
+                                model_id.name()
+                            ),
+                        }),
+                        metadata: BTreeMap::new(),
+                    }),
+                };
+                if let Ok(signed_settle) = SignedRequest::sign(signer.as_ref(), settle_req) {
+                    let _ = self.promise_transport.settle_promise(signed_settle).await;
+                }
+            }
+            return Err(AgenticV2Error::RejectedTimeout {
+                reason: format!(
+                    "decision model '{}' exceeded deadline of {timeout_ms}ms",
+                    model_id.name()
+                ),
+            });
+        }
+
+        let Ok(decision_result) = timed_outcome else {
+            unreachable!("timed_out branch handled above");
+        };
+
+        let (status, result_payload) = match &decision_result {
+            Ok(resp) => (
+                PromiseStatus::Resolved,
+                Some(PromisePayload::Json {
+                    value: serde_json::json!({
+                        "model": resp.model,
+                        "answer_count": resp.answers.len(),
+                    }),
+                    metadata: BTreeMap::new(),
+                }),
+            ),
+            Err(err) => (
+                PromiseStatus::RejectedFailed,
+                Some(PromisePayload::Json {
+                    value: serde_json::json!({
+                        "error": err.to_string(),
+                    }),
+                    metadata: BTreeMap::new(),
+                }),
+            ),
+        };
+        let settle_req = SettlePromiseRequest {
+            promise_id: promise.id,
+            version: promise.version,
+            status,
+            result: result_payload,
+        };
+        let signed_settle = SignedRequest::sign(signer.as_ref(), settle_req).map_err(|err| {
+            AgenticV2Error::Internal {
+                reason: format!("failed to sign decision step settlement: {err}"),
+            }
+        })?;
+        let _ = self
+            .promise_transport
+            .settle_promise(signed_settle)
+            .await
+            .map_err(map_promise_store_error)?;
+
+        decision_result.map_err(|err| AgenticV2Error::Durable {
+            reason: err.to_string(),
+        })
     }
 
     /// Returns a thin zero-state scoped VFS sub-handle.

@@ -106,6 +106,7 @@ impl From<RootLoginPolicyArg> for RootLoginPolicy {
 
 /// Arguments for the `baremetal:provision` task.
 #[derive(Debug, Clone, Args)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct ProvisionArgs {
     /// Target host SSH connection flags.
     #[command(flatten)]
@@ -128,6 +129,19 @@ pub struct ProvisionArgs {
     /// Skip `/dev/kvm` requirement check.
     #[arg(long, default_value_t = false)]
     pub no_kvm: bool,
+    /// Skip installation of native C/Rust build toolchain packages.
+    #[arg(long = "no-build-toolchain", default_value_t = false)]
+    pub no_build_toolchain: bool,
+    /// Compatibility flag; native build toolchain packages install by default.
+    #[arg(
+        long = "with-build-toolchain",
+        default_value_t = false,
+        conflicts_with = "no_build_toolchain"
+    )]
+    pub with_build_toolchain: bool,
+    /// Install `rustup` (minimal profile) idempotently for this POSIX user.
+    #[arg(long = "install-rustup-user")]
+    pub install_rustup_user: Option<String>,
     /// Print full diagnostic details in addition to the summary report.
     #[arg(long, default_value_t = false)]
     pub detailed: bool,
@@ -195,6 +209,19 @@ pub struct PrereqsArgs {
     /// Skip `unattended-upgrades` setup.
     #[arg(long, default_value_t = false)]
     pub no_unattended_upgrades: bool,
+    /// Skip installation of native C/Rust build toolchain packages.
+    #[arg(long = "no-build-toolchain", default_value_t = false)]
+    pub no_build_toolchain: bool,
+    /// Compatibility flag; native build toolchain packages install by default.
+    #[arg(
+        long = "with-build-toolchain",
+        default_value_t = false,
+        conflicts_with = "no_build_toolchain"
+    )]
+    pub with_build_toolchain: bool,
+    /// Install `rustup` (minimal profile) idempotently for this POSIX user.
+    #[arg(long = "install-rustup-user")]
+    pub install_rustup_user: Option<String>,
     /// Print full step-by-step details in addition to the summary report.
     #[arg(long, default_value_t = false)]
     pub detailed: bool,
@@ -280,10 +307,14 @@ async fn run_provision(ctx: TaskContext, args: ProvisionArgs) -> TaskResult {
     let ssh = SshHardeningConfig::default()
         .with_port(target_ssh_port)
         .with_permit_root_login(args.permit_root_login.into());
-    let prereqs_cfg = HostPrereqsConfig::default()
+    let mut prereqs_cfg = HostPrereqsConfig::default()
         .with_install_docker(!args.no_docker)
         .with_require_kvm(!args.no_kvm)
-        .with_configure_kvm_udev(!args.no_kvm);
+        .with_configure_kvm_udev(!args.no_kvm)
+        .with_install_build_toolchain(!args.no_build_toolchain);
+    if let Some(user) = args.install_rustup_user {
+        prereqs_cfg = prereqs_cfg.with_install_rustup_for_user(user);
+    }
 
     let config = BaremetalProvisionConfig::new(target)
         .with_ssh_hardening(ssh)
@@ -355,68 +386,8 @@ async fn run_harden_ssh(ctx: TaskContext, args: HardenSshArgs) -> TaskResult {
             ssh.drop_in_path
         ));
     } else {
-        let mut fw = FirewallConfig::default()
-            .with_backend(args.firewall_backend.into())
-            .with_ssh_port(target_ssh_port);
-        for cidr in args.allowed_ssh_cidrs {
-            fw = fw.with_allowed_ssh_cidr(cidr);
-        }
-
-        firewall::allow_ssh_port(
-            ctx.context(),
-            &target,
-            &fw,
-            target_ssh_port,
-            ctx.cancellation(),
-        )
-        .await
-        .map_err(map_error)?;
-        steps.push(format!(
-            "Opened firewall port {target_ssh_port}/tcp while keeping {connect_port}/tcp open"
-        ));
-
-        sshd_hardening::run_with_ports(
-            ctx.context(),
-            &target,
-            &ssh,
-            &[connect_port, target_ssh_port],
-            ctx.cancellation(),
-        )
-        .await
-        .map_err(map_error)?;
-        steps.push(format!(
-            "Wrote {} for ports {connect_port} and {target_ssh_port}, validated with sshd -t, and reloaded SSH",
-            ssh.drop_in_path
-        ));
-
-        let migrated_target = target.clone().with_port(target_ssh_port);
-        ssh_bootstrap::verify_key_login(ctx.context(), &migrated_target, ctx.cancellation())
-            .await
-            .map_err(map_error)?;
-        steps.push(format!(
-            "Verified fresh key-only SSH login on port {target_ssh_port}"
-        ));
-
-        sshd_hardening::run(ctx.context(), &migrated_target, &ssh, ctx.cancellation())
-            .await
-            .map_err(map_error)?;
-        steps.push(format!(
-            "Restricted {} to port {target_ssh_port} only and reloaded SSH",
-            ssh.drop_in_path
-        ));
-
-        firewall::remove_ssh_port(
-            ctx.context(),
-            &migrated_target,
-            &fw,
-            connect_port,
-            ctx.cancellation(),
-        )
-        .await
-        .map_err(map_error)?;
-        steps.push(format!(
-            "Closed previous SSH port {connect_port}/tcp in firewall"
-        ));
+        migrate_ssh_port(&ctx, &target, &ssh, &args, connect_port, target_ssh_port, &mut steps)
+            .await?;
     }
 
     let mut out = String::new();
@@ -437,6 +408,108 @@ async fn run_harden_ssh(ctx: TaskContext, args: HardenSshArgs) -> TaskResult {
         }
     }
     write_task_output(&ctx, &out).await
+}
+
+async fn migrate_ssh_port(
+    ctx: &TaskContext,
+    target: &BaremetalTarget,
+    ssh: &SshHardeningConfig,
+    args: &HardenSshArgs,
+    connect_port: u16,
+    target_ssh_port: u16,
+    steps: &mut Vec<String>,
+) -> TaskResult {
+    let mut fw = FirewallConfig::default()
+        .with_backend(args.firewall_backend.into())
+        .with_ssh_port(target_ssh_port);
+    for cidr in &args.allowed_ssh_cidrs {
+        fw = fw.with_allowed_ssh_cidr(cidr);
+    }
+
+    firewall::allow_ssh_port(
+        ctx.context(),
+        target,
+        &fw,
+        target_ssh_port,
+        ctx.cancellation(),
+    )
+    .await
+    .map_err(map_error)?;
+    steps.push(format!(
+        "Opened firewall port {target_ssh_port}/tcp while keeping {connect_port}/tcp open"
+    ));
+
+    sshd_hardening::run_with_ports(
+        ctx.context(),
+        target,
+        ssh,
+        &[connect_port, target_ssh_port],
+        ctx.cancellation(),
+    )
+    .await
+    .map_err(map_error)?;
+    steps.push(format!(
+        "Wrote {} for ports {connect_port} and {target_ssh_port}, validated with sshd -t, and reloaded SSH",
+        ssh.drop_in_path
+    ));
+
+    let migrated_target = target.clone().with_port(target_ssh_port);
+    if let Err(err) =
+        ssh_bootstrap::verify_key_login(ctx.context(), &migrated_target, ctx.cancellation()).await
+    {
+        tracing::warn!(
+            host = %target.host,
+            connect_port,
+            target_ssh_port,
+            "key-only login verification on target SSH port failed; rolling back to connect_port"
+        );
+        let mut rollback_ssh = ssh.clone();
+        rollback_ssh.port = connect_port;
+        let _ = sshd_hardening::run_with_ports(
+            ctx.context(),
+            target,
+            &rollback_ssh,
+            &[connect_port],
+            ctx.cancellation(),
+        )
+        .await;
+        let mut rollback_fw = fw.clone();
+        rollback_fw.ssh_port = connect_port;
+        let _ = firewall::remove_ssh_port(
+            ctx.context(),
+            target,
+            &rollback_fw,
+            target_ssh_port,
+            ctx.cancellation(),
+        )
+        .await;
+        return Err(map_error(err));
+    }
+    steps.push(format!(
+        "Verified fresh key-only SSH login on port {target_ssh_port}"
+    ));
+
+    sshd_hardening::run(ctx.context(), &migrated_target, ssh, ctx.cancellation())
+        .await
+        .map_err(map_error)?;
+    steps.push(format!(
+        "Restricted {} to port {target_ssh_port} only and reloaded SSH",
+        ssh.drop_in_path
+    ));
+
+    firewall::remove_ssh_port(
+        ctx.context(),
+        &migrated_target,
+        &fw,
+        connect_port,
+        ctx.cancellation(),
+    )
+    .await
+    .map_err(map_error)?;
+    steps.push(format!(
+        "Closed previous SSH port {connect_port}/tcp in firewall"
+    ));
+    Ok(())
 }
 
 async fn run_firewall(ctx: TaskContext, args: FirewallArgs) -> TaskResult {
@@ -495,12 +568,16 @@ async fn run_firewall(ctx: TaskContext, args: FirewallArgs) -> TaskResult {
 
 async fn run_prereqs(ctx: TaskContext, args: PrereqsArgs) -> TaskResult {
     let target = args.target.to_target();
-    let cfg = HostPrereqsConfig::default()
+    let mut cfg = HostPrereqsConfig::default()
         .with_install_docker(!args.no_docker)
         .with_require_kvm(!args.no_kvm)
         .with_configure_kvm_udev(!args.no_kvm)
         .with_require_tun(!args.no_tun)
-        .with_enable_unattended_upgrades(!args.no_unattended_upgrades);
+        .with_enable_unattended_upgrades(!args.no_unattended_upgrades)
+        .with_install_build_toolchain(!args.no_build_toolchain);
+    if let Some(user) = args.install_rustup_user {
+        cfg = cfg.with_install_rustup_for_user(user);
+    }
     prereqs::run(ctx.context(), &target, &cfg, ctx.cancellation())
         .await
         .map_err(map_error)?;
@@ -544,6 +621,15 @@ async fn run_prereqs(ctx: TaskContext, args: PrereqsArgs) -> TaskResult {
         }
         if cfg.enable_unattended_upgrades {
             steps.push("Enabled unattended-upgrades".to_owned());
+        }
+        if cfg.install_build_toolchain {
+            steps.push(format!(
+                "Installed build toolchain packages: {}",
+                cfg.build_toolchain_packages.join(", ")
+            ));
+        }
+        if let Some(user) = &cfg.install_rustup_for_user {
+            steps.push(format!("Ensured rustup minimal profile for user {user}"));
         }
         write_step_details(&mut out, &steps);
     }

@@ -8,7 +8,7 @@ use std::collections::{HashMap, VecDeque};
 use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use bytes::Bytes;
@@ -24,15 +24,20 @@ use foundation_netio::shared::http::{
 };
 
 use crate::shared::transport::{
-    body_stream_from_pipe, head_stream_from_pipe, Transport, TransportCapabilities, TransportError,
+    body_stream_from_pipe, HeadStream, Transport, TransportCapabilities, TransportError,
     TransportStream,
 };
 
 use super::pool_config::PoolConfig;
 
-const POLL_DELAY: Duration = Duration::from_millis(1);
-
 type PoolKey = (String, String);
+type HeadItem = Result<(Status, SimpleHeaders), TransportError>;
+
+fn result_head_stream_from_pipe(rx: PipeReceiver<HeadItem>) -> HeadStream {
+    Box::pin(futures::stream::unfold(rx, |rx| async move {
+        rx.receive().await.map(|item| (item, rx))
+    }))
+}
 
 struct H2StreamCommand {
     method: String,
@@ -41,14 +46,14 @@ struct H2StreamCommand {
     path: String,
     headers: SimpleHeaders,
     send_rx: PipeReceiver<Bytes>,
-    head_tx: PipeSender<(Status, SimpleHeaders)>,
+    head_tx: PipeSender<HeadItem>,
     body_tx: PipeSender<Bytes>,
     trailer_tx: PipeSender<SimpleHeaders>,
 }
 
 struct ActiveH2Stream {
     send_rx: PipeReceiver<Bytes>,
-    head_tx: PipeSender<(Status, SimpleHeaders)>,
+    head_tx: PipeSender<HeadItem>,
     body_tx: PipeSender<Bytes>,
     trailer_tx: PipeSender<SimpleHeaders>,
     head_sent: bool,
@@ -83,12 +88,59 @@ struct H2PooledConn {
     alive: Arc<AtomicBool>,
 }
 
+impl H2PooledConn {
+    /// Atomically reserve one stream slot if below `max_streams`.
+    fn try_reserve_stream(&self, max_streams: usize) -> bool {
+        let mut current = self.active_streams.load(Ordering::Acquire);
+        loop {
+            if current >= max_streams {
+                return false;
+            }
+            match self.active_streams.compare_exchange_weak(
+                current,
+                current + 1,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
+                Ok(_) => return true,
+                Err(observed) => current = observed,
+            }
+        }
+    }
+}
+
+#[derive(Default)]
+struct H2PoolState {
+    conns: HashMap<PoolKey, Vec<Arc<H2PooledConn>>>,
+    pending_dials: HashMap<PoolKey, usize>,
+}
+
+struct PendingDialGuard {
+    state: Arc<Mutex<H2PoolState>>,
+    key: PoolKey,
+    committed: bool,
+}
+
+impl Drop for PendingDialGuard {
+    fn drop(&mut self) {
+        if !self.committed {
+            let mut guard = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+            if let Some(count) = guard.pending_dials.get_mut(&self.key) {
+                *count = count.saturating_sub(1);
+                if *count == 0 {
+                    guard.pending_dials.remove(&self.key);
+                }
+            }
+        }
+    }
+}
+
 /// Multiplexed HTTP/2 client transport backed by a connection pool.
 #[derive(Clone)]
 pub struct H2Pool {
     config: PoolConfig,
     ctx: Ctx,
-    conns: Arc<Mutex<HashMap<PoolKey, Vec<Arc<H2PooledConn>>>>>,
+    state: Arc<Mutex<H2PoolState>>,
 }
 
 impl H2Pool {
@@ -98,7 +150,7 @@ impl H2Pool {
         Self {
             config,
             ctx,
-            conns: Arc::new(Mutex::new(HashMap::new())),
+            state: Arc::new(Mutex::new(H2PoolState::default())),
         }
     }
 
@@ -111,8 +163,9 @@ impl H2Pool {
     /// Number of currently live pooled H2 connections across all targets.
     #[must_use]
     pub fn active_connections(&self) -> usize {
-        let guard = self.conns.lock().expect("h2 pool lock");
+        let guard = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         guard
+            .conns
             .values()
             .flat_map(|list| list.iter())
             .filter(|c| c.alive.load(Ordering::Acquire))
@@ -124,8 +177,8 @@ impl H2Pool {
     pub fn evict_idle(&self) -> usize {
         let now = self.ctx.clock().now();
         let mut evicted = 0;
-        let mut guard = self.conns.lock().expect("h2 pool lock");
-        for list in guard.values_mut() {
+        let mut guard = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        for list in guard.conns.values_mut() {
             list.retain(|conn| {
                 if !conn.alive.load(Ordering::Acquire) {
                     evicted += 1;
@@ -133,7 +186,10 @@ impl H2Pool {
                 }
                 let active = conn.active_streams.load(Ordering::Acquire);
                 if active == 0 {
-                    let last = *conn.last_used.lock().expect("last_used lock");
+                    let last = *conn
+                        .last_used
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner);
                     if now.saturating_duration_since(last) >= self.config.idle_timeout {
                         conn.alive.store(false, Ordering::Release);
                         let _ = conn.cmd_tx.close();
@@ -144,11 +200,15 @@ impl H2Pool {
                 true
             });
         }
-        guard.retain(|_, list| !list.is_empty());
+        guard.conns.retain(|_, list| !list.is_empty());
         evicted
     }
 
-    fn spawn_connection(&self, addr: SocketAddr) -> Result<Arc<H2PooledConn>, TransportError> {
+    fn spawn_connection(
+        &self,
+        addr: SocketAddr,
+        initial_streams: usize,
+    ) -> Result<Arc<H2PooledConn>, TransportError> {
         let stream = TcpStream::connect(addr)
             .map_err(|e| TransportError::Connect(Arc::new(e)))?;
         stream
@@ -157,7 +217,7 @@ impl H2Pool {
 
         let (cmd_tx, cmd_rx) =
             Pipe::<H2StreamCommand>::with_depth(self.config.max_concurrent_streams.max(8));
-        let active_streams = Arc::new(AtomicUsize::new(0));
+        let active_streams = Arc::new(AtomicUsize::new(initial_streams));
         let last_used = Arc::new(Mutex::new(self.ctx.clock().now()));
         let alive = Arc::new(AtomicBool::new(true));
 
@@ -172,6 +232,7 @@ impl H2Pool {
             active_streams: Arc::clone(&active_streams),
             last_used: Arc::clone(&last_used),
             alive: Arc::clone(&alive),
+            poll_delay: self.config.poll_delay,
             ctx: self.ctx.clone(),
         };
 
@@ -184,6 +245,102 @@ impl H2Pool {
             last_used,
             alive,
         }))
+    }
+
+    /// Try to reserve a stream slot on an existing connection or dial a new one.
+    ///
+    /// Releases the pool mutex before Domain Name System (DNS) resolution and
+    /// Transmission Control Protocol (TCP) connect. Returns `Ok(None)` when the
+    /// host reached `max_connections_per_host` and every connection is at
+    /// `max_concurrent_streams`.
+    fn try_acquire_or_dial(
+        &self,
+        key: &PoolKey,
+        host: &str,
+        port: u16,
+    ) -> Result<Option<Arc<H2PooledConn>>, TransportError> {
+        let should_dial = {
+            let mut guard = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+            let pending = guard.pending_dials.get(key).copied().unwrap_or(0);
+            let list = guard.conns.entry(key.clone()).or_default();
+            list.retain(|c| c.alive.load(Ordering::Acquire));
+
+            for conn in list.iter() {
+                if conn.try_reserve_stream(self.config.max_concurrent_streams) {
+                    return Ok(Some(Arc::clone(conn)));
+                }
+            }
+
+            if list.len() + pending < self.config.max_connections_per_host {
+                *guard.pending_dials.entry(key.clone()).or_insert(0) += 1;
+                true
+            } else {
+                false
+            }
+        };
+
+        if !should_dial {
+            return Ok(None);
+        }
+
+        let mut dial_guard = PendingDialGuard {
+            state: Arc::clone(&self.state),
+            key: key.clone(),
+            committed: false,
+        };
+
+        let addr: SocketAddr = (host, port)
+            .to_socket_addrs()
+            .map_err(|e| TransportError::Connect(Arc::new(e)))?
+            .next()
+            .ok_or_else(|| {
+                TransportError::Connect(Arc::new(io::Error::new(
+                    io::ErrorKind::AddrNotAvailable,
+                    format!("no address for {host}:{port}"),
+                )))
+            })?;
+
+        let new_conn = self.spawn_connection(addr, 1)?;
+
+        let mut guard = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(count) = guard.pending_dials.get_mut(key) {
+            *count = count.saturating_sub(1);
+            if *count == 0 {
+                guard.pending_dials.remove(key);
+            }
+        }
+        dial_guard.committed = true;
+        guard
+            .conns
+            .entry(key.clone())
+            .or_default()
+            .push(Arc::clone(&new_conn));
+        drop(guard);
+
+        Ok(Some(new_conn))
+    }
+
+    async fn acquire_connection_async(
+        &self,
+        key: PoolKey,
+        host: String,
+        port: u16,
+    ) -> Result<Arc<H2PooledConn>, TransportError> {
+        let start = self.ctx.clock().now();
+        loop {
+            if let Some(conn) = self.try_acquire_or_dial(&key, &host, port)? {
+                return Ok(conn);
+            }
+            let elapsed = self.ctx.clock().now().saturating_duration_since(start);
+            if elapsed >= self.config.acquire_timeout {
+                return Err(TransportError::Timeout);
+            }
+            let remaining = self.config.acquire_timeout.saturating_sub(elapsed);
+            let delay = remaining.min(self.config.poll_delay);
+            if !delay.is_zero() {
+                valtron::sleep_async(delay, &self.ctx).await;
+            }
+        }
     }
 }
 
@@ -210,51 +367,8 @@ impl Transport for H2Pool {
         let authority = format!("{host}:{port}");
         let key = (scheme.clone(), authority.clone());
 
-        let conn = {
-            let mut guard = self.conns.lock().expect("h2 pool lock");
-            let list = guard.entry(key).or_default();
-            list.retain(|c| c.alive.load(Ordering::Acquire));
-
-            if let Some(existing) = list
-                .iter()
-                .find(|c| c.active_streams.load(Ordering::Acquire) < self.config.max_concurrent_streams)
-                .cloned()
-            {
-                existing
-            } else {
-                if list.len() >= self.config.max_connections_per_host {
-                    // Reuse the least-loaded live connection if all are at capacity.
-                    if let Some(least) = list
-                        .iter()
-                        .min_by_key(|c| c.active_streams.load(Ordering::Acquire))
-                        .cloned()
-                    {
-                        least
-                    } else {
-                        return Err(TransportError::Protocol(
-                            "h2 pool has no available connection".to_string(),
-                        ));
-                    }
-                } else {
-                    let addr: SocketAddr = (host.as_str(), port)
-                        .to_socket_addrs()
-                        .map_err(|e| TransportError::Connect(Arc::new(e)))?
-                        .next()
-                        .ok_or_else(|| {
-                            TransportError::Connect(Arc::new(io::Error::new(
-                                io::ErrorKind::AddrNotAvailable,
-                                format!("no address for {authority}"),
-                            )))
-                        })?;
-                    let new_conn = self.spawn_connection(addr)?;
-                    list.push(Arc::clone(&new_conn));
-                    new_conn
-                }
-            }
-        };
-
         let (send_tx, send_rx) = Pipe::<Bytes>::new();
-        let (head_tx, head_rx) = Pipe::<(Status, SimpleHeaders)>::with_depth(1);
+        let (head_tx, head_rx) = Pipe::<HeadItem>::with_depth(1);
         let (body_tx, body_rx) = Pipe::<Bytes>::with_depth(64);
         let (trailer_tx, trailer_rx) = Pipe::<SimpleHeaders>::with_depth(1);
 
@@ -270,19 +384,54 @@ impl Transport for H2Pool {
             trailer_tx,
         };
 
-        conn.active_streams.fetch_add(1, Ordering::AcqRel);
-        *conn.last_used.lock().expect("last_used lock") = self.ctx.clock().now();
+        if let Some(conn) = self.try_acquire_or_dial(&key, &host, port)? {
+            *conn
+                .last_used
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = self.ctx.clock().now();
 
-        if conn.cmd_tx.try_send(cmd).is_err() {
-            conn.active_streams.fetch_sub(1, Ordering::AcqRel);
-            return Err(TransportError::Connect(Arc::new(io::Error::other(
-                "h2 pool command queue full or closed",
-            ))));
+            if conn.cmd_tx.try_send(cmd).is_err() {
+                conn.active_streams.fetch_sub(1, Ordering::AcqRel);
+                return Err(TransportError::Connect(Arc::new(io::Error::other(
+                    "h2 pool command queue full or closed",
+                ))));
+            }
+        } else {
+            let pool = self.clone();
+            let err_head_tx = cmd.head_tx.clone();
+            let err_body_tx = cmd.body_tx.clone();
+            let err_trailer_tx = cmd.trailer_tx.clone();
+            valtron::send(valtron::from_future(async move {
+                match pool.acquire_connection_async(key, host, port).await {
+                    Ok(conn) => {
+                        *conn
+                            .last_used
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner) = pool.ctx.clock().now();
+                        if conn.cmd_tx.send(cmd).await.is_err() {
+                            conn.active_streams.fetch_sub(1, Ordering::AcqRel);
+                            let _ = err_head_tx.try_send(Err(TransportError::Connect(Arc::new(
+                                io::Error::other("h2 pool command queue closed"),
+                            ))));
+                            let _ = err_head_tx.close();
+                            let _ = err_body_tx.close();
+                            let _ = err_trailer_tx.close();
+                        }
+                    }
+                    Err(err) => {
+                        let _ = cmd.head_tx.try_send(Err(err));
+                        let _ = cmd.head_tx.close();
+                        let _ = cmd.body_tx.close();
+                        let _ = cmd.trailer_tx.close();
+                    }
+                }
+            }))
+            .map_err(|e| TransportError::Connect(Arc::new(io::Error::other(e.to_string()))))?;
         }
 
         Ok(TransportStream {
             send_body: Arc::new(send_tx),
-            head: head_stream_from_pipe(head_rx),
+            head: result_head_stream_from_pipe(head_rx),
             recv_body: body_stream_from_pipe(body_rx),
             trailers: trailer_rx,
         })
@@ -300,6 +449,7 @@ struct H2PoolPump {
     active_streams: Arc<AtomicUsize>,
     last_used: Arc<Mutex<Instant>>,
     alive: Arc<AtomicBool>,
+    poll_delay: Duration,
     ctx: Ctx,
 }
 
@@ -387,7 +537,9 @@ impl H2PoolPump {
                     );
                 }
                 Err(_) => {
-                    let _ = cmd.head_tx.try_send((Status::BadGateway, SimpleHeaders::new()));
+                    let _ = cmd
+                        .head_tx
+                        .try_send(Ok((Status::BadGateway, SimpleHeaders::new())));
                     let _ = cmd.head_tx.close();
                     let _ = cmd.body_tx.close();
                     let _ = cmd.trailer_tx.close();
@@ -444,7 +596,7 @@ impl H2PoolPump {
                                         .push(v.to_string());
                                 }
                             }
-                            let _ = st.head_tx.try_send((status, resp_headers.clone()));
+                            let _ = st.head_tx.try_send(Ok((status, resp_headers.clone())));
                             let _ = st.head_tx.close();
                             st.head_sent = true;
                             if has_grpc_status {
@@ -508,7 +660,10 @@ impl H2PoolPump {
             if let Some(mut st) = self.streams.remove(&sid) {
                 st.close_all();
                 self.active_streams.fetch_sub(1, Ordering::AcqRel);
-                *self.last_used.lock().expect("last_used lock") = self.ctx.clock().now();
+                *self
+                    .last_used
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner) = self.ctx.clock().now();
             }
         }
     }
@@ -571,7 +726,7 @@ impl TaskIterator for H2PoolPump {
                         self.shutdown_all();
                         return None;
                     }
-                    return Some(TaskStatus::Delayed(POLL_DELAY));
+                    return Some(TaskStatus::Delayed(self.poll_delay));
                 }
                 Err(_) => {
                     self.shutdown_all();
@@ -595,6 +750,6 @@ impl TaskIterator for H2PoolPump {
             return None;
         }
 
-        Some(TaskStatus::Delayed(POLL_DELAY))
+        Some(TaskStatus::Delayed(self.poll_delay))
     }
 }

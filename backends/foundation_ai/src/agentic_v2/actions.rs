@@ -69,6 +69,12 @@ define_orchestration_action!(
     "1"
 );
 define_orchestration_action!(
+    RunDecisionStep,
+    "Child durable action executing one System One decision model evaluation step.",
+    "agentic_v2.run_decision_step",
+    "1"
+);
+define_orchestration_action!(
     DistillMemory,
     "Inline child durable action compacting conversation memory before turn settlement.",
     "agentic_v2.distill_memory",
@@ -333,6 +339,10 @@ pub fn register_builtin_agentic_v2_actions(registry: &mut ActionRegistry) {
     let _ = registry.register_instance(DurableActionTaskAdapter {
         task_name: "agentic_v2_run_model_step",
         inner: RunModelStep,
+    });
+    let _ = registry.register_instance(DurableActionTaskAdapter {
+        task_name: "agentic_v2_run_decision_step",
+        inner: RunDecisionStep,
     });
     let _ = registry.register_instance(DurableActionTaskAdapter {
         task_name: "agentic_v2_distill_memory",

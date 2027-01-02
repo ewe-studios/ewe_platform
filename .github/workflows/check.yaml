@@ -124,17 +124,40 @@ jobs:
           LINUX='["ubuntu-latest"]'
           KVM='["ubuntu-latest"]'
           if [ "$GCLOUD_READY" = "1" ]; then
+            STARTED=0
             STATUS=$(gcloud compute instances describe "$VM" --zone="$ZONE" --format="value(status)" 2>/dev/null || echo "UNKNOWN")
-            echo "Runner VM $VM ($ZONE) status: $STATUS"
+            echo "Runner VM $VM ($ZONE) initial status: $STATUS"
+            if [ "$STATUS" = "TERMINATED" ] || [ "$STATUS" = "STOPPED" ]; then
+              STARTED=1
+              if gcloud compute instances start "$VM" --zone="$ZONE"; then
+                STATUS=$(gcloud compute instances describe "$VM" --zone="$ZONE" --format="value(status)" 2>/dev/null || echo "UNKNOWN")
+                echo "Runner VM $VM ($ZONE) status after start: $STATUS"
+              else
+                echo "Failed to start runner VM $VM; falling back to ubuntu-latest"
+                STATUS="START_FAILED"
+              fi
+            fi
+            if [ "$STATUS" = "PROVISIONING" ] || [ "$STATUS" = "STAGING" ]; then
+              STARTED=1
+              deadline=$((SECONDS + 90))
+              while [ "$SECONDS" -lt "$deadline" ]; do
+                sleep 5
+                STATUS=$(gcloud compute instances describe "$VM" --zone="$ZONE" --format="value(status)" 2>/dev/null || echo "UNKNOWN")
+                echo "Runner VM $VM ($ZONE) status: $STATUS"
+                if [ "$STATUS" = "RUNNING" ]; then
+                  break
+                fi
+                if [ "$STATUS" != "PROVISIONING" ] && [ "$STATUS" != "STAGING" ]; then
+                  break
+                fi
+              done
+            fi
             if [ "$STATUS" = "RUNNING" ]; then
+              if [ "$STARTED" = "1" ]; then
+                sleep 20
+              fi
               LINUX='["self-hosted","linux","x64","ewe-linux"]'
               KVM='["self-hosted","linux","x64","ewe-kvm"]'
-            elif [ "$STATUS" = "TERMINATED" ] || [ "$STATUS" = "STOPPED" ]; then
-              if gcloud compute instances start "$VM" --zone="$ZONE"; then
-                sleep 25
-                LINUX='["self-hosted","linux","x64","ewe-linux"]'
-                KVM='["self-hosted","linux","x64","ewe-kvm"]'
-              fi
             fi
           fi
           echo "Selected linux_runner=$LINUX kvm_runner=$KVM"
@@ -179,6 +202,9 @@ jobs:
         with:
           fetch-depth: 0 # change detection diffs against the PR base
           submodules: false
+
+      - name: Ensure Linux build tools
+        run: bash scripts/ci/ensure-linux-tools.sh
 
       - name: Install the pinned toolchain
         # Skip the install when rustup already has the channel. The runner keeps
@@ -256,6 +282,7 @@ jobs:
         run: git fetch --no-tags --depth=1 origin "$CI_BASE_SHA"
 
       - name: Free runner disk
+        if: runner.environment == 'github-hosted'
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
             /opt/hostedtoolcache/CodeQL /usr/local/share/boost
@@ -330,16 +357,11 @@ jobs:
       credentials:
         username: ${{ needs.image.outputs.registry-username }}
         password: ${{ secrets.DOCKERHUB_EWESTUDIO_TOKEN }}
-      # The runner's preinstalled .NET, Android, Haskell and Boost trees are
-      # mounted in so the first step can delete them: a container job cannot
-      # reach the host disk otherwise, and large packages (foundation_ai,
-      # the publish dry-run) ran out of space on the ~14 GB free by default.
+      # Mount the hosted runner's preinstalled .NET, Android, Haskell and Boost
+      # trees only on ubuntu-latest so the first step can delete them without
+      # creating empty directories on a self-hosted bare-metal host.
       options: >-
-        -v /usr/share/dotnet:/runner-free/dotnet
-        -v /usr/local/lib/android:/runner-free/android
-        -v /opt/ghc:/runner-free/ghc
-        -v /usr/local/.ghcup:/runner-free/ghcup
-        -v /usr/local/share/boost:/runner-free/boost
+        ${{ needs.ensure-runner.outputs.linux_runner == '["ubuntu-latest"]' && '-v /usr/share/dotnet:/runner-free/dotnet -v /usr/local/lib/android:/runner-free/android -v /opt/ghc:/runner-free/ghc -v /usr/local/.ghcup:/runner-free/ghcup -v /usr/local/share/boost:/runner-free/boost' || '' }}
         ${{ matrix.container-options }}
     timeout-minutes: ${{ matrix.timeout }}
     strategy:
@@ -349,6 +371,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - name: Free runner disk
+        if: runner.environment == 'github-hosted'
         # Delete the contents of the five host trees this job mounts. The find
         # reads only these paths, not all of /runner-free. This step runs before
         # checkout, so the job owns no other directory yet: the cargo target dir
@@ -1124,6 +1147,9 @@ jobs:
         if: github.event_name == 'pull_request'
         run: git fetch --no-tags --depth=1 origin "$CI_BASE_SHA"
 
+      - name: Ensure Linux build tools
+        run: bash scripts/ci/ensure-linux-tools.sh
+
       - name: Install the pinned toolchain
         run: |
           toolchain=$(python3 -c "import tomllib; print(tomllib.load(open('rust-toolchain.toml', 'rb'))['toolchain']['channel'])")
@@ -1137,6 +1163,7 @@ jobs:
         run: bash ci/install-pinned-protoc.sh
 
       - name: Install the headless desktop build libraries
+        if: runner.environment == 'github-hosted'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -1144,6 +1171,13 @@ jobs:
             libglib2.0-dev libssl-dev libudev-dev libva-dev libvulkan-dev libwayland-dev \
             libx11-xcb-dev libxcb1-dev libxcb-cursor-dev libxcb-randr0-dev libxcb-shape0-dev \
             libxcb-xfixes0-dev libxkbcommon-x11-dev lld pkg-config
+
+      - name: Verify headless desktop build tools
+        if: runner.environment != 'github-hosted'
+        run: |
+          for tool in clang cmake lld pkg-config; do
+            command -v "$tool" >/dev/null || { echo "missing required host tool: $tool" >&2; exit 1; }
+          done
 
       - name: Cache cargo registry and target dir
         uses: Swatinem/rust-cache@v2.9.2
@@ -1188,6 +1222,9 @@ jobs:
         if: github.event_name == 'pull_request'
         run: git fetch --no-tags --depth=1 origin "$CI_BASE_SHA"
 
+      - name: Ensure Linux build tools
+        run: bash scripts/ci/ensure-linux-tools.sh
+
       - name: Install the pinned toolchain
         run: |
           toolchain=$(python3 -c "import tomllib; print(tomllib.load(open('rust-toolchain.toml', 'rb'))['toolchain']['channel'])")
@@ -1201,6 +1238,7 @@ jobs:
         run: bash ci/install-pinned-protoc.sh
 
       - name: Install the display and observation tools
+        if: runner.environment == 'github-hosted'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -1209,6 +1247,13 @@ jobs:
             libva-dev libvulkan-dev libwayland-dev libx11-xcb-dev libxcb1-dev libxcb-cursor-dev \
             libxcb-randr0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-x11-dev \
             lld mesa-vulkan-drivers openbox pkg-config python3-gi python3-pil sway wtype x11-utils xauth xdotool xvfb
+
+      - name: Verify display and observation tools
+        if: runner.environment != 'github-hosted'
+        run: |
+          for tool in clang cmake grim lld openbox pkg-config sway xdotool Xvfb; do
+            command -v "$tool" >/dev/null || { echo "missing required host tool: $tool" >&2; exit 1; }
+          done
 
       - name: Cache cargo registry and target dir
         uses: Swatinem/rust-cache@v2.9.2
@@ -1280,6 +1325,9 @@ jobs:
         with:
           fetch-depth: 0
           submodules: false
+
+      - name: Ensure Linux build tools
+        run: bash scripts/ci/ensure-linux-tools.sh
 
       - name: Install the pinned toolchain
         # Skip the install when rustup lists the channel, so a missing network
@@ -1408,6 +1456,9 @@ jobs:
           fetch-depth: 0
           submodules: false
 
+      - name: Ensure Linux build tools
+        run: bash scripts/ci/ensure-linux-tools.sh
+
       - name: Install the pinned toolchain
         # Skip the install when rustup lists the channel, so a missing network
         # cannot fail the job (issue #402).
@@ -1436,12 +1487,13 @@ jobs:
 
   # One stable check to mark as required in branch protection: it passes when
   # every selected package passed, or when no package needed testing.
+  # Run on GitHub-hosted ubuntu-latest without an environment gate so Spot
+  # preemption or environment approval never deadlocks the final check.
   checks-passed:
     name: Checks passed
     needs: [ensure-runner, image, plan, image-cuda, foundation-ai-cuda, package, package-artifact, windows, macos-test, windows-test, desktop-headless-linux, desktop-linux, durable-conformance, durable-valtron]
     if: always()
-    environment: ci-linux
-    runs-on: ${{ needs.ensure-runner.outputs.linux_runner != '' && fromJSON(needs.ensure-runner.outputs.linux_runner) || fromJSON('["ubuntu-latest"]') }}
+    runs-on: ubuntu-latest
     steps:
       - name: Evaluate
         env:
@@ -1483,19 +1535,15 @@ jobs:
       credentials:
         username: ${{ needs.image.outputs.registry-username }}
         password: ${{ secrets.DOCKERHUB_EWESTUDIO_TOKEN }}
-      # The runner's preinstalled .NET, Android, Haskell and Boost trees are
-      # mounted in so the first step can delete them: a container job cannot
-      # reach the host disk otherwise, and large packages (foundation_ai,
-      # the publish dry-run) ran out of space on the ~14 GB free by default.
+      # Mount the hosted runner's preinstalled .NET, Android, Haskell and Boost
+      # trees only on ubuntu-latest so the first step can delete them without
+      # creating empty directories on a self-hosted bare-metal host.
       options: >-
-        -v /usr/share/dotnet:/runner-free/dotnet
-        -v /usr/local/lib/android:/runner-free/android
-        -v /opt/ghc:/runner-free/ghc
-        -v /usr/local/.ghcup:/runner-free/ghcup
-        -v /usr/local/share/boost:/runner-free/boost
+        ${{ needs.ensure-runner.outputs.linux_runner == '["ubuntu-latest"]' && '-v /usr/share/dotnet:/runner-free/dotnet -v /usr/local/lib/android:/runner-free/android -v /opt/ghc:/runner-free/ghc -v /usr/local/.ghcup:/runner-free/ghcup -v /usr/local/share/boost:/runner-free/boost' || '' }}
     timeout-minutes: 120
     steps:
       - name: Free runner disk
+        if: runner.environment == 'github-hosted'
         # Delete the contents of the five host trees this job mounts. The find
         # reads only these paths, not all of /runner-free. This step runs before
         # checkout, so the job owns no other directory yet: the cargo target dir

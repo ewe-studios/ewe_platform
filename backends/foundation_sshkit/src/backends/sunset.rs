@@ -14,9 +14,12 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use foundation_context::{Clock, Ctx};
+use hmac::{Hmac, KeyInit as _, Mac as _};
+use sha1::Sha1;
 use sunset::{ChanData, ChanHandle, CliEvent, CliSessionExit, Event, PubKey, Runner, SignKey};
+use zeroize::Zeroizing;
 
-use crate::backends::{Backend, HostKeyChecking};
+use crate::backends::{shell_quote, Backend, HostKeyChecking};
 use crate::command::{Command, CommandResult};
 use crate::error::{SshKitError, SshKitResult};
 use crate::host::Host;
@@ -152,13 +155,15 @@ impl SunsetBackend {
 
     /// Load an OpenSSH private key file into a `sunset` signing key.
     ///
+    /// Zeroizes the raw key buffer before returning.
+    ///
     /// # Errors
     ///
     /// Returns [`SshKitError::Operation`] when the file cannot be read or parsed.
     pub fn load_key_file(path: &Path) -> SshKitResult<SignKey> {
-        let bytes = std::fs::read(path).map_err(|err| {
+        let bytes = Zeroizing::new(std::fs::read(path).map_err(|err| {
             SshKitError::Operation(format!("failed to read SSH key {}: {err}", path.display()))
-        })?;
+        })?);
         SignKey::from_openssh(&bytes).map_err(|err| {
             SshKitError::Operation(format!("failed to parse SSH key {}: {err}", path.display()))
                 .into()
@@ -197,9 +202,26 @@ impl SunsetBackend {
         Ok(keys)
     }
 
+    /// Reject host features that `SunsetBackend` does not implement.
+    fn validate_host(host: &Host) -> SshKitResult<()> {
+        if host.proxy.is_some() {
+            tracing::warn!(
+                host = %host.hostname,
+                port = host.port,
+                "rejecting unsupported ProxyJump host in SunsetBackend"
+            );
+            return Err(SshKitError::Operation(
+                "SunsetBackend does not support ProxyJump / jump hosts".to_string(),
+            )
+            .into());
+        }
+        Ok(())
+    }
+
     /// Connect to `host` over TCP using the configured connect and I/O timeouts.
     fn connect_tcp(&self, host: &Host) -> SshKitResult<TcpStream> {
         let target = format!("{}:{}", host.hostname, host.port);
+        tracing::debug!(target = %target, "connecting TCP stream for SunsetBackend");
         let mut addrs = target.to_socket_addrs().map_err(|err| {
             SshKitError::Operation(format!("failed to resolve {target}: {err}"))
         })?;
@@ -219,6 +241,7 @@ impl SunsetBackend {
                             SshKitError::Operation(format!("failed to set write timeout: {err}"))
                         })?;
                     let _ = stream.set_nodelay(true);
+                    tracing::debug!(addr = %addr, "TCP connection established for SunsetBackend");
                     return Ok(stream);
                 }
                 Err(err) => last_err = Some(err),
@@ -229,6 +252,7 @@ impl SunsetBackend {
             || "no socket addresses returned".to_string(),
             |err| err.to_string(),
         );
+        tracing::warn!(target = %target, detail = %detail, "TCP connection failed for SunsetBackend");
         Err(SshKitError::Operation(format!("failed to connect to {target}: {detail}")).into())
     }
 
@@ -237,9 +261,10 @@ impl SunsetBackend {
         &self,
         host: &Host,
         remote_command: &str,
-        mut upload_source: Option<&mut File>,
+        mut upload_transfer: Option<&mut UploadTransfer<'_>>,
         mut on_data: impl FnMut(ChanData, &[u8]) -> SshKitResult<()>,
     ) -> SshKitResult<i32> {
+        Self::validate_host(host)?;
         let mut state = ClientSessionState {
             remaining_keys: Self::load_host_keys(host)?,
             password_tried: false,
@@ -255,13 +280,10 @@ impl SunsetBackend {
         let mut net_pos = 0usize;
         let mut net_len = 0usize;
         let mut chan_buf = vec![0u8; chunk_size];
-        let mut upload_buf = vec![0u8; chunk_size];
-        let mut upload_pos = 0usize;
-        let mut upload_len = 0usize;
-        let mut upload_eof = upload_source.is_none();
 
         loop {
-            flush_runner_output(&mut runner, &mut stream, state.exec_sent() && upload_eof)?;
+            let upload_done = upload_transfer.as_ref().is_none_or(|t| t.done);
+            flush_runner_output(&mut runner, &mut stream, state.exec_sent() && upload_done)?;
 
             if net_pos < net_len && runner.is_input_ready() {
                 let consumed = runner.input(&net_buf[net_pos..net_len]).map_err(|err| {
@@ -276,25 +298,22 @@ impl SunsetBackend {
                 drain_channel_data(&mut runner, handle, &mut chan_buf, &mut on_data)?;
             }
 
-            if state.exec_sent() && !upload_eof {
+            if state.exec_sent() {
                 if let Some(ref handle) = state.chan {
-                    let wrote_any = pump_upload_chunk(
-                        &mut runner,
-                        handle,
-                        &mut upload_source,
-                        &mut upload_buf,
-                        &mut upload_pos,
-                        &mut upload_len,
-                        &mut upload_eof,
-                    )?;
-                    if wrote_any {
-                        flush_runner_output(&mut runner, &mut stream, false)?;
-                        continue;
+                    if let Some(ref mut transfer) = upload_transfer {
+                        if !transfer.done {
+                            let wrote_any = pump_upload_chunk(&mut runner, handle, transfer)?;
+                            if wrote_any {
+                                flush_runner_output(&mut runner, &mut stream, false)?;
+                                continue;
+                            }
+                        }
                     }
                 }
             }
 
-            flush_runner_output(&mut runner, &mut stream, state.exec_sent() && upload_eof)?;
+            let upload_done = upload_transfer.as_ref().is_none_or(|t| t.done);
+            flush_runner_output(&mut runner, &mut stream, state.exec_sent() && upload_done)?;
 
             let channel_done = state.chan.as_ref().is_some_and(|handle| {
                 runner.is_channel_closed(handle)
@@ -302,8 +321,10 @@ impl SunsetBackend {
             });
             if channel_done {
                 if let Some(handle) = state.chan.take() {
-                    let _ = drain_channel_data(&mut runner, &handle, &mut chan_buf, &mut on_data);
+                    let drain_res =
+                        drain_channel_data(&mut runner, &handle, &mut chan_buf, &mut on_data);
                     let _ = runner.channel_done(handle);
+                    drain_res?;
                 }
                 flush_runner_output(&mut runner, &mut stream, true)?;
                 break;
@@ -317,36 +338,10 @@ impl SunsetBackend {
                 continue;
             }
 
-            if runner.is_input_ready() {
-                match stream.read(&mut net_buf) {
-                    Ok(0) => runner.close_input(),
-                    Ok(n) => {
-                        net_pos = 0;
-                        net_len = n;
-                    }
-                    Err(err) => {
-                        return Err(
-                            SshKitError::Operation(format!("ssh tcp read failed: {err}")).into(),
-                        );
-                    }
-                }
-            } else if !runner.is_output_pending() {
-                return Err(SshKitError::Operation(
-                    "ssh state machine stalled with no pending I/O".to_string(),
-                )
-                .into());
-            }
+            read_next_tcp_chunk(&mut runner, &mut stream, &mut net_buf, &mut net_pos, &mut net_len)?;
         }
 
-        if !state.is_authenticated() {
-            return Err(SshKitError::Operation(format!(
-                "ssh authentication failed for {}@{}:{}",
-                host.user, host.hostname, host.port
-            ))
-            .into());
-        }
-
-        Ok(state.exit_code.unwrap_or(0))
+        finalize_exec_session(host, &state)
     }
 
     /// Advance the `sunset` client runner until it yields `Event::None` or `CliEvent::Defunct`.
@@ -362,16 +357,7 @@ impl SunsetBackend {
             let mut stop_progress = false;
             match runner.progress() {
                 Ok(Event::Cli(CliEvent::Hostkey(check))) => {
-                    let pubkey = check.hostkey().map_err(|err| {
-                        SshKitError::HostKey(format!("failed to read server host key: {err}"))
-                    })?;
-                    if let Err(err) = self.verify_host_key(host, &pubkey) {
-                        let _ = check.reject();
-                        return Err(err);
-                    }
-                    check.accept().map_err(|err| {
-                        SshKitError::Operation(format!("failed to accept host key: {err}"))
-                    })?;
+                    self.handle_hostkey_event(host, check)?;
                 }
                 Ok(Event::Cli(CliEvent::Username(req))) => {
                     req.username(&host.user).map_err(|err| {
@@ -409,10 +395,21 @@ impl SunsetBackend {
                     })?;
                 }
                 Ok(Event::Cli(CliEvent::Authenticated)) => {
+                    tracing::debug!(
+                        host = %host.hostname,
+                        port = host.port,
+                        user = %host.user,
+                        "SSH authentication succeeded"
+                    );
                     state.phase = SessionPhase::Authenticated;
                     open_session = true;
                 }
                 Ok(Event::Cli(CliEvent::SessionOpened(mut opener))) => {
+                    tracing::debug!(
+                        host = %host.hostname,
+                        port = host.port,
+                        "SSH session channel opened; sending exec request"
+                    );
                     opener.exec(remote_command).map_err(|err| {
                         SshKitError::Operation(format!("failed to send exec request: {err}"))
                     })?;
@@ -455,10 +452,48 @@ impl SunsetBackend {
             }
         }
     }
+
+    /// Verify and accept or reject the server host key presented during handshake.
+    fn handle_hostkey_event(
+        &self,
+        host: &Host,
+        check: sunset::event::CheckHostkey<'_, '_>,
+    ) -> SshKitResult<()> {
+        let pubkey = check.hostkey().map_err(|err| {
+            SshKitError::HostKey(format!("failed to read server host key: {err}"))
+        })?;
+        if let Err(err) = self.verify_host_key(host, &pubkey) {
+            let _ = check.reject();
+            return Err(err);
+        }
+        check
+            .accept()
+            .map_err(|err| SshKitError::Operation(format!("failed to accept host key: {err}")))?;
+        Ok(())
+    }
 }
 
 impl Backend for SunsetBackend {
     fn execute(&self, host: &Host, cmd: &Command) -> SshKitResult<CommandResult> {
+        Self::validate_host(host)?;
+        if cmd.pty {
+            tracing::warn!(
+                host = %host.hostname,
+                port = host.port,
+                "rejecting unsupported PTY allocation in SunsetBackend"
+            );
+            return Err(SshKitError::Operation(
+                "SunsetBackend does not support PTY allocation".to_string(),
+            )
+            .into());
+        }
+
+        tracing::info!(
+            host = %host.hostname,
+            port = host.port,
+            user = %host.user,
+            "executing remote command via SunsetBackend"
+        );
         let start = self.clock.now();
         let shell_cmd = cmd.to_shell_command();
         let max_bytes = self.config.max_output_bytes;
@@ -485,6 +520,7 @@ impl Backend for SunsetBackend {
     }
 
     fn upload(&self, host: &Host, local: &Path, remote: &Path) -> SshKitResult<()> {
+        Self::validate_host(host)?;
         let mut local_file = File::open(local).map_err(|err| {
             SshKitError::Operation(format!("failed to open local file {}: {err}", local.display()))
         })?;
@@ -498,15 +534,30 @@ impl Backend for SunsetBackend {
             })?
             .len();
 
+        // `sunset` 0.6 does not expose client-side channel EOF, so `dd bs=1 count=<len>`
+        // provides a portable POSIX exact-byte sink without short-read pipe truncation.
         let remote_cmd = format!(
-            "head -c {file_len} > {}",
+            "dd bs=1 count={file_len} > {}",
             shell_quote(&remote.to_string_lossy())
+        );
+        tracing::info!(
+            host = %host.hostname,
+            port = host.port,
+            local = %local.display(),
+            remote = %remote.display(),
+            file_len,
+            "uploading file via SunsetBackend"
         );
         let max_bytes = self.config.max_output_bytes;
         let mut stderr = Vec::new();
+        let mut transfer = UploadTransfer::new(
+            &mut local_file,
+            file_len,
+            self.config.chunk_size.max(1),
+        );
 
         let exit_code =
-            self.run_exec_session(host, &remote_cmd, Some(&mut local_file), |dt, chunk| {
+            self.run_exec_session(host, &remote_cmd, Some(&mut transfer), |dt, chunk| {
                 if matches!(dt, ChanData::Stderr) {
                     append_bounded(&mut stderr, chunk, max_bytes);
                 }
@@ -515,16 +566,40 @@ impl Backend for SunsetBackend {
 
         if exit_code != 0 {
             let msg = String::from_utf8_lossy(&stderr);
+            tracing::warn!(
+                host = %host.hostname,
+                port = host.port,
+                exit_code,
+                "SunsetBackend upload failed with non-zero exit code"
+            );
             return Err(SshKitError::Operation(format!(
                 "ssh upload failed with exit code {exit_code}: {}",
                 msg.trim()
             ))
             .into());
         }
+
+        if transfer.bytes_read != file_len || transfer.bytes_written != file_len {
+            tracing::warn!(
+                host = %host.hostname,
+                port = host.port,
+                expected = file_len,
+                bytes_read = transfer.bytes_read,
+                bytes_written = transfer.bytes_written,
+                "SunsetBackend upload byte count mismatch"
+            );
+            return Err(SshKitError::Operation(format!(
+                "ssh upload incomplete: expected {file_len} bytes, read {}, wrote {}",
+                transfer.bytes_read, transfer.bytes_written
+            ))
+            .into());
+        }
+
         Ok(())
     }
 
     fn download(&self, host: &Host, remote: &Path, local: &Path) -> SshKitResult<()> {
+        Self::validate_host(host)?;
         let mut local_file = File::create(local).map_err(|err| {
             SshKitError::Operation(format!(
                 "failed to create local file {}: {err}",
@@ -533,6 +608,13 @@ impl Backend for SunsetBackend {
         })?;
 
         let remote_cmd = format!("cat {}", shell_quote(&remote.to_string_lossy()));
+        tracing::info!(
+            host = %host.hostname,
+            port = host.port,
+            remote = %remote.display(),
+            local = %local.display(),
+            "downloading file via SunsetBackend"
+        );
         let max_bytes = self.config.max_output_bytes;
         let mut stderr = Vec::new();
 
@@ -559,6 +641,12 @@ impl Backend for SunsetBackend {
 
         if exit_code != 0 {
             let msg = String::from_utf8_lossy(&stderr);
+            tracing::warn!(
+                host = %host.hostname,
+                port = host.port,
+                exit_code,
+                "SunsetBackend download failed with non-zero exit code"
+            );
             return Err(SshKitError::Operation(format!(
                 "ssh download failed with exit code {exit_code}: {}",
                 msg.trim()
@@ -567,6 +655,70 @@ impl Backend for SunsetBackend {
         }
         Ok(())
     }
+}
+
+/// Read the next encrypted TCP chunk into `net_buf` when the runner accepts input.
+fn read_next_tcp_chunk(
+    runner: &mut Runner<'static, sunset::Client>,
+    stream: &mut TcpStream,
+    net_buf: &mut [u8],
+    net_pos: &mut usize,
+    net_len: &mut usize,
+) -> SshKitResult<()> {
+    if runner.is_input_ready() {
+        match stream.read(net_buf) {
+            Ok(0) => runner.close_input(),
+            Ok(n) => {
+                *net_pos = 0;
+                *net_len = n;
+            }
+            Err(err) => {
+                return Err(SshKitError::Operation(format!("ssh tcp read failed: {err}")).into());
+            }
+        }
+    } else if !runner.is_output_pending() {
+        return Err(
+            SshKitError::Operation("ssh state machine stalled with no pending I/O".to_string())
+                .into(),
+        );
+    }
+    Ok(())
+}
+
+/// Validate authentication and exit status once the exec session loop finishes.
+fn finalize_exec_session(host: &Host, state: &ClientSessionState) -> SshKitResult<i32> {
+    if !state.is_authenticated() {
+        tracing::warn!(
+            host = %host.hostname,
+            port = host.port,
+            user = %host.user,
+            "SSH authentication failed"
+        );
+        return Err(SshKitError::Operation(format!(
+            "ssh authentication failed for {}@{}:{}",
+            host.user, host.hostname, host.port
+        ))
+        .into());
+    }
+
+    let Some(exit_code) = state.exit_code else {
+        tracing::warn!(
+            host = %host.hostname,
+            port = host.port,
+            "SSH session closed without exit status"
+        );
+        return Err(
+            SshKitError::Operation("ssh session closed without exit status".to_string()).into(),
+        );
+    };
+
+    tracing::debug!(
+        host = %host.hostname,
+        port = host.port,
+        exit_code,
+        "SSH exec session finished"
+    );
+    Ok(exit_code)
 }
 
 /// Flush all queued wire bytes from the `sunset` runner to the TCP stream.
@@ -633,21 +785,48 @@ fn drain_channel_data(
     Ok(())
 }
 
-/// Stream one bounded chunk from `upload_source` into the SSH channel when window space allows.
+/// Streaming state for one local-to-remote file upload.
+struct UploadTransfer<'a> {
+    file: &'a mut File,
+    expected_len: u64,
+    bytes_read: u64,
+    bytes_written: u64,
+    buf: Vec<u8>,
+    pos: usize,
+    len: usize,
+    done: bool,
+}
+
+impl<'a> UploadTransfer<'a> {
+    fn new(file: &'a mut File, expected_len: u64, chunk_size: usize) -> Self {
+        Self {
+            file,
+            expected_len,
+            bytes_read: 0,
+            bytes_written: 0,
+            buf: vec![0u8; chunk_size],
+            pos: 0,
+            len: 0,
+            done: expected_len == 0,
+        }
+    }
+}
+
+/// Stream one bounded chunk from `transfer` into the SSH channel when window space allows.
 fn pump_upload_chunk(
     runner: &mut Runner<'static, sunset::Client>,
     handle: &ChanHandle,
-    upload_source: &mut Option<&mut File>,
-    upload_buf: &mut [u8],
-    upload_pos: &mut usize,
-    upload_len: &mut usize,
-    upload_eof: &mut bool,
+    transfer: &mut UploadTransfer<'_>,
 ) -> SshKitResult<bool> {
+    if transfer.done {
+        return Ok(false);
+    }
+
     let avail = match runner.write_channel_ready(handle, ChanData::Normal) {
         Ok(Some(0)) => return Ok(false),
         Ok(Some(n)) => n,
         Ok(None) => {
-            *upload_eof = true;
+            transfer.done = true;
             return Ok(false);
         }
         Err(err) => {
@@ -658,32 +837,45 @@ fn pump_upload_chunk(
         }
     };
 
-    if *upload_pos == *upload_len {
-        let Some(file) = upload_source.as_deref_mut() else {
-            *upload_eof = true;
-            return Ok(false);
-        };
-        let n = file
-            .read(upload_buf)
-            .map_err(|err| SshKitError::Operation(format!("failed to read upload file: {err}")))?;
-        if n == 0 {
-            *upload_eof = true;
+    if transfer.pos == transfer.len {
+        let remaining_file = transfer.expected_len.saturating_sub(transfer.bytes_read);
+        if remaining_file == 0 {
+            transfer.done = true;
             return Ok(false);
         }
-        *upload_pos = 0;
-        *upload_len = n;
+        let to_read = usize::try_from(remaining_file)
+            .unwrap_or(usize::MAX)
+            .min(transfer.buf.len());
+        let n = transfer
+            .file
+            .read(&mut transfer.buf[..to_read])
+            .map_err(|err| SshKitError::Operation(format!("failed to read upload file: {err}")))?;
+        if n == 0 {
+            return Err(SshKitError::Operation(format!(
+                "local file shrunk during upload: expected {} bytes, read {} bytes",
+                transfer.expected_len, transfer.bytes_read
+            ))
+            .into());
+        }
+        transfer.bytes_read += n as u64;
+        transfer.pos = 0;
+        transfer.len = n;
     }
 
-    let remaining = *upload_len - *upload_pos;
+    let remaining = transfer.len - transfer.pos;
     let to_write = remaining.min(avail);
     let written = runner
         .write_channel(
             handle,
             ChanData::Normal,
-            &upload_buf[*upload_pos..*upload_pos + to_write],
+            &transfer.buf[transfer.pos..transfer.pos + to_write],
         )
         .map_err(|err| SshKitError::Operation(format!("ssh channel write failed: {err}")))?;
-    *upload_pos += written;
+    transfer.pos += written;
+    transfer.bytes_written += written as u64;
+    if transfer.pos == transfer.len && transfer.bytes_read == transfer.expected_len {
+        transfer.done = true;
+    }
     Ok(written > 0)
 }
 
@@ -695,21 +887,6 @@ fn append_bounded(target: &mut Vec<u8>, chunk: &[u8], max_bytes: usize) {
     }
     let take = chunk.len().min(remaining);
     target.extend_from_slice(&chunk[..take]);
-}
-
-/// Quote a path safely for POSIX shell execution.
-fn shell_quote(value: &str) -> String {
-    let mut out = String::with_capacity(value.len() + 2);
-    out.push('\'');
-    for ch in value.chars() {
-        if ch == '\'' {
-            out.push_str("'\\''");
-        } else {
-            out.push(ch);
-        }
-    }
-    out.push('\'');
-    out
 }
 
 /// Lifecycle phase of one `sunset` client session.
@@ -802,7 +979,10 @@ fn scan_known_hosts(content: &str, host_entry: &str, algo: &str, key_b64: &str) 
             continue;
         };
 
-        if !hosts_field.split(',').any(|pattern| pattern == host_entry) {
+        if !hosts_field
+            .split(',')
+            .any(|pattern| matches_known_hosts_pattern(pattern, host_entry))
+        {
             continue;
         }
 
@@ -827,6 +1007,30 @@ fn scan_known_hosts(content: &str, host_entry: &str, algo: &str, key_b64: &str) 
     } else {
         KnownHostsScan::NotFound
     }
+}
+
+/// Match a `known_hosts` host pattern, including OpenSSH `|1|<salt>|<hash>` HMAC-SHA1 entries.
+fn matches_known_hosts_pattern(pattern: &str, host_entry: &str) -> bool {
+    if let Some(rest) = pattern.strip_prefix("|1|") {
+        let Some((salt_b64, hash_b64)) = rest.split_once('|') else {
+            return false;
+        };
+        if hash_b64.contains('|') {
+            return false;
+        }
+        let Ok(salt) = base64::engine::general_purpose::STANDARD.decode(salt_b64) else {
+            return false;
+        };
+        let Ok(expected_hash) = base64::engine::general_purpose::STANDARD.decode(hash_b64) else {
+            return false;
+        };
+        let Ok(mut mac) = Hmac::<Sha1>::new_from_slice(&salt) else {
+            return false;
+        };
+        mac.update(host_entry.as_bytes());
+        return mac.verify_slice(&expected_hash).is_ok();
+    }
+    pattern == host_entry
 }
 
 /// Verify a server public key against `known_hosts` using the configured policy.
@@ -869,17 +1073,23 @@ fn verify_host_key(
     };
 
     let host_entry = format_known_hosts_host(&host.hostname, host.port);
-    let content = std::fs::read_to_string(&kh_path).unwrap_or_default();
+    let content = read_known_hosts_file(&kh_path)?;
 
     match scan_known_hosts(&content, &host_entry, algo, &key_b64) {
-        KnownHostsScan::Matched => Ok(()),
-        KnownHostsScan::Revoked => Err(SshKitError::HostKey(format!(
-            "host key for {}:{} is revoked in {}",
-            host.hostname,
-            host.port,
-            kh_path.display()
-        ))
-        .into()),
+        KnownHostsScan::Matched => {
+            tracing::debug!(host = %host.hostname, port = host.port, "verified server host key");
+            Ok(())
+        }
+        KnownHostsScan::Revoked => {
+            tracing::warn!(host = %host.hostname, port = host.port, "rejecting revoked host key");
+            Err(SshKitError::HostKey(format!(
+                "host key for {}:{} is revoked in {}",
+                host.hostname,
+                host.port,
+                kh_path.display()
+            ))
+            .into())
+        }
         KnownHostsScan::Mismatch => {
             tracing::error!(
                 host = %host.hostname,
@@ -904,12 +1114,7 @@ fn verify_host_key(
             ))
             .into()),
             HostKeyChecking::AcceptNew => {
-                if let Some(parent) = kh_path.parent() {
-                    let _ = std::fs::create_dir_all(parent);
-                }
-                if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&kh_path) {
-                    let _ = writeln!(file, "{host_entry} {algo} {key_b64}");
-                }
+                append_known_hosts_entry(&kh_path, &host_entry, algo, &key_b64)?;
                 tracing::info!(
                     host = %host.hostname,
                     port = host.port,
@@ -920,6 +1125,98 @@ fn verify_host_key(
             HostKeyChecking::No => Ok(()),
         },
     }
+}
+
+/// Read `kh_path`, treating only `NotFound` as an empty `known_hosts` file.
+fn read_known_hosts_file(kh_path: &Path) -> SshKitResult<String> {
+    match std::fs::read_to_string(kh_path) {
+        Ok(text) => Ok(text),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(err) => {
+            tracing::warn!(
+                known_hosts = %kh_path.display(),
+                error = %err,
+                "failed to read known_hosts file"
+            );
+            Err(SshKitError::HostKey(format!(
+                "failed to read known_hosts {}: {err}",
+                kh_path.display()
+            ))
+            .into())
+        }
+    }
+}
+
+/// Append one host key line to `kh_path`, enforcing private Unix permissions on creation.
+fn append_known_hosts_entry(
+    kh_path: &Path,
+    host_entry: &str,
+    algo: &str,
+    key_b64: &str,
+) -> SshKitResult<()> {
+    if let Some(parent) = kh_path.parent() {
+        if !parent.as_os_str().is_empty() {
+            let parent_existed = parent.exists();
+            if !parent_existed {
+                std::fs::create_dir_all(parent).map_err(|err| {
+                    SshKitError::HostKey(format!(
+                        "failed to create known_hosts directory {}: {err}",
+                        parent.display()
+                    ))
+                })?;
+            }
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt as _;
+                let is_ssh_dir = parent.file_name().is_some_and(|name| name == ".ssh");
+                if !parent_existed || is_ssh_dir {
+                    std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700))
+                        .map_err(|err| {
+                            SshKitError::HostKey(format!(
+                                "failed to set permissions on {}: {err}",
+                                parent.display()
+                            ))
+                        })?;
+                }
+            }
+        }
+    }
+
+    let mut open_opts = OpenOptions::new();
+    open_opts.create(true).append(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt as _;
+        open_opts.mode(0o600);
+    }
+
+    let mut file = open_opts.open(kh_path).map_err(|err| {
+        SshKitError::HostKey(format!(
+            "failed to open known_hosts {}: {err}",
+            kh_path.display()
+        ))
+    })?;
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(kh_path, std::fs::Permissions::from_mode(0o600)).map_err(
+            |err| {
+                SshKitError::HostKey(format!(
+                    "failed to set permissions on known_hosts {}: {err}",
+                    kh_path.display()
+                ))
+            },
+        )?;
+    }
+
+    writeln!(file, "{host_entry} {algo} {key_b64}").map_err(|err| {
+        SshKitError::HostKey(format!(
+            "failed to write known_hosts {}: {err}",
+            kh_path.display()
+        ))
+    })?;
+    Ok(())
 }
 
 /// Format a hostname and port in OpenSSH `known_hosts` format.

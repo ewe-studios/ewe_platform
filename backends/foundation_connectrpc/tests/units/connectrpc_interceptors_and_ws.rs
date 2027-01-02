@@ -25,8 +25,9 @@ use foundation_connectrpc::shared::transport::{
     TypedMiddleware,
 };
 use foundation_connectrpc::{
-    Client, ClientOptions, Code, ConnectError, ConnectResult, ConnectRpcServeWs, ErrorDetail,
-    H2Pool, HandlerOptions, JsonCodec, PoolConfig, Request, Response, Router,
+    Client, ClientOptions, Code, ConnectError, ConnectResult, ConnectRpcServeWs,
+    ConnectRpcWsConfig, ErrorDetail, H2Pool, HandlerOptions, JsonCodec, PoolConfig, Request,
+    Response, Router,
 };
 use foundation_context::Ctx;
 use foundation_core::valtron::{valtron_test, SimulatedClock};
@@ -454,11 +455,26 @@ fn pool_config_builders_enforce_minimums() {
         .with_max_connections_per_host(0)
         .with_max_concurrent_streams(0)
         .with_idle_timeout(Duration::from_secs(5))
-        .with_acquire_timeout(Duration::from_secs(2));
+        .with_acquire_timeout(Duration::from_secs(2))
+        .with_poll_delay(Duration::from_millis(5));
     assert_eq!(cfg.max_connections_per_host, 1);
     assert_eq!(cfg.max_concurrent_streams, 1);
     assert_eq!(cfg.idle_timeout, Duration::from_secs(5));
     assert_eq!(cfg.acquire_timeout, Duration::from_secs(2));
+    assert_eq!(cfg.poll_delay, Duration::from_millis(5));
+}
+
+#[test]
+fn connect_rpc_ws_config_defaults_and_builders() {
+    let default_cfg = ConnectRpcWsConfig::default();
+    assert_eq!(default_cfg.max_frame_bytes, 16 * 1024 * 1024);
+    assert_eq!(default_cfg.read_fallback_interval, Duration::from_millis(10));
+
+    let custom = ConnectRpcWsConfig::new()
+        .with_max_frame_bytes(4096)
+        .with_read_fallback_interval(Duration::from_millis(25));
+    let serve_ws = ConnectRpcServeWs::new(Router::new().into_handler()).with_config(custom.clone());
+    assert_eq!(serve_ws.config(), &custom);
 }
 
 #[valtron_test]

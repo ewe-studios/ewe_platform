@@ -101,6 +101,12 @@ impl Read for SocketReader {
     }
 }
 
+enum SocketWait {
+    Readable,
+    Push(Vec<u8>),
+    Heartbeat,
+}
+
 async fn drive(
     ctx: &http::Ctx,
     conn: http::SharedByteBufferStream<http::RawStream>,
@@ -131,13 +137,38 @@ async fn drive(
             if reader.read_bytes > 0 {
                 continue;
             }
-            let push = futures_lite::future::race(
-                async { ready.readable(interval, ctx).await.map(|()| None) },
-                async { pushes.recv().await.map(Some).map_err(io::Error::other) },
-            )
-            .await?;
-            if let Some(bytes) = push {
-                write_packet(&mut writer, Opcode::Binary, bytes).await?;
+            let read_or_push = futures_lite::future::race(
+                async {
+                    ready
+                        .readable(interval, ctx)
+                        .await
+                        .map(|()| SocketWait::Readable)
+                },
+                async {
+                    pushes
+                        .recv()
+                        .await
+                        .map(SocketWait::Push)
+                        .map_err(io::Error::other)
+                },
+            );
+            let event = if config.heartbeat.is_zero() {
+                read_or_push.await?
+            } else {
+                futures_lite::future::race(read_or_push, async {
+                    foundation_core::valtron::timer::sleep_for(config.heartbeat, ctx).await;
+                    Ok(SocketWait::Heartbeat)
+                })
+                .await?
+            };
+            match event {
+                SocketWait::Readable => {}
+                SocketWait::Push(bytes) => {
+                    write_packet(&mut writer, Opcode::Binary, bytes).await?;
+                }
+                SocketWait::Heartbeat => {
+                    write_packet(&mut writer, Opcode::Ping, Vec::new()).await?;
+                }
             }
             continue;
         };

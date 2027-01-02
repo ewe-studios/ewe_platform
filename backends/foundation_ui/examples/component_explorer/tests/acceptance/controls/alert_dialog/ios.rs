@@ -101,7 +101,10 @@ impl AlertDialogPanel for IosAlertDialog<'_> {
                     .unwrap_or_else(|error| panic!("Tap {id}: {error}"));
             }
             Action::ClickBackdrop => {
-                let _ = self.driver.tap("ewe-modal-backdrop").await;
+                self.driver
+                    .tap("ewe-modal-backdrop")
+                    .await
+                    .unwrap_or_else(|error| panic!("Tap ewe-modal-backdrop: {error}"));
             }
             Action::Key(key) => {
                 let key_name = match key {
@@ -109,7 +112,10 @@ impl AlertDialogPanel for IosAlertDialog<'_> {
                     ProtocolKey::Tab => "tab",
                     ProtocolKey::ShiftTab => "shift-tab",
                 };
-                let _ = self.driver.press_key(key_name).await;
+                self.driver
+                    .press_key(key_name)
+                    .await
+                    .unwrap_or_else(|error| panic!("Press key {key_name}: {error}"));
             }
         }
         let _ = self.driver.wait_settled().await;
@@ -188,13 +194,16 @@ impl AlertDialogPanel for IosAlertDialog<'_> {
                     && (xw - fw).abs() <= 4.0
             }
             Layout::HorizontalActions => {
-                let Some((cx, cy, _, ch)) = self.frame(Target::Confirm).await else {
+                let Some((cx, cy, cw, ch)) = self.frame(Target::Confirm).await else {
                     return false;
                 };
                 let Some((xx, xy, xw, xh)) = self.frame(Target::Cancel).await else {
                     return false;
                 };
-                cx >= xx + xw - 2.0 && ((cy + ch / 2.0) - (xy + xh / 2.0)).abs() <= 4.0
+                cx >= xx + xw - 2.0
+                    && ((cy + ch / 2.0) - (xy + xh / 2.0)).abs() <= 4.0
+                    && (cw - xw).abs() <= 4.0
+                    && (ch - xh).abs() <= 4.0
             }
             Layout::FullWidthConfirm => {
                 let Some((_, _, fw, _)) = self.frame(Target::Footer).await else {
@@ -218,7 +227,7 @@ impl AlertDialogPanel for IosAlertDialog<'_> {
                 let Some((ix, iy, iw, ih)) = self.frame(Target::Icon).await else {
                     return false;
                 };
-                let Some((_, ty, _, _)) = self.frame(Target::Title).await else {
+                let Some((tx, ty, tw, _)) = self.frame(Target::Title).await else {
                     return false;
                 };
                 let container = match self.frame(Target::Modal).await {
@@ -231,7 +240,9 @@ impl AlertDialogPanel for IosAlertDialog<'_> {
                 let Some((cx, cw)) = container else {
                     return false;
                 };
-                iy + ih <= ty + 2.0 && ((ix + iw / 2.0) - (cx + cw / 2.0)).abs() <= 6.0
+                iy + ih <= ty + 2.0
+                    && ((ix + iw / 2.0) - (cx + cw / 2.0)).abs() <= 6.0
+                    && ((tx + tw / 2.0) - (cx + cw / 2.0)).abs() <= 6.0
             }
             Layout::CrossInHeader => {
                 let Some((mx, _, mw, _)) = self.frame(Target::Modal).await else {

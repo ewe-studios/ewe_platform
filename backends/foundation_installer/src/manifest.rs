@@ -728,28 +728,31 @@ fn validate_one_deploy(deploy: &Map<String, Value>, base: &str) -> Result<(), Fi
                 }
             }
             if let Some(working_dir) = optional_string(deploy, "working_dir", base)? {
-                if working_dir.is_empty() || working_dir.contains(['\n', '\r']) {
+                if !working_dir.starts_with('/') || working_dir.contains(['\0', '\n', '\r']) {
                     return Err(FieldError::new(
                         format!("{base}/working_dir"),
-                        "expected a non-empty path without newlines",
+                        "expected an absolute path without newlines",
                     ));
                 }
             }
             check_supplementary_groups(deploy, base)?;
             if let Some(kill_mode) = optional_string(deploy, "kill_mode", base)? {
-                if kill_mode.trim().is_empty() || kill_mode.contains(['\n', '\r']) {
+                if !matches!(
+                    kill_mode.as_str(),
+                    "control-group" | "mixed" | "process" | "none"
+                ) {
                     return Err(FieldError::new(
                         format!("{base}/kill_mode"),
-                        "expected a non-empty value without newlines",
+                        "expected control-group, mixed, process or none",
                     ));
                 }
             }
             check_optional_bool(deploy, "create_home", base)?;
             if let Some(env_file) = optional_string(deploy, "environment_file", base)? {
-                if env_file.is_empty() || env_file.contains(['\n', '\r']) {
+                if !env_file.starts_with('/') || env_file.contains(['\0', '\n', '\r']) {
                     return Err(FieldError::new(
                         format!("{base}/environment_file"),
-                        "expected a non-empty path without newlines",
+                        "expected an absolute path without newlines",
                     ));
                 }
             }

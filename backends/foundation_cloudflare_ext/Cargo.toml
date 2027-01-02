@@ -12,6 +12,7 @@ keywords = ["cloudflare", "workers", "durable-objects", "d1", "foundation"]
 [dependencies]
 async-trait = { workspace = true }
 derive_more = { workspace = true }
+foundation_connectrpc = { workspace = true, optional = true }
 foundation_context = { workspace = true }
 foundation_http = { path = "../foundation_http", version = "0.0.20", default-features = false }
 foundation_netio = { workspace = true }
@@ -28,12 +29,13 @@ wasm-bindgen-futures = { workspace = true }
 worker = { version = "0.8.3", default-features = false, features = ["d1"] }
 
 [dev-dependencies]
+foundation_http = { path = "../foundation_http", version = "0.0.20", default-features = false, features = ["wasm-test"] }
 futures-lite = { workspace = true }
 proptest = { workspace = true }
 
 [features]
 default = ["hibernation", "d1-sessions"]
-hibernation = []
+hibernation = ["dep:foundation_connectrpc"]
 d1-sessions = []
 ai = ["hibernation"]
 sandbox = ["d1-sessions"]

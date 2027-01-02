@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::{self as stdio, BufRead, BufReader, Read};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use flate2::bufread::GzDecoder;
@@ -20,6 +20,7 @@ use crate::shared::guest_deploy::{SystemdRestartPolicy, SystemdServiceSpec};
 use crate::shared::ids::SandboxId;
 use crate::shared::limits::ArtifactLimits;
 
+use super::verify::normalize_archive_path;
 use super::{invalid, io};
 
 /// Injected installer configuration and process runner for native `systemd` deployments.
@@ -94,10 +95,14 @@ pub fn unpack_archive(
         .fill_buf()
         .map_err(|error| io("inspect systemd archive header", &error))?;
     let is_gzip = prefix.len() >= 2 && prefix[0] == 0x1f && prefix[1] == 0x8b;
-    let overhead = (limits.max_entries as u64)
-        .saturating_mul(1024)
-        .saturating_add(1024);
-    let limit = limits.max_unpacked_bytes.saturating_add(overhead);
+    let limit = limits.max_tar_stream_bytes();
+    tracing::debug!(
+        archive = %archive_path.display(),
+        destination = %destination.display(),
+        is_gzip,
+        limit,
+        "unpacking systemd archive"
+    );
     fs::create_dir_all(destination)
         .map_err(|error| io("create systemd unpack directory", &error))?;
     if is_gzip {
@@ -120,7 +125,6 @@ fn unpack_tar_stream<R: Read>(
     for next in archive
         .entries()
         .map_err(|error| io("read systemd archive", &error))?
-        .raw(true)
     {
         let mut entry = next.map_err(|error| io("read systemd archive entry", &error))?;
         let raw_path = entry
@@ -170,32 +174,13 @@ fn unpack_tar_stream<R: Read>(
                 .map_err(|error| io("set unpacked systemd file permissions", &error))?;
         }
     }
+    tracing::debug!(
+        destination = %destination.display(),
+        entries = seen.len(),
+        total_bytes,
+        "unpacked systemd archive entries"
+    );
     Ok(())
-}
-
-/// Normalize a tar entry path, returning `None` for `.` and rejecting any traversal or absolute path.
-pub(crate) fn normalize_archive_path(path: &Path) -> SandboxResult<Option<PathBuf>> {
-    if path.as_os_str().is_empty() {
-        return Err(invalid("the systemd archive contains an empty path").into());
-    }
-    let raw = path.to_string_lossy();
-    if raw.contains('\0') || raw.contains('\\') {
-        return Err(invalid("the systemd archive contains an invalid path").into());
-    }
-    let mut normalized = PathBuf::new();
-    for component in path.components() {
-        match component {
-            Component::CurDir => {}
-            Component::Normal(part) => normalized.push(part),
-            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
-                return Err(invalid("the systemd archive contains an unsafe path").into());
-            }
-        }
-    }
-    if normalized.as_os_str().is_empty() {
-        return Ok(None);
-    }
-    Ok(Some(normalized))
 }
 
 /// Unpack a staged archive under `<install_root>/<name>/<version>/`, atomically update `current`,
@@ -211,6 +196,11 @@ pub async fn unpack_and_apply(
     runtime: &SystemdDeployRuntime,
 ) -> SandboxResult<Deployed> {
     spec.validate()?;
+    tracing::info!(
+        service = %spec.name,
+        version = %spec.version,
+        "deploying native systemd service"
+    );
 
     let service_root = runtime.config().install_root.join(&spec.name);
     let version_dir = service_root.join(&spec.version);
@@ -227,37 +217,36 @@ pub async fn unpack_and_apply(
         })
     });
 
-    fs::create_dir_all(&service_root)
-        .map_err(|error| io("create systemd service root", &error))?;
-    let staging_dir = service_root.join(format!(".unpack-{}", SandboxId::generate(ctx)));
-    if let Err(error) = unpack_archive(archive_path, &staging_dir, limits) {
-        let _ = fs::remove_dir_all(&staging_dir);
-        return Err(error);
-    }
+    let backup_dir = stage_version_dir(
+        ctx,
+        &service_root,
+        &version_dir,
+        archive_path,
+        spec,
+        limits,
+    )?;
 
-    let resolved_in_staging = resolve_staged_exec(&staging_dir, &spec.exec_path);
-    if let Err(error) = resolved_in_staging {
-        let _ = fs::remove_dir_all(&staging_dir);
-        return Err(error);
-    }
+    let prepare_result = prepare_version_activation(&current_link, &version_dir, spec);
+    let (exec_path, entry) = match prepare_result {
+        Ok(prepared) => prepared,
+        Err(error) => {
+            tracing::warn!(
+                service = %spec.name,
+                version = %spec.version,
+                error = %error,
+                "systemd staging preparation failed; restoring previous version"
+            );
+            restore_version_dir(
+                &spec.name,
+                &version_dir,
+                backup_dir.as_deref(),
+                &current_link,
+                previous_target.as_deref(),
+            );
+            return Err(error);
+        }
+    };
 
-    if version_dir.exists() {
-        fs::remove_dir_all(&version_dir)
-            .map_err(|error| io("replace existing systemd version directory", &error))?;
-    }
-    fs::rename(&staging_dir, &version_dir)
-        .map_err(|error| io("move unpacked systemd version into place", &error))?;
-
-    let exec_path = resolve_exec_path(&current_link, &spec.exec_path)?;
-    if !Path::new(&spec.exec_path).is_absolute() {
-        let version_exec = resolve_exec_path(&version_dir, &spec.exec_path)?;
-        ensure_executable(&version_exec)?;
-    }
-
-    point_current(&current_link, &version_dir)
-        .map_err(|error| io("update systemd current symlink", &error))?;
-
-    let entry = build_installer_entry(spec)?;
     let artifact = Artifact::Tool {
         path: exec_path,
         program: spec.name.clone(),
@@ -267,12 +256,160 @@ pub async fn unpack_and_apply(
         .apply(&entry, &artifact, previous_deployed.as_ref(), &install_ctx)
         .await;
     match outcome {
-        Ok(deployed) => Ok(deployed),
-        Err(error) => {
-            if let Some(previous) = previous_target {
-                let _ = point_current(&current_link, &previous);
+        Ok(deployed) => {
+            if let Some(backup) = &backup_dir {
+                if let Err(error) = fs::remove_dir_all(backup) {
+                    tracing::warn!(
+                        service = %spec.name,
+                        backup = %backup.display(),
+                        error = %error,
+                        "failed to remove systemd version backup after activation"
+                    );
+                }
             }
+            tracing::info!(
+                service = %spec.name,
+                version = %spec.version,
+                "native systemd service activated"
+            );
+            Ok(deployed)
+        }
+        Err(error) => {
+            tracing::warn!(
+                service = %spec.name,
+                version = %spec.version,
+                error = %error,
+                "systemd service activation failed; restoring previous version"
+            );
+            restore_version_dir(
+                &spec.name,
+                &version_dir,
+                backup_dir.as_deref(),
+                &current_link,
+                previous_target.as_deref(),
+            );
             Err(io("apply systemd service unit", &error))
+        }
+    }
+}
+
+fn stage_version_dir(
+    ctx: &Ctx,
+    service_root: &Path,
+    version_dir: &Path,
+    archive_path: &Path,
+    spec: &SystemdServiceSpec,
+    limits: &ArtifactLimits,
+) -> SandboxResult<Option<PathBuf>> {
+    fs::create_dir_all(service_root)
+        .map_err(|error| io("create systemd service root", &error))?;
+    let staging_dir = service_root.join(format!(".unpack-{}", SandboxId::generate(ctx)));
+    if let Err(error) = unpack_archive(archive_path, &staging_dir, limits) {
+        let _ = fs::remove_dir_all(&staging_dir);
+        return Err(error);
+    }
+
+    if let Err(error) = resolve_staged_exec(&staging_dir, &spec.exec_path) {
+        let _ = fs::remove_dir_all(&staging_dir);
+        return Err(error);
+    }
+
+    let backup_dir = if version_dir.exists() {
+        let backup = service_root.join(format!(".backup-{}", SandboxId::generate(ctx)));
+        if let Err(error) = fs::rename(version_dir, &backup) {
+            let _ = fs::remove_dir_all(&staging_dir);
+            return Err(io("back up existing systemd version directory", &error));
+        }
+        tracing::debug!(
+            service = %spec.name,
+            version = %spec.version,
+            backup = %backup.display(),
+            "moved existing systemd version directory to backup"
+        );
+        Some(backup)
+    } else {
+        None
+    };
+
+    if let Err(error) = fs::rename(&staging_dir, version_dir) {
+        if let Some(backup) = &backup_dir {
+            if let Err(restore_err) = fs::rename(backup, version_dir) {
+                tracing::warn!(
+                    service = %spec.name,
+                    backup = %backup.display(),
+                    error = %restore_err,
+                    "failed to restore systemd version backup after rename failure"
+                );
+            }
+        }
+        let _ = fs::remove_dir_all(&staging_dir);
+        return Err(io("move unpacked systemd version into place", &error));
+    }
+
+    Ok(backup_dir)
+}
+
+fn prepare_version_activation(
+    current_link: &Path,
+    version_dir: &Path,
+    spec: &SystemdServiceSpec,
+) -> SandboxResult<(PathBuf, Entry)> {
+    let exec_path = resolve_exec_path(current_link, &spec.exec_path)?;
+    if !Path::new(&spec.exec_path).is_absolute() {
+        let version_exec = resolve_exec_path(version_dir, &spec.exec_path)?;
+        ensure_executable(&version_exec)?;
+    }
+    point_current(current_link, version_dir)
+        .map_err(|error| io("update systemd current symlink", &error))?;
+    let entry = build_installer_entry(spec)?;
+    Ok((exec_path, entry))
+}
+
+fn restore_version_dir(
+    service: &str,
+    version_dir: &Path,
+    backup_dir: Option<&Path>,
+    current_link: &Path,
+    previous_target: Option<&Path>,
+) {
+    if let Err(error) = fs::remove_dir_all(version_dir) {
+        if error.kind() != stdio::ErrorKind::NotFound {
+            tracing::warn!(
+                service,
+                version_dir = %version_dir.display(),
+                error = %error,
+                "failed to remove failed systemd version directory"
+            );
+        }
+    }
+    if let Some(backup) = backup_dir {
+        if let Err(error) = fs::rename(backup, version_dir) {
+            tracing::warn!(
+                service,
+                backup = %backup.display(),
+                version_dir = %version_dir.display(),
+                error = %error,
+                "failed to restore systemd version backup"
+            );
+        }
+    }
+    if let Some(previous) = previous_target {
+        if let Err(error) = point_current(current_link, previous) {
+            tracing::warn!(
+                service,
+                previous = %previous.display(),
+                error = %error,
+                "failed to restore systemd current symlink"
+            );
+        }
+    } else if let Err(error) = fs::remove_file(current_link) {
+        if error.kind() != stdio::ErrorKind::NotFound {
+            tracing::warn!(
+                service,
+                current_link = %current_link.display(),
+                error = %error,
+                "failed to remove systemd current symlink on rollback"
+            );
         }
     }
 }

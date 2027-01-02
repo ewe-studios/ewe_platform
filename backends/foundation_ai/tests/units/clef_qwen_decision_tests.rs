@@ -4,15 +4,16 @@
 
 use std::collections::BTreeMap;
 
-use foundation_ai::backends::qwen_jev_provider::QwenJevConfig;
+use foundation_ai::backends::jev_provider::JevConfig;
+use foundation_ai::backends::qwen_jev_provider::{QwenJevConfig, QwenJevProvider};
 use foundation_ai::backends::workers_ai_decision::{
     normalize_clef_result, ClefBindingInput, ClefBindingQuestion, ClefBindingState,
     WorkersAiClefConfig,
 };
 use foundation_ai::types::{
-    CostStatus, DecisionAnswer, DecisionAsset, DecisionError, DecisionImageFormat, DecisionModel,
-    DecisionProvider, DecisionProviderLimits, DecisionQuestion, DecisionRequest, DecisionResponse,
-    DecisionState, MockDecisionProvider, ModelId, UsageCosting, UsageReport,
+    AuthProvider, CostStatus, DecisionAnswer, DecisionAsset, DecisionError, DecisionImageFormat,
+    DecisionModel, DecisionProvider, DecisionProviderLimits, DecisionQuestion, DecisionRequest,
+    DecisionResponse, DecisionState, MockDecisionProvider, ModelId, UsageCosting, UsageReport,
 };
 use futures_lite::future::block_on;
 
@@ -138,7 +139,7 @@ fn clef_config_redacts_api_token_and_validates_base_url() {
 }
 
 #[test]
-fn clef_binding_input_serializes_typed_structs_without_untyped_maps() {
+fn clef_binding_input_serializes_canonical_cloudflare_clef_schema() {
     let mut request = sample_multi_request();
     request.state = DecisionState::structured(serde_json::json!({ "ticket_id": 42 }));
     request.assets.insert(
@@ -152,18 +153,140 @@ fn clef_binding_input_serializes_typed_structs_without_untyped_maps() {
 
     let input = ClefBindingInput::from_request(&request, &DecisionProviderLimits::default())
         .expect("build typed ClefBindingInput");
-    assert!(matches!(input.state, ClefBindingState::StructuredJson(_)));
+    assert!(matches!(input.state, ClefBindingState::Structured(_)));
     assert_eq!(input.assets.len(), 1);
-    assert_eq!(input.assets[0].name, "shot");
+    assert!(input.assets.contains_key("shot"));
     assert_eq!(input.questions.len(), 4);
-    assert!(input
-        .questions
-        .iter()
-        .any(|q| matches!(q, ClefBindingQuestion::Choice { options, .. } if options.len() == 2)));
+    assert!(matches!(
+        input.questions.get("queue"),
+        Some(ClefBindingQuestion::Choice { criteria, .. }) if criteria.len() == 2
+    ));
 
     let serialized = serde_json::to_value(&input).expect("serialize ClefBindingInput");
-    assert!(serialized["questions"].is_array());
-    assert!(serialized["assets"].is_array());
+    assert_eq!(serialized["state"], serde_json::json!({ "ticket_id": 42 }));
+    assert!(serialized["assets"].is_object());
+    assert_eq!(serialized["assets"]["shot"]["type"], "image");
+    assert_eq!(serialized["assets"]["shot"]["format"], "png");
+    assert_eq!(serialized["assets"]["shot"]["data_base64"], "AQIDBA==");
+    assert!(serialized["questions"].is_object());
+    assert_eq!(serialized["questions"]["is_billing"]["type"], "noul");
+    assert_eq!(
+        serialized["questions"]["is_billing"]["criteria"]["true"],
+        "invoice"
+    );
+    assert_eq!(serialized["questions"]["queue"]["type"], "choice");
+    assert!(serialized["questions"]["queue"]["criteria"].is_object());
+    assert_eq!(serialized["questions"]["urgency"]["type"], "score");
+    assert!(serialized["questions"]["urgency"]["criteria"].is_array());
+    assert_eq!(serialized["questions"]["btn"]["type"], "box");
+
+    // Empty assets are omitted and text state serializes as a raw string.
+    let text_req = sample_multi_request();
+    let text_input = ClefBindingInput::from_request(&text_req, &DecisionProviderLimits::default())
+        .expect("build text ClefBindingInput");
+    let text_json = serde_json::to_value(&text_input).expect("serialize text ClefBindingInput");
+    assert_eq!(text_json["state"], "Duplicate invoice charge.");
+    assert!(text_json.get("assets").is_none());
+}
+
+#[test]
+fn decision_provider_configs_preserve_auth_credential_on_clone() {
+    let jev = JevConfig::new().with_api_key("jev-secret");
+    assert!(jev.clone().auth().is_some());
+
+    let clef = WorkersAiClefConfig::new()
+        .with_account_id("acct-1")
+        .with_api_token("clef-secret");
+    assert!(clef.clone().auth().is_some());
+
+    let qwen = QwenJevConfig::new()
+        .with_base_url("http://127.0.0.1:8080")
+        .with_api_key("qwen-secret");
+    assert!(qwen.clone().auth().is_some());
+}
+
+#[cfg(not(target_family = "wasm"))]
+#[foundation_core::valtron::valtron_test]
+async fn qwen_jev_provider_allows_unauthenticated_local_endpoint_without_auth_header() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::{Arc, Mutex};
+
+    use foundation_context::Ctx;
+    use foundation_netio::HttpClientBuilder;
+
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind local test server");
+    let addr = listener.local_addr().expect("local addr");
+    let captured_headers = Arc::new(Mutex::new(String::new()));
+    let captured_clone = Arc::clone(&captured_headers);
+
+    let handle = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().expect("accept connection");
+        let mut buf = [0u8; 4096];
+        let n = stream.read(&mut buf).expect("read request");
+        let req_text = String::from_utf8_lossy(&buf[..n]).into_owned();
+        *captured_clone.lock().expect("lock headers") = req_text;
+
+        let body = serde_json::json!({
+            "model": "qwen-local-1",
+            "answers": {
+                "is_billing": { "type": "noul", "noul": 0.85 }
+            },
+            "usage": { "input_tokens": 10, "output_tokens": 2, "total_tokens": 12 }
+        })
+        .to_string();
+        let resp = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+            body.len(),
+            body
+        );
+        stream.write_all(resp.as_bytes()).expect("write response");
+    });
+
+    let base_url = format!("http://{addr}");
+    let config = QwenJevConfig::new()
+        .with_base_url(&base_url)
+        .with_models(vec!["qwen-local-1".to_string()]);
+    assert!(config.api_key.is_none());
+
+    let client = HttpClientBuilder::new()
+        .max_redirects(0)
+        .preserve_auth_on_redirect(false)
+        .build();
+    let ctx = Ctx::fixed(Arc::new(foundation_context::MonotonicClock::new()));
+    let provider = QwenJevProvider::with_http_client_and_config(client, config, ctx)
+        .create(None)
+        .expect("create unauthenticated QwenJevProvider");
+    let model = provider
+        .get_model(ModelId::Name("qwen-local-1".to_string(), None))
+        .expect("get qwen-local-1");
+
+    let mut questions = BTreeMap::new();
+    questions.insert(
+        "is_billing".to_string(),
+        DecisionQuestion::noul("Is this billing?", None, None),
+    );
+    let req = DecisionRequest::new(DecisionState::text("Invoice #42"), questions);
+
+    let resp = model
+        .decide(req)
+        .await
+        .expect("unauthenticated local qwen decision succeeds");
+    handle.join().expect("server thread finished");
+
+    assert_eq!(resp.model, "qwen-local-1");
+    assert!(matches!(
+        resp.answers.get("is_billing"),
+        Some(DecisionAnswer::Noul { probability }) if (*probability - 0.85).abs() < 1e-6
+    ));
+    let raw_req = captured_headers
+        .lock()
+        .expect("lock headers")
+        .to_lowercase();
+    assert!(
+        !raw_req.contains("authorization:"),
+        "expected no Authorization header when api_key is None, got: {raw_req}"
+    );
 }
 
 #[test]

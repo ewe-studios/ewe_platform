@@ -112,21 +112,51 @@
   }
 
   /// Display a UIKit text field for embedded picker and combobox search bars.
-  @MainActor struct EweEmbeddedTextField: UIViewRepresentable {
+  @MainActor struct EweEmbeddedTextField: View {
+    static var uncontrolledDrafts: [String: String] = [:]
     let node: NodeRecord
     let bridge: EventBridge
+    var store: NodeStore? = nil
+    @State private var holder = FieldHolder()
+
+    @MainActor final class FieldHolder {
+      weak var field: UITextField?
+    }
+
+    var body: some View {
+      EweEmbeddedTextFieldRepresentable(
+        node: node, bridge: bridge, store: store, holder: holder
+      )
+      .contentShape(Rectangle())
+      .onTapGesture {
+        holder.field?.becomeFirstResponder()
+      }
+    }
+  }
+
+  @MainActor private struct EweEmbeddedTextFieldRepresentable: UIViewRepresentable {
+    let node: NodeRecord
+    let bridge: EventBridge
+    var store: NodeStore? = nil
+    let holder: EweEmbeddedTextField.FieldHolder
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIView(context: Context) -> UITextField {
       let field = UITextField()
+      holder.field = field
       field.borderStyle = .none
       field.backgroundColor = .clear
       field.autocapitalizationType = .none
       field.autocorrectionType = .no
+      field.spellCheckingType = .no
+      if #available(iOS 17.0, *) {
+        field.inlinePredictionType = .no
+      }
       field.returnKeyType = .search
       field.font = .preferredFont(forTextStyle: .subheadline)
       field.adjustsFontForContentSizeCategory = true
+      field.isUserInteractionEnabled = true
       field.setContentHuggingPriority(.defaultLow, for: .horizontal)
       field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
       field.delegate = context.coordinator
@@ -135,20 +165,57 @@
         action: #selector(Coordinator.editingChanged(_:)),
         for: .editingChanged
       )
+      if node.actions[.change] == nil,
+        let nodeId = node.props[.id]?.description,
+        let savedDraft = EweEmbeddedTextField.uncontrolledDrafts[nodeId]
+      {
+        field.text = savedDraft
+      }
       return field
     }
 
+    func sizeThatFits(
+      _ proposal: ProposedViewSize, uiView: UITextField, context: Context
+    ) -> CGSize? {
+      let intrinsic = uiView.intrinsicContentSize
+      let width = proposal.width ?? max(intrinsic.width, 120)
+      let height = max(proposal.height ?? intrinsic.height, max(intrinsic.height, 28))
+      return CGSize(width: width, height: height)
+    }
+
     func updateUIView(_ field: UITextField, context: Context) {
+      holder.field = field
       let coordinator = context.coordinator
       coordinator.field = self
       field.placeholder = node.props[.placeholder]?.description
       field.accessibilityLabel = node.props[.a11yLabel]?.description
+      field.accessibilityIdentifier = node.props[.id]?.description
       field.isEnabled = node.isEnabled
-      if node.value.isEmpty && !(field.text ?? "").isEmpty {
+      let isUncontrolled = node.actions[.change] == nil
+      if isUncontrolled {
+        let nodeId = node.props[.id]?.description
+        if let nodeId, let savedDraft = EweEmbeddedTextField.uncontrolledDrafts[nodeId] {
+          if !field.isFirstResponder && field.text != savedDraft {
+            field.text = savedDraft
+          }
+        } else if !field.isFirstResponder && field.text != node.value {
+          field.text = node.value
+        }
+        return
+      }
+      let serverControlled = node.props[.value] != nil
+      let previousServer = coordinator.lastServerValue ?? ""
+      if serverControlled {
+        coordinator.lastServerValue = node.value
+      }
+      if serverControlled && node.value.isEmpty && !previousServer.isEmpty
+        && !(field.text ?? "").isEmpty
+      {
         coordinator.edits.pending = nil
         _ = coordinator.edits.apply("", editing: false)
         field.text = ""
-      } else if coordinator.edits.apply(node.value, editing: field.isFirstResponder),
+      } else if serverControlled,
+        coordinator.edits.apply(node.value, editing: field.isFirstResponder),
         field.text != node.value
       {
         field.text = node.value
@@ -156,20 +223,66 @@
     }
 
     @MainActor final class Coordinator: NSObject, UITextFieldDelegate {
-      var field: EweEmbeddedTextField
+      var field: EweEmbeddedTextFieldRepresentable
       var edits = EweSearchField.Edits()
-      init(_ field: EweEmbeddedTextField) { self.field = field }
+      var lastServerValue: String?
+      var pendingChangeTask: Task<Void, Never>?
+      init(_ field: EweEmbeddedTextFieldRepresentable) { self.field = field }
 
       @objc func editingChanged(_ sender: UITextField) {
         let text = sender.text ?? ""
         edits.pending = text
-        field.bridge.send(.change, node: field.node.id, value: text)
+        if field.node.actions[.change] == nil,
+          let nodeId = field.node.props[.id]?.description
+        {
+          if text.isEmpty {
+            EweEmbeddedTextField.uncontrolledDrafts.removeValue(forKey: nodeId)
+          } else {
+            EweEmbeddedTextField.uncontrolledDrafts[nodeId] = text
+          }
+        } else {
+          pendingChangeTask?.cancel()
+          let bridge = field.bridge
+          let nodeId = field.node.id
+          pendingChangeTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(60))
+            guard !Task.isCancelled else { return }
+            bridge.send(.change, node: nodeId, value: text)
+          }
+        }
+      }
+
+      func textFieldDidEndEditing(_ textField: UITextField) {
+        pendingChangeTask?.cancel()
+        pendingChangeTask = nil
+        let text = textField.text ?? ""
+        if field.node.actions[.change] == nil {
+          if let nodeId = field.node.props[.id]?.description {
+            if text.isEmpty {
+              EweEmbeddedTextField.uncontrolledDrafts.removeValue(forKey: nodeId)
+            } else {
+              EweEmbeddedTextField.uncontrolledDrafts[nodeId] = text
+            }
+          }
+        } else {
+          field.bridge.send(.change, node: field.node.id, value: text)
+        }
       }
 
       func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+        pendingChangeTask?.cancel()
+        pendingChangeTask = nil
         textField.resignFirstResponder()
+        let text = textField.text ?? ""
+        if field.node.actions[.change] == nil,
+          let nodeId = field.node.props[.id]?.description
+        {
+          EweEmbeddedTextField.uncontrolledDrafts.removeValue(forKey: nodeId)
+        } else if field.node.actions[.change] != nil {
+          field.bridge.send(.change, node: field.node.id, value: text)
+        }
         if field.node.actions[.submit] != nil {
-          field.bridge.send(.submit, node: field.node.id, value: textField.text ?? "")
+          field.bridge.send(.submit, node: field.node.id, value: text)
         }
         return true
       }

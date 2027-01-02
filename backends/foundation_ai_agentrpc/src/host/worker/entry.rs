@@ -31,16 +31,21 @@ use foundation_http::shared::app::HttpApp;
 use foundation_http::wasm::bridge::cf::CfHttpApp;
 use foundation_http::wasm::serve_cf::CfServe;
 use foundation_netio::HttpClientBuilder;
-use wasm_bindgen::JsValue;
+use wasm_bindgen::{JsCast, JsValue};
 
 use foundation_ai::backends::workers_ai::{AiBinding, AiBindingInput, BindingAiProvider};
-use foundation_ai::types::{ModelId, ProviderRouter, RoutableProviderBox};
+use foundation_ai::backends::workers_ai_decision::{
+    BindingClefConfig, BindingClefProvider, ClefBindingInput, DecisionAiBinding,
+};
+use foundation_ai::types::{
+    BoxDecisionModel, DecisionProvider, ModelId, ProviderRouter, RoutableProviderBox,
+};
 
 use crate::core::cors::CorsConfig;
 use crate::core::local::local_auth_info;
 use crate::core::model::{
-    AgentRpcFuture, Device, KindSupport, LoadState, ModelCapabilities, ModelCatalog,
-    ModelDescriptor, ModelHandle, ModelKind, ModelRequest, RemoteCatalog,
+    AgentRpcFuture, DecisionCatalog, Device, KindSupport, LoadState, ModelCapabilities,
+    ModelCatalog, ModelDescriptor, ModelHandle, ModelKind, ModelRequest, RemoteCatalog,
 };
 use crate::core::registry::{InMemoryStores, InstanceRegistry, LocalInstanceRegistry};
 use crate::core::service::AgentRpcService;
@@ -108,7 +113,7 @@ impl WorkerHost {
         let trust = TrustedClients::open(Arc::new(trust_store), &ctx, config.trust.clone())
             .await
             .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
-        let catalog = build_catalog(&env, &config, &ctx).await?;
+        let (catalog, decision_catalog) = build_catalogs(&env, &config, &ctx).await?;
         let limits = ServeLimits::from(&config);
         let registry = Arc::new(
             DurableObjectRegistry::new(
@@ -127,6 +132,7 @@ impl WorkerHost {
             config,
             trust,
             catalog,
+            decision_catalog,
             registry_trait,
             Some(registry),
         )
@@ -154,7 +160,7 @@ impl WorkerHost {
         )
         .await
         .map_err(|error| AgentRpcError::Storage(error.to_string()))?;
-        let catalog = build_catalog(&env, &config, &ctx).await?;
+        let (catalog, decision_catalog) = build_catalogs(&env, &config, &ctx).await?;
         let registry = Arc::new(LocalInstanceRegistry::new(
             Arc::clone(&catalog),
             InMemoryStores,
@@ -163,16 +169,27 @@ impl WorkerHost {
             ctx.clone(),
         )?);
         let registry_trait: Arc<dyn InstanceRegistry> = registry;
-        Self::assemble(env, ctx, config, trust, catalog, registry_trait, None)
+        Self::assemble(
+            env,
+            ctx,
+            config,
+            trust,
+            catalog,
+            decision_catalog,
+            registry_trait,
+            None,
+        )
     }
 
     /// Build the shared parts over one registry and one trust store.
+    #[allow(clippy::too_many_arguments)]
     fn assemble(
         env: worker::Env,
         ctx: Ctx,
         config: WorkerHostConfig,
         trust: Arc<TrustedClients>,
         catalog: Arc<dyn ModelCatalog>,
+        decision_catalog: Option<Arc<dyn DecisionCatalog>>,
         registry: Arc<dyn InstanceRegistry>,
         index: Option<Arc<DurableObjectRegistry>>,
     ) -> AgentRpcResult<Self> {
@@ -188,7 +205,7 @@ impl WorkerHost {
         )));
 
         let limits = ServeLimits::from(&config);
-        let service = Arc::new(AgentRpcService::new(
+        let mut service = AgentRpcService::new(
             registry,
             catalog,
             config.registry.clone(),
@@ -199,7 +216,11 @@ impl WorkerHost {
                 .map(|provider| provider.mode().to_string())
                 .collect(),
             "worker",
-        ));
+        );
+        if let Some(decision_catalog) = decision_catalog {
+            service = service.with_decision_catalog(decision_catalog);
+        }
+        let service = Arc::new(service);
         let interceptor: Arc<dyn Interceptor> =
             Arc::new(ClientAuthInterceptor::new(Arc::new(AnyOf::new(providers))));
         let mut router = Router::new().with_global_interceptors(vec![interceptor]);
@@ -346,25 +367,27 @@ fn reject_enrollment(config: &WorkerHostConfig) -> AgentRpcResult<()> {
     Ok(())
 }
 
-/// The remote model catalog of this Worker.
+/// The remote and decision model catalogs of this Worker.
 ///
 /// The keys are Worker secrets or Secrets Store secrets. A missing secret
 /// stops the start with an error that names the secret, never a value.
-pub(crate) async fn build_catalog(
+pub(crate) async fn build_catalogs(
     env: &worker::Env,
     config: &WorkerHostConfig,
     ctx: &Ctx,
-) -> AgentRpcResult<Arc<dyn ModelCatalog>> {
+) -> AgentRpcResult<(Arc<dyn ModelCatalog>, Option<Arc<dyn DecisionCatalog>>)> {
     let keys = read_api_keys(env, &config.models).await?;
     let http = HttpClientBuilder::new().build();
-    let remote: Arc<dyn ModelCatalog> = Arc::new(RemoteCatalog::from_config(
+    let remote = Arc::new(RemoteCatalog::from_config(
         &config.models,
         &|name| keys.get(name).map(|key| key.as_str().to_owned()),
         &http,
         ctx,
     )?);
+    let decision_catalog = build_worker_decision_catalog(env, config, Arc::clone(&remote))?;
+    let remote_models: Arc<dyn ModelCatalog> = remote;
     let Some(model) = config.binding_model.clone() else {
-        return Ok(remote);
+        return Ok((remote_models, decision_catalog));
     };
     // A Worker `AI` binding is a model provider with no URL and no token. The
     // host reads the binding here and gives the provider the small adapter.
@@ -383,11 +406,64 @@ pub(crate) async fn build_catalog(
         ModelId::Name(model, None),
         router,
     );
-    Ok(Arc::new(BindingCatalog {
-        remote,
-        name: config.binding_name.clone(),
-        handle,
-    }))
+    Ok((
+        Arc::new(BindingCatalog {
+            remote: remote_models,
+            name: config.binding_name.clone(),
+            handle,
+        }),
+        decision_catalog,
+    ))
+}
+
+fn build_worker_decision_catalog(
+    env: &worker::Env,
+    config: &WorkerHostConfig,
+    remote: Arc<RemoteCatalog>,
+) -> AgentRpcResult<Option<Arc<dyn DecisionCatalog>>> {
+    let has_remote = !remote.list_decision_models().is_empty();
+    let binding_catalog = match env.ai(&config.ai_binding) {
+        Ok(ai) => {
+            let mut models = BindingClefConfig::default().models;
+            if let Some(model) = &config.binding_model {
+                if !models.contains(model) {
+                    models.push(model.clone());
+                }
+            }
+            Some(BindingClefCatalog::new(ai, models)?)
+        }
+        Err(_) => None,
+    };
+
+    match (binding_catalog, has_remote) {
+        (Some(binding), true) => Ok(Some(Arc::new(CompositeWorkerDecisionCatalog {
+            binding,
+            remote,
+        }))),
+        (Some(binding), false) => Ok(Some(Arc::new(binding))),
+        (None, true) => Ok(Some(remote)),
+        (None, false) => Ok(None),
+    }
+}
+
+struct CompositeWorkerDecisionCatalog {
+    binding: BindingClefCatalog,
+    remote: Arc<RemoteCatalog>,
+}
+
+impl DecisionCatalog for CompositeWorkerDecisionCatalog {
+    fn resolve_decision(&self, model_id: &ModelId) -> AgentRpcResult<BoxDecisionModel> {
+        match self.remote.resolve_decision(model_id) {
+            Ok(model) => Ok(model),
+            Err(_) => self.binding.resolve_decision(model_id),
+        }
+    }
+
+    fn list_decision_models(&self) -> Vec<ModelDescriptor> {
+        let mut models = self.remote.list_decision_models();
+        models.extend(self.binding.list_decision_models());
+        models
+    }
 }
 
 /// The small [`AiBinding`] adapter over one `worker::Ai`.
@@ -440,6 +516,92 @@ impl ModelCatalog for BindingCatalog {
             return Box::pin(async move { Ok(handle) });
         }
         self.remote.resolve(request)
+    }
+}
+
+/// The small [`DecisionAiBinding`] adapter over one `worker::Ai`.
+struct WorkerDecisionAiBinding {
+    ai: worker::Ai,
+}
+
+/// Wrapper that marks a single-threaded wasm `JsFuture` as `Send` for `async_trait`.
+struct WasmSendFuture<F>(F);
+
+// SAFETY: Cloudflare Workers run on a single-threaded wasm32 isolate.
+unsafe impl<F> Send for WasmSendFuture<F> {}
+
+impl<F: std::future::Future> std::future::Future for WasmSendFuture<F> {
+    type Output = F::Output;
+
+    fn poll(
+        self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Self::Output> {
+        // SAFETY: `WasmSendFuture` only projects the inner future without moving it.
+        unsafe { self.map_unchecked_mut(|this| &mut this.0) }.poll(cx)
+    }
+}
+
+#[async_trait::async_trait]
+impl DecisionAiBinding for WorkerDecisionAiBinding {
+    async fn run_decision(&self, model: &str, input: ClefBindingInput) -> Result<String, String> {
+        // Serialize via JSON and `js_sys::JSON::parse` so nested maps (`assets`,
+        // `questions`) reach Workers AI as plain JavaScript objects instead of JS `Map`s.
+        let json = serde_json::to_string(&input).map_err(|error| error.to_string())?;
+        let js_input = js_sys::JSON::parse(&json)
+            .map_err(|error| format!("failed to build Workers AI input object: {error:?}"))?;
+        let ai_sys: &worker::worker_sys::Ai = self.ai.as_ref().unchecked_ref();
+        let promise = ai_sys.run(model, js_input);
+        let output = WasmSendFuture(wasm_bindgen_futures::JsFuture::from(promise))
+            .await
+            .map_err(|error| format!("{error:?}"))?;
+        let serialized = js_sys::JSON::stringify(&output)
+            .map_err(|error| format!("failed to stringify Workers AI response: {error:?}"))?;
+        serialized
+            .as_string()
+            .ok_or_else(|| format!("Workers AI model {model} returned a non-JSON response"))
+    }
+}
+
+/// Cloudflare Worker `AI` binding catalog for Clef decision models.
+pub struct BindingClefCatalog {
+    provider: BindingClefProvider<WorkerDecisionAiBinding>,
+    models: Vec<String>,
+}
+
+impl BindingClefCatalog {
+    /// Build a binding-backed Clef decision catalog over `ai`.
+    ///
+    /// # Errors
+    /// Returns [`AgentRpcError::Config`] when configuration validation fails.
+    pub fn new(ai: worker::Ai, models: Vec<String>) -> AgentRpcResult<Self> {
+        let config = BindingClefConfig::new().with_models(models.clone());
+        let provider = BindingClefProvider::new(Arc::new(WorkerDecisionAiBinding { ai }))
+            .create(Some(config))
+            .map_err(|err| AgentRpcError::Config(err.to_string()))?;
+        Ok(Self { provider, models })
+    }
+}
+
+impl DecisionCatalog for BindingClefCatalog {
+    fn resolve_decision(&self, model_id: &ModelId) -> AgentRpcResult<BoxDecisionModel> {
+        let model = self
+            .provider
+            .get_model(model_id.clone())
+            .map_err(|err| crate::core::model::decision::map_decision_error(err))?;
+        Ok(Box::new(model))
+    }
+
+    fn list_decision_models(&self) -> Vec<ModelDescriptor> {
+        self.models
+            .iter()
+            .map(|name| ModelDescriptor {
+                name: name.clone(),
+                kind: ModelKind::Decision,
+                device: Device::Remote,
+                state: LoadState::Loaded,
+            })
+            .collect()
     }
 }
 

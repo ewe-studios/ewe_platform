@@ -130,15 +130,20 @@ public struct EventInput: Sendable {
       }
       do {
         if let reply = try await core.trigger(reference: reference, event: input) {
+          store.notifyTransportRecovered()
           let errorsBefore = store.errorLog.count
           let applied = store.receive(reply)
           if applied && store.errorLog.count == errorsBefore {
             onAccepted?()
           }
         } else {
+          store.notifyTransportRecovered()
           onAccepted?()
         }
-      } catch { store.error("ActionFailed", String(describing: error)) }
+      } catch {
+        let code = isTransportError(error) ? "Transport" : "ActionFailed"
+        store.error(code, String(describing: error))
+      }
     }
   }
 
@@ -178,9 +183,11 @@ public struct EventInput: Sendable {
 @MainActor public protocol Channel: AnyObject {
   func close()
   func send(_ bytes: Data) async throws
+  func retryNow()
 }
 extension Channel {
   public func send(_ bytes: Data) async throws { throw ConnectionError.unsupported }
+  public func retryNow() {}
 }
 @MainActor public protocol ChannelFactory {
   func open(

@@ -65,6 +65,7 @@ class NodeStore(
             child.onData = { id, data -> onData?.invoke(id, data) }
             child.onSnapshot = { id, stream -> onSnapshot?.invoke(id, stream) }
             child.onError = { code, message -> onError?.invoke(code, message) }
+            child.onTransportRecovered = { onTransportRecovered?.invoke() }
             child.onCaps = { bytes -> onCaps?.invoke(bytes) }
             val pending = ArrayDeque(listOf(root))
             while (pending.isNotEmpty()) {
@@ -121,6 +122,7 @@ class NodeStore(
     var onGap: ((ULong, ULong) -> Unit)? = null
     var onChanged: (() -> Unit)? = null
     var onError: ((String, String) -> Unit)? = null
+    var onTransportRecovered: (() -> Unit)? = null
     var onSnapshot: ((UInt, ULong) -> Unit)? = null
     var subscriptionReplay = false
         private set
@@ -132,6 +134,10 @@ class NodeStore(
 
     fun setCursor(stream: ULong, sequence: ULong) {
         cursors[stream] = sequence
+    }
+
+    fun notifyTransportRecovered() {
+        onTransportRecovered?.invoke()
     }
 
     fun close() {

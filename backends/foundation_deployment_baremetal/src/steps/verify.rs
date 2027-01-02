@@ -60,8 +60,10 @@ pub struct BaremetalAuditReport {
     pub permit_root_login: Option<String>,
     /// Effective `kbdinteractiveauthentication` value from `sshd -T`.
     pub kbd_interactive_authentication: Option<String>,
-    /// Effective listening `port` from `sshd -T`.
+    /// First effective listening `port` from `sshd -T`.
     pub ssh_port: Option<u16>,
+    /// All effective listening `port` directives from `sshd -T`.
+    pub ssh_ports: Vec<u16>,
     /// Whether the inspected firewall backend is active.
     pub firewall_active: bool,
     /// Firewall backend inspected during the audit.
@@ -112,9 +114,16 @@ impl BaremetalAuditReport {
     pub fn format_report(&self, detailed: bool, steps: &[String]) -> String {
         let mut out = String::new();
         let status = if self.is_ok() { "PASS" } else { "FAIL" };
-        let ssh_port = self
-            .ssh_port
-            .map_or_else(|| "unknown".to_owned(), |port| port.to_string());
+        let ssh_port = if self.ssh_ports.is_empty() {
+            self.ssh_port
+                .map_or_else(|| "unknown".to_owned(), |port| port.to_string())
+        } else {
+            self.ssh_ports
+                .iter()
+                .map(u16::to_string)
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
         let password_auth = self.password_authentication.as_deref().unwrap_or("unknown");
         let permit_root = self.permit_root_login.as_deref().unwrap_or("unknown");
         let fw_state = if self.firewall_active {
@@ -248,12 +257,13 @@ pub async fn run(
     info!(host = %target.host, "running read-only bare-metal host audit");
 
     let sshd_res = service.execute(STEP_NAME, &host, &privileged_command(use_sudo, "sshd -T"))?;
-    let (password_authentication, permit_root_login, kbd_interactive_authentication, ssh_port) =
+    let (password_authentication, permit_root_login, kbd_interactive_authentication, ssh_ports) =
         if sshd_res.is_success() {
             parse_sshd_t(&sshd_res.stdout)
         } else {
-            (None, None, None, None)
+            (None, None, None, Vec::new())
         };
+    let ssh_port = ssh_ports.first().copied();
     let sshd_raw_output = sshd_res.stdout.trim().to_owned();
 
     check_cancelled(STEP_NAME, cancellation)?;
@@ -314,6 +324,7 @@ pub async fn run(
         permit_root_login,
         kbd_interactive_authentication,
         ssh_port,
+        ssh_ports,
         firewall_active,
         firewall_backend: expectations.firewall_backend,
         firewall_allowed_ports,
@@ -389,10 +400,10 @@ fn collect_issues(
 ) -> Vec<String> {
     let mut issues = Vec::new();
     if let Some(expected_port) = expectations.expected_ssh_port {
-        if report.ssh_port != Some(expected_port) {
+        if report.ssh_ports.as_slice() != [expected_port] {
             issues.push(format!(
-                "sshd port is {:?}, expected {expected_port}",
-                report.ssh_port
+                "sshd ports are {:?}, expected [{expected_port}]",
+                report.ssh_ports
             ));
         }
     }
@@ -459,32 +470,36 @@ fn parse_nft_allowed_ports(stdout: &str) -> Vec<String> {
     ports
 }
 
-fn parse_sshd_t(stdout: &str) -> (Option<String>, Option<String>, Option<String>, Option<u16>) {
+fn parse_sshd_t(stdout: &str) -> (Option<String>, Option<String>, Option<String>, Vec<u16>) {
     let mut password_auth = None;
     let mut permit_root = None;
     let mut kbd_interactive = None;
-    let mut port = None;
+    let mut ports = Vec::new();
 
     for line in stdout.lines() {
-        let mut parts = line.split_whitespace();
-        let Some(key) = parts.next() else {
+        let mut tokens = line.split_whitespace();
+        let Some(key) = tokens.next() else {
             continue;
         };
-        let Some(value) = parts.next() else {
+        let Some(value) = tokens.next() else {
             continue;
         };
         match key.to_ascii_lowercase().as_str() {
             "passwordauthentication" => password_auth = Some(value.to_ascii_lowercase()),
             "permitrootlogin" => permit_root = Some(value.to_ascii_lowercase()),
             "kbdinteractiveauthentication" => kbd_interactive = Some(value.to_ascii_lowercase()),
-            "port" if port.is_none() => {
-                port = value.parse::<u16>().ok();
+            "port" => {
+                if let Ok(parsed) = value.parse::<u16>() {
+                    if !ports.contains(&parsed) {
+                        ports.push(parsed);
+                    }
+                }
             }
             _ => {}
         }
     }
 
-    (password_auth, permit_root, kbd_interactive, port)
+    (password_auth, permit_root, kbd_interactive, ports)
 }
 
 fn parse_resources(stdout: &str) -> (Option<u32>, Option<u64>, Option<String>) {
