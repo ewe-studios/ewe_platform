@@ -17,5 +17,8 @@ pub use config::{
 };
 pub use error::{BaremetalError, BaremetalResult};
 pub use service::BaremetalSshService;
+pub use steps::prereqs::{
+    KVM_UDEV_RULE, SCCACHE_CACHE_DIR, USERNS_SYSCTL_CONTENT, USERNS_SYSCTL_PATH,
+};
 pub use steps::verify::{BaremetalAuditExpectations, BaremetalAuditReport};
 pub use tasks::task_set;
