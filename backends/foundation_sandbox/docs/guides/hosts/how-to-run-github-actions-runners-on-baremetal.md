@@ -95,7 +95,9 @@ gcloud iam service-accounts add-iam-policy-binding \
 
 ### Step 5: Set the four GitHub organization variables
 
-Store the provider path, service account email, VM name, and zone as organization variables visible to all repositories:
+Store the provider path, service account email, VM name, and zone as organization variables visible to all repositories.
+`GCP_RUNNER_VM` accepts one VM name or a comma-separated list of VM names.
+For example, use `ewe-github-runner-spot,ewe-github-runner-spot-2`.
 
 ```sh
 WIF_PROVIDER="projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github-actions/providers/ewe-studios"
@@ -298,17 +300,20 @@ ewe-kvm-1	online	idle	self-hosted,Linux,X64,ewe-kvm
 
 ## How `ensure-runner` auto-starts and falls back
 
-Both `.github/workflows/check.yaml` and `.github/workflows/sandbox-e2e.yaml` start with a fast `ensure-runner` job on `ubuntu-latest`.
+Workflows that use self-hosted runners start with a fast `ensure-runner` job on `ubuntu-latest`.
 
 The `ensure-runner` job follows this decision flow:
 
 1. Check that `GCP_WIF_PROVIDER`, `GCP_RUNNER_SA`, `GCP_RUNNER_VM`, and `GCP_RUNNER_ZONE` are non-empty.
 2. Exchange the GitHub OIDC token for short-lived GCP credentials with `google-github-actions/auth@v2`.
-3. Query the GCP Spot VM status with `gcloud compute instances describe`.
-4. If the status is `TERMINATED` or `STOPPED`, run `gcloud compute instances start` and check the updated status.
-5. If the status is `PROVISIONING` or `STAGING`, poll `gcloud compute instances describe` every `5` seconds for up to `90` seconds until the status reaches `RUNNING`.
-6. If the status is `RUNNING`, wait `20` seconds when the VM just started so the `systemd` runners connect, then output `["self-hosted","linux","x64","ewe-linux"]` and `["self-hosted","linux","x64","ewe-kvm"]`.
-7. If `gcloud compute instances start` fails because of a GCP Spot stockout, if polling times out, or if WIF variables are unset, keep the default `["ubuntu-latest"]` outputs.
+3. Split `GCP_RUNNER_VM` on commas, trim spaces, and inspect every VM with `gcloud compute instances describe`.
+4. If a VM status is `TERMINATED` or `STOPPED`, start that VM with `gcloud compute instances start --quiet`.
+5. If a VM status is `STOPPING`, `STAGING`, or `PROVISIONING`, poll its status every `5` seconds for up to `60` seconds.
+6. Start the VM if that poll ends in `TERMINATED` or `STOPPED`.
+7. If a VM starts, poll up to `60` seconds until at least one VM reaches `RUNNING`.
+8. Then wait `15` seconds for `systemd` runner registration.
+9. If at least one VM is `RUNNING`, output `["self-hosted","linux","x64","ewe-linux"]` and `["self-hosted","linux","x64","ewe-kvm"]`.
+10. If every VM fails to start, polling times out, or WIF variables are unset, keep `["ubuntu-latest"]`.
 
 Downstream Linux jobs depend on `ensure-runner` and read `fromJSON(needs.ensure-runner.outputs.linux_runner)` or `fromJSON(needs.ensure-runner.outputs.kvm_runner)`.
 GitHub-hosted jobs (`image`, `image-cuda`, `checks-passed`, `macos`, `macos-test`, `windows`, and `windows-test`) remain on GitHub-hosted runners.
