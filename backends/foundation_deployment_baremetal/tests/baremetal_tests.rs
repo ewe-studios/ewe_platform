@@ -1128,16 +1128,41 @@ fn verify_collects_all_sshd_ports_and_prereqs_respects_custom_kvm_udev_path_and_
 }
 
 #[test]
-fn prereqs_supports_optional_build_toolchain_and_idempotent_rustup_install() {
+fn prereqs_installs_build_toolchain_and_docker_plugins_by_default() {
     let default_cfg = HostPrereqsConfig::default();
-    assert!(!default_cfg.install_build_toolchain);
+    assert!(default_cfg.install_build_toolchain);
     assert!(default_cfg.install_rustup_for_user.is_none());
-    assert!(default_cfg
-        .build_toolchain_packages
-        .contains(&"build-essential".to_owned()));
-    assert!(default_cfg
-        .build_toolchain_packages
-        .contains(&"protobuf-compiler".to_owned()));
+    let expected_baseline = [
+        "build-essential",
+        "clang",
+        "lld",
+        "libclang-dev",
+        "cmake",
+        "ninja-build",
+        "pkg-config",
+        "musl-tools",
+        "protobuf-compiler",
+        "libssl-dev",
+        "git",
+        "git-lfs",
+        "python3",
+        "python3-venv",
+        "unzip",
+        "zip",
+        "zstd",
+        "xz-utils",
+        "rsync",
+        "iproute2",
+        "iptables",
+    ];
+    for expected_pkg in expected_baseline {
+        assert!(
+            default_cfg
+                .build_toolchain_packages
+                .contains(&expected_pkg.to_owned()),
+            "default build_toolchain_packages must include '{expected_pkg}'"
+        );
+    }
 
     for bad_user in ["", "-bad", "1user", "user;rm -rf /", "../root"] {
         let invalid = HostPrereqsConfig::default().with_install_rustup_for_user(bad_user);
@@ -1158,10 +1183,8 @@ fn prereqs_supports_optional_build_toolchain_and_idempotent_rustup_install() {
         "baremetal:prereqs".into(),
         "--host".into(),
         "203.0.113.85".into(),
-        "--with-build-toolchain".into(),
         "--install-rustup-user".into(),
         "runner".into(),
-        "--no-docker".into(),
         "--no-kvm".into(),
         "--no-tun".into(),
         "--no-unattended-upgrades".into(),
@@ -1170,29 +1193,24 @@ fn prereqs_supports_optional_build_toolchain_and_idempotent_rustup_install() {
     runner
         .register(task_set().expect("task_set builds"))
         .expect("task_set registers");
-
     futures_lite::future::block_on(runner.run())
-        .expect("baremetal:prereqs with build toolchain and rustup user succeeds");
+        .expect("baremetal:prereqs with defaults succeeds");
 
     let calls = backend.calls();
-    assert!(
-        calls.iter().any(|c| {
-            c.command.contains("apt-get install -y")
-                && c.command.contains("build-essential")
-                && c.command.contains("pkg-config")
-                && c.command.contains("protobuf-compiler")
-                && c.command.contains("cmake")
-                && c.command.contains("clang")
-                && c.command.contains("libclang-dev")
-                && c.command.contains("musl-tools")
-                && c.command.contains("libssl-dev")
-                && c.command.contains("git")
-                && c.command.contains("python3")
-                && c.command.contains("unzip")
-                && c.command.contains("zip")
-        }),
-        "apt-get install must include build toolchain packages: {calls:?}"
-    );
+    let apt_cmd = calls
+        .iter()
+        .find(|c| c.command.contains("apt-get install -y"))
+        .expect("apt-get install command recorded");
+    for pkg in expected_baseline
+        .into_iter()
+        .chain(["docker.io", "docker-compose-v2", "docker-buildx"])
+    {
+        assert!(
+            apt_cmd.command.contains(pkg),
+            "default apt-get install must include '{pkg}': {}",
+            apt_cmd.command
+        );
+    }
     assert!(
         calls.iter().any(|c| {
             c.command.contains("if [ ! -x ~runner/.cargo/bin/rustup ]; then")
@@ -1201,4 +1219,98 @@ fn prereqs_supports_optional_build_toolchain_and_idempotent_rustup_install() {
         }),
         "idempotent rustup minimal profile install must run for runner: {calls:?}"
     );
+}
+
+#[test]
+fn prereqs_and_provision_respect_no_build_toolchain_opt_out_and_compat_flag() {
+    // 1. --no-build-toolchain omits build toolchain packages on prereqs.
+    let opt_out_backend = MockSshBackend::new(|host, _| ok_result(host, ""));
+    let opt_out_ctx = Ctx::host();
+    opt_out_ctx.store(BaremetalSshService::new(opt_out_backend.clone()));
+
+    let opt_out_argv = vec![
+        "platform".into(),
+        "task".into(),
+        "run".into(),
+        "baremetal:prereqs".into(),
+        "--host".into(),
+        "203.0.113.86".into(),
+        "--no-build-toolchain".into(),
+        "--no-docker".into(),
+        "--no-kvm".into(),
+        "--no-tun".into(),
+        "--no-unattended-upgrades".into(),
+    ];
+    let mut opt_out_runner = TaskRunner::new(opt_out_ctx, opt_out_argv);
+    opt_out_runner
+        .register(task_set().expect("task_set builds"))
+        .expect("task_set registers");
+    futures_lite::future::block_on(opt_out_runner.run())
+        .expect("baremetal:prereqs with --no-build-toolchain succeeds");
+
+    assert!(opt_out_backend.calls().iter().any(|c| {
+        c.command.contains("apt-get install -y")
+            && !c.command.contains("build-essential")
+            && !c.command.contains("lld")
+            && !c.command.contains("docker-compose-v2")
+            && !c.command.contains("docker-buildx")
+    }));
+
+    // 2. --no-build-toolchain works on baremetal:provision while keeping Docker plugins.
+    let provision_backend = MockSshBackend::new(healthy_host_responder);
+    let provision_ctx = Ctx::host();
+    provision_ctx.store(BaremetalSshService::new(provision_backend.clone()));
+
+    let provision_argv = vec![
+        "platform".into(),
+        "task".into(),
+        "run".into(),
+        "baremetal:provision".into(),
+        "--host".into(),
+        "203.0.113.87".into(),
+        "--no-build-toolchain".into(),
+    ];
+    let mut provision_runner = TaskRunner::new(provision_ctx, provision_argv);
+    provision_runner
+        .register(task_set().expect("task_set builds"))
+        .expect("task_set registers");
+    futures_lite::future::block_on(provision_runner.run())
+        .expect("baremetal:provision with --no-build-toolchain succeeds");
+
+    assert!(provision_backend.calls().iter().any(|c| {
+        c.command.contains("apt-get install -y")
+            && !c.command.contains("build-essential")
+            && !c.command.contains("lld")
+            && c.command.contains("docker.io")
+            && c.command.contains("docker-compose-v2")
+            && c.command.contains("docker-buildx")
+    }));
+
+    // 3. --with-build-toolchain remains accepted as a compatibility flag.
+    let compat_backend = MockSshBackend::new(|host, _| ok_result(host, ""));
+    let compat_ctx = Ctx::host();
+    compat_ctx.store(BaremetalSshService::new(compat_backend.clone()));
+    let compat_argv = vec![
+        "platform".into(),
+        "task".into(),
+        "run".into(),
+        "baremetal:prereqs".into(),
+        "--host".into(),
+        "203.0.113.88".into(),
+        "--with-build-toolchain".into(),
+        "--no-docker".into(),
+        "--no-kvm".into(),
+        "--no-tun".into(),
+        "--no-unattended-upgrades".into(),
+    ];
+    let mut compat_runner = TaskRunner::new(compat_ctx, compat_argv);
+    compat_runner
+        .register(task_set().expect("task_set builds"))
+        .expect("task_set registers");
+    futures_lite::future::block_on(compat_runner.run())
+        .expect("baremetal:prereqs accepts --with-build-toolchain compatibility flag");
+    assert!(compat_backend
+        .calls()
+        .iter()
+        .any(|c| c.command.contains("apt-get install -y") && c.command.contains("lld")));
 }

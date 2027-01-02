@@ -147,12 +147,16 @@ Install the base CI build packages and `rustup` on the **target host** before yo
 
 ### Install base CI build packages
 
-Run these commands on the **target host**:
+`ewe_sandbox baremetal provision` installs these build packages and Docker plugins automatically by default.
+To install or refresh them manually on the **target host**, run these commands:
 
 ```sh
 sudo apt-get update
 sudo apt-get install -y --no-install-recommends \
-  build-essential pkg-config protobuf-compiler cmake clang musl-tools libssl-dev
+  build-essential clang lld libclang-dev cmake ninja-build pkg-config \
+  musl-tools protobuf-compiler libssl-dev git git-lfs python3 python3-venv \
+  unzip zip zstd xz-utils rsync iproute2 iptables \
+  docker.io docker-compose-v2 docker-buildx
 ```
 
 ### Install `rustup` for the `ewe-runner` user
