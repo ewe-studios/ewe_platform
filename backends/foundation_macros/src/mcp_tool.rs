@@ -195,13 +195,13 @@ pub fn emit_http_route_mcp_impl(
             fn meta(&self) -> #mcp_crate::McpToolMeta {
                 #input_defs
                 #output_defs
-                #mcp_crate::McpToolMeta {
-                    name: #tool_name,
-                    version: #version,
-                    description: #description,
-                    input_schema: #input_ref,
-                    output_schema: #output_ref,
-                }
+                #mcp_crate::McpToolMeta::new_static(
+                    #tool_name,
+                    #version,
+                    #description,
+                    #input_ref,
+                    #output_ref,
+                )
             }
 
             fn call(
@@ -275,13 +275,13 @@ fn expand_struct(attr: &McpToolAttr, item_struct: &ItemStruct) -> syn::Result<To
             fn meta(&self) -> #mcp_crate::McpToolMeta {
                 #input_defs
                 #output_defs
-                #mcp_crate::McpToolMeta {
-                    name: #tool_name,
-                    version: #version,
-                    description: #description,
-                    input_schema: #input_ref,
-                    output_schema: #output_ref,
-                }
+                #mcp_crate::McpToolMeta::new_static(
+                    #tool_name,
+                    #version,
+                    #description,
+                    #input_ref,
+                    #output_ref,
+                )
             }
 
             fn call(
@@ -440,13 +440,13 @@ fn expand_fn(attr: &McpToolAttr, function: &ItemFn) -> syn::Result<TokenStream> 
             fn meta(&self) -> #mcp_crate::McpToolMeta {
                 #input_defs
                 #output_defs
-                #mcp_crate::McpToolMeta {
-                    name: #tool_name,
-                    version: #version,
-                    description: #description,
-                    input_schema: #input_ref,
-                    output_schema: #output_ref,
-                }
+                #mcp_crate::McpToolMeta::new_static(
+                    #tool_name,
+                    #version,
+                    #description,
+                    #input_ref,
+                    #output_ref,
+                )
             }
 
             fn call(

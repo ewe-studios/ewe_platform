@@ -363,3 +363,248 @@ async fn simple_response_fails_on_error_status_or_limit() {
         SimpleResponseError::BodyTooLarge { limit: 16 }
     ));
 }
+
+#[valtron_test]
+async fn trace_client_interceptor_returns_error_when_rng_missing() {
+    use foundation_context::{Ctx, MinimumElement};
+    use foundation_core::valtron::TaskStatus;
+    use foundation_netio::shared::client::request_task::HttpExchange;
+    use foundation_netio::shared::http::HttpClientError;
+
+    let clock = Arc::new(crate::infra::FixedWallClock::at_unix_secs(1_700_000_000));
+    let ctx = Ctx::incomplete_for_test(clock, MinimumElement::Rng);
+    let parent = TraceContext::parse_traceparent(
+        "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+    )
+    .expect("valid traceparent");
+    parent.store_in_ctx(&ctx);
+
+    let stub = Arc::new(StubHttpClient::new());
+    let client = InterceptedHttpClient::new(Arc::clone(&stub) as Arc<dyn HttpClient>, ctx.clone())
+        .with_interceptor(Arc::new(TraceClientInterceptor::new()));
+
+    let req = PreparedRequestBuilder::new(SimpleMethod::GET, "https://api.example.test/no-rng")
+        .expect("valid request")
+        .build();
+    let err = client
+        .send_async(req)
+        .await
+        .expect_err("missing RNG must return typed error instead of panicking");
+    assert!(matches!(err, HttpClientError::FailedWith(_)));
+    assert!(stub.recorded().is_empty());
+
+    let exchange_req =
+        PreparedRequestBuilder::new(SimpleMethod::GET, "https://api.example.test/no-rng-exchange")
+            .expect("valid request")
+            .build();
+    let mut task = client.open_exchange(exchange_req);
+    let first = task.next_status(ctx.clone());
+    assert!(matches!(
+        first,
+        Some(TaskStatus::Ready(HttpExchange::Failed(_)))
+    ));
+    assert!(task.next_status(ctx).is_none());
+}
+
+#[valtron_test]
+async fn retry_interceptor_returns_error_when_timer_unavailable() {
+    use foundation_context::{Ctx, MinimumElement};
+    use foundation_netio::shared::http::HttpClientError;
+
+    let clock = Arc::new(crate::infra::FixedWallClock::at_unix_secs(1_700_000_000));
+    let ctx = Ctx::incomplete_for_test(clock, MinimumElement::Clock);
+
+    let stub = Arc::new(StubHttpClient::new());
+    stub.push_response(Status::ServiceUnavailable, Vec::new(), b"busy".to_vec());
+    stub.push_response(Status::OK, Vec::new(), b"ok".to_vec());
+
+    let retry = RetryInterceptor::new(
+        RetryConfig::default()
+            .with_max_retries(2)
+            .with_base_backoff(Duration::from_millis(25)),
+    );
+    let client = InterceptedHttpClient::new(Arc::clone(&stub) as Arc<dyn HttpClient>, ctx)
+        .with_retry(retry);
+
+    let req = PreparedRequestBuilder::new(SimpleMethod::GET, "https://api.example.test/retry")
+        .expect("valid request")
+        .build();
+    let err = client
+        .send_async(req)
+        .await
+        .expect_err("missing clock/timer must fail backoff instead of silently skipping");
+    assert!(matches!(
+        err,
+        HttpClientError::Reason(_) | HttpClientError::FailedWith(_)
+    ));
+    assert_eq!(stub.recorded().len(), 1);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[valtron_test]
+async fn live_loopback_http_client_runs_trace_cookie_and_retry_interceptors() {
+    use std::io::{BufRead, BufReader, Write};
+    use std::net::TcpListener;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use foundation_context::Ctx;
+    use foundation_netio::HttpClientBuilder;
+
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback listener");
+    let addr = listener.local_addr().expect("listener local addr");
+    let items_attempts = Arc::new(AtomicUsize::new(0));
+    let server_attempts = Arc::clone(&items_attempts);
+
+    let server_thread = std::thread::spawn(move || {
+        // Expect 3 requests: /login (200 + Set-Cookie), /items (503), /items (200).
+        for _ in 0..3 {
+            let Ok((stream, _)) = listener.accept() else {
+                break;
+            };
+            let mut reader = BufReader::new(stream);
+            let mut request_line = String::new();
+            if reader.read_line(&mut request_line).is_err() {
+                continue;
+            }
+            let path = request_line
+                .split_whitespace()
+                .nth(1)
+                .unwrap_or("/")
+                .to_string();
+
+            let mut traceparent = String::new();
+            let mut cookie = String::new();
+            loop {
+                let mut line = String::new();
+                if reader.read_line(&mut line).is_err() {
+                    break;
+                }
+                let trimmed = line.trim();
+                if trimmed.is_empty() {
+                    break;
+                }
+                if let Some((name, value)) = trimmed.split_once(':') {
+                    let val = value.trim();
+                    if name.eq_ignore_ascii_case("traceparent") {
+                        traceparent = val.to_string();
+                    } else if name.eq_ignore_ascii_case("cookie") {
+                        cookie = val.to_string();
+                    }
+                }
+            }
+
+            let mut stream = reader.into_inner();
+            let response = match path.as_str() {
+                "/login" => {
+                    let body = serde_json::json!({ "traceparent": traceparent }).to_string();
+                    format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nSet-Cookie: sid=live-99; Path=/; HttpOnly\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                        body.len(),
+                        body
+                    )
+                }
+                "/items" => {
+                    let attempt = server_attempts.fetch_add(1, Ordering::SeqCst);
+                    if attempt == 0 {
+                        let body = r#"{"status":"retry"}"#;
+                        format!(
+                            "HTTP/1.1 503 Service Unavailable\r\nRetry-After: 0\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                            body.len(),
+                            body
+                        )
+                    } else {
+                        let body = serde_json::json!({
+                            "cookie": cookie,
+                            "traceparent": traceparent,
+                        })
+                        .to_string();
+                        format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                            body.len(),
+                            body
+                        )
+                    }
+                }
+                _ => "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    .to_string(),
+            };
+            let _ = stream.write_all(response.as_bytes());
+            let _ = stream.flush();
+        }
+    });
+
+    let ctx = Ctx::host();
+    let root_trace = TraceContext::new_root(&ctx);
+    root_trace.clone().store_in_ctx(&ctx);
+    let metrics = MetricsRegistry::get_or_install(&ctx);
+
+    let retry = RetryInterceptor::new(
+        RetryConfig::default()
+            .with_max_retries(2)
+            .with_base_backoff(Duration::from_millis(5))
+            .with_max_backoff(Duration::from_millis(50)),
+    );
+
+    let client = HttpClientBuilder::new()
+        .with_ctx(ctx.clone())
+        .with_interceptor(Arc::new(TraceClientInterceptor::new()))
+        .with_interceptor(Arc::new(CookieJarInterceptor::new(ctx)))
+        .with_retry_interceptor(retry)
+        .connect_timeout(Duration::from_secs(5))
+        .read_timeout(Duration::from_secs(5))
+        .build();
+
+    let login_req = PreparedRequestBuilder::new(SimpleMethod::GET, &format!("http://{addr}/login"))
+        .expect("valid login URL")
+        .build();
+    let login_resp = client
+        .send_async(login_req)
+        .await
+        .expect("login request succeeds")
+        .ensure_success()
+        .expect("login status 200");
+    let login_json: serde_json::Value = login_resp
+        .into_json_bounded(4096)
+        .await
+        .expect("login JSON decodes");
+    let login_tp = TraceContext::parse_traceparent(
+        login_json["traceparent"]
+            .as_str()
+            .expect("traceparent echoed on login"),
+    )
+    .expect("valid traceparent");
+    assert_eq!(login_tp.trace_id, root_trace.trace_id);
+    assert_ne!(login_tp.span_id, root_trace.span_id);
+
+    let items_req = PreparedRequestBuilder::new(SimpleMethod::GET, &format!("http://{addr}/items"))
+        .expect("valid items URL")
+        .build();
+    let items_resp = client
+        .send_async(items_req)
+        .await
+        .expect("items request succeeds after retry")
+        .ensure_success()
+        .expect("items status 200");
+    let items_json: serde_json::Value = items_resp
+        .into_json_bounded(4096)
+        .await
+        .expect("items JSON decodes");
+    assert_eq!(items_json["cookie"], "sid=live-99");
+    let items_tp = TraceContext::parse_traceparent(
+        items_json["traceparent"]
+            .as_str()
+            .expect("traceparent echoed on items"),
+    )
+    .expect("valid traceparent");
+    assert_eq!(items_tp.trace_id, root_trace.trace_id);
+    assert_ne!(items_tp.span_id, root_trace.span_id);
+    assert_eq!(items_attempts.load(Ordering::SeqCst), 2);
+    assert_eq!(
+        metrics
+            .snapshot()
+            .counter("http_client_requests_total", &[("method", "GET"), ("status", "200")]),
+        Some(2)
+    );
+
+    let _ = server_thread.join();
+}

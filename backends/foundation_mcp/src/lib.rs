@@ -23,5 +23,5 @@ pub use foundation_macros::mcp_tool as tool;
 pub use scope::{McpServiceScope, McpToolDescriptor};
 pub use tool::{
     BoxFuture, McpContentBlock, McpRouteDispatcher, McpRouteInvoker, McpTool, McpToolMeta,
-    McpToolOutput,
+    McpToolOutput, McpToolSchema,
 };

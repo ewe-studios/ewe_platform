@@ -96,3 +96,15 @@ fn logger_middleware_logs_arrival_and_completion() {
         "missing response completion log in:\n{captured}"
     );
 }
+
+#[test]
+#[serial]
+fn short_circuit_response_is_gzip_compressed() {
+    acceptance::scenario_short_circuit_response_is_gzip_compressed();
+}
+
+#[test]
+#[serial]
+fn h1_concurrent_requests_isolate_per_request_ctx() {
+    acceptance::scenario_h1_concurrent_requests_isolate_per_request_ctx();
+}

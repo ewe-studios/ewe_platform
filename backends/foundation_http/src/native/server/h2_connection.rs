@@ -51,8 +51,8 @@ use foundation_netio::shared::http::{
 use crate::native::serve::H2Serve;
 use crate::shared::app::HttpApp;
 use crate::shared::middleware::{
-    apply_response_head_hooks, notify_response_complete, RequestAction, RequestMeta, ResponseHead,
-    ResponseSummary, StreamingBodyEncoder,
+    apply_response_head_hooks, encode_in_memory_body, notify_response_complete, RequestAction,
+    RequestMeta, ResponseHead, ResponseSummary, StreamingBodyEncoder,
 };
 use crate::shared::router::RouteMiss;
 use crate::shared::serve::status_from_code;
@@ -97,6 +97,8 @@ struct ActiveStream {
     /// Consumed bytes not yet credited back on this stream's window —
     /// flushed as one `WINDOW_UPDATE` at [`CREDIT_FLUSH_THRESHOLD`].
     uncredited: u32,
+    /// Per-request forked context shared across `on_request`, handler, and response hooks.
+    req_ctx: Ctx,
     /// Request metadata for response-phase middleware hooks.
     req_meta: RequestMeta,
     /// Request arrival timestamp from the injected clock.
@@ -559,12 +561,13 @@ impl H2ConnectionHandler {
         req_ctx.store(params.clone());
 
         let fut = if self.app.middleware_chain().is_empty() {
-            handler.serve_h2(req_ctx, header, body_rx, resp_tx)
+            handler.serve_h2(req_ctx.clone(), header, body_rx, resp_tx)
         } else {
             let app = Arc::clone(&self.app);
             let sc_flag = Arc::clone(&short_circuited);
             let req_meta_clone = req_meta.clone();
             let clock_ctx = self.ctx.clone();
+            let req_ctx_for_task = req_ctx.clone();
             Box::pin(async move {
                 let mut req = SimpleIncomingRequest {
                     proto: Proto::HTTP20,
@@ -583,38 +586,107 @@ impl H2ConnectionHandler {
                 };
 
                 for (idx, mw) in app.middleware_chain().iter().enumerate() {
-                    match mw.on_request(&req_ctx, &mut req).await {
-                        RequestAction::Continue | RequestAction::Interim(_) => {}
+                    match mw.on_request(&req_ctx_for_task, &mut req).await {
+                        RequestAction::Continue => {}
+                        RequestAction::Interim(mut resp) => {
+                            let carries_content =
+                                !matches!(resp.body, None | Some(SendSafeBody::None));
+                            if carries_content {
+                                tracing::warn!(
+                                    stream = sid,
+                                    status = %resp.status,
+                                    "h2: interim response carried a body; dropping it (RFC 9110 §15.2)"
+                                );
+                                resp.headers.remove(&SimpleHeader::CONTENT_LENGTH);
+                                resp.headers.remove(&SimpleHeader::CONTENT_TYPE);
+                            }
+                            let interim_status =
+                                u16::try_from(resp.status.into_usize()).unwrap_or(100);
+                            let interim_headers: Vec<(Bytes, Bytes)> = resp
+                                .headers
+                                .iter()
+                                .flat_map(|(k, vals)| {
+                                    let name = k.to_string().to_ascii_lowercase();
+                                    vals.iter().map(move |v| {
+                                        (Bytes::from(name.clone()), Bytes::from(v.clone()))
+                                    })
+                                })
+                                .collect();
+                            let _ = resp_tx
+                                .send(H2Frame::Headers {
+                                    status: interim_status,
+                                    headers: interim_headers,
+                                    end_stream: false,
+                                })
+                                .await;
+                        }
                         RequestAction::ShortCircuit(mut resp) => {
                             sc_flag.store(true, std::sync::atomic::Ordering::SeqCst);
                             let mut head = ResponseHead {
                                 status: resp.status.clone(),
                                 headers: resp.headers.clone(),
                             };
-                            let _ = apply_response_head_hooks(
+                            let encoder = apply_response_head_hooks(
                                 &app.middleware_chain()[..idx],
-                                &req_ctx,
+                                &req_ctx_for_task,
                                 &req_meta_clone,
                                 &mut head,
                             );
                             resp.status = head.status.clone();
                             resp.headers = head.headers;
 
-                            let status = u16::try_from(resp.status.clone().into_usize()).unwrap_or(500);
+                            let raw_body = match resp.body {
+                                Some(SendSafeBody::Text(s)) => s.into_bytes(),
+                                Some(SendSafeBody::Bytes(b)) => b,
+                                _ => Vec::new(),
+                            };
+                            let body_bytes = match encode_in_memory_body(encoder, raw_body) {
+                                Ok(bytes) => bytes,
+                                Err(err) => {
+                                    tracing::error!(
+                                        stream = sid,
+                                        err = %err,
+                                        "h2: failed to encode short-circuit response body"
+                                    );
+                                    let _ = resp_tx
+                                        .send(H2Frame::Reset {
+                                            error_code: ErrorCode::InternalError,
+                                        })
+                                        .await;
+                                    let elapsed_ms = u64::try_from(
+                                        clock_ctx
+                                            .clock()
+                                            .now()
+                                            .saturating_duration_since(start)
+                                            .as_millis(),
+                                    )
+                                    .unwrap_or(u64::MAX);
+                                    notify_response_complete(
+                                        app.middleware_chain(),
+                                        &req_ctx_for_task,
+                                        &ResponseSummary {
+                                            status: head.status,
+                                            bytes_written: 0,
+                                            elapsed_ms,
+                                            error: Some(err.to_string()),
+                                        },
+                                    );
+                                    return Ok(());
+                                }
+                            };
+
+                            let status =
+                                u16::try_from(resp.status.clone().into_usize()).unwrap_or(500);
                             let h2_headers: Vec<(Bytes, Bytes)> = resp
                                 .headers
                                 .iter()
                                 .flat_map(|(k, vals)| {
                                     let name = k.to_string().to_ascii_lowercase();
-                                    vals.iter()
-                                        .map(move |v| (Bytes::from(name.clone()), Bytes::from(v.clone())))
+                                    vals.iter().map(move |v| {
+                                        (Bytes::from(name.clone()), Bytes::from(v.clone()))
+                                    })
                                 })
                                 .collect();
-                            let body_bytes = match resp.body {
-                                Some(SendSafeBody::Text(s)) => s.into_bytes(),
-                                Some(SendSafeBody::Bytes(b)) => b,
-                                _ => Vec::new(),
-                            };
                             let has_body = !body_bytes.is_empty();
                             let _ = resp_tx
                                 .send(H2Frame::Headers {
@@ -642,7 +714,7 @@ impl H2ConnectionHandler {
                             .unwrap_or(u64::MAX);
                             notify_response_complete(
                                 app.middleware_chain(),
-                                &req_ctx,
+                                &req_ctx_for_task,
                                 &ResponseSummary {
                                     status: head.status,
                                     bytes_written,
@@ -657,7 +729,9 @@ impl H2ConnectionHandler {
 
                 let mut updated_header = header;
                 updated_header.headers = req.headers;
-                handler.serve_h2(req_ctx, updated_header, body_rx, resp_tx).await
+                handler
+                    .serve_h2(req_ctx_for_task, updated_header, body_rx, resp_tx)
+                    .await
             })
         };
         if foundation_core::valtron::send(FutureTask::new(fut)).is_err() {
@@ -674,6 +748,7 @@ impl H2ConnectionHandler {
                 pending_body: VecDeque::new(),
                 body_ended: false,
                 uncredited: 0,
+                req_ctx,
                 req_meta,
                 start,
                 encoder: None,
@@ -820,16 +895,28 @@ impl H2ConnectionHandler {
                                         status: status_from_code(status),
                                         headers: simple_headers,
                                     };
-                                    let encoder = apply_response_head_hooks(
-                                        self.app.middleware_chain(),
-                                        self.app.context(),
-                                        &stream.req_meta,
-                                        &mut head,
-                                    );
-                                    if !end_stream {
+                                    let encoder = if status < 200 {
+                                        let _ = apply_response_head_hooks(
+                                            self.app.middleware_chain(),
+                                            &stream.req_ctx,
+                                            &stream.req_meta,
+                                            &mut head,
+                                        );
+                                        None
+                                    } else {
+                                        apply_response_head_hooks(
+                                            self.app.middleware_chain(),
+                                            &stream.req_ctx,
+                                            &stream.req_meta,
+                                            &mut head,
+                                        )
+                                    };
+                                    if !end_stream && status >= 200 {
                                         stream.encoder = encoder;
                                     }
-                                    stream.status = Some(head.status.clone());
+                                    if status >= 200 {
+                                        stream.status = Some(head.status.clone());
+                                    }
                                     let out_status =
                                         u16::try_from(head.status.into_usize()).unwrap_or(status);
                                     let out_headers: Vec<(Bytes, Bytes)> = head
@@ -856,8 +943,27 @@ impl H2ConnectionHandler {
                                         match enc.encode(&payload) {
                                             Ok(mut encoded) => {
                                                 if end_stream {
-                                                    if let Ok(tail) = enc.finish() {
-                                                        encoded.extend_from_slice(&tail);
+                                                    match enc.finish() {
+                                                        Ok(tail) => {
+                                                            encoded.extend_from_slice(&tail);
+                                                        }
+                                                        Err(err) => {
+                                                            tracing::error!(
+                                                                stream = sid,
+                                                                err = %err,
+                                                                "h2: failed to finalize streaming body encoder"
+                                                            );
+                                                            stream.error = Some(err.to_string());
+                                                            stream.response_done = true;
+                                                            self.conn.encode_frame(
+                                                                sid,
+                                                                &H2Frame::Reset {
+                                                                    error_code:
+                                                                        ErrorCode::InternalError,
+                                                                },
+                                                            );
+                                                            continue;
+                                                        }
                                                     }
                                                 } else {
                                                     stream.encoder = Some(enc);
@@ -871,6 +977,11 @@ impl H2ConnectionHandler {
                                                 }
                                             }
                                             Err(err) => {
+                                                tracing::error!(
+                                                    stream = sid,
+                                                    err = %err,
+                                                    "h2: failed to encode streaming body chunk"
+                                                );
                                                 stream.error = Some(err.to_string());
                                                 H2Frame::Reset {
                                                     error_code: ErrorCode::InternalError,
@@ -882,6 +993,40 @@ impl H2ConnectionHandler {
                                             .bytes_written
                                             .saturating_add(payload.len() as u64);
                                         H2Frame::Data { payload, end_stream }
+                                    }
+                                }
+                                H2Frame::Trailers { headers } => {
+                                    if let Some(enc) = stream.encoder.take() {
+                                        match enc.finish() {
+                                            Ok(tail) => {
+                                                if !tail.is_empty() {
+                                                    stream.bytes_written = stream
+                                                        .bytes_written
+                                                        .saturating_add(tail.len() as u64);
+                                                    self.conn.encode_frame(
+                                                        sid,
+                                                        &H2Frame::Data {
+                                                            payload: Bytes::from(tail),
+                                                            end_stream: false,
+                                                        },
+                                                    );
+                                                }
+                                                H2Frame::Trailers { headers }
+                                            }
+                                            Err(err) => {
+                                                tracing::error!(
+                                                    stream = sid,
+                                                    err = %err,
+                                                    "h2: failed to finalize streaming body encoder before trailers"
+                                                );
+                                                stream.error = Some(err.to_string());
+                                                H2Frame::Reset {
+                                                    error_code: ErrorCode::InternalError,
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        H2Frame::Trailers { headers }
                                     }
                                 }
                                 other => other,
@@ -934,7 +1079,7 @@ impl H2ConnectionHandler {
                     .unwrap_or(u64::MAX);
                     notify_response_complete(
                         self.app.middleware_chain(),
-                        self.app.context(),
+                        &stream.req_ctx,
                         &ResponseSummary {
                             status: stream.status.take().unwrap_or(Status::OK),
                             bytes_written: stream.bytes_written,

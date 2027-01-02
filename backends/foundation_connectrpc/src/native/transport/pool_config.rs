@@ -10,6 +10,7 @@ use std::time::Duration;
 /// - `max_concurrent_streams`: 100 (RFC 7540 §6.5.2 recommended minimum)
 /// - `idle_timeout`: 90 seconds (Go `http.DefaultTransport` `IdleConnTimeout`)
 /// - `acquire_timeout`: 30 seconds
+/// - `poll_delay`: 1 millisecond
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PoolConfig {
     /// Maximum pooled connections kept per `(scheme, authority)` target.
@@ -20,6 +21,8 @@ pub struct PoolConfig {
     pub idle_timeout: Duration,
     /// Maximum time to wait when acquiring a pooled connection slot.
     pub acquire_timeout: Duration,
+    /// Delay between poll steps in pool pumps and slot acquisition waits.
+    pub poll_delay: Duration,
 }
 
 impl Default for PoolConfig {
@@ -29,6 +32,7 @@ impl Default for PoolConfig {
             max_concurrent_streams: 100,
             idle_timeout: Duration::from_secs(90),
             acquire_timeout: Duration::from_secs(30),
+            poll_delay: Duration::from_millis(1),
         }
     }
 }
@@ -65,6 +69,13 @@ impl PoolConfig {
     #[must_use]
     pub fn with_acquire_timeout(mut self, timeout: Duration) -> Self {
         self.acquire_timeout = timeout;
+        self
+    }
+
+    /// Set [`Self::poll_delay`].
+    #[must_use]
+    pub fn with_poll_delay(mut self, delay: Duration) -> Self {
+        self.poll_delay = delay;
         self
     }
 }

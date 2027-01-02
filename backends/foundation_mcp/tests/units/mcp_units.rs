@@ -22,13 +22,13 @@ struct InvalidSchemaTool;
 
 impl McpTool for InvalidSchemaTool {
     fn meta(&self) -> McpToolMeta {
-        McpToolMeta {
-            name: "bad_schema",
-            version: "1.0.0",
-            description: "Tool with inverted string length bounds",
-            input_schema: &INVALID_BOUNDS_SCHEMA,
-            output_schema: None,
-        }
+        McpToolMeta::new_static(
+            "bad_schema",
+            "1.0.0",
+            "Tool with inverted string length bounds",
+            &INVALID_BOUNDS_SCHEMA,
+            None,
+        )
     }
 
     fn call(&self, _ctx: Ctx, _args: Value) -> BoxFuture<'_, McpResult<McpToolOutput>> {
@@ -42,13 +42,13 @@ struct EmptyNameTool;
 
 impl McpTool for EmptyNameTool {
     fn meta(&self) -> McpToolMeta {
-        McpToolMeta {
-            name: "   ",
-            version: "1.0.0",
-            description: "Tool with blank name",
-            input_schema: &EMPTY_OBJ_SCHEMA,
-            output_schema: None,
-        }
+        McpToolMeta::new_static(
+            "   ",
+            "1.0.0",
+            "Tool with blank name",
+            &EMPTY_OBJ_SCHEMA,
+            None,
+        )
     }
 
     fn call(&self, _ctx: Ctx, _args: Value) -> BoxFuture<'_, McpResult<McpToolOutput>> {
@@ -60,13 +60,13 @@ struct SimpleTool;
 
 impl McpTool for SimpleTool {
     fn meta(&self) -> McpToolMeta {
-        McpToolMeta {
-            name: "simple",
-            version: "1.0.0",
-            description: "Simple test tool",
-            input_schema: &EMPTY_OBJ_SCHEMA,
-            output_schema: Some(&EMPTY_OBJ_SCHEMA),
-        }
+        McpToolMeta::new_static(
+            "simple",
+            "1.0.0",
+            "Simple test tool",
+            &EMPTY_OBJ_SCHEMA,
+            Some(&EMPTY_OBJ_SCHEMA),
+        )
     }
 
     fn call(&self, _ctx: Ctx, _args: Value) -> BoxFuture<'_, McpResult<McpToolOutput>> {
@@ -276,6 +276,90 @@ fn resource_and_prompt_extension_traits_execute() {
             messages[0].content,
             McpContentBlock::Text(String::from("Summarize rust"))
         );
+    });
+}
+
+struct DynamicOutputCheckedTool {
+    return_invalid_output: bool,
+}
+
+impl McpTool for DynamicOutputCheckedTool {
+    fn meta(&self) -> McpToolMeta {
+        McpToolMeta::new_dynamic(
+            "dynamic.checked",
+            "1.0.0",
+            "Dynamic tool with strict output schema",
+            json!({
+                "type": "object",
+                "properties": { "input": { "type": "string" } },
+                "required": ["input"]
+            }),
+            Some(json!({
+                "type": "object",
+                "properties": { "count": { "type": "integer" } },
+                "required": ["count"]
+            })),
+        )
+    }
+
+    fn call(&self, _ctx: Ctx, _args: Value) -> BoxFuture<'_, McpResult<McpToolOutput>> {
+        let invalid = self.return_invalid_output;
+        Box::pin(async move {
+            if invalid {
+                Ok(McpToolOutput::text("bad").with_structured(json!({ "count": "not-an-int" })))
+            } else {
+                Ok(McpToolOutput::text("ok").with_structured(json!({ "count": 42 })))
+            }
+        })
+    }
+}
+
+#[test]
+fn validates_dynamic_tool_and_rejects_invalid_structured_output() {
+    block_on(async {
+        let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+
+        let mut valid_scope = McpServiceScope::new(McpScopeConfig::new("srv", "1.0.0"));
+        valid_scope
+            .register_tool(Arc::new(DynamicOutputCheckedTool {
+                return_invalid_output: false,
+            }))
+            .expect("register dynamic tool");
+
+        let call_req = serde_json::to_vec(&json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+                "name": "dynamic.checked",
+                "arguments": { "input": "hello" }
+            }
+        }))
+        .expect("encode call");
+
+        let ok_bytes = valid_scope
+            .handle_jsonrpc(ctx.fork(), &call_req)
+            .await
+            .expect("valid structured output passes")
+            .expect("response bytes");
+        let ok_resp: Value = serde_json::from_slice(&ok_bytes).expect("decode response");
+        assert_eq!(ok_resp["result"]["structuredContent"]["count"], 42);
+
+        let mut invalid_scope = McpServiceScope::new(McpScopeConfig::new("srv", "1.0.0"));
+        invalid_scope
+            .register_tool(Arc::new(DynamicOutputCheckedTool {
+                return_invalid_output: true,
+            }))
+            .expect("register dynamic tool");
+
+        let err = invalid_scope
+            .handle_jsonrpc(ctx, &call_req)
+            .await
+            .expect_err("invalid structured output must fail validation");
+        assert!(matches!(
+            err.current_context(),
+            McpError::InvalidOutput { tool, .. } if tool == "dynamic.checked"
+        ));
     });
 }
 

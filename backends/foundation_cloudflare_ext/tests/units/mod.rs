@@ -9,7 +9,7 @@ use foundation_cloudflare_ext::d1_sessions::{
 use foundation_cloudflare_ext::durables::{durable_d1_config, DurableStreamCheckpoint};
 use foundation_cloudflare_ext::hibernation::{
     ConnectWsAttachment, HibernatingWsHub, HibernationConfig, HibernationError,
-    MockHibernatingSocket, MockHibernatingState,
+    MockHibernatingSocket, MockHibernatingState, ProtocolKind,
 };
 use foundation_cloudflare_ext::sandbox::{SandboxDoConfig, SandboxSessionRef};
 use foundation_cloudflare_ext::secrets::SecretsScope;
@@ -33,8 +33,9 @@ fn hub_broadcast_and_connected_count_filter_by_tag() {
 
     let att = ConnectWsAttachment {
         procedure: "/demo.v1.Chat/Stream".to_string(),
-        codec: "json".to_string(),
-        stream_id: "1".to_string(),
+        protocol: ProtocolKind::Connect,
+        codec_name: "json".to_string(),
+        compression: None,
         headers: vec![],
     };
 
@@ -87,8 +88,9 @@ fn hub_accept_rejects_oversized_before_adding_socket() {
     let socket = MockHibernatingSocket::new("too-big");
     let att = ConnectWsAttachment {
         procedure: "/demo.v1.Echo/Large".to_string(),
-        codec: "application/connect+proto".to_string(),
-        stream_id: "stream-1234567890".to_string(),
+        protocol: ProtocolKind::Connect,
+        codec_name: "proto".to_string(),
+        compression: Some("gzip".to_string()),
         headers: vec![],
     };
 
@@ -220,8 +222,7 @@ proptest! {
     #[test]
     fn prop_connect_ws_attachment_roundtrips_within_limit(
         procedure in "[a-zA-Z0-9./_-]{1,64}",
-        codec in "[a-zA-Z0-9/+.-]{1,32}",
-        stream_id in "[a-zA-Z0-9_-]{1,32}",
+        codec_name in "[a-zA-Z0-9/+.-]{1,32}",
         header_key in "[a-z0-9-]{1,16}",
         header_val in "[a-zA-Z0-9_ -]{0,32}",
     ) {
@@ -230,8 +231,9 @@ proptest! {
         let socket = MockHibernatingSocket::new("prop-sock");
         let attachment = ConnectWsAttachment {
             procedure,
-            codec,
-            stream_id,
+            protocol: ProtocolKind::Connect,
+            codec_name,
+            compression: None,
             headers: vec![(header_key, header_val)],
         };
 
@@ -255,18 +257,20 @@ proptest! {
 
         let initial = ConnectWsAttachment {
             procedure: "/p".to_string(),
-            codec: "json".to_string(),
-            stream_id: initial_id,
-            headers: vec![],
+            protocol: ProtocolKind::Connect,
+            codec_name: "json".to_string(),
+            compression: None,
+            headers: vec![("x-id".to_string(), initial_id)],
         };
         hub.accept_with_attachment(&socket, &["prop"], &initial)
             .expect("initial fits");
 
         let oversized = ConnectWsAttachment {
             procedure: "/p".to_string(),
-            codec: "json".to_string(),
-            stream_id: "x".repeat(oversized_len),
-            headers: vec![],
+            protocol: ProtocolKind::Connect,
+            codec_name: "json".to_string(),
+            compression: None,
+            headers: vec![("x-big".to_string(), "x".repeat(oversized_len))],
         };
         let err = hub.save_attachment(&socket, &oversized);
         let is_too_large = matches!(err, Err(HibernationError::AttachmentTooLarge { .. }));

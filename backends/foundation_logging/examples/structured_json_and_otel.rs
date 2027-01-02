@@ -1,7 +1,8 @@
 //! Production example for `foundation_logging`:
-//! - `LogConfig` with `LogFormat::Json`
+//! - `LogConfig` with `LogFormat::Json` and `OtlpExportLayer` wired through `try_init_with_config`
 //! - Custom `OtlpTransport` writing newline-delimited JSON OpenTelemetry Protocol (OTLP) records
 //! - World Wide Web Consortium (W3C) `TraceContext::new_root(&ctx)` and `child_span(&ctx)`
+//! - Real `tracing::info_span!` and `tracing::info!` events exported through the subscriber
 //! - Context-scoped `MetricsRegistry` stored in `Ctx::host()`
 //!
 //! Run with:
@@ -12,8 +13,8 @@ use std::sync::Arc;
 use foundation_context::sync::Mutex;
 use foundation_context::Ctx;
 use foundation_logging::{
-    format_json_event, init_with_config, LogConfig, LogFormat, MetricBatch, MetricsConfig,
-    MetricsRegistry, OtlpError, OtlpTransport, SpanBatch, SpanRecord, TraceContext,
+    try_init_with_config, LogConfig, LogFormat, MetricBatch, MetricsConfig, MetricsRegistry,
+    OtlpError, OtlpTransport, SpanBatch, TraceContext,
 };
 use futures_lite::future::block_on;
 
@@ -77,6 +78,7 @@ impl OtlpTransport for NdjsonOtlpTransport {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     block_on(async {
+        let ctx = Ctx::host();
         let otlp = Arc::new(NdjsonOtlpTransport::new("https://otel.acme.example/v1"));
 
         let log_config = LogConfig::new()
@@ -84,14 +86,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .with_filter("info")
             .with_target(true)
             .with_level(true)
+            .with_service_name("orders-service")
+            .with_clock(ctx.clock())
             .with_otlp_transport(Arc::clone(&otlp) as Arc<dyn OtlpTransport>);
         let transport = log_config
             .otlp_transport()
             .ok_or("OtlpTransport missing from LogConfig")?;
-        init_with_config(log_config);
+        try_init_with_config(log_config)?;
 
-        // Build a host Ctx with real clock and entropy, plus a bounded MetricsRegistry.
-        let ctx = Ctx::host();
         let metrics_config = MetricsConfig::default()
             .with_max_series(512)
             .with_max_histogram_samples(1024);
@@ -109,21 +111,38 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         assert_eq!(reparsed.trace_id, root_trace.trace_id);
         assert_ne!(reparsed.span_id, root_trace.span_id);
 
-        // Emit structured JSON log lines enriched with trace and span identifiers.
-        let ingress_log = format_json_event(
-            "INFO",
-            "orders.ingress",
-            "accepted POST /v1/orders",
-            Some(&root_trace),
-        );
-        let db_log = format_json_event(
-            "INFO",
-            "orders.storage",
-            "committed order transaction",
-            Some(&downstream_trace),
-        );
-        println!("{ingress_log}");
-        println!("{db_log}");
+        // Emit real tracing spans and JSON log events through the OTLP-wired subscriber.
+        {
+            let ingress_span = tracing::info_span!(
+                target: "orders.ingress",
+                "POST /v1/orders",
+                trace_id = %root_trace.trace_id_hex(),
+                span_id = %root_trace.span_id_hex(),
+                http.status_code = 201u16,
+            );
+            let _ingress_guard = ingress_span.enter();
+            tracing::info!(
+                target: "orders.ingress",
+                trace_id = %root_trace.trace_id_hex(),
+                "accepted POST /v1/orders"
+            );
+
+            {
+                let db_span = tracing::info_span!(
+                    target: "orders.storage",
+                    "db.commit_order",
+                    trace_id = %downstream_trace.trace_id_hex(),
+                    span_id = %downstream_trace.span_id_hex(),
+                    db.system = "sqlite",
+                );
+                let _db_guard = db_span.enter();
+                tracing::info!(
+                    target: "orders.storage",
+                    span_id = %downstream_trace.span_id_hex(),
+                    "committed order transaction"
+                );
+            }
+        }
 
         // Record counters, gauges, and histograms in the Ctx-scoped MetricsRegistry.
         let registry = MetricsRegistry::from_ctx(&ctx).ok_or("MetricsRegistry missing from Ctx")?;
@@ -135,40 +154,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         registry.gauge("db_pool_active_connections", &[("pool", "primary")], 4.0);
         registry.histogram("order_commit_duration_ms", &[("region", "us-east")], 12.4);
 
-        // Export completed spans and point-in-time metrics through the injected OTLP port.
-        let now_nanos = ctx
-            .clock()
-            .wall_now()
-            .duration_since(foundation_context::SystemTime::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos() as u64;
-
-        transport
-            .export_spans(SpanBatch {
-                service_name: "orders-service".to_string(),
-                spans: vec![
-                    SpanRecord {
-                        trace_id: root_trace.trace_id_hex(),
-                        span_id: root_trace.span_id_hex(),
-                        parent_span_id: None,
-                        name: "POST /v1/orders".to_string(),
-                        start_time_unix_nanos: now_nanos.saturating_sub(15_000_000),
-                        end_time_unix_nanos: now_nanos,
-                        attributes: vec![("http.status_code".to_string(), "201".to_string())],
-                    },
-                    SpanRecord {
-                        trace_id: downstream_trace.trace_id_hex(),
-                        span_id: downstream_trace.span_id_hex(),
-                        parent_span_id: Some(root_trace.span_id_hex()),
-                        name: "db.commit_order".to_string(),
-                        start_time_unix_nanos: now_nanos.saturating_sub(12_400_000),
-                        end_time_unix_nanos: now_nanos.saturating_sub(1_000_000),
-                        attributes: vec![("db.system".to_string(), "sqlite".to_string())],
-                    },
-                ],
-            })
-            .await?;
-
+        // Export point-in-time metrics through the injected OTLP port.
         transport
             .export_metrics(MetricBatch {
                 service_name: "orders-service".to_string(),
@@ -176,6 +162,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             })
             .await?;
 
+        assert!(
+            otlp.delivered_count() >= 3,
+            "expected at least 2 exported spans plus 1 metric batch"
+        );
         println!(
             "Exported {} OTLP batch payload(s) for traceparent={traceparent}",
             otlp.delivered_count()

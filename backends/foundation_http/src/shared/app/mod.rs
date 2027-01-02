@@ -13,7 +13,7 @@
 use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};
 
 use foundation_context::Ctx;
-use foundation_mcp::{McpResult, McpScopeConfig, McpServiceScope, McpTool};
+use foundation_mcp::{McpError, McpResult, McpScopeConfig, McpServiceScope, McpTool};
 use foundation_netio::shared::http::SimpleMethod;
 
 use crate::shared::middleware::HttpMiddleware;
@@ -73,6 +73,9 @@ impl<S> HttpApp<S> {
     ///
     /// When the route exposes an [`McpTool`] via [`Route::mcp_tool`](crate::Route::mcp_tool),
     /// this method registers that tool into [`Self::mcp_scope`] automatically.
+    /// If Model Context Protocol (MCP) tool registration fails, this method logs
+    /// a warning and keeps the mounted HTTP route. Use [`Self::try_mount`] to
+    /// propagate MCP registration failures as errors.
     ///
     /// # Errors
     /// Returns the router error if a declared path is invalid.
@@ -96,6 +99,39 @@ impl<S> HttpApp<S> {
             }
         }
         Ok(())
+    }
+
+    /// Registers all paths from the handler and propagates any Model Context
+    /// Protocol (MCP) tool registration error.
+    ///
+    /// Unlike [`Self::mount`], this method returns [`McpError`] when route
+    /// registration or MCP tool auto-registration fails.
+    ///
+    /// # Errors
+    /// Returns [`McpError`] if route mounting fails or if registering the
+    /// route's [`McpTool`] fails.
+    pub fn try_mount<H, K>(&mut self, handler: H) -> Result<&mut Self, McpError>
+    where
+        S: Clone,
+        H: crate::Route + crate::shared::router::IntoHandler<K, S>,
+    {
+        let mcp_tool = handler.mcp_tool();
+        self.router
+            .mount(handler)
+            .map_err(|err| McpError::Protocol {
+                code: -32603,
+                message: format!("route mount failed: {err}"),
+            })?;
+        if let Some(tool) = mcp_tool {
+            let mut scope = self
+                .mcp_scope
+                .write()
+                .unwrap_or_else(PoisonError::into_inner);
+            scope
+                .register_tool(tool)
+                .map_err(|trace| trace.current_context().clone())?;
+        }
+        Ok(self)
     }
 
     /// Registers one [`McpTool`] directly into the application's [`McpServiceScope`].

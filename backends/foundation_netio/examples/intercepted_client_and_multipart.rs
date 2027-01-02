@@ -25,7 +25,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     use foundation_netio::shared::client::interceptor::{
         CookieJarInterceptor, RetryConfig, RetryInterceptor, TraceClientInterceptor,
     };
-    use foundation_netio::shared::http::{SendSafeBody, SimpleHeader, SimpleMethod, Status};
+    use foundation_netio::shared::http::{SimpleMethod, Status};
     use foundation_netio::shared::multipart::{
         MultipartBody, MultipartEvent, MultipartLimits, MultipartPart, MultipartStreamParser,
     };
@@ -58,6 +58,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .to_string();
 
             let mut content_length: usize = 0;
+            let mut is_chunked = false;
             let mut content_type = String::new();
             let mut traceparent = String::new();
             let mut cookie = String::new();
@@ -75,6 +76,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let val = value.trim();
                     if name.eq_ignore_ascii_case("content-length") {
                         content_length = val.parse().unwrap_or(0);
+                    } else if name.eq_ignore_ascii_case("transfer-encoding")
+                        && val.to_ascii_lowercase().contains("chunked")
+                    {
+                        is_chunked = true;
                     } else if name.eq_ignore_ascii_case("content-type") {
                         content_type = val.to_string();
                     } else if name.eq_ignore_ascii_case("traceparent") {
@@ -85,9 +90,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
 
-            let mut body_bytes = vec![0u8; content_length];
-            if content_length > 0 && reader.read_exact(&mut body_bytes).is_err() {
-                continue;
+            let mut body_bytes = Vec::new();
+            if is_chunked {
+                loop {
+                    let mut size_line = String::new();
+                    if reader.read_line(&mut size_line).is_err() {
+                        break;
+                    }
+                    let size_hex = size_line.split(';').next().unwrap_or("").trim();
+                    let Ok(chunk_len) = usize::from_str_radix(size_hex, 16) else {
+                        break;
+                    };
+                    if chunk_len == 0 {
+                        let mut trailer = String::new();
+                        let _ = reader.read_line(&mut trailer);
+                        break;
+                    }
+                    let mut chunk = vec![0u8; chunk_len];
+                    if reader.read_exact(&mut chunk).is_err() {
+                        break;
+                    }
+                    body_bytes.extend_from_slice(&chunk);
+                    let mut crlf = [0u8; 2];
+                    if reader.read_exact(&mut crlf).is_err() {
+                        break;
+                    }
+                }
+            } else if content_length > 0 {
+                body_bytes.resize(content_length, 0);
+                if reader.read_exact(&mut body_bytes).is_err() {
+                    continue;
+                }
             }
 
             let mut stream = reader.into_inner();
@@ -226,7 +259,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             status_attempts.load(Ordering::SeqCst)
         );
 
-        // 3. Encode a multipart payload and stream-parse it on the server with MultipartLimits.
+        // 3. Stream a multipart payload with populate() and stream-parse it on the server.
         let multipart = MultipartBody::new()
             .with_boundary("ewe-upload-boundary-01")
             .with_part(
@@ -241,12 +274,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .with_filename("worker.mjs")
                     .with_content_type("application/javascript"),
             );
-        let (content_type, encoded_body) = multipart.encode()?;
 
         let upload_url = format!("{base_url}/v1/upload");
-        let upload_req = PreparedRequestBuilder::new(SimpleMethod::POST, &upload_url)?
-            .header(SimpleHeader::CONTENT_TYPE, content_type)
-            .body(SendSafeBody::Bytes(encoded_body))
+        let upload_req = multipart
+            .populate(PreparedRequestBuilder::new(SimpleMethod::POST, &upload_url)?)?
             .build();
         let upload_resp = client.send_async(upload_req).await?.ensure_success()?;
         let upload_json: serde_json::Value = upload_resp.into_json_bounded(8192).await?;

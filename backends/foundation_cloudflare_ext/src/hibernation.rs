@@ -8,7 +8,9 @@ use std::sync::{Arc, Mutex};
 
 use derive_more::{Display, Error};
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
+
+pub use foundation_connectrpc::{ConnectWsAttachment, ProtocolKind};
 
 /// Errors produced by hibernating WebSocket operations.
 #[derive(Clone, Debug, PartialEq, Eq, Display, Error)]
@@ -273,19 +275,6 @@ impl<'a, S: HibernatingState, A: WsAttachment> HibernatingWsHub<'a, S, A> {
         }
         Ok(bytes)
     }
-}
-
-/// Typed hibernation attachment for `ConnectRPC` WebSocket streams.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ConnectWsAttachment {
-    /// Target `ConnectRPC` procedure path (for example `/demo.v1.Echo/Stream`).
-    pub procedure: String,
-    /// Wire codec media type (for example `application/connect+proto`).
-    pub codec: String,
-    /// Active stream identifier.
-    pub stream_id: String,
-    /// Initial request headers preserved across hibernation.
-    pub headers: Vec<(String, String)>,
 }
 
 // ===========================================================================

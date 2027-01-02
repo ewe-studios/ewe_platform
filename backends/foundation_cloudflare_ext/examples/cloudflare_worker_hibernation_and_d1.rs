@@ -17,7 +17,7 @@ use foundation_cloudflare_ext::d1_sessions::{
 };
 use foundation_cloudflare_ext::hibernation::{
     ConnectWsAttachment, HibernatingSocket, HibernatingState, HibernatingWsHub, HibernationConfig,
-    HibernationError,
+    HibernationError, ProtocolKind,
 };
 use foundation_cloudflare_ext::signalr::{
     broadcast_signalr_group, SignalrAttachment, SignalrWsHub,
@@ -257,7 +257,7 @@ mod cloudflare_worker_wiring {
     use foundation_cloudflare_ext::d1_sessions::{D1Binding, D1SessionConfig, D1SessionMiddleware};
     use foundation_cloudflare_ext::d1_sessions_cf::CfD1Binding;
     use foundation_cloudflare_ext::hibernation::{
-        ConnectWsAttachment, HibernatingWsHub, HibernationConfig, HibernationError,
+        ConnectWsAttachment, HibernatingWsHub, HibernationConfig, HibernationError, ProtocolKind,
     };
     use foundation_cloudflare_ext::hibernation_cf::{CfHibernatingSocket, CfHibernatingState};
     use foundation_context::Ctx;
@@ -277,9 +277,13 @@ mod cloudflare_worker_wiring {
 
         let attachment = ConnectWsAttachment {
             procedure: "/acme.chat.v1.Chat/Stream".to_string(),
-            codec: "application/connect+proto".to_string(),
-            stream_id,
-            headers: vec![("x-tenant".to_string(), "acme".to_string())],
+            protocol: ProtocolKind::Connect,
+            codec_name: "proto".to_string(),
+            compression: None,
+            headers: vec![
+                ("x-tenant".to_string(), "acme".to_string()),
+                ("x-stream-id".to_string(), stream_id),
+            ],
         };
         let cf_socket = CfHibernatingSocket::new(ws);
         hub.accept_with_attachment(&cf_socket, &["tenant:acme"], &attachment)
@@ -311,8 +315,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             &["room:ops", "tenant:acme"],
             &ConnectWsAttachment {
                 procedure: "/acme.events.v1.Events/Subscribe".to_string(),
-                codec: "application/connect+proto".to_string(),
-                stream_id: "stream-001".to_string(),
+                protocol: ProtocolKind::Connect,
+                codec_name: "proto".to_string(),
+                compression: None,
                 headers: vec![("x-tenant".to_string(), "acme".to_string())],
             },
         )?;
@@ -321,8 +326,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             &["room:ops"],
             &ConnectWsAttachment {
                 procedure: "/acme.events.v1.Events/Subscribe".to_string(),
-                codec: "application/connect+json".to_string(),
-                stream_id: "stream-002".to_string(),
+                protocol: ProtocolKind::Connect,
+                codec_name: "json".to_string(),
+                compression: None,
                 headers: vec![("x-tenant".to_string(), "acme".to_string())],
             },
         )?;
@@ -333,13 +339,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let delivered = connect_hub.broadcast_tagged("room:ops", b"\x00\x00\x00\x04ping")?;
         tracing::info!(
             peer = ws_a.peer_id.as_str(),
-            stream_id = restored.stream_id.as_str(),
+            codec = restored.codec_name.as_str(),
             delivered,
             "restored ConnectWsAttachment and broadcast frame"
         );
         println!(
-            "ConnectRPC HibernatingWsHub: restored stream='{}' procedure='{}', broadcast to {} socket(s) (ws_a frames={})",
-            restored.stream_id,
+            "ConnectRPC HibernatingWsHub: restored codec='{}' procedure='{}', broadcast to {} socket(s) (ws_a frames={})",
+            restored.codec_name,
             restored.procedure,
             delivered,
             ws_a.binary_frame_count()

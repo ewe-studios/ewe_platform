@@ -47,14 +47,56 @@ const WS_SERVER_CAPS: TransportCapabilities = TransportCapabilities {
     multiplexed: false,
 };
 
-const MAX_WS_FRAME_BYTES: usize = 16 * 1024 * 1024;
-const READ_FALLBACK_INTERVAL: Duration = Duration::from_millis(10);
+/// Configuration limits for [`ConnectRpcServeWs`].
+///
+/// Defaults follow established WebSocket server limits:
+/// - `max_frame_bytes`: 16 MiB (`16 * 1024 * 1024`)
+/// - `read_fallback_interval`: 10 milliseconds
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConnectRpcWsConfig {
+    /// Maximum size in bytes of a single inbound WebSocket frame.
+    pub max_frame_bytes: usize,
+    /// Fallback poll interval when waiting for socket readability.
+    pub read_fallback_interval: Duration,
+}
+
+impl Default for ConnectRpcWsConfig {
+    fn default() -> Self {
+        Self {
+            max_frame_bytes: 16 * 1024 * 1024,
+            read_fallback_interval: Duration::from_millis(10),
+        }
+    }
+}
+
+impl ConnectRpcWsConfig {
+    /// Create a WebSocket server configuration with default limits.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Set [`Self::max_frame_bytes`].
+    #[must_use]
+    pub fn with_max_frame_bytes(mut self, max_bytes: usize) -> Self {
+        self.max_frame_bytes = max_bytes;
+        self
+    }
+
+    /// Set [`Self::read_fallback_interval`].
+    #[must_use]
+    pub fn with_read_fallback_interval(mut self, interval: Duration) -> Self {
+        self.read_fallback_interval = interval;
+        self
+    }
+}
 
 /// `Serve` adapter that accepts WebSocket upgrades and dispatches ConnectRPC
 /// unary and streaming calls over `0x04` metadata + Connect binary frames.
 #[derive(Clone)]
 pub struct ConnectRpcServeWs {
     handler: Arc<ConnectRpcHandler>,
+    config: ConnectRpcWsConfig,
 }
 
 impl ConnectRpcServeWs {
@@ -67,7 +109,23 @@ impl ConnectRpcServeWs {
     /// Share an `Arc<ConnectRpcHandler>` across server mounts.
     #[must_use]
     pub fn from_arc(handler: Arc<ConnectRpcHandler>) -> Self {
-        Self { handler }
+        Self {
+            handler,
+            config: ConnectRpcWsConfig::default(),
+        }
+    }
+
+    /// Override the WebSocket server limits.
+    #[must_use]
+    pub fn with_config(mut self, config: ConnectRpcWsConfig) -> Self {
+        self.config = config;
+        self
+    }
+
+    /// Return the active [`ConnectRpcWsConfig`].
+    #[must_use]
+    pub fn config(&self) -> &ConnectRpcWsConfig {
+        &self.config
     }
 
     /// Process a single inbound WebSocket binary frame using a serializable
@@ -144,12 +202,13 @@ impl Serve for ConnectRpcServeWs {
         conn: SharedByteBufferStream<RawStream>,
     ) -> ConnectionResult {
         let handler = Arc::clone(&self.handler);
+        let config = self.config.clone();
         ConnectionResult::Async(Box::pin(async move {
             if !accept_websocket(&conn, &req, &ctx).await {
                 return reject_upgrade(conn, &ctx, 400, "expected a WebSocket upgrade request")
                     .await;
             }
-            serve_ws_connection(handler, ctx, req, conn).await
+            serve_ws_connection(handler, config, ctx, req, conn).await
         }))
     }
 }
@@ -261,6 +320,7 @@ enum NextWsFrame {
 async fn read_next_ws_frame(
     reader: &mut SharedByteBufferStream<RawStream>,
     decoder: &mut WebSocketFrameDecoder,
+    read_fallback_interval: Duration,
     ctx: &Ctx,
 ) -> io::Result<NextWsFrame> {
     loop {
@@ -278,7 +338,7 @@ async fn read_next_ws_frame(
             Err(e) => return Err(e),
         }
         let mut wait = ReadWait::new(reader);
-        wait.readable(READ_FALLBACK_INTERVAL, ctx).await?;
+        wait.readable(read_fallback_interval, ctx).await?;
     }
 }
 
@@ -294,18 +354,20 @@ async fn send_control_frame(
 
 async fn serve_ws_connection(
     handler: Arc<ConnectRpcHandler>,
+    config: ConnectRpcWsConfig,
     ctx: Ctx,
     upgrade_req: SimpleIncomingRequest,
     conn: SharedByteBufferStream<RawStream>,
 ) -> ServeOutcome {
     let mut reader = conn.clone();
-    let mut decoder = WebSocketFrameDecoder::with_limit(MAX_WS_FRAME_BYTES);
+    let mut decoder = WebSocketFrameDecoder::with_limit(config.max_frame_bytes);
+    let read_fallback_interval = config.read_fallback_interval;
 
     // Wait for the initial `0x04` metadata frame (or first binary payload).
     let mut initial_meta: Option<WsMetadataFrame> = None;
     let mut first_body_chunk: Option<Bytes> = None;
     loop {
-        match read_next_ws_frame(&mut reader, &mut decoder, &ctx).await {
+        match read_next_ws_frame(&mut reader, &mut decoder, read_fallback_interval, &ctx).await {
             Ok(NextWsFrame::Eof) => return ServeOutcome::Close(None),
             Ok(NextWsFrame::Frame(frame)) => match frame.opcode {
                 Opcode::Ping => {
@@ -352,7 +414,7 @@ async fn serve_ws_connection(
 
     let reader_fut = async move {
         loop {
-            match read_next_ws_frame(&mut reader, &mut decoder, &reader_ctx).await {
+            match read_next_ws_frame(&mut reader, &mut decoder, read_fallback_interval, &reader_ctx).await {
                 Ok(NextWsFrame::Eof) => {
                     let _ = body_tx.close();
                     break;
