@@ -14,7 +14,7 @@ name = "ewe_keychain"
 path = "src/main.rs"
 
 [dependencies]
-foundation_keychain = { path = "../../backends/foundation_keychain" }
+foundation_keychain = { path = "../../backends/foundation_keychain", version = "0.1.11" }
 
 [lints]
 workspace = true

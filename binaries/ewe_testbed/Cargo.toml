@@ -14,7 +14,7 @@ name = "ewe_testbed"
 path = "src/main.rs"
 
 [dependencies]
-foundation_deployment_platform = { path = "../../backends/foundation_deployment_platform", features = ["cli"] }
+foundation_deployment_platform = { path = "../../backends/foundation_deployment_platform", version = "0.2.0", features = ["cli"] }
 
 [lints]
 workspace = true

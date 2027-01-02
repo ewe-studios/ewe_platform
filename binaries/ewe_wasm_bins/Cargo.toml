@@ -14,7 +14,7 @@ name = "ewe_wasm_bins"
 path = "src/main.rs"
 
 [dependencies]
-foundation_wasm = { path = "../../backends/foundation_wasm" }
+foundation_wasm = { path = "../../backends/foundation_wasm", version = "0.0.12" }
 
 [lints]
 workspace = true

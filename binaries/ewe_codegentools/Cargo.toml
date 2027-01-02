@@ -14,7 +14,7 @@ name = "ewe_codegentools"
 path = "src/main.rs"
 
 [dependencies]
-foundation_codegentools = { path = "../../backends/foundation_codegentools", features = ["cli"] }
+foundation_codegentools = { path = "../../backends/foundation_codegentools", version = "0.1.10", features = ["cli"] }
 
 [lints]
 workspace = true

@@ -14,7 +14,7 @@ name = "protoc-gen-connect-ewe"
 path = "src/main.rs"
 
 [dependencies]
-foundation_connectrpc_codegen = { path = "../../backends/foundation_connectrpc_codegen" }
+foundation_connectrpc_codegen = { workspace = true }
 
 [dev-dependencies]
 prost = { workspace = true }
